@@ -1,0 +1,130 @@
+// Testes unitários do cálculo TOC/TOD e da migração de perfis.
+// Executa com: node tests/toc_tod.test.js
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const appPath = path.join(__dirname, "..", "simnav", "static", "app.js");
+const src = fs.readFileSync(appPath, "utf8");
+
+function extractFunction(name) {
+  const re = new RegExp("function\\s+" + name + "\\s*\\(");
+  const m = re.exec(src);
+  if (!m) throw new Error("Função não encontrada: " + name);
+  let i = src.indexOf("{", m.index);
+  let depth = 0, quote = null, line = false, block = false, template = false;
+  for (; i < src.length; i++) {
+    const ch = src[i], next = src[i + 1];
+    if (line) { if (ch === "\n") line = false; continue; }
+    if (block) { if (ch === "*" && next === "/") { block = false; i++; } continue; }
+    if (template) {
+      if (ch === "\\") { i++; continue; }
+      if (ch === "`") template = false;
+      continue;
+    }
+    if (quote) {
+      if (ch === "\\") { i++; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "/" && next === "/") { line = true; i++; continue; }
+    if (ch === "/" && next === "*") { block = true; i++; continue; }
+    if (ch === "'" || ch === '"') { quote = ch; continue; }
+    if (ch === "`") { template = true; continue; }
+    if (ch === "{") depth++;
+    else if (ch === "}") { depth--; if (depth === 0) return src.slice(m.index, i + 1); }
+  }
+  throw new Error("Fim de arquivo antes de fechar: " + name);
+}
+
+const names = [
+  "numOrNull", "newProfileId", "migratePerfilShape", "normalizePerfis",
+  "fmt1", "descentRuleNmPer1000Ft", "quickProfileLeg", "altitudeLabel", "fmtNumber",
+  "_haversineNm", "pointAlongRoute", "computeTocTod",
+];
+const code = "(function(){\n" + names.map(extractFunction).join("\n") +
+  "\nreturn { numOrNull, newProfileId, normalizePerfis, fmt1, descentRuleNmPer1000Ft," +
+  " quickProfileLeg, altitudeLabel, _haversineNm, pointAlongRoute, computeTocTod };\n})()";
+
+const ctx = {
+  cfgState: { perfisCfg: { preferirTocTod: true }, migrationReport: { reservaMinDescartados: 0, perfisIncompletos: 0 } },
+  flightCharts: { airports: {} },
+  console, Date, Math, Number, String, Array, Object, isFinite, JSON, RegExp, Error,
+  routePointsFromPlan: (plan) => {
+    const pts = [];
+    if (plan.origin_lat != null && plan.origin_lon != null) {
+      pts.push({ lat: plan.origin_lat, lon: plan.origin_lon, ident: plan.dep || "" });
+    }
+    (plan.waypoints || []).forEach((w) => pts.push({ lat: w.lat, lon: w.lon, ident: w.ident || "" }));
+    if (plan.destination_lat != null && plan.destination_lon != null) {
+      pts.push({ lat: plan.destination_lat, lon: plan.destination_lon, ident: plan.arr || "" });
+    }
+    return pts;
+  },
+  tocTodFromSimbrief: () => [],
+  window: {},
+};
+vm.createContext(ctx);
+const lib = vm.runInContext(code, ctx);
+
+function makePlan(altFt, elevFt, lonDeg) {
+  return {
+    dep: "AAAA", arr: "BBBB",
+    origin_lat: 0, origin_lon: 0,
+    destination_lat: 0, destination_lon: lonDeg,
+    waypoints: [0.5, 1, 1.5, 2].map((lon) => ({ ident: "W" + lon, lat: 0, lon })),
+    ofp: { summary: { initial_altitude: altFt, avg_wind_comp: 0 } },
+    _elevOrigemFt: elevFt, _elevDestinoFt: 0,
+  };
+}
+function near(actual, expected, tol, label) {
+  assert.ok(Math.abs(actual - expected) <= tol,
+    `${label}: esperado ${expected}, obtido ${actual}`);
+}
+
+// (a) Números de referência do Little Navmap: 100 kt / 550 ft/min.
+const ref = {
+  subida: { ktas: 100, fpm: 550 }, cruzeiro: { ktas: 100 },
+  descida: { ktas: 100, fpm: 550 },
+};
+const calcA = lib.computeTocTod(makePlan(10000, 0, 2.5), ref);
+assert.ok(calcA && calcA.points.length === 2, "teste a: cálculo não retornou TOC/TOD");
+near(calcA.climbMin, 18.1818, 0.05, "a) tempo de subida");
+near(calcA.climbNm, 30.3030, 0.05, "a) distância de subida");
+near(calcA.descentMin, 18.1818, 0.05, "a) tempo de descida");
+near(calcA.descentNm, 30.3030, 0.05, "a) distância de descida");
+near(lib.descentRuleNmPer1000Ft(100, 550), 3.0303, 0.05, "a) regra de descida");
+const quick = lib.quickProfileLeg(100, 550, 10000);
+near(quick.minutos, 18.1818, 0.05, "a) teste rápido minutos");
+near(quick.nm, 30.3030, 0.05, "a) teste rápido NM");
+
+// (b) Caso anterior: 400 kt / 2000 ft/min a partir de 159 ft.
+const old = {
+  subida: { ktas: 400, fpm: 2000 }, cruzeiro: { ktas: 400 },
+  descida: { ktas: 400, fpm: 1500 },
+};
+const calcB = lib.computeTocTod(makePlan(32000, 159, 5), old);
+assert.ok(calcB && calcB.points.length === 2, "teste b: cálculo não retornou TOC/TOD");
+near(calcB.climbMin, 15.9205, 0.05, "b) tempo de subida");
+near(calcB.climbNm, 106.1367, 0.1, "b) distância de subida");
+
+// Perfil incompleto não calcula TOC/TOD.
+assert.strictEqual(lib.computeTocTod(makePlan(10000, 0, 2.5), Object.assign({}, ref, { incompleto: true })), null,
+  "perfil incompleto não deve calcular");
+
+// Migração: razão negativa vira módulo; reservaMin (minutos) é descartado e contado.
+const migrated = lib.normalizePerfis([{
+  nome: "Antigo", icao: "cl60", subida: { ktas: 100, consumo: 120 },
+  cruzeiro: { ktas: 100, consumo: 200 }, descida: { ktas: 100, fpm: -550, consumo: 90 },
+  taxi: 300, reservaMin: 20, contingenciaPct: 5,
+}]);
+assert.strictEqual(migrated.length, 1);
+assert.strictEqual(migrated[0].descida.fpm, 550);
+assert.strictEqual(migrated[0].incompleto, true);
+assert.strictEqual(migrated[0].combustivel.taxi, 300);
+assert.strictEqual(migrated[0].combustivel.contingenciaPct, 5);
+assert.strictEqual("reservaMin" in migrated[0], false);
+assert.strictEqual(ctx.cfgState.migrationReport.reservaMinDescartados >= 1, true);
+
+console.log("toc_tod.test.js: 6 checks OK");

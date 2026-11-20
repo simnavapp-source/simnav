@@ -1,0 +1,92 @@
+{
+  "monomotor": {
+    "id": "monomotor",
+    "svg": "MONOMOTOR.svg",
+    "source": "MONOMOTOR.png",
+    "center": [
+      95.6,
+      93.15
+    ],
+    "outer_contours": 1,
+    "stroke_contours": 11,
+    "inner_rings": 10,
+    "points": 408,
+    "silhouette_iou": 0.725,
+    "fill_pixels": 2178
+  },
+  "bimotor": {
+    "id": "bimotor",
+    "svg": "BIMOTOR.svg",
+    "source": "BIMOTOR.png",
+    "center": [
+      96.35,
+      87.04
+    ],
+    "outer_contours": 1,
+    "stroke_contours": 15,
+    "inner_rings": 14,
+    "points": 476,
+    "silhouette_iou": 0.7245,
+    "fill_pixels": 2687
+  },
+  "executivo": {
+    "id": "executivo",
+    "svg": "EXECUTIVO.svg",
+    "source": "EXECUTIVO.png",
+    "center": [
+      95.43,
+      102.9
+    ],
+    "outer_contours": 1,
+    "stroke_contours": 14,
+    "inner_rings": 13,
+    "points": 369,
+    "silhouette_iou": 0.6862,
+    "fill_pixels": 2069
+  },
+  "comercial": {
+    "id": "comercial",
+    "svg": "COMERCIAL.svg",
+    "source": "COMERCIAL.png",
+    "center": [
+      95.45,
+      95.17
+    ],
+    "outer_contours": 1,
+    "stroke_contours": 13,
+    "inner_rings": 12,
+    "points": 305,
+    "silhouette_iou": 0.6727,
+    "fill_pixels": 1745
+  },
+  "heavy": {
+    "id": "heavy",
+    "svg": "HEAVY.svg",
+    "source": "HEAVY.png",
+    "center": [
+      94.49,
+      99.11
+    ],
+    "outer_contours": 1,
+    "stroke_contours": 16,
+    "inner_rings": 15,
+    "points": 368,
+    "silhouette_iou": 0.683,
+    "fill_pixels": 2094
+  },
+  "helicoptero": {
+    "id": "helicoptero",
+    "svg": "HELICOPTERO.svg",
+    "source": "HELICOPTERO.png",
+    "center": [
+      96.29,
+      90.44
+    ],
+    "outer_contours": 1,
+    "stroke_contours": 25,
+    "inner_rings": 23,
+    "points": 423,
+    "silhouette_iou": 0.7245,
+    "fill_pixels": 3187
+  }
+}

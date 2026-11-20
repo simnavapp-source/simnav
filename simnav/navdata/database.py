@@ -1,0 +1,550 @@
+import csv
+import hashlib
+import pickle
+import re
+import time
+from pathlib import Path
+
+from . import cifp, parser
+from .models import Airport, Fix, Navaid
+
+
+class NavDatabase:
+    def __init__(self, cache_dir="cache"):
+        self.navaids = []
+        self.fixes = []
+        self.airports = []
+        self.airway_segments = []
+        self.airways_resolved = 0
+        self.airways_skipped = 0
+        self.navaids_by_ident = {}
+        self.fixes_by_ident = {}
+        self.airports_by_icao = {}
+        self.cycle = ""
+        self.sources = []
+        self.loaded = False
+        self.load_seconds = 0.0
+        self.cache_dir = Path(cache_dir)
+        self.errors = []
+        self.custom_data_path = None
+        self._procedures_cache = {}
+
+    def _index(self):
+        self.navaids_by_ident = {}
+        for navaid in self.navaids:
+            self.navaids_by_ident.setdefault(navaid.ident.upper(), []).append(navaid)
+        self.fixes_by_ident = {}
+        for fix in self.fixes:
+            self.fixes_by_ident.setdefault(fix.ident.upper(), []).append(fix)
+        self.airports_by_icao = {}
+        for airport in self.airports:
+            self.airports_by_icao.setdefault(airport.icao.upper(), airport)
+
+    def _cache_file(self, path):
+        path = Path(path)
+        try:
+            stamp = int(path.stat().st_mtime)
+        except OSError:
+            return None
+        key = hashlib.md5(str(path.resolve()).encode("utf-8")).hexdigest()[:10]
+        return self.cache_dir / f"apt_v2_{key}_{stamp}.pkl"
+
+    def _read_apt(self, path):
+        cache = self._cache_file(path)
+        if cache and cache.exists():
+            try:
+                with open(cache, "rb") as handle:
+                    return pickle.load(handle)
+            except (OSError, pickle.PickleError):
+                pass
+        airports = parser.parse_apt_file(path)
+        if cache:
+            try:
+                self.cache_dir.mkdir(parents=True, exist_ok=True)
+                with open(cache, "wb") as handle:
+                    pickle.dump(airports, handle)
+            except OSError:
+                pass
+        return airports
+
+    def load(self, custom_data_path=None, apt_dat_path=None):
+        started = time.time()
+        self.navaids = []
+        self.fixes = []
+        self.airports = []
+        self.airway_segments = []
+        self.airways_resolved = 0
+        self.airways_skipped = 0
+        self.sources = []
+        self.errors = []
+        self.custom_data_path = str(custom_data_path) if custom_data_path else None
+        self._procedures_cache = {}
+        # Invalida o índice espacial e o cache de consultas após um reload AIRAC.
+        self._nav_generation = getattr(self, "_nav_generation", 0) + 1
+        self._geo_grid = None
+
+        if custom_data_path:
+            custom = Path(custom_data_path)
+            nav_file = custom / "earth_nav.dat"
+            fix_file = custom / "earth_fix.dat"
+            awy_file = custom / "earth_awy.dat"
+            if nav_file.exists():
+                try:
+                    self.navaids = parser.parse_nav_file(nav_file)
+                    self.sources.append(str(nav_file))
+                    self.cycle = self._detect_cycle(nav_file) or self.cycle
+                except OSError as exc:
+                    self.errors.append(f"earth_nav.dat: {exc}")
+            if fix_file.exists():
+                try:
+                    self.fixes = parser.parse_fix_file(fix_file)
+                    self.sources.append(str(fix_file))
+                    self.cycle = self._detect_cycle(fix_file) or self.cycle
+                except OSError as exc:
+                    self.errors.append(f"earth_fix.dat: {exc}")
+            if awy_file.exists():
+                try:
+                    self.airway_segments = parser.parse_awy_file(awy_file)
+                    self.sources.append(str(awy_file))
+                    self.cycle = self._detect_cycle(awy_file) or self.cycle
+                except OSError as exc:
+                    self.errors.append(f"earth_awy.dat: {exc}")
+
+        if apt_dat_path and Path(apt_dat_path).exists():
+            try:
+                self.airports = self._read_apt(apt_dat_path)
+                self.sources.append(str(apt_dat_path))
+            except OSError as exc:
+                self.errors.append(f"apt.dat: {exc}")
+
+        self._resolve_airways()
+        self._index()
+        self.loaded = True
+        self.load_seconds = round(time.time() - started, 2)
+        return self.stats()
+
+    def _resolve_airways(self):
+        if not self.airway_segments:
+            self.airways_resolved = 0
+            self.airways_skipped = 0
+            return
+        by_region = {}
+        by_ident = {}
+        for fix in self.fixes:
+            by_region.setdefault((fix.ident.upper(), fix.region.upper()), (fix.lat, fix.lon))
+            by_ident.setdefault(fix.ident.upper(), (fix.lat, fix.lon))
+        for navaid in self.navaids:
+            by_region.setdefault(
+                (navaid.ident.upper(), navaid.region.upper()), (navaid.lat, navaid.lon)
+            )
+            by_ident.setdefault(navaid.ident.upper(), (navaid.lat, navaid.lon))
+        resolved = 0
+        skipped = 0
+        kept = []
+        for seg in self.airway_segments:
+            p1 = by_region.get((seg.fix1.upper(), seg.region1.upper())) or by_ident.get(
+                seg.fix1.upper()
+            )
+            p2 = by_region.get((seg.fix2.upper(), seg.region2.upper())) or by_ident.get(
+                seg.fix2.upper()
+            )
+            if p1 and p2:
+                seg.lat1, seg.lon1 = p1
+                seg.lat2, seg.lon2 = p2
+                kept.append(seg)
+                resolved += 1
+            else:
+                skipped += 1
+        self.airway_segments = kept
+        self.airways_resolved = resolved
+        self.airways_skipped = skipped
+
+    def _detect_cycle(self, path):
+        """Return only the 4-digit AIRAC cycle from the navdata header."""
+        try:
+            with open(path, "r", encoding="utf-8", errors="replace") as handle:
+                for _ in range(3):
+                    line = handle.readline()
+                    if "cycle" not in line.lower():
+                        continue
+                    match = re.search(r"data cycle\s+(\d{4})", line, re.IGNORECASE)
+                    if match:
+                        return match.group(1)
+        except OSError:
+            return ""
+        return ""
+
+    def stats(self):
+        return {
+            "loaded": self.loaded,
+            "cycle": self.cycle,
+            "navaids": len(self.navaids),
+            "fixes": len(self.fixes),
+            "airports": len(self.airports),
+            "airways": len(self.airway_segments),
+            "airways_resolved": self.airways_resolved,
+            "airways_skipped": self.airways_skipped,
+            "sources": self.sources,
+            "load_seconds": self.load_seconds,
+            "errors": self.errors,
+        }
+
+    def find_airport(self, icao):
+        return self.airports_by_icao.get((icao or "").upper())
+
+    # -------------------------------------------------------------- CIFP
+    def _ourairports_runway_rows(self, icao, airports_db=None):
+        """Metadados reais de pistas (length_ft, le/he) sem inventar valores."""
+        rows = []
+        if airports_db is not None:
+            rows = list((getattr(airports_db, "runways", {}) or {}).get(icao, []) or [])
+        if not rows:
+            path = self.cache_dir / "ourairports" / "runways.csv"
+            if path.is_file():
+                try:
+                    with open(path, "r", encoding="utf-8", newline="") as handle:
+                        for row in csv.DictReader(handle):
+                            if (row.get("airport_ident") or "").strip().upper() != icao:
+                                continue
+                            if (row.get("closed") or "0") == "1":
+                                continue
+                            rows.append({
+                                "length_ft": _to_float(row.get("length_ft")),
+                                "le_ident": row.get("le_ident") or "",
+                                "he_ident": row.get("he_ident") or "",
+                            })
+                except (OSError, csv.Error):
+                    rows = []
+        return rows
+
+    def _resolve_procedure_fix(self, ident, region="", airport=None):
+        ident = (ident or "").strip().upper()
+        candidates = []
+        for fix in self.fixes_by_ident.get(ident, []):
+            candidates.append((fix.lat, fix.lon, (fix.region or "").upper(), (fix.airport or "").upper()))
+        for navaid in self.navaids_by_ident.get(ident, []):
+            candidates.append(
+                (navaid.lat, navaid.lon, (navaid.region or "").upper(), (navaid.airport or "").upper())
+            )
+        if not candidates:
+            return None
+        region = (region or "").upper()
+        if region:
+            regional = [item for item in candidates if region in (item[2], item[3])]
+            if regional:
+                candidates = regional
+        if airport is not None and len(candidates) > 1:
+            near = (airport.lat, airport.lon)
+            candidates.sort(key=lambda item: (item[0] - near[0]) ** 2 + (item[1] - near[1]) ** 2)
+        return candidates[0][0], candidates[0][1]
+
+    @staticmethod
+    def _pair_runways(coords, opposite, le_ends):
+        """Agrupa cabecadas em pistas (le, he, coord_le, coord_he)."""
+        pairs = []
+        used = set()
+        for ident in sorted(coords):
+            if ident in used:
+                continue
+            hint = opposite.get(ident)
+            other = hint if hint and hint in coords and hint not in used else None
+            if other is None:
+                nominal = cifp.nominal_heading(ident)
+                candidates = []
+                for candidate, candidate_coord in coords.items():
+                    if candidate == ident or candidate in used:
+                        continue
+                    bearing = cifp.geographic_bearing(*coords[ident], *candidate_coord)
+                    score = cifp.angle_difference(bearing, nominal) if nominal is not None else 0.0
+                    candidates.append((score, candidate))
+                if not candidates:
+                    pairs.append((ident, "", coords[ident], None))
+                    used.add(ident)
+                    continue
+                suffix = ident[-1] if ident[-1] in "LRC" else ""
+                wanted = {"L": "R", "R": "L"}.get(suffix)
+                if wanted:
+                    preferred = [item for item in candidates if item[1].endswith(wanted)]
+                    if preferred:
+                        candidates = preferred
+                candidates.sort()
+                other = candidates[0][1]
+            if ident in le_ends:
+                le, he = ident, other
+            elif other in le_ends:
+                le, he = other, ident
+            else:
+                le, he = sorted((ident, other), key=_runway_sort_key)
+            pairs.append((le, he, coords.get(le), coords.get(he)))
+            used.update((ident, other))
+        return pairs
+
+    def load_procedures(self, icao, airports_db=None):
+        """Procedimentos CIFP de um aeroporto, com fixes resolvidos.
+
+        O resultado e serializavel e identico ao contrato da rota
+        ``GET /api/procedures``. Valores nao disponiveis ficam como ``None``.
+        """
+        icao = (icao or "").strip().upper()
+        empty = {
+            "icao": icao,
+            "found": False,
+            "source": None,
+            "runways": [],
+            "sids": [],
+            "stars": [],
+            "approaches": [],
+        }
+        if not re.fullmatch(r"[A-Z0-9]{3,4}", icao):
+            return empty
+        if icao in self._procedures_cache:
+            return self._procedures_cache[icao]
+
+        path = Path(self.custom_data_path) / "CIFP" / f"{icao}.dat" if self.custom_data_path else None
+        if path is None or not path.is_file():
+            self._procedures_cache[icao] = empty
+            return empty
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            self._procedures_cache[icao] = empty
+            return empty
+
+        cifp_runways, procedures = cifp.parse_cifp_text(text)
+        cifp_runway_idents = set(cifp_runways)
+        airport = self.find_airport(icao)
+        runway_coords = {}
+        if airport is not None:
+            for runway in airport.runways:
+                ident = cifp.normalize_runway(runway.ident)
+                if ident:
+                    runway_coords[ident] = (runway.lat, runway.lon)
+        for ident, fix in cifp_runways.items():
+            runway_coords.setdefault(ident, (fix.lat, fix.lon))
+
+        length_by_end = {}
+        opposite = {}
+        le_ends = set()
+        for row in self._ourairports_runway_rows(icao, airports_db):
+            le = cifp.normalize_runway(row.get("le_ident"))
+            he = cifp.normalize_runway(row.get("he_ident"))
+            length_ft = _to_float(row.get("length_ft"))
+            length_m = int(round(length_ft * 0.3048)) if length_ft else None
+            if le:
+                length_by_end[le] = length_m
+                le_ends.add(le)
+                if he:
+                    opposite[le] = he
+            if he:
+                length_by_end[he] = length_m
+                if le:
+                    opposite[he] = le
+
+        runways_out = []
+        for le, he, le_coord, he_coord in self._pair_runways(runway_coords, opposite, le_ends):
+            # Somente pistas que possuem registro RWY no CIFP; o apt.dat pode
+            # conter pistas adicionais sem procedimento publicado.
+            if not ({le, he} & cifp_runway_idents):
+                continue
+            heading = None
+            if le_coord and he_coord:
+                bearing = cifp.geographic_bearing(le_coord[0], le_coord[1], he_coord[0], he_coord[1])
+                nominal = cifp.nominal_heading(le)
+                if nominal is None or cifp.angle_difference(bearing, nominal) <= 30:
+                    heading = int(round(bearing)) % 360
+            runways_out.append({
+                "ident": le,
+                "lat": le_coord[0] if le_coord else None,
+                "lon": le_coord[1] if le_coord else None,
+                "length_m": length_by_end.get(le, length_by_end.get(he)),
+                "heading": heading,
+            })
+
+        def fix_coord(ident, region):
+            runway = cifp.normalize_runway(ident)
+            coord = runway_coords.get(runway) if runway else None
+            if coord is None:
+                coord = self._resolve_procedure_fix(ident, region, airport)
+            return coord
+
+        buckets = {"SID": [], "STAR": [], "APPCH": []}
+        for procedure in procedures:
+            fixes_out = []
+            for fix in procedure.fixes:
+                coord = fix_coord(fix.ident, fix.region)
+                fixes_out.append({
+                    "ident": fix.ident,
+                    "lat": coord[0] if coord else None,
+                    "lon": coord[1] if coord else None,
+                })
+            legs_out = []
+            for leg in procedure.legs:
+                data = leg.to_dict()
+                coord = fix_coord(leg.ident, leg.region) if leg.ident else None
+                data["lat"] = coord[0] if coord else None
+                data["lon"] = coord[1] if coord else None
+                center = fix_coord(leg.center_fix, leg.region) if leg.center_fix else None
+                data["center_lat"] = center[0] if center else None
+                data["center_lon"] = center[1] if center else None
+                legs_out.append(data)
+            if procedure.kind == "APPCH":
+                item = {
+                    "ident": procedure.ident,
+                    "approach_type": procedure.approach_type,
+                    "runway": procedure.runway,
+                    "transition": procedure.transition,
+                    "fixes": fixes_out,
+                    "legs": legs_out,
+                }
+            else:
+                item = {
+                    "ident": procedure.ident,
+                    "transition": procedure.transition,
+                    "runway": procedure.runway,
+                    "fixes": fixes_out,
+                    "legs": legs_out,
+                }
+            buckets[procedure.kind].append(item)
+
+        result = {
+            "icao": icao,
+            "found": True,
+            "source": str(path),
+            "runways": runways_out,
+            "sids": buckets["SID"],
+            "stars": buckets["STAR"],
+            "approaches": buckets["APPCH"],
+        }
+        self._procedures_cache[icao] = result
+        return result
+
+    def resolve(self, ident, near=None):
+        ident = (ident or "").strip()
+        if not ident:
+            return None
+        upper = ident.upper()
+        if upper in self.airports_by_icao:
+            airport = self.airports_by_icao[upper]
+            return {
+                "ident": airport.icao,
+                "name": airport.name,
+                "type": "AIRPORT",
+                "lat": airport.lat,
+                "lon": airport.lon,
+                "elevation_ft": airport.elevation_ft,
+                "airport": airport.icao,
+            }
+        if upper in self.navaids_by_ident:
+            navaids = self.navaids_by_ident[upper]
+            navaid = navaids[0]
+            if near is not None and len(navaids) > 1:
+                navaid = min(navaids, key=lambda n: (n.lat - near[0])**2 + (n.lon - near[1])**2)
+            return {
+                "ident": navaid.ident,
+                "name": navaid.name,
+                "type": navaid.type,
+                "lat": navaid.lat,
+                "lon": navaid.lon,
+                "elevation_ft": navaid.elevation_ft,
+                "airport": navaid.airport,
+                "frequency_display": navaid.frequency_display,
+            }
+        if upper in self.fixes_by_ident:
+            fixes = self.fixes_by_ident[upper]
+            fix = fixes[0]
+            if near is not None and len(fixes) > 1:
+                fix = min(fixes, key=lambda f: (f.lat - near[0])**2 + (f.lon - near[1])**2)
+            return {
+                "ident": fix.ident,
+                "name": fix.name,
+                "type": "FIX",
+                "lat": fix.lat,
+                "lon": fix.lon,
+                "airport": fix.airport,
+            }
+        return None
+
+    def search(self, term, limit=25):
+        term = (term or "").strip().upper()
+        if not term:
+            return []
+        results = []
+        seen = set()
+
+        def add(entry, score):
+            key = (entry["ident"], entry["type"], round(entry["lat"], 4), round(entry["lon"], 4))
+            if key in seen:
+                return
+            seen.add(key)
+            results.append((score, entry))
+
+        for icao, airport in self.airports_by_icao.items():
+            if icao == term:
+                add(_airport_entry(airport), 0)
+            elif icao.startswith(term):
+                add(_airport_entry(airport), 10)
+            elif term in airport.name.upper():
+                add(_airport_entry(airport), 40)
+
+        for ident, items in self.fixes_by_ident.items():
+            if ident == term:
+                add(_fix_entry(items[0]), 5)
+            elif ident.startswith(term):
+                add(_fix_entry(items[0]), 20)
+
+        for ident, items in self.navaids_by_ident.items():
+            if ident == term:
+                add(_navaid_entry(items[0]), 6)
+            elif ident.startswith(term):
+                add(_navaid_entry(items[0]), 22)
+            elif term in items[0].name.upper():
+                add(_navaid_entry(items[0]), 45)
+
+        results.sort(key=lambda item: (item[0], item[1]["ident"]))
+        return [entry for _, entry in results[:limit]]
+
+
+def _to_float(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _runway_sort_key(ident):
+    match = re.match(r"^(\d{1,2})([A-Z]?)$", str(ident or ""))
+    if not match:
+        return (999, str(ident or ""))
+    return (int(match.group(1)), match.group(2))
+
+
+def _airport_entry(airport):
+    return {
+        "ident": airport.icao,
+        "name": airport.name,
+        "type": "AIRPORT",
+        "lat": airport.lat,
+        "lon": airport.lon,
+        "elevation_ft": airport.elevation_ft,
+    }
+
+
+def _fix_entry(fix):
+    return {
+        "ident": fix.ident,
+        "name": fix.name,
+        "type": "FIX",
+        "lat": fix.lat,
+        "lon": fix.lon,
+    }
+
+
+def _navaid_entry(navaid):
+    return {
+        "ident": navaid.ident,
+        "name": navaid.name,
+        "type": navaid.type,
+        "lat": navaid.lat,
+        "lon": navaid.lon,
+        "frequency_display": navaid.frequency_display,
+    }

@@ -1,0 +1,1070 @@
+{
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8000
+  },
+  "telemetry": {
+    "source": "auto",
+    "mock": false,
+    "debug": false
+  },
+  "xplane": {
+    "enabled": true,
+    "host": "127.0.0.1",
+    "port": 49000,
+    "web_port": 8086,
+    "web_ports": [],
+    "web_rest_hz": 5,
+    "frequency_hz": 10
+  },
+  "msfs": {
+    "enabled": true,
+    "poll_hz": 10
+  },
+  "navdata": {
+    "xplane_root": "E:\\Steam\\steamapps\\common\\X-Plane 12",
+    "custom_data_path": "E:\\Steam\\steamapps\\common\\X-Plane 12\\Custom Data",
+    "apt_dat_path": "E:\\Steam\\steamapps\\common\\X-Plane 12\\Global Scenery\\Global Airports\\Earth nav data\\apt.dat"
+  },
+  "terrain": {
+    "enabled": true,
+    "corridor_nm": 10,
+    "clearance_ft": 1000,
+    "high_clearance_ft": 2000,
+    "high_threshold_ft": 5000,
+    "cache_dir": "cache/terrain",
+    "timeout_s": 12
+  },
+  "aircraft": {
+    "name": "Generic jet",
+    "cruise_tas_kt": 0,
+    "cruise_fuel_flow_kg_h": 0,
+    "climb_fuel_kg": 0,
+    "taxi_fuel_kg": 0,
+    "reserve_minutes": 0,
+    "contingency_pct": 0
+  },
+  "charts": {
+    "timeout_s": 15,
+    "aisweb": {
+      "enabled": true,
+      "base": "https://aisweb.decea.mil.br",
+      "restrict_to": [
+        "S"
+      ]
+    },
+    "chartfox": {
+      "enabled": false,
+      "base": "https://api.chartfox.org",
+      "client_id": "",
+      "token": "",
+      "scopes": "charts:index charts:view charts:geos charts:files airports:view",
+      "redirect_uri": "http://127.0.0.1:8000/chartfox/callback",
+      "token_path": "cache/chartfox_token.json"
+    },
+    "faa": {
+      "enabled": true,
+      "base": "https://aeronav.faa.gov",
+      "restrict_to": [
+        "K",
+        "PA",
+        "PH",
+        "PG",
+        "PW",
+        "TJ",
+        "TI",
+        "NS"
+      ],
+      "refresh_days": 20
+    },
+    "anac_ar": {
+      "enabled": true,
+      "base": "https://ais.anac.gob.ar",
+      "cache_seconds": 21600
+    },
+    "aim_sg": {
+      "enabled": true,
+      "index_url": "https://aim-sg.caas.gov.sg/aip/",
+      "cache_seconds": 3600
+    },
+    "aim_th": {
+      "enabled": true,
+      "index_url": "https://aip.caat.or.th/",
+      "cache_seconds": 3600
+    },
+    "chile_dgac": {
+      "enabled": true,
+      "index_pages": [
+        "https://aipchile.dgac.gob.cl/aip/vol2/seccion/proc",
+        "https://aipchile.dgac.gob.cl/aip/vol2/seccion/proc/pagina/01"
+      ],
+      "cache_seconds": 21600
+    },
+    "co_aerocivil": {
+      "enabled": true,
+      "index_url": "https://eaip-colombia.atnaerocivil.gov.co/eaip/",
+      "cache_seconds": 3600
+    },
+    "es_enaire": {
+      "enabled": true,
+      "index_url": "https://aip.enaire.es/AIP/AIP-en.html",
+      "restrict_to": [
+        "LE",
+        "GC"
+      ],
+      "cache_seconds": 21600
+    },
+    "uk_nats": {
+      "enabled": true,
+      "listing_url": "https://nats-uk.ead-it.com/cms-nats/opencms/en/Publications/AIP/",
+      "restrict_to": [
+        "EG"
+      ],
+      "cache_seconds": 21600
+    },
+    "au_airservices": {
+      "enabled": true,
+      "landing_url": "https://www.airservicesaustralia.com/aip/aip.asp?pg=10",
+      "ersa_url": "https://www.airservicesaustralia.com/aip/aip.asp",
+      "restrict_to": [
+        "Y"
+      ],
+      "cache_seconds": 21600
+    },
+    "in_aai": {
+      "enabled": true,
+      "home_url": "https://aim-india.aai.aero/",
+      "restrict_to": [
+        "V"
+      ],
+      "cache_seconds": 21600
+    },
+    "fr_sia": {
+      "enabled": true,
+      "sitemap_url": "https://www.sia.aviation-civile.gouv.fr/plandesite",
+      "media_root": "https://www.sia.aviation-civile.gouv.fr/media",
+      "packages": {
+        "LF": "FRANCE",
+        "NT": "PAC-P",
+        "NW": "PAC-N",
+        "NL": "PAC-N"
+      },
+      "restrict_to": [
+        "LF",
+        "NT",
+        "NW",
+        "NL"
+      ],
+      "cache_seconds": 21600
+    },
+    "nz_aip": {
+      "enabled": true,
+      "category_url": "https://www.aip.net.nz/document-category/Aerodrome-Charts/",
+      "restrict_to": [
+        "NZ"
+      ],
+      "cache_seconds": 21600
+    },
+    "om_caa": {
+      "enabled": true,
+      "index_url": "https://aim.caa.gov.om/eAIP_Oman/",
+      "restrict_to": [
+        "OO"
+      ],
+      "cache_seconds": 21600
+    },
+    "bh_caa": {
+      "enabled": true,
+      "index_url": "https://aim.mtt.gov.bh/eaip",
+      "restrict_to": [
+        "OB"
+      ],
+      "cache_seconds": 21600
+    },
+    "bm_baa": {
+      "enabled": true,
+      "index_url": "https://www.airportauthority.bm/eaip/history-en-GB.html",
+      "restrict_to": [
+        "TX"
+      ],
+      "cache_seconds": 21600
+    },
+    "fk_cad": {
+      "enabled": true,
+      "index_url": "https://www.gov.fk/civilaviation/aip/information/",
+      "restrict_to": [
+        "SFAL"
+      ],
+      "cache_seconds": 21600
+    },
+    "af_acaa": {
+      "enabled": true,
+      "index_url": "https://www.afgais.com/",
+      "restrict_to": [
+        "OA"
+      ],
+      "cache_seconds": 21600
+    },
+    "cu_iacc": {
+      "enabled": true,
+      "index_url": "https://aismet.avianet.cu/html/aip.html",
+      "restrict_to": [
+        "MU"
+      ],
+      "cache_seconds": 21600,
+      "bundle_seconds": 3600
+    },
+    "ly_caa": {
+      "enabled": true,
+      "index_url": "https://caa.gov.ly/ais/AeronauticalInformationService",
+      "restrict_to": [
+        "HL"
+      ],
+      "cache_seconds": 21600,
+      "bundle_seconds": 3600
+    },
+    "vn_vatm": {
+      "enabled": true,
+      "index_url": "https://aim.vatm.vn/images/stories/vnaic.vn/SanPhamDichVu/AIPVietNam/AIP/history-en-GB.html",
+      "restrict_to": [
+        "VV"
+      ],
+      "cache_seconds": 21600
+    },
+    "mm_dca": {
+      "enabled": true,
+      "index_url": "https://www.ais.gov.mm/eAIP/history-en-GB.html",
+      "restrict_to": [
+        "VY"
+      ],
+      "cache_seconds": 21600
+    },
+    "bs_bansa": {
+      "enabled": true,
+      "index_url": "https://bansabahamas.com/aip.html",
+      "menu_url": "https://bansabahamas.com/fileaipbansa.json?format=json",
+      "restrict_to": [
+        "MY"
+      ],
+      "cache_seconds": 240
+    },
+    "tl_aactl": {
+      "enabled": true,
+      "index_url": "https://aactl.gov.tl/aip/aip-list",
+      "api_url": "https://aactl.gov.tl/api/documents?status=ALL&limit=200",
+      "restrict_to": [
+        "WP"
+      ],
+      "cache_seconds": 21600,
+      "bundle_seconds": 21600
+    },
+    "sh_atns": {
+      "enabled": true,
+      "index_url": "https://atns.com/products/aim/St%20Helena%20Airport",
+      "restrict_to": [
+        "FH"
+      ],
+      "cache_seconds": 21600
+    },
+    "ss_scaa": {
+      "enabled": true,
+      "index_url": "https://sscaa.gov.ss/publications/aip/",
+      "restrict_to": [
+        "HS"
+      ],
+      "cache_seconds": 21600,
+      "bundle_seconds": 3600
+    },
+    "sy_gaca": {
+      "enabled": true,
+      "index_url": "https://eaip.gaca.gov.sy/eaip",
+      "restrict_to": [
+        "OS"
+      ],
+      "cache_seconds": 21600
+    },
+    "mo_aacm": {
+      "enabled": true,
+      "index_url": "https://www.aacm.gov.mo/en/industry-page/DataCompilation/AIP",
+      "restrict_to": [
+        "VM"
+      ],
+      "cache_seconds": 21600,
+      "bundle_seconds": 3600
+    },
+    "mu_caa": {
+      "enabled": true,
+      "index_url": "https://civil-aviation.govmu.org/eAIP/eAIPMauritius/index.html",
+      "restrict_to": [
+        "FI"
+      ],
+      "cache_seconds": 21600
+    },
+    "qa_caa": {
+      "enabled": true,
+      "index_url": "https://aim.gov.qa/AIP/QA-history-en-GB.html",
+      "restrict_to": [
+        "OT"
+      ],
+      "cache_seconds": 21600
+    },
+    "tn_dcansp": {
+      "enabled": true,
+      "index_url": "https://aim.dc-ansp.org/eAIP/default.html",
+      "restrict_to": [
+        "TN"
+      ],
+      "cache_seconds": 21600
+    },
+    "ky_ciaa": {
+      "enabled": true,
+      "index_url": "https://www.caymanairports.com/aeronautical-information-publication",
+      "restrict_to": [
+        "MW"
+      ],
+      "cache_seconds": 21600,
+      "bundle_seconds": 3600
+    },
+    "lo_austrocontrol": {
+      "enabled": true,
+      "root_url": "https://eaip.austrocontrol.at/",
+      "restrict_to": [
+        "LO"
+      ],
+      "cache_seconds": 21600
+    },
+    "ep_pansa": {
+      "enabled": true,
+      "publications_url": "https://ais.pansa.pl/en/publications/aip-poland/",
+      "restrict_to": [
+        "EP"
+      ],
+      "cache_seconds": 21600
+    },
+    "fa_caa": {
+      "enabled": true,
+      "index_pages": [
+        "https://www.caa.co.za/aip/",
+        "https://www.caa.co.za/industry-information/aip-amendments/"
+      ],
+      "restrict_to": [
+        "FA"
+      ],
+      "cache_seconds": 21600
+    },
+    "lp_nav": {
+      "enabled": true,
+      "html_root": "https://ais.nav.pt/wp-content/uploads/AIS_Files/eAIP_Current/eAIP_Online/eAIP/html/",
+      "restrict_to": [
+        "LP"
+      ],
+      "cache_seconds": 21600
+    },
+    "eb_skeyes": {
+      "enabled": true,
+      "html_root": "https://ops.skeyes.be/html/belgocontrol_static/eaip/eAIP_Main/html/",
+      "restrict_to": [
+        "EB",
+        "EL"
+      ],
+      "cache_seconds": 21600
+    },
+    "en_avinor": {
+      "enabled": true,
+      "index_url": "https://aim-prod.avinor.no/no/AIP/View/Index/155/history-no-NO.html",
+      "restrict_to": [
+        "EN"
+      ],
+      "cache_seconds": 21600
+    },
+    "ef_ais": {
+      "enabled": true,
+      "history_url": "https://www.ais.fi/eaip/",
+      "restrict_to": [
+        "EF"
+      ],
+      "cache_seconds": 21600
+    },
+    "es_lfv": {
+      "enabled": true,
+      "offline_url": "https://aro.lfv.se/content/eaip/default_offline.html",
+      "restrict_to": [
+        "ES"
+      ],
+      "cache_seconds": 21600
+    },
+    "ee_eans": {
+      "enabled": true,
+      "index_url": "https://aim.eans.ee/eaip/",
+      "restrict_to": [
+        "EE"
+      ],
+      "cache_seconds": 21600
+    },
+    "cz_rlp": {
+      "enabled": true,
+      "html_root": "https://aim.rlp.cz/eaip/html/",
+      "restrict_to": [
+        "LK"
+      ],
+      "cache_seconds": 21600
+    },
+    "dk_naviair": {
+      "enabled": true,
+      "api_url": "https://aim.naviair.dk/umbraco/api/naviairapi/getnodesforparent",
+      "restrict_to": [
+        "EK",
+        "BG"
+      ],
+      "cache_seconds": 21600
+    },
+    "do_idac": {
+      "enabled": true,
+      "index_url": "https://aip.sna.gob.do/Aip/Aerodromes",
+      "restrict_to": [
+        "MD"
+      ],
+      "cache_seconds": 21600
+    },
+    "dz_sia": {
+      "enabled": true,
+      "index_url": "https://sia-enna.dz/aeronautical-information-publication.html",
+      "restrict_to": [
+        "DA"
+      ],
+      "cache_seconds": 21600
+    },
+    "asecna_aim": {
+      "enabled": true,
+      "menu_url": "https://aim.asecna.aero/html/eAIP/FR-menu-fr-FR.html",
+      "restrict_to": [
+        "DB",
+        "DF",
+        "DI",
+        "DR",
+        "DX",
+        "FC",
+        "FE",
+        "FG",
+        "FK",
+        "FM",
+        "FO",
+        "FT",
+        "GA",
+        "GG",
+        "GO",
+        "GQ"
+      ],
+      "cache_seconds": 21600
+    },
+    "sk_lps": {
+      "enabled": true,
+      "index_url": "https://aim.lps.sk/web/index.php?fn=200&lng=en",
+      "restrict_to": [
+        "LZ"
+      ],
+      "cache_seconds": 21600
+    },
+    "lv_lgs": {
+      "enabled": true,
+      "index_url": "https://ais.lgs.lv/aiseaip",
+      "restrict_to": [
+        "EV"
+      ],
+      "cache_seconds": 21600
+    },
+    "hu_hc": {
+      "enabled": true,
+      "index_url": "https://ais-en.hungarocontrol.hu/aip/",
+      "restrict_to": [
+        "LH"
+      ],
+      "cache_seconds": 21600
+    },
+    "kz_ans": {
+      "enabled": true,
+      "index_url": "https://www.ans.kz/en/ais/eaip",
+      "restrict_to": [
+        "UA"
+      ],
+      "cache_seconds": 21600
+    },
+    "ge_airnav": {
+      "enabled": true,
+      "history_url": "https://airnav.ge/eaip/history-en-GB.html",
+      "restrict_to": [
+        "UG"
+      ],
+      "cache_seconds": 21600
+    },
+    "ba_bhansa": {
+      "enabled": true,
+      "updates_url": "https://eaip.bhansa.gov.ba/updates.json",
+      "restrict_to": [
+        "LQ"
+      ],
+      "cache_seconds": 21600
+    },
+    "al_albcontrol": {
+      "enabled": true,
+      "index_url": "https://www.albcontrol.al/aip/",
+      "restrict_to": [
+        "LA"
+      ],
+      "cache_seconds": 21600
+    },
+    "kw_dgca": {
+      "enabled": true,
+      "index_url": "https://www.dgca.gov.kw/aip",
+      "restrict_to": [
+        "OK"
+      ],
+      "cache_seconds": 21600
+    },
+    "hk_cad": {
+      "enabled": true,
+      "index_url": "https://www.ais.gov.hk/ais.json",
+      "restrict_to": [
+        "VH"
+      ],
+      "cache_seconds": 21600
+    },
+    "xk_kans": {
+      "enabled": true,
+      "index_url": "https://www.kans-ks.org/eAIP/default.html",
+      "restrict_to": [
+        "BK"
+      ],
+      "cache_seconds": 21600
+    },
+    "am_armats": {
+      "enabled": true,
+      "index_url": "https://armats.am/category/eaip/",
+      "restrict_to": [
+        "UD"
+      ],
+      "cache_seconds": 21600
+    },
+    "is_avians": {
+      "enabled": true,
+      "index_url": "https://eaip.avians.is/",
+      "restrict_to": [
+        "BI"
+      ],
+      "cache_seconds": 21600
+    },
+    "kr_koca": {
+      "enabled": true,
+      "history_url": "https://aim.koca.go.kr/eaipPub/Package/history-en-GB.html",
+      "restrict_to": [
+        "RK"
+      ],
+      "cache_seconds": 21600
+    },
+    "rs_smatsa": {
+      "enabled": true,
+      "index_url": "https://www.smatsa.rs/upload/aip/published/start_page.html",
+      "restrict_to": [
+        "LY"
+      ],
+      "cache_seconds": 21600
+    },
+    "rw_rac": {
+      "enabled": true,
+      "index_url": "https://rac.co.rw/eAIP%20Rwanda/default.html",
+      "restrict_to": [
+        "HR"
+      ],
+      "cache_seconds": 21600
+    },
+    "mv_mnats": {
+      "enabled": true,
+      "index_url": "https://mnats.aero/ais/aip",
+      "restrict_to": [
+        "VR"
+      ],
+      "cache_seconds": 21600,
+      "bundle_seconds": 3600
+    },
+    "tt_caa": {
+      "enabled": true,
+      "charts_url": "https://caa.gov.tt/notices-to-operators-notification-original/trinidad-tobago-charts/",
+      "restrict_to": [
+        "TT"
+      ],
+      "cache_seconds": 21600,
+      "index_url": "https://caa.gov.tt/notices-to-operators-notification-original/trinidad-tobago-charts/"
+    },
+    "tw_caa": {
+      "enabled": true,
+      "index_url": "https://ais.caa.gov.tw/eaip/",
+      "restrict_to": [
+        "RC"
+      ],
+      "cache_seconds": 21600
+    },
+    "bn_dca": {
+      "enabled": true,
+      "urls": [
+        "https://www.dca.gov.bn/eaip/",
+        "https://www.dca.gov.bn/aip-page/"
+      ],
+      "restrict_to": [
+        "WB"
+      ],
+      "cache_seconds": 21600,
+      "bundle_seconds": 3600
+    },
+    "mn_ais": {
+      "enabled": true,
+      "index_url": "https://ais.mn/files/aip/eAIP/valid/html/index-en-MN.html",
+      "restrict_to": [
+        "ZM"
+      ],
+      "cache_seconds": 21600
+    },
+    "ro_romatsa": {
+      "enabled": true,
+      "index_url": "https://www.aisro.ro/aip/2026-10-01/html/en/index.html",
+      "toc_url": "https://www.aisro.ro/aip/2026-10-01/html/en/aip_toc_ad.html",
+      "restrict_to": [
+        "LR"
+      ],
+      "cache_seconds": 21600
+    },
+    "custom": {
+      "templates": [],
+      "by_icao": {}
+    },
+    "proxy": {
+      "enabled": true,
+      "allow": [
+        "aisweb.decea.gov.br",
+        "aisweb.decea.mil.br",
+        "ais.anac.gob.ar",
+        "aim-sg.caas.gov.sg",
+        "aip.caat.or.th",
+        "aipchile.dgac.gob.cl",
+        "eaip-colombia.atnaerocivil.gov.co",
+        "www.cocesna.org",
+        "aimibsrilanka.lk",
+        "www.aimibsrilanka.lk",
+        "aip.enaire.es",
+        "www.aurora.nats.co.uk",
+        "nats-uk.ead-it.com",
+        "www.airservicesaustralia.com",
+        "aim-india.aai.aero",
+        "www.sia.aviation-civile.gouv.fr",
+        "www.aip.net.nz",
+        "eaip.austrocontrol.at",
+        "docs.pansa.pl",
+        "www.caa.co.za",
+        "caasanwebsitestorage.blob.core.windows.net",
+        "ais.nav.pt",
+        "ops.skeyes.be",
+        "aim-prod.avinor.no",
+        "www.ais.fi",
+        "aro.lfv.se",
+        "eaip.eans.ee",
+        "aim.eans.ee",
+        "aim.rlp.cz",
+        "aim.lps.sk",
+        "ais.lgs.lv",
+        "ais.hungarocontrol.hu",
+        "ais-en.hungarocontrol.hu",
+        "www.ans.kz",
+        "airnav.ge",
+        "eaip.bhansa.gov.ba",
+        "www.albcontrol.al",
+        "www.dgca.gov.kw",
+        "dgcawebappstg.blob.core.windows.net",
+        "www.ais.gov.hk",
+        "www.kans-ks.org",
+        "armats.am",
+        "eaip.avians.is",
+        "www.smatsa.rs",
+        "ais.mn",
+        "aip.caam.gov.my",
+        "aim.naviair.dk",
+        "www.aisro.ro",
+        "e-aip.caanepal.gov.np",
+        "new.caab.gov.bd",
+        "caab.gov.bd",
+        "www.aeronautica.gob.pa",
+        "caa.gov.tt",
+        "aip.dfs.de",
+        "sia-enna.dz",
+        "aim.asecna.aero",
+        "rac.co.rw",
+        "ais.caa.gov.tw",
+        "mnats.aero",
+        "portal.mnats.aero",
+        "dca.gov.bn",
+        "aim.koca.go.kr",
+        "aim.caa.gov.om",
+        "aim.mtt.gov.bh",
+        "www.aacm.gov.mo",
+        "aim.gov.qa",
+        "aim.dc-ansp.org",
+        "www.caymanairports.com",
+        "www.gov.fk",
+        "atns.com",
+        "www.airportauthority.bm",
+        "api.chartfox.org",
+        "aeronav.faa.gov",
+        "www.ncaa.com.na",
+        "ncaa.com.na",
+        "eaip.asa.cv",
+        "eaip.gaca.gov.sy",
+        "civil-aviation.govmu.org",
+        "aip.sna.gob.do",
+        "aismet.avianet.cu",
+        "sscaa.gov.ss",
+        "caa.gov.ly",
+        "aim.vatm.vn",
+        "www.ais.gov.mm",
+        "bansabahamas.com",
+        "aactl.gov.tl",
+        "www.afgais.com",
+        "a8bf88f8-284e-415e-8c9e-28f7a64dab52.usrfiles.com"
+      ],
+      "headers": {
+        "www.aip.net.nz": {
+          "Cookie": "disclaimer=1"
+        }
+      }
+    },
+    "cocesna": {
+      "enabled": true,
+      "restrict_to": [
+        "MZ",
+        "MS",
+        "MH"
+      ],
+      "cache_seconds": 21600
+    },
+    "cv_asa": {
+      "enabled": true,
+      "history_url": "https://eaip.asa.cv/",
+      "restrict_to": [
+        "GV"
+      ],
+      "cache_seconds": 21600
+    },
+    "lk_aims": {
+      "enabled": true,
+      "current_url": "https://www.aimibsrilanka.lk/eaip/current/index.html",
+      "restrict_to": [
+        "VC"
+      ],
+      "cache_seconds": 21600
+    },
+    "bd_caab": {
+      "enabled": true,
+      "index_url": "http://new.caab.gov.bd/aip/aerodromes/",
+      "restrict_to": [
+        "VG"
+      ],
+      "cache_seconds": 21600,
+      "bundle_seconds": 3600
+    },
+    "my_caam": {
+      "enabled": true,
+      "index_url": "https://aip.caam.gov.my/aip/eAIP/history-en-MS.html",
+      "restrict_to": [
+        "WM",
+        "WB"
+      ],
+      "cache_seconds": 21600
+    },
+    "np_caan": {
+      "enabled": true,
+      "index_url": "https://e-aip.caanepal.gov.np/welcome/listall/1",
+      "restrict_to": [
+        "VN"
+      ],
+      "cache_seconds": 21600,
+      "bundle_seconds": 3600
+    },
+    "na_ncaa": {
+      "enabled": true,
+      "url": "https://www.ncaa.com.na/publications/aeronautical-information/aeronautical-information-publication/aips/Aerodrome.pdf",
+      "restrict_to": [
+        "FY"
+      ],
+      "bundle_seconds": 3600
+    },
+    "pa_aac": {
+      "enabled": true,
+      "index_url": "https://www.aeronautica.gob.pa/ais-aip/",
+      "restrict_to": [
+        "MP"
+      ],
+      "cache_seconds": 21600,
+      "bundle_seconds": 3600
+    },
+    "de_dfs": {
+      "enabled": true,
+      "index_url": "https://aip.dfs.de/BasicIFR/",
+      "restrict_to": [
+        "ED",
+        "ET"
+      ],
+      "cache_seconds": 21600
+    }
+  },
+  "airports": {
+    "ourairports": {
+      "enabled": true,
+      "refresh_days": 30
+    }
+  },
+  "runways": {
+    "by_icao": {}
+  },
+  "perfis": [
+    {
+      "id": "pf_mwleiuckt2l2",
+      "nome": "Exemplo de Perfil de Performance",
+      "icao": "GLF6",
+      "padrao": false,
+      "incompleto": false,
+      "unidade": "lb",
+      "tetoServicoFt": null,
+      "combustivel": {
+        "reserva": 59.525,
+        "taxi": 330.693,
+        "extra": 0,
+        "contingenciaPct": 5
+      },
+      "subida": {
+        "ktas": 300,
+        "fpm": 2500,
+        "consumoHora": 3968.321
+      },
+      "cruzeiro": {
+        "ktas": 480,
+        "consumoHora": 2645.548
+      },
+      "descida": {
+        "ktas": 290,
+        "fpm": 2000,
+        "consumoHora": 881.849
+      },
+      "observacoes": "Importado de GLF6 - Gulfstream G650.lnmperf (XML).",
+      "iconeId": null
+    },
+    {
+      "id": "pf_mwordgggi8s5",
+      "nome": "X-Craft Embraer ERJ-145",
+      "icao": "E45X",
+      "padrao": false,
+      "incompleto": false,
+      "unidade": "lb",
+      "tetoServicoFt": null,
+      "combustivel": {
+        "reserva": 6765.988,
+        "taxi": 176.37,
+        "extra": 0,
+        "contingenciaPct": 5
+      },
+      "subida": {
+        "ktas": 358,
+        "fpm": 2322,
+        "consumoHora": 4354.13
+      },
+      "cruzeiro": {
+        "ktas": 444,
+        "consumoHora": 3130.565
+      },
+      "descida": {
+        "ktas": 265,
+        "fpm": 1942,
+        "consumoHora": 809.097
+      },
+      "observacoes": "Importado de E45XR - EMBRAER ERJ-145XR.lnmperf (XML).\nDescrição do Little Navmap: Utiliser - Embraer ERJ-145XR pour X-Plane-12 (11) :\n-\nOACI = E45X\n-\nLargeur d'affichage : 38° ou 60° ou 80° ou 92° ou (100°)\n-\nPour toutes ces informations, c'est en priorité des constats, des tests et observations directement dans le simulateur X-Plane-12.1.4-b2, sinon trouvé sur le Web dans les pages suivantes .\n-\nVous trouverez cet aéronef en téléchargement payant là :\n-\nhttps://store.x-plane.org/Embraer-ERJ-Family-by-X-Crafts_p_997.html\n-\nVoici les sites Web consultés pour les données de base du présent document :\n-\nhttps://www.icao.int/publications/DOC8643/Pages/Search.aspx\nhttps://contentzone.eurocontrol.int/aircraftperformance/default.aspx\nhttps://en.wikipedia.org/wiki/List_of_aircraft_type_designators\nhttps://www.embraercommercialaviation.com/commercial-jets/erj145xr/\n-\nMasse à vide............................= 12591 kg\nMasse maximale.....................= 24100 kg\nCarburant Maximum..............= 6031.7 kg\nCharges utiles MaxImum.......= 5990 kg\nVitesse de Croisière Max.......= Mach 0.80\nDuré max de vol...... ...............= 3h51m53s\n-\nPar défaut :\nCarburant.................................= 3015.8 kg\nCharges utiles..........................= 7230 kg\nDuré de ce vol..........................= 1h55m56s\n-\nMon vol standard :\nCarburant.................................= Selon la durée, l'altitude du vol, + 2h de réserve.\nCharges utiles..........................= 5400 kg\n(Équipage 4, Pasagés 50)\n(Remplis à 100%)\n(Moyenne de 100 kg par personne avec bagage)\n-\nRéserves...= 2h00....................= 3122.0 kg\n5 minute...= 0h05....................= 130.2 kg\nVolet 0......= 2h30....................= 3903.2 kg\t\nVolet 1......= 2h25....................= 3773.0 kg\nVolet 2......= 2h20....................= 3642.8 kg\nVolet 3......= 2h15....................= 3512.6 kg\nVolet 4......= 2h10....................= 3382.4 kg\nG/S............= 2h05....................= 3252.2 kg\n-\nMin. Takeoff Distance............= 6791'/2070mn\nMin.  Landing Distance...........= 4692'/1430mn\nDistance franchissable............= 2000 nm/3706 km\nMax. Speed Structural............= ? Vno\nNever Exceed Speed...............= 459 Vne\nNormal Speed Cruise..............= 23000'/320/M0.74/N1=95.4\nÉco. Speed Cruise....................= 15000'/320/M0.63/N1=82.2\nMax_altitude............................= 37000'/232/M0.72/N1=99.3\nDécrochage..............................= 123/2000' Vso\n-\nEntrée du train avant les........= -200\nSortie du train sous les...........= -250\nSortie Volet 1 sous les............= -230 Vfe\nSortie Volet 2 sous les............= -200 Vfe\nSortie Volet 3 sous les............= -170 Vfe\nSortie Volet 4 sous les............= -145 Vfe\n-\nSTOL pas de trein/volets........= 123 kts à 2000'\nVr takeoff_flaps 0 0°...............= 160\nVr takeoff_flaps 1 9°...............= 155\nVr takeoff_flaps 2 18°.............= 149\nVr takeoff_flaps 3 22°.............= 144\nVr takeoff_flaps 4 45°.............= 139\n-\nUn équipage de 4, plus 50 passagers, 50 places (remplis à 100%) à raison de 100 kg par personne en moyenne avec bagage composent cette charge utile, donc 5400 kg avec le maximum de carburant pour un total de 24021.\n-\nPour chacune des altitudes, les valeurs qui suivent sont donc avec cette masse de 24021 kg pour stabiliser les résultats et les vols tests ont lieu au départ de Halifax (CYHZ), le 1er juillet à 12h00 et cap au 105° vers l'Europe, la météo est à CAVAC, 24°C, et une pression de 29.92in/1013HPA.\n-\nVous comprendrez que j'ai donc privilégié la plus de passager possible avec un vol de 1h20 plus deux 2h00 de réserve pour les imprévus comme le détournement pour un autre aéroport.\n-\nL'efficacité de conception de l'aéronef est pour une vitesse de 320 kts, cela optimise la consommation, l'efficacité énergétique et aérodynamique.\n-\nDe plus cela permet, pour le confort de l'équipage et des passagers de voler parfaitement à l'horizontale, peu importe l'altitude et la densité de l'air.\n-\nLa vitesse réelle par rapport au sol ou en vitesse air, sans vent, est exprimée en MACH :\n-\nOptimal pour la conception :\nALT............THR/N1.........MACH\n---------........--------------.......---------\n1000.........320/68.7.......M0.49\n2000.........320/69.5.......M0.50\n3000.........320/70.3.......M0.51\n4000.........320/71.1.......M0.52\n5000.........320/71.9.......M0.53\n6000.........320/72.7.......M0.54\n7000.........320/73.5.......M0.55\n8000.........320/74.3.......M0.56\n9000.........320/75.1.......M0.57\n10000.......320/75.9.......M0.58\n11000.......320/76.8.......M0.59-\n12000.......320/77.6.......M0.60\n13000.......320/78.4.......M0.61\n14000.......320/79.3.......M0.62-\n15000.......320/80.1.......M0.63\n16000.......320/81.5.......M0.65-+\n17000.......320/83.3.......M0.66-\n18000.......320/85.0.......M0.67-\n19000.......320/87.0.......M0.68-\n20000.......320/89.7.......M0.70-+\n21000.......320/91.5.......M0.71+\n22000.......320/93.6.......M0.72-\n23000.......320/95.4.......M0.74++\n24000.......320/97.3.......M0.75-\n25000.......320/99.8.......M0.76-\n26000.......313/99.8.......M0.76-\n...\n35000.......258/99.6.......M0.76\n...\n37000.......244/99.5.......M0.76\n----------.......--------------.......---------\n-\nDécollage :\nV2...............................................= 150 kts\nVitesse verticale......................= 1500 pieds/minute\nLongueur piste minimum......= 6791'/2070mn\nPoid maxi au décollage..........= 24100 kg\n-\nMontée :\n-\n0' à 5000' :\nVitesse horizontale................= Autotrottle à 245 kts\nVitesse verticale......................= 3500 pieds/minute\n-\n5000' à 10000' :\nVitesse horizontale................= Autotrottle à 320 kts\nVitesse verticale......................= 3000 pieds/minute\n-\n10000' à 15000' :\nVitesse horizontale................= Autotrottle à 320 kts\nVitesse verticale......................= 2500 pieds/minute\n-\n15000' à 18000' :\nVitesse horizontale................= Autotrottle à 320 kts\nVitesse verticale......................= 2000 pieds/minute\n-\n18000' à 20000' :\nVitesse horizontale................= Autotrottle à 320 kts\nVitesse verticale......................= 1500 pieds/minute\n-\n20000' à 22000' :\nVitesse horizontale................= Autotrottle à 320 kts\nVitesse verticale......................= 1000 pieds/minute\n-\n22000' à 25000' :\nVitesse horizontale................= Autotrottle à 320 kts\nVitesse verticale......................= 1000 pieds/minute\n-\n25000' à 37000' :\nVitesse horizontale................= Autotrottle à 232 kts\nVitesse verticale......................= 1000 pieds/minute\n-\nCroisière :\n23000' à 37000' :\nVitesse horizontale................= Autotrottle entre 320 kts et 244 kts (Mach0.76±)\n-\nDescente :\n-\n37000' à 24000' :\nVitesse horizontale................= Autotrottle à 320 kts (Mach0.72)\nVitesse verticale......................= -1000 pieds/minute\n-\n24000' à 10000' :\nVitesse horizontale................= Autotrottle à 250 kts\nVitesse verticale......................= -2500 pieds/minute\n-\n10000' à 3000' :\nVitesse horizontale................= Autotrottle à 210 kts\nVitesse verticale......................= -1500 pieds/minute\n-\nJe préfère la descente uniformisée :\n37000' à 3000' :\nVitesse horizontale................= Autotrottle à 200 kts\nVitesse verticale......................= -2500 pieds/minute\n-\nVol de croisière........................= 23000'/N1=95.4/320/M0.74\n-\nLa distance du début de la descente est à 2.5 fois chaque 1000' d'altitude en mille nautique !\n-\nDonc ici c'est 2.5 x 23..............= 57.5 arrondi done 58 mn de l'aéroport.\n-\nDescente speed........................= Autotrottle à 150 kts\nDescente....................................= -2400 p/m\nAjuster la vitesse de descente (VV) pour la capture de l'ILS en même temps que la fin de la descente à 3000' ou de sont équivalent selon l'altitude de la piste !\n-\nÀ l'approcher de l'accroche de l'ILS ou son équivalant du 3000', surveillez la vitesse air pour les bons moments pour sortir les volets.\n-\nAtterrissage :\n-\n3000' à 0' :\nVitesse horizontale..................= 132 kts\nVitesse verticale.......................= -740 pieds/minute\nLongueur piste minimum.......= 4692'/1430mn\n-\nTourisme aérien USA limité...= 0/N1=58.1/245/2000'\nApproche parallèle..................= 1/N1=58.1/206/2000' (sous 230)\nApproche 90°............................= 2/N1=58.4/175/2000' (sous 200)\nApproche 30°............................= 3/N1=58.6/165/2000' (sous 180)\nApproche 0°..............................= 4/N1=62.2/150/2000' (sous 170)\nGS Speed...................................= 4/N1=54.5/132/2000' (DownGear)\nGS Climb....................................= 740\nRoulage.....................................= N1=entre 29.7 et 35.0/20",
+      "iconeId": null
+    }
+  ],
+  "perfisCfg": {
+    "preferirTocTod": true
+  },
+  "airac": {
+    "auto": true
+  },
+  "weather": {
+    "enabled": true,
+    "cache_seconds": 300,
+    "timeout_s": 12
+  },
+  "simbrief": {
+    "enabled": true,
+    "username": "maiquelbruno",
+    "userid": "472590"
+  },
+  "storage": {
+    "db_path": "simnav.db"
+  },
+  "map": {
+    "orientation": "trk",
+    "basemap": "osm",
+    "aircraft_icon": "executiva2",
+    "aircraft_color": "#329fcd",
+    "aircraft_colors": {
+      "bimotor": "#31ade3",
+      "linha_aerea": "#db2777",
+      "helicoptero": "#35e0c0",
+      "executiva2": "#329fcd"
+    },
+    "aircraft_size": 68,
+    "simulate_track": false,
+    "head_up": false,
+    "layers": {
+      "airports": true,
+      "navaids": true,
+      "fixes": true,
+      "airways": false
+    },
+    "plan": {
+      "layers": {
+        "route": true,
+        "etops": false,
+        "airports": true,
+        "navaids": false,
+        "ndb": false,
+        "fixes": false,
+        "ruler": false,
+        "airways": false,
+        "procedures": true,
+        "nats": false,
+        "pacots": false,
+        "fir": false,
+        "uir": false,
+        "theme": false,
+        "metar": false,
+        "rainviewer": false,
+        "significant": false,
+        "sigmet": false,
+        "tfr": false,
+        "windbarbs": false,
+        "jetstream": false,
+        "turbulence": false,
+        "icing": false,
+        "reflectivity": false,
+        "cloudcover": false,
+        "isa": false,
+        "mslp": false,
+        "tropopause": false,
+        "visibility": false,
+        "convective": false,
+        "highcloud": false,
+        "midcloud": false,
+        "lowcloud": false
+      },
+      "filters": {
+        "airways": "all"
+      },
+      "theme": "light",
+      "cloudLevel": "lowcloud",
+      "jetLevel": "250",
+      "showValues": false,
+      "valueLayer": "visibility"
+    }
+  },
+  "providers": {
+    "sy_gaca": {
+      "enabled": true,
+      "index_url": "https://eaip.gaca.gov.sy/eaip",
+      "restrict_to": [
+        "OS"
+      ],
+      "cache_seconds": 21600
+    },
+    "mu_caa": {
+      "enabled": true,
+      "index_url": "https://civil-aviation.govmu.org/eAIP/eAIPMauritius/index.html",
+      "restrict_to": [
+        "FI"
+      ],
+      "cache_seconds": 21600
+    },
+    "do_idac": {
+      "enabled": true,
+      "index_url": "https://aip.sna.gob.do/Aip/Aerodromes",
+      "restrict_to": [
+        "MD"
+      ],
+      "cache_seconds": 21600
+    },
+    "af_acaa": {
+      "enabled": true,
+      "index_url": "https://www.afgais.com/",
+      "restrict_to": [
+        "OA"
+      ],
+      "cache_seconds": 21600
+    },
+    "cu_iacc": {
+      "enabled": true,
+      "index_url": "https://aismet.avianet.cu/html/aip.html",
+      "restrict_to": [
+        "MU"
+      ],
+      "cache_seconds": 21600,
+      "bundle_seconds": 3600
+    },
+    "ss_scaa": {
+      "enabled": true,
+      "index_url": "https://sscaa.gov.ss/publications/aip/",
+      "restrict_to": [
+        "HS"
+      ],
+      "cache_seconds": 21600,
+      "bundle_seconds": 3600
+    },
+    "ly_caa": {
+      "enabled": true,
+      "index_url": "https://caa.gov.ly/ais/AeronauticalInformationService",
+      "restrict_to": [
+        "HL"
+      ],
+      "cache_seconds": 21600,
+      "bundle_seconds": 3600
+    },
+    "vn_vatm": {
+      "enabled": true,
+      "index_url": "https://aim.vatm.vn/images/stories/vnaic.vn/SanPhamDichVu/AIPVietNam/AIP/history-en-GB.html",
+      "restrict_to": [
+        "VV"
+      ],
+      "cache_seconds": 21600
+    },
+    "mm_dca": {
+      "enabled": true,
+      "index_url": "https://www.ais.gov.mm/eAIP/history-en-GB.html",
+      "restrict_to": [
+        "VY"
+      ],
+      "cache_seconds": 21600
+    },
+    "bs_bansa": {
+      "enabled": true,
+      "index_url": "https://bansabahamas.com/aip.html",
+      "menu_url": "https://bansabahamas.com/fileaipbansa.json?format=json",
+      "restrict_to": [
+        "MY"
+      ],
+      "cache_seconds": 240
+    },
+    "tl_aactl": {
+      "enabled": true,
+      "index_url": "https://aactl.gov.tl/aip/aip-list",
+      "api_url": "https://aactl.gov.tl/api/documents?status=ALL&limit=200",
+      "restrict_to": [
+        "WP"
+      ],
+      "cache_seconds": 21600,
+      "bundle_seconds": 21600
+    }
+  }
+}

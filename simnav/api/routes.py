@@ -1,0 +1,1104 @@
+import asyncio
+import base64
+import re
+from copy import deepcopy
+from pathlib import Path
+from typing import Any, List, Optional
+
+import httpx
+from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse, Response, StreamingResponse
+from pydantic import BaseModel
+
+from ..charts import pdfutil
+from ..charts.base import DEFAULT_HEADERS
+from ..config import resolve_paths, save_config
+from ..flight import route as route_calc
+from ..flight.geo import haversine_nm
+from ..navdata.airways import expand_airway
+from ..telemetry.common import finite_number, valid_position
+from ..telemetry.debug_geo import (
+    navdata_runways,
+    osm_reference,
+    runway_axis,
+    vector as geo_vector,
+)
+from ..terrain.service import TERRAIN_ATTRIBUTION, TerrariumCache, analyze_route, terrain_jobs
+from ..navdata.geo import KNOWN_LAYERS, query_geo
+from ..planweather import PlanWeatherClient
+from ..simbrief import SimBriefError, fetch_plan
+from ..weather import suggest_runway
+
+# Airway designators such as "UZ31", "UT31", "J45" or "L601" (letters + digits).
+AIRWAY_RE = re.compile(r"^[A-Z]{1,3}\d{1,4}$")
+# ICAO coordinate form used by flight plans: DDMM[.mm]N/DDDMM[.mm]E (4807N01132E).
+ICAO_COORD_RE = re.compile(
+    r"^\s*(\d{2})(\d{2}(?:\.\d+)?)\s*([NS])\s*(\d{3})(\d{2}(?:\.\d+)?)\s*([EW])\s*$",
+    re.IGNORECASE,
+)
+
+
+def _parse_icao_coord(token):
+    """Return (lat, lon) for '4807N01132E', or None when the token is not one."""
+    match = ICAO_COORD_RE.match(token or "")
+    if not match:
+        return None
+    lat_deg, lat_min, lat_hem, lon_deg, lon_min, lon_hem = match.groups()
+    lat_min, lon_min = float(lat_min), float(lon_min)
+    if lat_min >= 60 or lon_min >= 60:
+        return None
+    lat = int(lat_deg) + lat_min / 60.0
+    lon = int(lon_deg) + lon_min / 60.0
+    if lat > 90 or lon > 180:
+        return None
+    if lat_hem.upper() == "S":
+        lat = -lat
+    if lon_hem.upper() == "W":
+        lon = -lon
+    return lat, lon
+
+
+class PlanRequest(BaseModel):
+    points: List[Any]
+    perf: Optional[dict] = None
+
+
+class SourceRequest(BaseModel):
+    source: str
+
+
+class ConfigUpdate(BaseModel):
+    aircraft: Optional[dict] = None
+    telemetry: Optional[dict] = None
+    navdata: Optional[dict] = None
+    terrain: Optional[dict] = None
+    charts: Optional[dict] = None
+    airports: Optional[dict] = None
+    weather: Optional[dict] = None
+    simbrief: Optional[dict] = None
+    runways: Optional[dict] = None
+    map: Optional[dict] = None
+    perfis: Optional[list] = None
+    perfisCfg: Optional[dict] = None
+    airac: Optional[dict] = None
+
+
+class ValidateIdentsRequest(BaseModel):
+    idents: List[str] = []
+
+
+class SavePlanRequest(BaseModel):
+    plan: dict
+
+
+class TerrainRequest(BaseModel):
+    points: List[Any] = []
+    corridor_nm: float = 10.0
+    clearance_ft: float = 1000.0
+    high_clearance_ft: float = 2000.0
+    high_threshold_ft: float = 5000.0
+    zoom: int = 9
+    cruise_fl: Optional[float] = None
+    request_id: str = ""
+
+
+class TerrainCancelRequest(BaseModel):
+    request_id: str = ""
+
+
+def resolve_point(token, navdb, airports=None, near=None):
+    token = (token or "").strip()
+    if not token:
+        return None
+    icao_coord = _parse_icao_coord(token)
+    if icao_coord is not None:
+        lat, lon = icao_coord
+        return {
+            "ident": re.sub(r"\s+", "", token).upper(),
+            "name": "Lat/Lon",
+            "type": "USER",
+            "lat": lat,
+            "lon": lon,
+        }
+    if "," in token:
+        try:
+            lat_str, lon_str = token.split(",", 1)
+            lat = float(lat_str)
+            lon = float(lon_str)
+            return {
+                "ident": f"{lat:.4f},{lon:.4f}",
+                "name": "Lat/Lon",
+                "type": "USER",
+                "lat": lat,
+                "lon": lon,
+            }
+        except ValueError:
+            return None
+    entry = navdb.resolve(token, near=near)
+    if entry:
+        return entry
+    if airports is not None:
+        found = airports.get(token)
+        if found and found.get("lat") is not None:
+            return {
+                "ident": found["ident"],
+                "name": found.get("name"),
+                "type": "AIRPORT",
+                "lat": found["lat"],
+                "lon": found["lon"],
+            }
+    return None
+
+
+def _custom_by_icao(config):
+    custom = config.get("charts", {}).get("custom", {})
+    if not isinstance(custom, dict):
+        return {}
+    by_icao = custom.get("by_icao")
+    if isinstance(by_icao, dict):
+        return by_icao
+    return {k: v for k, v in custom.items() if isinstance(v, list)}
+
+
+def chart_links(icao, config):
+    """External links shown next to the charts.
+
+    Only user-provided custom links remain: the generic service shortcuts
+    (SkyVector, AirNav, AIP:Aero, OpenStreetMap) added noise without value for
+    most airports, and the official source already appears in the country card.
+    """
+    icao = (icao or "").upper()
+    links = []
+    for chart in _custom_by_icao(config).get(icao, []):
+        if isinstance(chart, dict) and chart.get("url"):
+            links.append({"label": chart.get("name") or "Personalizada", "url": chart["url"]})
+    return links
+
+
+def _decode_data_url(body: bytes, media_type: str) -> Optional[bytes]:
+    """Decode a ``data:application/pdf;base64,...`` payload, if present.
+
+    A few official portals (e.g. Bahamas BANSA) only expose their PDFs as
+    base64 data URLs through a text endpoint. The proxy decodes that payload
+    and serves the official PDF bytes without storing anything.
+    """
+    if not body or "text/plain" not in str(media_type or "").lower():
+        return None
+    text = body.strip()
+    if not text.startswith(b"data:"):
+        return None
+    try:
+        header, payload = text.split(b",", 1)
+    except ValueError:
+        return None
+    if b";base64" not in header.lower():
+        return None
+    try:
+        return base64.b64decode(payload)
+    except Exception:
+        return None
+
+
+def build_router(state):
+    router = APIRouter()
+    navdb = state["navdb"]
+    telemetry = state["telemetry"]
+    config = state["config"]
+    chart_service = state["charts"]
+    airports = state["airports"]
+    weather = state["weather"]
+    db = state["db"]
+    terrain_cfg = config.get("terrain", {})
+    terrain = TerrariumCache(
+        cache_dir=terrain_cfg.get("cache_dir", "cache/terrain"),
+        timeout_s=float(terrain_cfg.get("timeout_s", 12)),
+    )
+    plan_weather = PlanWeatherClient(
+        timeout_s=float(config.get("weather", {}).get("timeout_s", 12))
+    )
+
+    @router.get("/api/status")
+    def status():
+        return {
+            "navdata": navdb.stats(),
+            "telemetry": telemetry.status(),
+            "airports": airports.stats(),
+            "chart_providers": chart_service.provider_status(),
+            "navdata_paths": {
+                "xplane_root": config["navdata"].get("xplane_root"),
+                "custom_data_path": config["navdata"].get("custom_data_path"),
+                "apt_dat_path": config["navdata"].get("apt_dat_path"),
+            },
+        }
+
+    @router.get("/api/telemetry")
+    def telemetry_state():
+        return telemetry.get_state()
+
+    @router.get("/api/telemetry/status")
+    def telemetry_status():
+        return telemetry.status()
+
+    def parking_debug(state):
+        """Referência B: posição histórica GA 30.
+
+        Sem geometria externa, o vetor B vira uma anotação histórica estática
+        (mantida apenas para comparação com o relatório A/B/C/D). Nenhum dado
+        de posição da aeronave é alterado por isto.
+        """
+        lat = finite_number((state or {}).get("latitude"))
+        lon = finite_number((state or {}).get("longitude"))
+        result = {
+            "icao": "SBGO",
+            "reference": "Pátio 1, posição 3",
+            "record": "referência histórica (antigo 1300/1301)",
+            "available": False,
+            "count": 0,
+            "nearest": None,
+        }
+        if not valid_position(lat, lon):
+            result["error"] = "posição indisponível"
+            return result
+        target = (-16.633349, -49.223627)  # antiga GA 30 da referência histórica
+        result["available"] = True
+        result["count"] = 1
+        result["nearest"] = {
+            "name": "GA 30 (referência histórica)",
+            "lat": target[0],
+            "lon": target[1],
+            "heading_true_deg": 30.0,
+            "aircraft_type": None,
+            "distance_m": round(haversine_nm(lat, lon, *target) * 1852.0, 2),
+            "reference": "Pátio 1, posição 3 (GA 30)",
+            "source_name": "referência estática do relatório A/B/C/D",
+        }
+        result["vector_ab"] = geo_vector((lat, lon), target, "B · referência GA 30 (histórica)")
+        return result
+
+    def runway_debug(state, parking):
+        """Eixo da pista do navdata a partir de cabeceiras pareadas."""
+        lat = finite_number((state or {}).get("latitude"))
+        lon = finite_number((state or {}).get("longitude"))
+        if not valid_position(lat, lon):
+            return {"available": False}
+        try:
+            airport = navdb.find_airport("SBGO")
+        except Exception as exc:
+            return {"available": False, "error": str(exc)}
+        if airport is None:
+            return {"available": False, "error": "aeroporto ausente no navdata"}
+        runways = navdata_runways("SBGO", airport, airports)
+        result = runway_axis((lat, lon), runways)
+        result["source_name"] = "navdata/AIRAC (cabeceiras pareadas)"
+        result["record"] = "cabeceiras do navdata"
+        result["runway_count"] = len(runways)
+        return result
+
+    @router.get("/api/telemetry/debug")
+    def telemetry_debug():
+        result = {"enabled": telemetry.debug_enabled, "entries": telemetry.debug_entries()}
+        if telemetry.debug_enabled:
+            state = telemetry.get_state()
+            snapshot = telemetry.debug_snapshot()
+            parking = parking_debug(state)
+            result["snapshot"] = snapshot
+            result["parking"] = parking
+            result["runway"] = runway_debug(state, parking)
+            point = (finite_number((state or {}).get("latitude")),
+                     finite_number((state or {}).get("longitude")))
+            result["osm"] = osm_reference(point)
+            result["vectors"] = {
+                "A": {
+                    "label": "A · telemetria",
+                    "available": valid_position(
+                        finite_number((state or {}).get("latitude")),
+                        finite_number((state or {}).get("longitude")),
+                    ),
+                    "lat": finite_number((state or {}).get("latitude")),
+                    "lon": finite_number((state or {}).get("longitude")),
+                },
+                "B": parking.get("vector_ab") or {"available": False},
+                "C": (result["osm"].get("centroid") or {"available": False}),
+                "C_named": (result["osm"].get("named_patio1") or {"available": False}),
+                "D": result["runway"],
+            }
+            try:
+                arp = navdb.find_airport("SBGO")
+                arp_point = (getattr(arp, "lat", None), getattr(arp, "lon", None))
+            except Exception:
+                arp_point = (None, None)
+            result["vectors"]["E"] = geo_vector(
+                point, arp_point, "E · ARP do navdata (círculo ciano da camada Aeroportos)"
+            )
+        return result
+
+    @router.post("/api/telemetry/source")
+    def set_telemetry_source(body: SourceRequest):
+        telemetry.set_source(body.source)
+        return {"ok": True, "source": telemetry.source_name}
+
+    @router.post("/api/navdata/load")
+    def reload_navdata():
+        stats = navdb.load(
+            custom_data_path=config["navdata"].get("custom_data_path"),
+            apt_dat_path=config["navdata"].get("apt_dat_path"),
+        )
+        return {"ok": True, "navdata": stats}
+
+    @router.get("/api/airac/check")
+    def airac_check():
+        """Reads only the first 4 KB of each Custom Data header (no network)."""
+        import os
+        from pathlib import Path
+        custom = config["navdata"].get("custom_data_path") or config["navdata"].get("xplane_root")
+        loaded = str(getattr(navdb, "cycle", "") or "")
+        names = {"fix": "earth_fix.dat", "nav": "earth_nav.dat", "awy": "earth_awy.dat"}
+        files = {}
+        for key, name in names.items():
+            path = (Path(custom) / name) if custom else None
+            cycle, error = "", ""
+            if path is not None:
+                try:
+                    with open(path, "r", encoding="utf-8", errors="replace") as handle:
+                        head = handle.read(4096)
+                    match = re.search(r"data cycle\s+(\d{4})", head, re.IGNORECASE)
+                    if match:
+                        cycle = match.group(1)
+                    else:
+                        error = "ciclo nao encontrado no cabecalho"
+                except OSError as exc:
+                    error = str(exc)
+            files[key] = {"path": str(path) if path is not None else "", "cycle": cycle, "error": error}
+        cycles = [v["cycle"] for v in files.values() if v["cycle"]]
+        if any(v["error"] for v in files.values()):
+            status = "missing"
+        elif len(set(cycles)) > 1:
+            status = "mismatch"
+        elif cycles and loaded and cycles[0] != loaded:
+            status = "updated"
+        else:
+            status = "ok"
+        return {
+            "status": status,
+            "loaded": loaded,
+            "files": files,
+            "diskCycle": cycles[0] if cycles else "",
+            "checkedAt": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+        }
+
+    @router.get("/api/airac/discover")
+    def airac_discover():
+        """Locates X-Plane 12 via x-plane_install_12.txt (never downloads)."""
+        import os
+        import sys
+        from pathlib import Path
+        candidates = []
+        if os.name == "nt" and os.environ.get("LOCALAPPDATA"):
+            candidates.append(Path(os.environ["LOCALAPPDATA"]) / "x-plane_install_12.txt")
+        elif sys.platform == "darwin":
+            candidates.append(Path.home() / "Library" / "Preferences" / "x-plane_install_12.txt")
+        else:
+            candidates.append(Path.home() / ".x-plane" / "x-plane_install_12.txt")
+        for marker in candidates:
+            if not marker.is_file():
+                continue
+            try:
+                lines = marker.read_text(encoding="utf-8", errors="replace").splitlines()
+            except OSError:
+                continue
+            for line in lines:
+                root = Path(line.strip().strip('"'))
+                if not root.is_dir():
+                    continue
+                custom, apt = root / "Custom Data", root / "Earth nav data" / "apt.dat"
+                if (custom / "earth_fix.dat").is_file():
+                    return {
+                        "found": True,
+                        "xplane_root": str(root),
+                        "custom_data_path": str(custom),
+                        "apt_dat_path": str(apt) if apt.is_file() else "",
+                    }
+        return {"found": False, "tried": [str(p) for p in candidates]}
+
+    @router.post("/api/navdata/validate")
+    def validate_idents(body: ValidateIdentsRequest):
+        missing = []
+        checked = 0
+        for raw in body.idents:
+            ident = re.sub(r"[^A-Z0-9]", "", str(raw or "").upper())
+            if not ident:
+                continue
+            checked += 1
+            if ident in navdb.fixes_by_ident or ident in navdb.navaids_by_ident:
+                continue
+            if any(getattr(seg, "airway", "") == ident for seg in navdb.airway_segments):
+                continue
+            missing.append(ident)
+        return {"checked": checked, "missing": sorted(set(missing))}
+
+    @router.get("/api/navdata/search")
+    def search(q: str = "", limit: int = 25):
+        return {"query": q, "results": navdb.search(q, limit=max(1, min(limit, 100)))}
+
+    @router.get("/api/navdata/airport/{icao}")
+    def airport(icao: str):
+        found = navdb.find_airport(icao)
+        if not found:
+            return {"icao": icao.upper(), "found": False}
+        return {"found": True, **found.to_dict()}
+
+    @router.get("/api/navdata/resolve")
+    def resolve(idents: str = ""):
+        tokens = [t for t in idents.split(",") if t.strip()]
+        resolved = []
+        missing = []
+        for token in tokens:
+            entry = resolve_point(token, navdb, airports)
+            if entry:
+                resolved.append(entry)
+            else:
+                missing.append(token.strip())
+        return {"points": resolved, "missing": missing}
+
+    @router.get("/api/navdata/geo")
+    def navdata_geo(bbox: str = "", zoom: float = 0, layers: str = ""):
+        try:
+            parts = tuple(float(x) for x in bbox.split(","))
+        except ValueError:
+            parts = ()
+        if len(parts) != 4:
+            raise HTTPException(status_code=400, detail="bbox=minLon,minLat,maxLon,maxLat")
+        requested = [t.strip() for t in layers.split(",") if t.strip()] or list(KNOWN_LAYERS)
+        unknown = [t for t in requested if t not in KNOWN_LAYERS]
+        if unknown:
+            raise HTTPException(status_code=400, detail=f"camadas desconhecidas: {unknown}")
+        return query_geo(navdb, parts, zoom, requested, airports_db=airports)
+
+    # ---------- Análise de relevo da rota (estimativa para simulação) ----------
+
+    def _terrain_points(body):
+        points = []
+        for raw in body.points or []:
+            if not isinstance(raw, dict):
+                continue
+            points.append(raw)
+        return points
+
+    @router.post("/api/terrain/analyze")
+    def terrain_analyze(body: TerrainRequest):
+        request_id = str(body.request_id or "")
+        cancel = None
+        if request_id:
+            cancel = terrain_jobs.start(request_id)
+        try:
+            result = analyze_route(
+                _terrain_points(body),
+                corridor_nm=body.corridor_nm,
+                clearance_ft=body.clearance_ft,
+                high_clearance_ft=body.high_clearance_ft,
+                high_threshold_ft=body.high_threshold_ft,
+                zoom=body.zoom,
+                cache=terrain,
+                cancel=cancel,
+            )
+        finally:
+            if request_id and cancel is not None:
+                terrain_jobs.finish(request_id, cancel)
+        if result.get("available") and body.cruise_fl is not None:
+            cruise = float(body.cruise_fl)
+            suggested = result.get("suggested_fl")
+            if suggested is not None and cruise < suggested:
+                result["conflict"] = True
+                result["conflict_message"] = (
+                    "Nível de cruzeiro FL%03d está abaixo da estimativa FL%03d para o relevo."
+                    % (int(round(cruise)), int(suggested))
+                )
+            else:
+                result["conflict"] = False
+        else:
+            result.setdefault("conflict", False)
+        result.setdefault("attribution", TERRAIN_ATTRIBUTION)
+        return result
+
+    @router.post("/api/terrain/cancel")
+    def terrain_cancel(body: TerrainCancelRequest):
+        return {"ok": terrain_jobs.cancel(body.request_id)}
+
+    @router.get("/api/procedures")
+    def procedures(icao: str = ""):
+        icao = (icao or "").strip().upper()
+        if not re.fullmatch(r"[A-Z0-9]{3,4}", icao):
+            raise HTTPException(status_code=400, detail="icao invalida (use 3 a 4 letras/digitos)")
+        return navdb.load_procedures(icao, airports_db=airports)
+
+    @router.post("/api/route/plan")
+    def plan_route(body: PlanRequest):
+        resolved = []
+        missing = []
+        airways = []
+        expanded = []
+        unexpanded = []
+        prev = None
+        pending_airway = None
+        airway_start = None
+        pending_procedure = None
+
+        def add_point(entry, via=None):
+            nonlocal prev, pending_procedure
+            if via:
+                entry["via"] = via
+            if pending_procedure:
+                entry["procedure"] = pending_procedure
+                pending_procedure = None
+            resolved.append(entry)
+            prev = (entry["lat"], entry["lon"])
+
+        for token in body.points:
+            if isinstance(token, dict):
+                ident = str(token.get("ident") or token.get("name") or "").strip().upper()
+                lat = token.get("lat")
+                lon = token.get("lon")
+                try:
+                    lat = float(lat); lon = float(lon)
+                except (TypeError, ValueError):
+                    lat = lon = None
+                if ident and lat is not None and lon is not None:
+                    entry = {"ident": ident, "lat": lat, "lon": lon}
+                    # Preserve extra fields provided by the client (via, frequency, etc.)
+                    for key in ("via", "frequency", "freq", "distance", "track_mag"):
+                        if key in token and token.get(key) is not None:
+                            entry[key] = token.get(key)
+                    add_point(entry)
+                    continue
+                if ident:
+                    entry = resolve_point(ident, navdb, airports, near=prev)
+                    if entry:
+                        add_point(entry)
+                    else:
+                        missing.append(ident)
+                continue
+            token = str(token).strip()
+            if not token:
+                continue
+            upper = token.upper()
+            # Marcadores de procedimento na rota ATC não são fixos nem aerovias;
+            # são anotados no próximo ponto (SID/STAR reais vêm da aba de procedimentos).
+            if upper in ("SID", "STAR"):
+                pending_procedure = upper
+                continue
+            # DCT é um trecho direto explícito: não expande aerovia, mas marca o via.
+            if upper == "DCT":
+                pending_airway = "DCT"
+                airway_start = resolved[-1].get("ident") if resolved else None
+                continue
+            if AIRWAY_RE.match(upper):
+                if upper not in airways:
+                    airways.append(upper)
+                pending_airway = upper
+                airway_start = resolved[-1].get("ident") if resolved else None
+                continue
+            entry = resolve_point(token, navdb, airports, near=prev)
+            if not entry:
+                missing.append(token)
+                continue
+            if pending_airway:
+                via = pending_airway
+                if via != "DCT":
+                    path = expand_airway(
+                        navdb.airway_segments, via, airway_start, entry.get("ident")
+                    )
+                    if path is None:
+                        if via not in unexpanded:
+                            unexpanded.append(via)
+                    else:
+                        for fix in path:
+                            add_point(dict(fix), via)
+                        if via not in expanded:
+                            expanded.append(via)
+                pending_airway = None
+                airway_start = None
+                add_point(entry, via)
+                continue
+            add_point(entry)
+        result = route_calc.build_route(resolved, perf=body.perf)
+        result["missing"] = missing
+        result["airways"] = airways
+        result["airways_expanded"] = expanded
+        result["airways_unexpanded"] = unexpanded
+        if unexpanded:
+            result["note"] = (
+                "Não foi possível expandir a(s) aerovia(s) " + ", ".join(unexpanded) +
+                "; trechos ligados diretamente."
+            )
+        elif expanded:
+            cycle = f" AIRAC {navdb.cycle}" if getattr(navdb, "cycle", "") else ""
+            result["note"] = (
+                "Aerovia(s) " + ", ".join(expanded) + " expandida(s) com os fixos do" +
+                cycle + "."
+            )
+        return result
+
+    @router.get("/api/charts/catalog")
+    def charts_catalog():
+        return chart_service.catalog_summary()
+
+    @router.get("/api/charts")
+    async def charts(icao: str = ""):
+        icao = icao.upper()
+        found = await chart_service.get(icao)
+        country = chart_service.catalog.for_icao(icao)
+        if country:
+            country = {
+                "code": country.get("code"),
+                "name": country.get("name"),
+                "authority": country.get("authority"),
+                "portal": country.get("portal"),
+                "connector": country.get("connector"),
+                "status": country.get("status"),
+                "last_verified": country.get("last_verified"),
+                "notes": country.get("notes"),
+            }
+        return {
+            "icao": icao,
+            "charts": [chart.to_dict() for chart in found],
+            "links": chart_links(icao, config),
+            "providers": chart_service.provider_status(),
+            "country": country,
+        }
+
+    @router.get("/api/charts/proxy")
+    async def chart_proxy(url: str, page: int = 0):
+        if not chart_service.url_allowed(url):
+            raise HTTPException(status_code=403, detail="Origem n\u00e3o permitida")
+        request_headers = dict(DEFAULT_HEADERS)
+        request_headers.update(chart_service.headers_for(url))
+
+        async def _open(verify=True):
+            client = httpx.AsyncClient(
+                timeout=180, headers=request_headers, follow_redirects=True, verify=verify
+            )
+            try:
+                request = client.build_request("GET", url)
+                response = await client.send(request, stream=True)
+                return client, response, None
+            except httpx.HTTPError as exc:
+                await client.aclose()
+                return None, None, exc
+
+        async def _read_all(verify=True):
+            client, response, exc = await _open(verify=verify)
+            if exc is not None or response is None or client is None:
+                return None, None, None, exc
+            if response.status_code != 200:
+                status = response.status_code
+                await response.aclose()
+                await client.aclose()
+                return status, response.headers, None, None
+            try:
+                body = await response.aread()
+                hdrs = response.headers
+                await response.aclose()
+                await client.aclose()
+                return 200, hdrs, body, None
+            except Exception as exc2:
+                try:
+                    await response.aclose()
+                    await client.aclose()
+                except Exception:
+                    pass
+                return None, None, None, exc2
+
+        if page > 0:
+            status, resp_headers, body, exc = await _read_all(verify=True)
+            if exc is not None or body is None:
+                status, resp_headers, body, exc = await _read_all(verify=False)
+            if status is not None and status != 200 and body is None and exc is None:
+                raise HTTPException(status_code=status, detail="N\u00e3o foi poss\u00edvel baixar a carta")
+            if exc is not None or body is None or resp_headers is None:
+                raise HTTPException(status_code=502, detail=f"Falha de rede: {exc}")
+            media_type = resp_headers.get("content-type", "application/pdf")
+            decoded = _decode_data_url(body, media_type)
+            if decoded is not None:
+                body, media_type = decoded, "application/pdf"
+            filename = url.split("/")[-1].split("?")[0] or "chart.pdf"
+            if "pdf" not in str(media_type).lower() and not filename.lower().endswith(".pdf"):
+                filename += ".pdf"
+            extracted = pdfutil.extract_page(body, int(page))
+            if extracted is None:
+                raise HTTPException(status_code=502, detail="N\u00e3o foi poss\u00edvel extrair a p\u00e1gina")
+            out_name = f'{filename.rsplit(".pdf", 1)[0]}-p{page}.pdf'
+            return Response(
+                extracted,
+                media_type="application/pdf",
+                headers={
+                    "Content-Disposition": f'inline; filename="{out_name}"',
+                    "Cache-Control": "public, max-age=3600",
+                },
+            )
+
+        client, response, exc = await _open(verify=True)
+        if exc is not None:
+            client, response, exc = await _open(verify=False)
+        if exc is not None or response is None or client is None:
+            raise HTTPException(status_code=502, detail=f"Falha de rede: {exc}")
+        if response.status_code != 200:
+            await response.aclose()
+            await client.aclose()
+            raise HTTPException(
+                status_code=response.status_code, detail="N\u00e3o foi poss\u00edvel baixar a carta"
+            )
+        media_type = response.headers.get("content-type", "application/pdf")
+        if "text/plain" in media_type.lower():
+            try:
+                body = await response.aread()
+            finally:
+                await response.aclose()
+                await client.aclose()
+            decoded = _decode_data_url(body, media_type)
+            if decoded is not None:
+                return Response(
+                    decoded,
+                    media_type="application/pdf",
+                    headers={
+                        "Content-Disposition": 'inline; filename="chart.pdf"',
+                        "Cache-Control": "public, max-age=3600",
+                    },
+                )
+            return Response(body, media_type=media_type)
+        filename = url.split("/")[-1].split("?")[0] or "chart.pdf"
+        if "pdf" in media_type.lower() and not filename.lower().endswith(".pdf"):
+            filename += ".pdf"
+        headers_out = {
+            "Content-Disposition": f'inline; filename="{filename}"',
+            "Cache-Control": "public, max-age=3600",
+        }
+
+        async def streamer():
+            try:
+                async for chunk in response.aiter_bytes():
+                    yield chunk
+            finally:
+                await response.aclose()
+                await client.aclose()
+
+        return StreamingResponse(streamer(), media_type=media_type, headers=headers_out)
+
+    @router.get("/api/chartfox/status")
+    def chartfox_status():
+        provider = chart_service.provider("chartfox")
+        if not provider:
+            return {"configured": False, "authenticated": False}
+        return provider.auth.status()
+
+    @router.post("/api/chartfox/login")
+    def chartfox_login():
+        provider = chart_service.provider("chartfox")
+        if not provider:
+            raise HTTPException(status_code=404, detail="Provider ChartFox indisponível")
+        try:
+            url = provider.auth.start_login()
+        except RuntimeError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        return {"authorize_url": url, "redirect_uri": provider.auth.redirect_uri}
+
+    @router.post("/api/chartfox/token")
+    def chartfox_token(body: dict):
+        provider = chart_service.provider("chartfox")
+        if not provider:
+            raise HTTPException(status_code=404, detail="Provider ChartFox indisponível")
+        token = (body or {}).get("token", "")
+        if not token:
+            raise HTTPException(status_code=400, detail="Token vazio")
+        provider.auth.set_token(token)
+        return provider.auth.status()
+
+    @router.post("/api/chartfox/logout")
+    def chartfox_logout():
+        provider = chart_service.provider("chartfox")
+        if provider:
+            provider.auth.logout()
+        return {"authenticated": False}
+
+    @router.get("/chartfox/callback")
+    async def chartfox_callback(code: str = "", state: str = "", error: str = ""):
+        provider = chart_service.provider("chartfox")
+        message = "Falha na autenticação com o ChartFox."
+        ok = False
+        if error:
+            message = f"ChartFox recusou a autorização: {error}"
+        elif not provider:
+            message = "Provider ChartFox indisponível."
+        else:
+            try:
+                if await provider.auth.handle_callback(code, state):
+                    ok = True
+                    message = "Autenticado com o ChartFox. Você já pode fechar esta aba."
+            except RuntimeError as exc:
+                message = str(exc)
+        color = "#35e0c0" if ok else "#ff6b6b"
+        html = (
+            "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
+            "<title>SimNav · ChartFox</title></head>"
+            "<body style='font-family:sans-serif;background:#0a1018;color:#eaf3fb;"
+            "display:flex;align-items:center;justify-content:center;height:100vh;margin:0'>"
+            f"<div style='text-align:center;max-width:420px'>"
+            f"<h2 style='color:{color}'>{'Sucesso' if ok else 'Erro'}</h2>"
+            f"<p>{message}</p></div>"
+            "<script>setTimeout(function(){window.close();},2500);</script>"
+            "</body></html>"
+        )
+        return HTMLResponse(content=html, status_code=200 if ok else 400)
+
+    @router.get("/api/chartfox/chart/{chart_id}")
+    async def chartfox_chart(chart_id: str):
+        provider = chart_service.provider("chartfox")
+        if not provider or not provider.auth.authenticated():
+            raise HTTPException(status_code=401, detail="ChartFox não autenticado")
+        client = httpx.AsyncClient(
+            timeout=30, headers=DEFAULT_HEADERS, follow_redirects=True
+        )
+        try:
+            real_url = await provider.resolve_url(client, chart_id)
+            if not real_url:
+                raise HTTPException(status_code=502, detail="Carta indisponível")
+            response = await provider.auth.request(client, real_url)
+            if response.status_code != 200:
+                raise HTTPException(status_code=502, detail="Falha ao baixar a carta")
+            content = response.content
+            media_type = response.headers.get("content-type", "application/pdf")
+        except HTTPException:
+            raise
+        except httpx.HTTPError as exc:
+            raise HTTPException(status_code=502, detail=f"Falha de rede: {exc}")
+        finally:
+            await client.aclose()
+        return Response(
+            content=content,
+            media_type=media_type,
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
+
+    @router.get("/api/airports/search")
+    def airports_search(q: str = "", limit: int = 25):
+        return {
+            "query": q,
+            "results": airports.search(q, limit=max(1, min(limit, 50))),
+        }
+
+    @router.get("/api/airports/{ident}")
+    async def airport_detail(ident: str, weather_q: bool = True):
+        found = airports.get(ident)
+        local = navdb.find_airport(ident)
+        local_dict = local.to_dict() if local else None
+        payload = {
+            "ident": ident.upper(),
+            "found": bool(found) or bool(local_dict),
+            "source": "ourairports" if found else ("navdata" if local_dict else None),
+            "local": local_dict,
+        }
+        if found:
+            payload.update(found)
+        if weather_q:
+            icao = payload.get("icao") or ident
+            payload["weather"] = await weather.fetch(icao)
+            metar = payload["weather"].get("metar") or {}
+            roles = (config.get("runways", {}).get("by_icao", {}) or {}).get(icao.upper())
+            payload["suggested_runway"] = suggest_runway(
+                metar.get("wind_dir"), metar.get("wind_kt"), payload.get("runways") or [],
+                roles=roles,
+            )
+        return payload
+
+    @router.get("/api/weather/{icao}")
+    async def weather_for(icao: str):
+        return await weather.fetch(icao)
+
+    @router.get("/api/simbrief/import")
+    async def simbrief_import(username: str = "", userid: str = ""):
+        if not config.get("simbrief", {}).get("enabled", True):
+            raise HTTPException(status_code=403, detail="Importação do SimBrief desativada")
+        username = username or config.get("simbrief", {}).get("username", "")
+        userid = userid or config.get("simbrief", {}).get("userid", "")
+        try:
+            plan = await fetch_plan(username=username, userid=userid)
+        except SimBriefError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        return {"ok": True, "plan": plan}
+
+    @router.post("/api/simbrief/plans")
+    def save_simbrief_plan(body: SavePlanRequest):
+        try:
+            plan_id = db.save_plan(body.plan)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        return {"ok": True, "id": plan_id}
+
+    @router.get("/api/simbrief/plans")
+    def list_simbrief_plans(limit: int = 20):
+        return {"plans": db.list_plans(limit)}
+
+    @router.get("/api/simbrief/plans/{plan_id}")
+    def get_simbrief_plan(plan_id: int):
+        entry = db.get_plan(plan_id)
+        if entry is None:
+            raise HTTPException(status_code=404, detail="Plano não encontrado")
+        return {"ok": True, **entry}
+
+    @router.delete("/api/simbrief/plans/{plan_id}")
+    def delete_simbrief_plan(plan_id: int):
+        if not db.delete_plan(plan_id):
+            raise HTTPException(status_code=404, detail="Plano não encontrado")
+        return {"ok": True}
+
+    @router.post("/api/airports/update")
+    def airports_update():
+        stats = airports.load(force=True)
+        return {"ok": True, "airports": stats}
+
+    @router.get("/api/config")
+    def get_config():
+        return {
+            "aircraft": config["aircraft"],
+            "telemetry": config["telemetry"],
+            "navdata": config["navdata"],
+            "charts": config["charts"],
+            "airports": config["airports"],
+            "terrain": config.get("terrain", {}),
+            "weather": config.get("weather", {}),
+            "simbrief": config.get("simbrief", {}),
+            "runways": config.get("runways", {}),
+            "map": config.get("map", {}),
+            "perfis": config.get("perfis", []),
+            "perfisCfg": config.get("perfisCfg", {}),
+            "airac": config.get("airac", {}),
+        }
+
+    @router.post("/api/config")
+    def update_config(body: ConfigUpdate):
+        if body.aircraft:
+            config["aircraft"].update(body.aircraft)
+        if body.telemetry:
+            config["telemetry"].update(body.telemetry)
+            if "source" in body.telemetry:
+                telemetry.set_source(body.telemetry["source"])
+            if "debug" in body.telemetry:
+                telemetry.set_debug(body.telemetry["debug"])
+        if body.charts:
+            charts_in = dict(body.charts)
+            custom = charts_in.pop("custom", None)
+            for key, value in charts_in.items():
+                if isinstance(value, dict) and isinstance(config["charts"].get(key), dict):
+                    config["charts"][key].update(value)
+                else:
+                    config["charts"][key] = value
+            if custom is not None:
+                merged = config["charts"].setdefault("custom", {})
+                merged.update(custom)
+            chart_service.refresh(config)
+        if body.airports:
+            ourairports = config["airports"].setdefault("ourairports", {})
+            ourairports.update(body.airports.get("ourairports", body.airports))
+            airports.enabled = bool(ourairports.get("enabled", True))
+            airports.refresh_days = float(ourairports.get("refresh_days", 30))
+        if body.weather:
+            config.setdefault("weather", {}).update(body.weather)
+            weather.enabled = bool(config["weather"].get("enabled", True))
+            weather.cache_seconds = float(config["weather"].get("cache_seconds", 300))
+        if body.simbrief:
+            config.setdefault("simbrief", {}).update(body.simbrief)
+        if body.runways:
+            section = config.setdefault("runways", {})
+            incoming = dict(body.runways)
+            by_icao = incoming.pop("by_icao", None)
+            section.update(incoming)
+            if by_icao is not None:
+                merged = section.setdefault("by_icao", {})
+                for key, value in by_icao.items():
+                    if value:
+                        merged[str(key).upper()] = value
+                    else:
+                        merged.pop(str(key).upper(), None)
+        if body.navdata:
+            config["navdata"].update(body.navdata)
+            resolve_paths(config)
+            navdb.load(
+                custom_data_path=config["navdata"].get("custom_data_path"),
+                apt_dat_path=config["navdata"].get("apt_dat_path"),
+            )
+        if body.terrain:
+            section = config.setdefault("terrain", {})
+            section.update(body.terrain)
+            terrain.timeout_s = float(section.get("timeout_s", terrain.timeout_s))
+            if section.get("cache_dir"):
+                terrain.dir = Path(str(section["cache_dir"]))
+        if body.map:
+            section = config.setdefault("map", {})
+            for key, value in body.map.items():
+                if isinstance(value, dict) and isinstance(section.get(key), dict):
+                    section[key].update(value)
+                else:
+                    section[key] = value
+        if body.perfis is not None:
+            config["perfis"] = body.perfis
+        if body.perfisCfg:
+            config.setdefault("perfisCfg", {}).update(body.perfisCfg)
+        if body.airac:
+            config.setdefault("airac", {}).update(body.airac)
+        save_config(config)
+        return {"ok": True, "config": get_config()}
+
+    # ---------- Camadas meteorológicas gratuitas do mapa de plano ----------
+    # Prefixo próprio para não colidir com /api/weather/{icao} (METAR/TAF).
+
+    def parse_coords(raw: str) -> List[float]:
+        out: List[float] = []
+        for token in (raw or "").split(","):
+            token = token.strip()
+            if not token:
+                continue
+            try:
+                out.append(float(token))
+            except ValueError:
+                continue
+        return out
+
+    @router.get("/api/plan-weather/radar")
+    async def plan_weather_radar():
+        return await plan_weather.radar()
+
+    @router.get("/api/plan-weather/significant")
+    async def plan_weather_significant():
+        return await plan_weather.significant()
+
+    @router.get("/api/plan-weather/tfr")
+    async def plan_weather_tfr():
+        return await plan_weather.tfr()
+
+    @router.get("/api/plan-weather/gairmet")
+    async def plan_weather_gairmet():
+        return await plan_weather.gairmet()
+
+    @router.get("/api/plan-weather/fields")
+    async def plan_weather_fields(lat: str = "", lon: str = ""):
+        return await plan_weather.fields(parse_coords(lat), parse_coords(lon))
+
+    @router.get("/api/plan-weather/wind")
+    async def plan_weather_wind(lat: str = "", lon: str = ""):
+        return await plan_weather.wind(parse_coords(lat), parse_coords(lon))
+
+    @router.websocket("/ws/telemetry")
+    async def ws_telemetry(websocket: WebSocket):
+        await websocket.accept()
+        try:
+            while True:
+                await websocket.send_json(telemetry.get_state())
+                await asyncio.sleep(0.4)
+        except (WebSocketDisconnect, RuntimeError):
+            return
+        except Exception:
+            return
+
+    return router
+
+
+__all__ = ["build_router", "resolve_point", "chart_links", "deepcopy"]

@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "note": "Entrada do pipeline de silhueta chata. O RGB das fontes é ignorado: só o canal alfa define o formato. Rode: python tools/build_aircraft_icons.py",
+  "crop_margin_ratio": 0.04,
+  "models": [
+    {
+      "id": "monomotor",
+      "name": "Monomotor",
+      "file": "MONOMOTOR.png",
+      "aliases": ["mono"]
+    },
+    {
+      "id": "instrucao",
+      "name": "Instrução",
+      "file": "INSTRUÇÃO.png",
+      "aliases": ["instrução", "instrucao"]
+    },
+    {
+      "id": "bimotor",
+      "name": "Bimotor",
+      "file": "BIMOTOR.png",
+      "aliases": ["twin"]
+    },
+    {
+      "id": "regional",
+      "name": "Regional (turboélice)",
+      "file": "COMERCIAL REGIONAL.png",
+      "aliases": ["comercial", "comercial_regional", "turboélice", "turboelice", "jet"]
+    },
+    {
+      "id": "executiva",
+      "name": "Jato executivo",
+      "file": "JATO EXEC 1.png",
+      "aliases": ["executivo", "exec", "jato executivo"]
+    },
+    {
+      "id": "executiva2",
+      "name": "Exec. leve",
+      "file": "JATO EXEC 2.png",
+      "aliases": ["executivo 2", "executiva 2", "jato exec 2", "exec2", "exec leve"]
+    },
+    {
+      "id": "linha_aerea",
+      "name": "Linha aérea",
+      "file": "LINHA AEREA.png",
+      "aliases": ["linha aérea", "airliner"]
+    },
+    {
+      "id": "heavy",
+      "name": "Jato pesado",
+      "file": "HEAVY.png",
+      "aliases": ["widebody", "pesado"]
+    },
+    {
+      "id": "helicoptero",
+      "name": "Helicóptero",
+      "file": "ASA ROTATIVA.png",
+      "aliases": ["heli", "asa rotativa", "asa_rotativa"]
+    }
+  ]
+}

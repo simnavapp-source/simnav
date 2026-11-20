@@ -1,0 +1,14 @@
+﻿node_modules/
+__pycache__/
+.pytest_cache/
+*.pyc
+.cache/
+.cache
+.cache/**
+.cache
+simnav.db
+simnav.db-journal
+simnav.db-wal
+simnav.db-shm
+tests/*.results.json
+tests/*_results.json

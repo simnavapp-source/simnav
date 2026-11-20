@@ -1,0 +1,232 @@
+# SimNav
+
+Aplicativo de planejamento de voo e mapa móvel para **simuladores de voo**, no estilo
+ForeFlight, porém **gratuito** e rodando no **navegador** — inclusive no **tablet**.
+
+- Telemetria ao vivo do simulador (altitude, velocidades, combustível, posição, vento...)
+- Mapa móvel (moving map) com a posição da aeronave
+- Planejamento de rota com distância, proa, tempo estimado (ETE) e combustível
+- Base de navegação (navaids, waypoints, aeroportos) lida do **AIRAC do próprio X-Plane**
+- Busca de aeroportos no **mundo todo por ICAO, cidade ou nome** (índice OurAirports, domínio público)
+- **Cartas aeronáuticas exibidas dentro do app** (visualizador PDF embutido), agregadas de fontes gratuitas
+
+Funciona com **Microsoft Flight Simulator** (via SimConnect) e **X-Plane** (via UDP/RREF).
+Também inclui um **simulador interno (mock)** para testar sem nenhum simulador aberto.
+
+## Requisitos
+
+- Python 3.10+ (testado no 3.12)
+- (Opcional) X-Plane 11 ou 12 instalado, com AIRAC atualizado via Navigraph
+- (Opcional) MSFS + pacote `SimConnect` do Python
+
+## Instalação
+
+```powershell
+cd "C:\Users\maiqu\Documents\Default Project\simnav"
+python -m pip install -r requirements.txt
+```
+
+Para usar MSFS, instale o pacote opcional:
+
+```powershell
+python -m pip install SimConnect
+```
+
+## Execução
+
+```powershell
+python run.py
+```
+
+Na inicialização o programa mostra os endereços:
+
+```
+  No computador : http://127.0.0.1:8000
+  No tablet     : http://192.168.x.x:8000
+```
+
+Abra o endereço do tablet no navegador do tablet (mesma rede Wi-Fi). Dica:
+adicione à tela de início para abrir em tela cheia. No Windows, autorize o
+Python no firewall quando ele perguntar.
+
+## AIRAC (dados de navegação)
+
+O SimNav **lê diretamente a pasta `Custom Data` do X-Plane**:
+
+```
+X-Plane 12\Custom Data\
+├── earth_nav.dat     (navaids: VOR, NDB, ILS, DME)
+├── earth_fix.dat     (waypoints / interseções)
+└── ...
+```
+
+`apt.dat` (aeroportos e pistas) é lido de:
+
+```
+X-Plane 12\Resources\default scenery\default apt dat\Earth nav data\apt.dat
+```
+
+Assim você instala o **AIRAC uma única vez no X-Plane** (ex.: Navigraph) e ele
+serve tanto para o simulador quanto para o SimNav. A leitura do `apt.dat` é
+cacheada em `cache/` para iniciar rápido nas próximas vezes.
+
+### Configurar caminho manualmente
+
+Se a detecção automática não encontrar o X-Plane, copie `config.example.json`
+para `config.json` e ajuste:
+
+```json
+"navdata": {
+  "xplane_root": "D:\\X-Plane 12"
+}
+```
+
+Ou, com o app rodando, use a aba **Config** e clique em *Recarregar navdata*.
+
+## X-Plane (telemetria)
+
+1. Em X-Plane: `Settings > Network`, confirme a porta **"Port we receive on (legacy)" = 49000**.
+2. Com o SimNav rodando e o X-Plane aberto, a telemetria conecta sozinha.
+
+O SimNav usa o protocolo **RREF** — ele se inscreve nos datarefs por conta própria,
+sem precisar ativar "Data Output" no simulador.
+
+## MSFS (telemetria)
+
+1. Instale o pacote: `python -m pip install SimConnect`.
+2. Mantenha o MSFS aberto. A fonte é detectada automaticamente (ou selecione
+   *MSFS (SimConnect)* na aba Config).
+
+## Testar sem simulador
+
+Na aba **Config**, selecione a fonte **"Simulador interno (teste)"**. O SimNav
+gera um voo fictício para você ver o mapa e os instrumentos funcionando.
+
+## Como usar
+
+- **Mapa**: posição da aeronave em tempo real, com rota traçada. Botão *Seguir*
+  volta a centralizar na aeronave.
+- **Instrumentos**: altitude (MSL/AGL), IAS/TAS/GS, rumo, razão de subida, combustível,
+  vento, temperatura, QNH, fator G, fase do voo.
+- **Rota**: busque aeroportos/waypoints/VORs, monte a lista e clique em *Calcular rota*.
+  Mostra distância, proa, ETE e **plano de combustível** (táxi + subida + cruzeiro +
+  contingência + reserva).
+- **Cartas**: informe um ICAO (ou busque por cidade/nome) para ver as **cartas na própria
+  tela** (visualizador PDF embutido, com zoom e troca de página), agrupadas por tipo
+  (ADC, SID, STAR, IAC, VAC, ...). Também lista links externos (SkyVector, DECEA/AISWEB, AirNav).
+
+### Pontos da rota
+
+Aceita identificadores da base de navegação (ex.: `SBGR`, `SEA`, waypoints) ou
+coordenadas no formato `lat,lon` (ex.: `-23.43,-46.47`). Aeroportos do índice mundial
+(OurAirports) também podem ser usados direto na rota.
+
+## Fontes de cartas
+
+As cartas são buscadas **ao vivo** (não há banco de cartas no PC) e agregadas por
+**conectores independentes**, selecionados automaticamente pelo prefixo ICAO do
+aeroporto. O catálogo de fontes (país, autoridade, restrições, estado da integração)
+fica em `catalog/sources.json` e pode ser consultado em `GET /api/charts/catalog`.
+
+### Integração AISWEB / DECEA (Brasil) — referência arquitetural
+
+- **Endpoint**: `GET https://aisweb.decea.mil.br/?i=aerodromos&codigo={ICAO}` —
+  página pública do aeródromo; **não exige cadastro nem chave**.
+- **Método**: o SimNav extrai a seção `id="cartas"` do HTML e agrupa os links por
+  categoria (`<h4>`): ADC, VAC, SID, STAR, IAC, AOC, AGMC, PDC, APDC, MIN.
+- Os PDFs são servidos por links públicos de download (`/download/?arquivo=...`)
+  publicados na própria página; o SimNav **não armazena cópias** — os documentos
+  passam ao vivo pelo proxy local `/api/charts/proxy` (origens permitidas em
+  `charts.proxy.allow`).
+- Cobertura: ICAOs iniciando com `S` (América do Sul). Testado ao vivo (SBGR, 62 cartas)
+  e por teste unitário (`tests/test_charts.py::test_aisweb_parse`, com HTML real).
+
+### FAA d-TPP (Estados Unidos)
+
+Sem chave: baixa o metafile do ciclo AIRAC atual de `aeronav.faa.gov` (cache em disco)
+e serve cartas IAC/SID/STAR/APD/MIN. Cobertura: prefixos `K`/`P`.
+
+### Catálogo mundial de fontes
+
+`catalog/sources.json` registra, por país/território: autoridade responsável, portal
+oficial, tipos de cartas, conector correspondente, necessidade de autenticação,
+restrições de uso, ciclo de atualização, última verificação e **estado da integração**
+(`available`, `partial`, `unavailable`, `not_verified`). Novos países entram
+cadastrando uma entrada no catálogo mais um conector — sem alterar o núcleo.
+A cobertura mundial é construída **progressivamente**, com fontes verificadas, sem
+prometer disponibilidade gratuita onde ela não existir.
+
+### ChartFox (desativado)
+
+A API do ChartFox exige cadastro/autenticação (OAuth). Como o projeto prioriza
+independência e fontes oficiais gratuitas diretas, o conector `chartfox` permanece
+**desativado por padrão** e serve apenas como referência até ser substituído por
+conectores nacionais próprios.
+
+- **Personalizado** (`custom`) — dados por **templates de URL** ou por ICAO.
+
+Links externos (SkyVector, AirNav, AIP:Aero) aparecem apenas como **alternativa de
+contingência**, nunca como fluxo normal.
+
+### Configurar fontes de cartas
+
+```json
+"charts": {
+  "aisweb": { "enabled": true, "restrict_to": ["S"] },
+  "faa": { "enabled": true, "restrict_to": ["K", "P"], "refresh_days": 20 },
+  "custom": {
+    "templates": [
+      { "name": "AIP {icao}", "type": "OTHER", "url": "https://exemplo.com/{icao_lower}.pdf" }
+    ],
+    "by_icao": {
+      "SBGR": [ { "name": "Aeródromo", "type": "ADC", "url": "https://exemplo.com/sbgr_ad.pdf" } ]
+    }
+  }
+}
+```
+
+### Papéis de pista (dep/arr)
+
+Em **Config → Papéis de pista**, informe um ICAO, carregue as pistas e defina cada uma
+como **departure** ou **arrival** (ou auto). O papel acompanha a pista física e sua
+recíproca, e é exibido junto da sugestão de pista conforme o vento.
+
+### Índice de aeroportos (OurAirports)
+
+Na primeira execução o SimNav baixa os CSVs do **OurAirports** (domínio público) e os
+guarda em `cache/ourairports/` (revalidados a cada `airports.ourairports.refresh_days`,
+padrão 30 dias). Para forçar a atualização use a aba **Config** ou `POST /api/airports/update`.
+
+## Desempenho da aeronave
+
+Na aba **Config** ajuste TAS de cruzeiro, consumo de cruzeiro, combustível de
+subida/táxi, reserva e contingência. Esses valores alimentam o cálculo de rota
+e de combustível.
+
+## Estrutura do projeto
+
+```
+simnav/
+├── run.py                    # ponto de entrada
+├── requirements.txt
+├── config.example.json
+├── catalog/
+│   └── sources.json          # catálogo mundial de fontes de cartas (§6.2)
+├── simnav/
+│   ├── config.py             # configuração + detecção do X-Plane
+│   ├── main.py               # app FastAPI
+│   ├── api/routes.py         # REST + WebSocket
+│   ├── navdata/              # parser do AIRAC (nav/fix/apt)
+│   ├── charts/               # conectores de cartas (AISWEB, FAA, custom) + catálogo
+│   ├── airports/             # índice mundial OurAirports
+│   ├── telemetry/            # xplane.py, msfs.py, mock.py, manager.py
+│   ├── flight/               # geo.py (geometria), route.py (plano de voo)
+│   └── static/               # interface web (HTML/CSS/JS + Leaflet + pdf.js)
+└── tests/
+```
+
+## Testes
+
+```powershell
+python -m unittest discover -s tests -t .
+```

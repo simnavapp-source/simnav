@@ -1,0 +1,970 @@
+fetch <dict>
+fetch.userid = 472590
+fetch.static_id = 
+fetch.status = Success
+fetch.time = 0.0027
+params <dict>
+params.request_id = 193605444
+params.sequence_id = 9a3303b70db4
+params.static_id = 
+params.user_id = 472590
+params.time_generated = 2026-11-14T21:48:19Z
+params.xml_file = https://www.simbrief.com/ofp/flightplans/xml/EDDGEGLL_XML_1794692899.xml
+params.ofp_layout = LIDO
+params.airac = 2503
+params.units = kgs
+general <dict>
+general.release = 1
+general.icao_airline = WIG
+general.flight_number = 2784
+general.is_etops = 0
+general.dx_rmk <list:1>
+general.dx_rmk[0] = NONE
+general.sys_rmk <list:0>
+general.is_detailed_profile = 1
+general.cruise_profile = M80
+general.climb_profile = 250/300/78
+general.descent_profile = 78/300/250
+general.alternate_profile = LRC
+general.reserve_profile = RES
+general.costindex = 20
+general.cont_rule = 15 MIN
+general.initial_altitude = 32000
+general.stepclimb_string = EDDG/0320
+general.avg_temp_dev = -6
+general.avg_tropopause = 36080
+general.avg_wind_comp = -17
+general.avg_wind_dir = 211
+general.avg_wind_spd = 027
+general.gc_distance = 305
+general.route_distance = 354
+general.air_distance = 371
+general.total_burn = 1041
+general.cruise_tas = 460
+general.cruise_mach = .80
+general.passengers = 0
+general.route = DCT AMSAN L980 RKN L602 TENLI L980 IDRID M40 SABER DCT
+general.route_ifps = DCT AMSAN L980 RKN L602 TENLI L980 IDRID M40 SABER DCT
+general.route_navigraph = DCT AMSAN L980 RKN L602 TENLI L980 IDRID M40 SABER DCT
+general.route_track_replace = 
+general.route_track_removed = False
+general.sid_ident = 
+general.sid_trans = 
+general.star_ident = 
+general.star_trans = 
+origin <dict>
+origin.icao_code = EDDG
+origin.iata_code = FMO
+origin.faa_code = 
+origin.icao_region = ED
+origin.elevation = 159
+origin.pos_lat = 52.134642
+origin.pos_long = 7.684831
+origin.name = MUENSTER/OSNABRUECK
+origin.timezone = 1
+origin.plan_rwy = 07
+origin.trans_alt = 05000
+origin.trans_level = 06000
+origin.metar = EDDG 142120Z AUTO 09003KT 020V180 CAVOK 02/01 Q1015 NOSIG
+origin.metar_time = 2026-11-14T21:20:00Z
+origin.metar_category = vfr
+origin.metar_visibility = 9650
+origin.metar_ceiling = 9999
+origin.taf = EDDG 141940Z 1419/1518 12003KT 7000 NSC
+TEMPO 1419/1502 1200 BR
+PROB40 TEMPO 142
+origin.taf_time = 2026-11-14T19:40:00Z
+origin.atis <list:2>
+origin.atis[0].network = vatsim
+origin.atis[0].issued = 2026-11-14T21:20:00Z
+origin.atis[0].letter = A
+origin.atis[0].phonetic = ALPHA
+origin.atis[0].type = DEP/ARR
+origin.atis[0].message = ATIS EDDG A METAR 142120
+EXPECT ILS Z APPROACH. ILS Z APPROACH, VISUAL APPROACH 
+origin.notam <list:2>
+origin.notam[0].source_id = I
+origin.notam[0].account_id = EDDZYNYX
+origin.notam[0].notam_id = A5843/26
+origin.notam[0].location_id = EDDG
+origin.notam[0].location_icao = EDDG
+origin.notam[0].location_name = MUENSTER/OSNABRUECK
+origin.notam[0].location_type = Airport
+origin.notam[0].date_created = 2026-11-12T06:27:00Z
+origin.notam[0].date_effective = 2026-11-12T06:27:00Z
+origin.notam[0].date_expire = 2027-02-12T23:59:00Z
+origin.notam[0].date_expire_is_estimated = True
+origin.notam[0].date_modified = 2026-11-12T06:27:00Z
+origin.notam[0].notam_schedule = 
+origin.notam[0].notam_html = OCA(H) VALUES RAISED AS FOLLOWS:<br>LPV <b>RWY 07</b>: A UNCHANGED, B 414 (258),
+origin.notam[0].notam_text = OCA(H) VALUES RAISED AS FOLLOWS:
+LPV RWY 07: A UNCHANGED, B 414 (258), C 422 (26
+origin.notam[0].notam_raw = A5843/26 NOTAMR A4153/26
+ Q) EDGG/QPOCH/I /NBO/A /000/999/5208N00741E005
+ A) EDD
+origin.notam[0].notam_nrc = NOTAMR
+origin.notam[0].notam_qcode = QPOCH
+origin.notam[0].notam_qcode_category = Airport
+origin.notam[0].notam_qcode_subject = Obstacle clearance altitude and height
+origin.notam[0].notam_qcode_status = Changed
+origin.notam[0].notam_is_obstacle = False
+destination <dict>
+destination.icao_code = EGLL
+destination.iata_code = LHR
+destination.faa_code = 
+destination.icao_region = EG
+destination.elevation = 83
+destination.pos_lat = 51.477500
+destination.pos_long = -0.461389
+destination.name = HEATHROW
+destination.timezone = 0
+destination.plan_rwy = 09L
+destination.trans_alt = 06000
+destination.trans_level = 07000
+destination.metar = EGLL 142120Z COR AUTO 08004KT 9999 NCD 03/02 Q1009 NOSIG
+destination.metar_time = 2026-11-14T21:20:00Z
+destination.metar_category = vfr
+destination.metar_visibility = 9650
+destination.metar_ceiling = 9999
+destination.taf = EGLL 141703Z 1418/1524 13005KT 9999 FEW030
+TEMPO 1500/1509 8000
+PROB30 TEMPO 150
+destination.taf_time = 2026-11-14T17:03:00Z
+destination.atis <list:3>
+destination.atis[0].network = vatsim
+destination.atis[0].issued = 2026-11-14T21:20:00Z
+destination.atis[0].letter = A
+destination.atis[0].phonetic = ALPHA
+destination.atis[0].type = DEP
+destination.atis[0].message = EGLL DEP ATIS A
+2120Z
+DEPARTURE RWY 09R
+DELIVERY AND GROUND CLOSED, FOR START & 
+destination.notam <list:13>
+destination.notam[0].source_id = I
+destination.notam[0].account_id = EGGNYNYX
+destination.notam[0].notam_id = A4580/26
+destination.notam[0].location_id = EGLL
+destination.notam[0].location_icao = EGLL
+destination.notam[0].location_name = HEATHROW
+destination.notam[0].location_type = Airport
+destination.notam[0].date_created = 2026-11-14T00:27:00Z
+destination.notam[0].date_effective = 2026-11-14T06:00:00Z
+destination.notam[0].date_expire = 2026-11-14T23:30:00Z
+destination.notam[0].date_expire_is_estimated = False
+destination.notam[0].date_modified = 2026-11-14T00:28:00Z
+destination.notam[0].notam_schedule = 
+destination.notam[0].notam_html = DUE TO CAPACITY <b>AD</b> IS <b>NOT AVBL</b> FOR DIVERTED TFC. HOME BASED<br>CAR
+destination.notam[0].notam_text = DUE TO CAPACITY AD IS NOT AVBL FOR DIVERTED TFC. HOME BASED
+CARRIERS AND EMERG T
+destination.notam[0].notam_raw = A4580/26 NOTAMN
+ Q) EGTT/QFALT/IV/NBO/A /000/999/5129N00028W005
+ A) EGLL B) 2611
+destination.notam[0].notam_nrc = NOTAMN
+destination.notam[0].notam_qcode = QFALT
+destination.notam[0].notam_qcode_category = Airport
+destination.notam[0].notam_qcode_subject = Aerodrome
+destination.notam[0].notam_qcode_status = Limited to the following
+destination.notam[0].notam_is_obstacle = False
+alternate <list:1>
+alternate[0].icao_code = EGGP
+alternate[0].iata_code = LPL
+alternate[0].faa_code = 
+alternate[0].icao_region = EG
+alternate[0].elevation = 81
+alternate[0].pos_lat = 53.333611
+alternate[0].pos_long = -2.849722
+alternate[0].name = LIVERPOOL
+alternate[0].timezone = 0
+alternate[0].plan_rwy = 27
+alternate[0].trans_alt = 05000
+alternate[0].trans_level = 06000
+alternate[0].cruise_altitude = 18000
+alternate[0].distance = 205
+alternate[0].gc_distance = 142
+alternate[0].air_distance = 201
+alternate[0].track_true = 322
+alternate[0].track_mag = 323
+alternate[0].tas = 297
+alternate[0].gs = 302
+alternate[0].avg_wind_comp = P005
+alternate[0].avg_wind_dir = 209
+alternate[0].avg_wind_spd = 027
+alternate[0].avg_tropopause = 35200
+alternate[0].avg_tdv = M01
+alternate[0].ete = 00:48:22
+alternate[0].burn = 593
+alternate[0].route = ULTI1K ULTIB T420 ELVOS ELVO1L
+alternate[0].route_ifps = ULTIB1K ULTIB T420 ELVOS ELVOS1L
+alternate[0].metar = EGGP 142120Z 16009KT CAVOK 05/02 Q1007
+alternate[0].metar_time = 2026-11-14T21:20:00Z
+alternate[0].metar_category = vfr
+alternate[0].metar_visibility = 9650
+alternate[0].metar_ceiling = 9999
+alternate[0].taf = EGGP 141657Z 1418/1518 15010KT 9999 FEW045
+PROB30 1506/1510 8000
+TEMPO 1513/1518
+alternate[0].taf_time = 2026-11-14T16:57:00Z
+alternate[0].atis <list:1>
+alternate[0].atis[0].network = sayintentions
+alternate[0].atis[0].issued = 2026-11-14T21:20:00Z
+alternate[0].atis[0].letter = D
+alternate[0].atis[0].phonetic = DELTA
+alternate[0].atis[0].type = DEP/ARR
+alternate[0].atis[0].message = LIVERPOOL JOHN LENNON ARPT, INFO DELTA. 2120Z. EXPECT ILS APCH. ARVG AND DPTG RW
+alternate[0].notam <list:5>
+alternate[0].notam[0].source_id = I
+alternate[0].notam[0].account_id = EGGNYNYX
+alternate[0].notam[0].notam_id = A4585/26
+alternate[0].notam[0].location_id = EGGP
+alternate[0].notam[0].location_icao = EGGP
+alternate[0].notam[0].location_name = LIVERPOOL
+alternate[0].notam[0].location_type = Airport
+alternate[0].notam[0].date_created = 2026-11-14T09:27:00Z
+alternate[0].notam[0].date_effective = 2026-11-14T09:27:00Z
+alternate[0].notam[0].date_expire = 2026-11-14T23:59:00Z
+alternate[0].notam[0].date_expire_is_estimated = False
+alternate[0].notam[0].date_modified = 2026-11-14T09:27:00Z
+alternate[0].notam[0].notam_schedule = 
+alternate[0].notam[0].notam_html = ANEMOMETER <b>RWY 27</b> THR <b>U/S</b>. UPWIND ANEMOMETER IN USE
+alternate[0].notam[0].notam_text = ANEMOMETER RWY 27 THR U/S. UPWIND ANEMOMETER IN USE
+alternate[0].notam[0].notam_raw = A4585/26 NOTAMN
+ Q) EGTT/QFWAS/V /M  /A /000/999/5320N00251W005
+ A) EGGP B) 2611
+alternate[0].notam[0].notam_nrc = NOTAMN
+alternate[0].notam[0].notam_qcode = QFWAS
+alternate[0].notam[0].notam_qcode_category = Airport
+alternate[0].notam[0].notam_qcode_subject = Wind direction indicator
+alternate[0].notam[0].notam_qcode_status = Unserviceable
+alternate[0].notam[0].notam_is_obstacle = False
+alternate_navlog <list:1>
+alternate_navlog[0] = [{'ident': 'D110B', 'name': 'D110B', 'type': 'wpt', 'icao_region': 'EG', 'region
+takeoff_altn <list:0>
+enroute_altn <list:0>
+enroute_station <list:0>
+navlog <list:18>
+navlog[0].ident = AMSAN
+navlog[0].name = AMSAN
+navlog[0].type = wpt
+navlog[0].icao_region = ED
+navlog[0].region_code = ENRT
+navlog[0].frequency = 
+navlog[0].pos_lat = 52.150278
+navlog[0].pos_long = 7.111389
+navlog[0].stage = CLB
+navlog[0].via_airway = DCT
+navlog[0].is_sid_star = 0
+navlog[0].distance = 43
+navlog[0].track_true = 272
+navlog[0].track_mag = 272
+navlog[0].heading_true = 270
+navlog[0].heading_mag = 269
+navlog[0].altitude_feet = 29100
+navlog[0].ind_airspeed = 301
+navlog[0].true_airspeed = 455
+navlog[0].mach = 0.78
+navlog[0].mach_thousandths = 0.78
+navlog[0].wind_component = -13
+navlog[0].groundspeed = 442
+navlog[0].time_leg = 00:07:23
+navlog[0].time_total = 00:07:23
+navlog[0].fuel_flow = 2022
+navlog[0].fuel_leg = 296
+navlog[0].fuel_totalused = 296
+navlog[0].fuel_min_onboard = 1729
+navlog[0].fuel_plan_onboard = 1985
+navlog[0].oat = -49
+navlog[0].oat_isa_dev = -6
+navlog[0].wind_dir = 216
+navlog[0].wind_spd = 23
+navlog[0].shear = 0
+navlog[0].tropopause_feet = 36400
+navlog[0].ground_height = 209
+navlog[0].fir = EDVV
+navlog[0].fir_units = N,F
+navlog[0].fir_valid_levels = 2000,4000,6000,8000,10000,12000,14000,16000,18000,20000,22000,24000,26000,28000,
+navlog[0].mora = 2500
+navlog[0].wind_data <list:10>
+navlog[0].wind_data[0].altitude = 0
+navlog[0].wind_data[0].wind_dir = 140
+navlog[0].wind_data[0].wind_spd = 11
+navlog[0].wind_data[0].oat = 4
+navlog[0].fir_crossing <list:0>
+etops <list:0>
+tlr <dict>
+tlr.takeoff <dict>
+tlr.takeoff.conditions <dict>
+tlr.takeoff.conditions.airport_icao = EDDG
+tlr.takeoff.conditions.planned_runway = 07
+tlr.takeoff.conditions.planned_weight = 14596
+tlr.takeoff.conditions.wind_direction = 89
+tlr.takeoff.conditions.wind_speed = 3
+tlr.takeoff.conditions.temperature = 2
+tlr.takeoff.conditions.altimeter = 29.97
+tlr.takeoff.conditions.surface_condition = dry
+tlr.takeoff.runway <list:2>
+tlr.takeoff.runway[0].identifier = 07
+tlr.takeoff.runway[0].length = 7119
+tlr.takeoff.runway[0].length_tora = 7119
+tlr.takeoff.runway[0].length_toda = 7316
+tlr.takeoff.runway[0].length_asda = 7119
+tlr.takeoff.runway[0].length_lda = 7119
+tlr.takeoff.runway[0].elevation = 156
+tlr.takeoff.runway[0].gradient = 0.04
+tlr.takeoff.runway[0].true_course = 71
+tlr.takeoff.runway[0].magnetic_course = 70
+tlr.takeoff.runway[0].headwind_component = 3
+tlr.takeoff.runway[0].crosswind_component = 1
+tlr.takeoff.runway[0].ils_frequency = 111.75
+tlr.takeoff.runway[0].flap_setting = 20
+tlr.takeoff.runway[0].thrust_setting = APR ON
+tlr.takeoff.runway[0].bleed_setting = ON
+tlr.takeoff.runway[0].anti_ice_setting = OFF
+tlr.takeoff.runway[0].flex_temperature = 
+tlr.takeoff.runway[0].max_temperature = 49
+tlr.takeoff.runway[0].max_weight = 21863
+tlr.takeoff.runway[0].limit_code = A
+tlr.takeoff.runway[0].limit_obstacle <list:0>
+tlr.takeoff.runway[0].speeds_v1 = 112
+tlr.takeoff.runway[0].speeds_vr = 121
+tlr.takeoff.runway[0].speeds_v2 = 132
+tlr.takeoff.runway[0].speeds_v2_id = 2
+tlr.takeoff.runway[0].speeds_other <list:0>
+tlr.takeoff.runway[0].speeds_other_id <list:0>
+tlr.takeoff.runway[0].thrust_value <list:0>
+tlr.takeoff.runway[0].thrust_value_id <list:0>
+tlr.takeoff.runway[0].distance_decide = 2001
+tlr.takeoff.runway[0].distance_reject = 3475
+tlr.takeoff.runway[0].distance_margin = 3644
+tlr.takeoff.runway[0].distance_continue = 3935
+tlr.landing <dict>
+tlr.landing.conditions <dict>
+tlr.landing.conditions.airport_icao = EGLL
+tlr.landing.conditions.planned_runway = 09L
+tlr.landing.conditions.planned_weight = 13555
+tlr.landing.conditions.flap_setting = 45
+tlr.landing.conditions.wind_direction = 80
+tlr.landing.conditions.wind_speed = 4
+tlr.landing.conditions.temperature = 3
+tlr.landing.conditions.altimeter = 29.79
+tlr.landing.conditions.surface_condition = dry
+tlr.landing.distance_dry <dict>
+tlr.landing.distance_dry.weight = 13560
+tlr.landing.distance_dry.flap_setting = 45
+tlr.landing.distance_dry.brake_setting = MAX MAN
+tlr.landing.distance_dry.reverser_credit = NO
+tlr.landing.distance_dry.speeds_vref = 117
+tlr.landing.distance_dry.actual_distance = 2386
+tlr.landing.distance_dry.factored_distance = 3181
+tlr.landing.distance_wet <dict>
+tlr.landing.distance_wet.weight = 13560
+tlr.landing.distance_wet.flap_setting = 45
+tlr.landing.distance_wet.brake_setting = MAX MAN
+tlr.landing.distance_wet.reverser_credit = NO
+tlr.landing.distance_wet.speeds_vref = 117
+tlr.landing.distance_wet.actual_distance = 3213
+tlr.landing.distance_wet.factored_distance = 4132
+tlr.landing.runway <list:4>
+tlr.landing.runway[0].identifier = 09L
+tlr.landing.runway[0].length = 12799
+tlr.landing.runway[0].length_tora = 12799
+tlr.landing.runway[0].length_toda = 12799
+tlr.landing.runway[0].length_asda = 12799
+tlr.landing.runway[0].length_lda = 11785
+tlr.landing.runway[0].elevation = 81
+tlr.landing.runway[0].gradient = -0.01
+tlr.landing.runway[0].true_course = 90
+tlr.landing.runway[0].magnetic_course = 89
+tlr.landing.runway[0].headwind_component = 4
+tlr.landing.runway[0].crosswind_component = 1
+tlr.landing.runway[0].ils_frequency = 110.30
+tlr.landing.runway[0].max_weight_dry = 17237
+tlr.landing.runway[0].max_weight_wet = 17237
+atc <dict>
+atc.flightplan_text = (FPL-WIG2784-IS
+-CL60/M-SADE3FGHIJ3J4J7P2RWXY/HB1D1
+-EDDG2132
+-N0460F320 DCT AMS
+atc.route = N0460F320 DCT AMSAN L980 RKN L602 TENLI L980 IDRID M40 SABER DCT
+atc.route_ifps = N0460F320 DCT AMSAN L980 RKN L602 TENLI L980 IDRID M40 SABER DCT
+atc.callsign = WIG2784
+atc.flight_type = S
+atc.flight_rules = I
+atc.initial_spd = 0460
+atc.initial_spd_unit = N
+atc.initial_alt = 320
+atc.initial_alt_unit = F
+atc.section18 = PBN/A1B1C1D1L1O1S2 DOF/261114 REG/N208UH EET/EHAA0008 EGTT0031 OPR/WIG PER/C RMK
+atc.fir_orig = EDGG
+atc.fir_dest = EGTT
+atc.fir_altn <list:1>
+atc.fir_altn[0] = EGTT
+atc.fir_etops <list:0>
+atc.fir_enroute <list:3>
+atc.fir_enroute[0] = EHAA
+aircraft <dict>
+aircraft.icaocode = CL60
+aircraft.iatacode = 
+aircraft.base_type = CL60
+aircraft.list_type = CL60
+aircraft.icao_code = CL60
+aircraft.iata_code = 
+aircraft.name = CHALLENGER 650
+aircraft.engines = CF34-3B
+aircraft.reg = N208UH
+aircraft.fin = 650
+aircraft.selcal = 
+aircraft.equip = M-SADE3FGHIJ3J4J7P2RWXY/HB1D1
+aircraft.equip_category = M
+aircraft.equip_navigation = SADE3FGHIJ3J4J7P2RWXY
+aircraft.equip_transponder = HB1D1
+aircraft.fuelfact = 1
+aircraft.fuelfactor = 1
+aircraft.max_passengers = 12
+aircraft.supports_tlr = 2
+aircraft.internal_id = CL60
+aircraft.is_custom = 0
+fuel <dict>
+fuel.taxi = 136
+fuel.enroute_burn = 1041
+fuel.contingency = 256
+fuel.alternate_burn = 593
+fuel.reserve = 391
+fuel.etops = 0
+fuel.extra = 0
+fuel.extra_required = 0
+fuel.extra_optional = 0
+fuel.min_takeoff = 2281
+fuel.plan_takeoff = 2281
+fuel.plan_ramp = 2417
+fuel.plan_landing = 1240
+fuel.avg_fuel_flow = 1026
+fuel.max_tanks = 9005
+fuel_extra <dict>
+fuel_extra.bucket <list:7>
+fuel_extra.bucket[0].label = MEL
+fuel_extra.bucket[0].fuel = 0
+fuel_extra.bucket[0].time = 0
+fuel_extra.bucket[0].required = True
+times <dict>
+times.est_time_enroute = 01:00:54
+times.sched_time_enroute = 21:58:00
+times.sched_out = 2026-11-14T21:32:00Z
+times.sched_off = 2026-11-14T21:52:00Z
+times.sched_on = 2026-11-15T19:50:00Z
+times.sched_in = 2026-11-15T19:58:00Z
+times.sched_block = 22:26:00
+times.est_out = 2026-11-14T21:32:00Z
+times.est_off = 2026-11-14T21:52:00Z
+times.est_on = 2026-11-14T22:52:54Z
+times.est_in = 2026-11-14T23:00:54Z
+times.est_block = 01:28:54
+times.orig_timezone = +01:00:00
+times.dest_timezone = +00:00:00
+times.taxi_out = 00:20:00
+times.taxi_in = 00:08:00
+times.reserve_time = 00:30:00
+times.endurance = 02:34:16
+times.contfuel_time = 00:15:00
+times.etopsfuel_time = 00:00:00
+times.extrafuel_time = 00:00:00
+weights <dict>
+weights.oew = 12315
+weights.pax_count = 0
+weights.bag_count = 0
+weights.pax_count_actual = 0
+weights.bag_count_actual = 0
+weights.pax_weight = 79.379
+weights.bag_weight = 24.948
+weights.freight_added = 0
+weights.cargo = 0
+weights.payload = 0
+weights.est_zfw = 12315
+weights.max_zfw = 14515
+weights.est_tow = 14596
+weights.max_tow = 18278
+weights.max_tow_struct = 21863
+weights.tow_limit_code = L
+weights.est_ldw = 13555
+weights.max_ldw = 17237
+weights.est_ramp = 14732
+impacts <dict>
+impacts.minus_6000ft <dict>
+impacts.minus_6000ft.time_enroute = 01:04:03
+impacts.minus_6000ft.time_difference = +00:03:09
+impacts.minus_6000ft.enroute_burn = 1085
+impacts.minus_6000ft.burn_difference = +44
+impacts.minus_6000ft.ramp_fuel = 2459
+impacts.minus_6000ft.initial_fl = 260
+impacts.minus_6000ft.initial_tas = 432
+impacts.minus_6000ft.initial_mach = 0.73
+impacts.minus_6000ft.cost_index = 20
+impacts.minus_4000ft <dict>
+impacts.minus_4000ft.time_enroute = 01:02:45
+impacts.minus_4000ft.time_difference = +00:01:51
+impacts.minus_4000ft.enroute_burn = 1077
+impacts.minus_4000ft.burn_difference = +36
+impacts.minus_4000ft.ramp_fuel = 2454
+impacts.minus_4000ft.initial_fl = 280
+impacts.minus_4000ft.initial_tas = 445
+impacts.minus_4000ft.initial_mach = 0.76
+impacts.minus_4000ft.cost_index = 20
+impacts.minus_2000ft <dict>
+impacts.minus_2000ft.time_enroute = 01:00:27
+impacts.minus_2000ft.time_difference = -00:00:27
+impacts.minus_2000ft.enroute_burn = 1060
+impacts.minus_2000ft.burn_difference = +19
+impacts.minus_2000ft.ramp_fuel = 2443
+impacts.minus_2000ft.initial_fl = 300
+impacts.minus_2000ft.initial_tas = 457
+impacts.minus_2000ft.initial_mach = 0.79
+impacts.minus_2000ft.cost_index = 20
+impacts.plus_2000ft <dict>
+impacts.plus_2000ft.time_enroute = 01:01:06
+impacts.plus_2000ft.time_difference = +00:00:12
+impacts.plus_2000ft.enroute_burn = 995
+impacts.plus_2000ft.burn_difference = -46
+impacts.plus_2000ft.ramp_fuel = 2359
+impacts.plus_2000ft.initial_fl = 340
+impacts.plus_2000ft.initial_tas = 456
+impacts.plus_2000ft.initial_mach = 0.80
+impacts.plus_2000ft.cost_index = 20
+impacts.plus_4000ft <dict>
+impacts.plus_4000ft.time_enroute = 01:01:16
+impacts.plus_4000ft.time_difference = +00:00:22
+impacts.plus_4000ft.enroute_burn = 952
+impacts.plus_4000ft.burn_difference = -89
+impacts.plus_4000ft.ramp_fuel = 2305
+impacts.plus_4000ft.initial_fl = 360
+impacts.plus_4000ft.initial_tas = 454
+impacts.plus_4000ft.initial_mach = 0.80
+impacts.plus_4000ft.cost_index = 20
+impacts.plus_6000ft <dict>
+impacts.plus_6000ft.time_enroute = 00:59:26
+impacts.plus_6000ft.time_difference = -00:01:28
+impacts.plus_6000ft.enroute_burn = 912
+impacts.plus_6000ft.burn_difference = -129
+impacts.plus_6000ft.ramp_fuel = 2262
+impacts.plus_6000ft.initial_fl = 380
+impacts.plus_6000ft.initial_tas = 452
+impacts.plus_6000ft.initial_mach = 0.80
+impacts.plus_6000ft.cost_index = 20
+impacts.higher_ci <list:0>
+impacts.lower_ci <list:0>
+impacts.zfw_plus_1000 <dict>
+impacts.zfw_plus_1000.time_enroute = 01:01:07
+impacts.zfw_plus_1000.time_difference = +00:00:13
+impacts.zfw_plus_1000.enroute_burn = 1058
+impacts.zfw_plus_1000.burn_difference = +17
+impacts.zfw_plus_1000.ramp_fuel = 2438
+impacts.zfw_plus_1000.initial_fl = 320
+impacts.zfw_plus_1000.initial_tas = 460
+impacts.zfw_plus_1000.initial_mach = 0.80
+impacts.zfw_plus_1000.cost_index = 20
+impacts.zfw_minus_1000 <dict>
+impacts.zfw_minus_1000.time_enroute = 01:01:34
+impacts.zfw_minus_1000.time_difference = +00:00:40
+impacts.zfw_minus_1000.enroute_burn = 1018
+impacts.zfw_minus_1000.burn_difference = -23
+impacts.zfw_minus_1000.ramp_fuel = 2386
+impacts.zfw_minus_1000.initial_fl = 320
+impacts.zfw_minus_1000.initial_tas = 460
+impacts.zfw_minus_1000.initial_mach = 0.80
+impacts.zfw_minus_1000.cost_index = 20
+crew <dict>
+crew.pilot_id = 472590
+crew.cpt = ....... .....
+crew.fo = JIM WOOTEN
+crew.dx = HENRIETTA DAVENPORT
+crew.pu = LILA POWERS
+crew.fa <list:0>
+notams <list:589>
+notams[0].source_id = I
+notams[0].account_id = EDDZYNYX
+notams[0].notam_id = A5843/26
+notams[0].notam_part = 1
+notams[0].cns_location_id = EDDG
+notams[0].icao_id = EDDG
+notams[0].icao_name = MUNSTER/OSNABRUCK
+notams[0].total_parts = 1
+notams[0].notam_created_dtg = 202611120627
+notams[0].notam_effective_dtg = 202611120627
+notams[0].notam_expire_dtg_estimated = 202702122359
+notams[0].notam_lastmod_dtg = 202611120627
+notams[0].notam_inserted_dtg = 202611130704
+notams[0].notam_text = A5843/26 NOTAMR A4153/26
+ Q) EDGG/QPOCH/I /NBO/A /000/999/5208N00741E005
+ A) EDD
+notams[0].notam_report = OCA(H) VALUES RAISED AS FOLLOWS: LPV RWY 07: A UNCHANGED, B 414 (258), C 422 (26
+notams[0].notam_nrc = NOTAMR
+notams[0].notam_qcode = QPOCH
+weather <dict>
+weather.orig_metar = EDDG 142120Z AUTO 09003KT 020V180 CAVOK 02/01 Q1015 NOSIG
+weather.orig_taf = EDDG 141940Z 1419/1518 12003KT 7000 NSC
+TEMPO 1419/1502 1200 BR
+PROB40 TEMPO 142
+weather.dest_metar = EGLL 142120Z COR AUTO 08004KT 9999 NCD 03/02 Q1009 NOSIG
+weather.dest_taf = EGLL 141703Z 1418/1524 13005KT 9999 FEW030
+TEMPO 1500/1509 8000
+PROB30 TEMPO 150
+weather.altn_metar <list:1>
+weather.altn_taf <list:1>
+weather.toaltn_metar = 
+weather.toaltn_taf = 
+weather.eualtn_metar = 
+weather.eualtn_taf = 
+weather.etops_metar <list:0>
+weather.etops_taf <list:0>
+sigmets <list:0>
+text <dict>
+text.nat_tracks = 
+text.tlr_section = TAKEOFF AND LANDING REPORT WIG 2784 EDDG-EGLL 14NOV26
+TLR-1 SEQ-193605444 14NOV2
+text.plan_html = <div style="line-height:14px;font-size:13px"><pre><!--BKMK///OFP///0--><!--BKMK/
+tracks <list:0>
+database_updates <dict>
+database_updates.metar_taf = 2026-11-14T21:45:31Z
+database_updates.winds = 2026-11-14T12:00:00Z
+database_updates.sigwx = 2026-11-14T18:32:02Z
+database_updates.sigmet = 2026-11-14T21:47:02Z
+database_updates.notams = 2026-11-14T21:47:00Z
+database_updates.tracks = 2026-11-14T20:50:00Z
+files <dict>
+files.directory = https://www.simbrief.com/ofp/flightplans/
+files.pdf <dict>
+files.pdf.name = PDF Document
+files.pdf.link = EDDGEGLL_PDF_1794692899.pdf
+files.file <list:67>
+files.file[0].name = Aerosoft Airbus
+files.file[0].link = EDDGEGLL_ABX_1794692899.flp
+fms_downloads <dict>
+fms_downloads.directory = https://www.simbrief.com/ofp/flightplans/
+fms_downloads.pdf <dict>
+fms_downloads.pdf.name = PDF Document
+fms_downloads.pdf.link = EDDGEGLL_PDF_1794692899.pdf
+fms_downloads.abx <dict>
+fms_downloads.abx.name = Aerosoft Airbus
+fms_downloads.abx.link = EDDGEGLL_ABX_1794692899.flp
+fms_downloads.a3e <dict>
+fms_downloads.a3e.name = Aerosoft Airbus EFB
+fms_downloads.a3e.link = EDDGEGLL_PDF_1794692899.pdf--A3E
+fms_downloads.crx <dict>
+fms_downloads.crx.name = Aerosoft CRJ
+fms_downloads.crx.link = EDDGEGLL_CRX_1794692899.flp
+fms_downloads.cra <dict>
+fms_downloads.cra.name = Aerosoft CRJ (Airways)
+fms_downloads.cra.link = EDDGEGLL_CRA_1794692899.flp
+fms_downloads.psx <dict>
+fms_downloads.psx.name = Aerowinx PSX 747
+fms_downloads.psx.link = EDDGEGLL_PSX_1794692899.route
+fms_downloads.efb <dict>
+fms_downloads.efb.name = AivlaSoft EFB
+fms_downloads.efb.link = EDDGEGLL_EFB_1794692899.efbr
+fms_downloads.ef2 <dict>
+fms_downloads.ef2.name = AivlaSoft EFB v2
+fms_downloads.ef2.link = EDDGEGLL_EF2_1794692899.efbr
+fms_downloads.bbs <dict>
+fms_downloads.bbs.name = Black Box Airbus
+fms_downloads.bbs.link = EDDGEGLL_BBS_1794692899.pln
+fms_downloads.csf <dict>
+fms_downloads.csf.name = Captain Sim (PLN)
+fms_downloads.csf.link = EDDGEGLL_CSF_1794692899.pln
+fms_downloads.ftr <dict>
+fms_downloads.ftr.name = FeelThere
+fms_downloads.ftr.link = EDDGEGLL_FTR_1794692899.fpl
+fms_downloads.gtn <dict>
+fms_downloads.gtn.name = Flight1 GTN
+fms_downloads.gtn.link = EDDGEGLL_GTN_1794692899.gfp
+fms_downloads.vm5 <dict>
+fms_downloads.vm5.name = FlightFactor 757 V2
+fms_downloads.vm5.link = EDDGEGLL_VMX_1794692899.flp--VM5
+fms_downloads.vmx <dict>
+fms_downloads.vmx.name = FlightFactor 767-777
+fms_downloads.vmx.link = EDDGEGLL_VMX_1794692899.flp
+fms_downloads.ffa <dict>
+fms_downloads.ffa.name = FlightFactor A320
+fms_downloads.ffa.link = EDDGEGLL_FFA_1794692899.in
+fms_downloads.fsc <dict>
+fms_downloads.fsc.name = FS Commander
+fms_downloads.fsc.link = EDDGEGLL_FSC_1794692899.pln
+fms_downloads.fs9 <dict>
+fms_downloads.fs9.name = FS2004
+fms_downloads.fs9.link = EDDGEGLL_FS9_1794692899.pln
+fms_downloads.mfs <dict>
+fms_downloads.mfs.name = FS2020
+fms_downloads.mfs.link = EDDGEGLL_MFS_1794692899.pln
+fms_downloads.mfn <dict>
+fms_downloads.mfn.name = FS2020 (No SID/STAR)
+fms_downloads.mfn.link = EDDGEGLL_MFN_1794692899.pln
+fms_downloads.m24 <dict>
+fms_downloads.m24.name = FS2024
+fms_downloads.m24.link = EDDGEGLL_M24_1794692899.pln
+fms_downloads.fsl <dict>
+fms_downloads.fsl.name = FSLabs A320
+fms_downloads.fsl.link = EDDGEGLL_FSL_1794692899.txt
+fms_downloads.fsx <dict>
+fms_downloads.fsx.name = FSX/P3D
+fms_downloads.fsx.link = EDDGEGLL_FSX_1794692899.pln
+fms_downloads.fsn <dict>
+fms_downloads.fsn.name = FSX/P3D (No SID/STAR)
+fms_downloads.fsn.link = EDDGEGLL_FSN_1794692899.pln
+fms_downloads.gfs <dict>
+fms_downloads.gfs.name = GeoFS Flight Plan
+fms_downloads.gfs.link = EDDGEGLL_GFS_1794692899.json
+fms_downloads.kml <dict>
+fms_downloads.kml.name = Google Earth KML
+fms_downloads.kml.link = EDDGEGLL_KML_1794692899.kml
+fms_downloads.ify <dict>
+fms_downloads.ify.name = iFly 737NG
+fms_downloads.ify.link = EDDGEGLL_IFY_1794692899.FLTPLAN
+fms_downloads.i74 <dict>
+fms_downloads.i74.name = iFly 747 V2
+fms_downloads.i74.link = EDDGEGLL_I74_1794692899.route
+fms_downloads.ifa <dict>
+fms_downloads.ifa.name = iFly Jets Advanced Series
+fms_downloads.ifa.link = EDDGEGLL_IFA_1794692899.route
+fms_downloads.ifw <dict>
+fms_downloads.ifw.name = iFly Jets Wind Uplink
+fms_downloads.ifw.link = EDDGEGLL_PMW_1794692899.wx--IFW
+fms_downloads.inb <dict>
+fms_downloads.inb.name = iniBuilds Flightplan
+fms_downloads.inb.link = EDDGEGLL_INB_1794692899.fpl
+fms_downloads.ina <dict>
+fms_downloads.ina.name = iniBuilds Flightplan (A350)
+fms_downloads.ina.link = EDDGEGLL_INA_1794692899.fpl
+fms_downloads.ivo <dict>
+fms_downloads.ivo.name = IVAO/IVAP
+fms_downloads.ivo.link = EDDGEGLL_IVO_1794692899.fpl
+fms_downloads.xvd <dict>
+fms_downloads.xvd.name = IVAO/IVAP (Default.fpl)
+fms_downloads.xvd.link = EDDGEGLL_XVD_1794692899.fpl
+fms_downloads.xvp <dict>
+fms_downloads.xvp.name = IVAO/XIVAP
+fms_downloads.xvp.link = EDDGEGLL_XVP_1794692899.fpl
+fms_downloads.ixg <dict>
+fms_downloads.ixg.name = IXEG 737 Classic
+fms_downloads.ixg.link = EDDGEGLL_IXG_1794692899.fpl
+fms_downloads.jar <dict>
+fms_downloads.jar.name = JARDesign Airbus
+fms_downloads.jar.link = EDDGEGLL_JAR_1794692899.txt
+fms_downloads.jhe <dict>
+fms_downloads.jhe.name = JeeHell A320 FMGS
+fms_downloads.jhe.link = EDDGEGLL_JHE_1794692899.xml
+fms_downloads.jfb <dict>
+fms_downloads.jfb.name = Just Flight 146
+fms_downloads.jfb.link = EDDGEGLL_QTY_1794692899.RTE--JFB
+fms_downloads.jff <dict>
+fms_downloads.jff.name = Just Flight F70/F100
+fms_downloads.jff.link = EDDGEGLL_JFF_1794692899.rte
+fms_downloads.mdr <dict>
+fms_downloads.mdr.name = Leonardo MD80
+fms_downloads.mdr.link = EDDGEGLL_MDR_1794692899.mdr
+fms_downloads.mda <dict>
+fms_downloads.mda.name = Leonardo MD80 (ACARS)
+fms_downloads.mda.link = EDDGEGLL_MDA_1794692899.txt
+fms_downloads.lvd <dict>
+fms_downloads.lvd.name = Level-D 767
+fms_downloads.lvd.link = EDDGEGLL_LVD_1794692899.rte
+fms_downloads.mjc <dict>
+fms_downloads.mjc.name = Majestic Q400 (v1.024)
+fms_downloads.mjc.link = EDDGEGLL_MJC_1794692899.fpr
+fms_downloads.mjq <dict>
+fms_downloads.mjq.name = Majestic Q400 (v1.025)
+fms_downloads.mjq.link = EDDGEGLL_MJQ_1794692899.fpr
+fms_downloads.atm <dict>
+fms_downloads.atm.name = Microsoft ATR 42/72
+fms_downloads.atm.link = EDDGEGLL_ATM_1794692899.flp
+fms_downloads.mvz <dict>
+fms_downloads.mvz.name = Milviz
+fms_downloads.mvz.link = EDDGEGLL_MVZ_1794692899.xml
+fms_downloads.vms <dict>
+fms_downloads.vms.name = phpVMS ACARS
+fms_downloads.vms.link = EDDGEGLL_VMS_1794692899.xml
+fms_downloads.pmo <dict>
+fms_downloads.pmo.name = PMDG 747-400X (FS2004)
+fms_downloads.pmo.link = EDDGEGLL_PMO_1794692899.rt2
+fms_downloads.pmr <dict>
+fms_downloads.pmr.name = PMDG Flightplan
+fms_downloads.pmr.link = EDDGEGLL_PMR_1794692899.rte
+fms_downloads.pmw <dict>
+fms_downloads.pmw.name = PMDG Wind Uplink
+fms_downloads.pmw.link = EDDGEGLL_PMW_1794692899.wx
+fms_downloads.pgt <dict>
+fms_downloads.pgt.name = PMS50 GTN750
+fms_downloads.pgt.link = EDDGEGLL_MFS_1794692899.pln--PGT
+fms_downloads.mga <dict>
+fms_downloads.mga.name = Project Magenta
+fms_downloads.mga.link = EDDGEGLL_MGA_1794692899.sbp
+fms_downloads.psm <dict>
+fms_downloads.psm.name = ProSim 737
+fms_downloads.psm.link = EDDGEGLL_PSM_1794692899.xml
+fms_downloads.qty <dict>
+fms_downloads.qty.name = QualityWings
+fms_downloads.qty.link = EDDGEGLL_QTY_1794692899.RTE
+fms_downloads.rmd <dict>
+fms_downloads.rmd.name = Rotate MD-11
+fms_downloads.rmd.link = EDDGEGLL_JAR_1794692899.txt--RMD
+fms_downloads.sbr <dict>
+fms_downloads.sbr.name = Sim-Avionics
+fms_downloads.sbr.link = xml/EDDGEGLL_XML_1794692899.xml--sbr
+fms_downloads.sfp <dict>
+fms_downloads.sfp.name = Squawkbox
+fms_downloads.sfp.link = EDDGEGLL_SFP_1794692899.sfp
+fms_downloads.tdg <dict>
+fms_downloads.tdg.name = TDS GTNXi
+fms_downloads.tdg.link = EDDGEGLL_GTN_1794692899.gfp--TDG
+fms_downloads.tfd <dict>
+fms_downloads.tfd.name = TFDi Design 717
+fms_downloads.tfd.link = EDDGEGLL_TFD_1794692899.xml
+fms_downloads.ufc <dict>
+fms_downloads.ufc.name = UFMC - Universal FMC
+fms_downloads.ufc.link = EDDGEGLL_UFC_1794692899.ufmc
+fms_downloads.vas <dict>
+fms_downloads.vas.name = vasFMC
+fms_downloads.vas.link = EDDGEGLL_VAS_1794692899.fmc
+fms_downloads.vfp <dict>
+fms_downloads.vfp.name = vPilot
+fms_downloads.vfp.link = EDDGEGLL_VFP_1794692899.vfp
+fms_downloads.wae <dict>
+fms_downloads.wae.name = Wilco Airbus Evo
+fms_downloads.wae.link = EDDGEGLL_WAE_1794692899.rte
+fms_downloads.xfm <dict>
+fms_downloads.xfm.name = X-FMC
+fms_downloads.xfm.link = EDDGEGLL_XFM_1794692899.FPL
+fms_downloads.xpe <dict>
+fms_downloads.xpe.name = X-Plane 11/12
+fms_downloads.xpe.link = EDDGEGLL_XPE_1794692899.fms
+fms_downloads.xpn <dict>
+fms_downloads.xpn.name = X-Plane 11/12 (No SID/STAR)
+fms_downloads.xpn.link = EDDGEGLL_XPN_1794692899.fms
+fms_downloads.xp9 <dict>
+fms_downloads.xp9.name = X-Plane 9/10
+fms_downloads.xp9.link = EDDGEGLL_XP9_1794692899.fms
+fms_downloads.zbo <dict>
+fms_downloads.zbo.name = Zibo Mod B737
+fms_downloads.zbo.link = xml/EDDGEGLL_XML_1794692899.xml--ZBO
+images <dict>
+images.directory = https://www.simbrief.com/ofp/uads/
+images.map <list:7>
+images.map[0].name = Route
+images.map[0].link = EDDGEGLL_UAD_1794692899_ROUTE.gif
+links <dict>
+links.skyvector = http://skyvector.com/?fpl=N0460F320 EDDG AMSAN L980 RKN L602 TENLI L980 IDRID M4
+prefile <dict>
+prefile.vatsim <dict>
+prefile.vatsim.name = VATSIM
+prefile.vatsim.site = my.vatsim.net
+prefile.vatsim.link = https://my.vatsim.net/pilots/flightplan?raw=%28FPL-WIG2784-IS+-CL60%2FM-SADE3FGH
+prefile.vatsim.form = <form method="GET" action="https://my.vatsim.net/pilots/flightplan" target="_bla
+prefile.ivao <dict>
+prefile.ivao.name = IVAO
+prefile.ivao.site = fpl.ivao.aero
+prefile.ivao.link = https://fpl.ivao.aero/flight-plans/create?flightPlan=eyJjYWxsc2lnbiI6IldJRzI3ODQ
+prefile.ivao.form = <form action="https://fpl.ivao.aero/flight-plans/create" method="GET" target="_b
+prefile.pilotedge <dict>
+prefile.pilotedge.name = PilotEdge
+prefile.pilotedge.site = www.pilotedge.net
+prefile.pilotedge.link = https://www.pilotedge.net/pilot_tools/file?flightplan[type]=IFR&flightplan[aircr
+prefile.pilotedge.form = 
+prefile.poscon <dict>
+prefile.poscon.name = POSCON
+prefile.poscon.site = hq.poscon.net
+prefile.poscon.link = https://hq.poscon.net/flightplan/create?flightRules=I&callsign=WIG2784&isRegistr
+prefile.poscon.form = 
+prefile.apoc <dict>
+prefile.apoc.name = APOC
+prefile.apoc.site = pilot.apocfly.com
+prefile.apoc.link = https://pilot.apocfly.com/flight-plans?raw=%28FPL-WIG2784-IS+-CL60%2FM-SADE3FGHI
+prefile.apoc.form = 
+prefile.isfp <dict>
+prefile.isfp.name = ISFP
+prefile.isfp.site = www.flyisfp.com
+prefile.isfp.link = https://www.flyisfp.com/flight-plan?raw=%28FPL-WIG2784-IS+-CL60%2FM-SADE3FGHIJ3J
+prefile.isfp.form = 
+prefile.skylite <dict>
+prefile.skylite.name = Skylite
+prefile.skylite.site = portal.skylitefly.com
+prefile.skylite.link = https://portal.skylitefly.com/flight-plan?fpl=%28FPL-WIG2784-IS+-CL60%2FM-SADE3F
+prefile.skylite.form = 
+vatsim_prefile = <form method="GET" action="https://my.vatsim.net/pilots/flightplan" target="_bla
+ivao_prefile = <form action="https://fpl.ivao.aero/flight-plans/create" method="GET" target="_b
+pilotedge_prefile = https://www.pilotedge.net/pilot_tools/file?flightplan[type]=IFR&flightplan[aircr
+poscon_prefile = https://hq.poscon.net/flightplan/create?flightRules=I&callsign=WIG2784&isRegistr
+apoc_prefile = https://pilot.apocfly.com/flight-plans?raw=%28FPL-WIG2784-IS+-CL60%2FM-SADE3FGHI
+isfp_prefile = https://www.flyisfp.com/flight-plan?raw=%28FPL-WIG2784-IS+-CL60%2FM-SADE3FGHIJ3J
+skylite_prefile = https://portal.skylitefly.com/flight-plan?fpl=%28FPL-WIG2784-IS+-CL60%2FM-SADE3F
+map_data = https://www.simbrief.com/ofp/flightplans/EDDGEGLL_MJS_1794692899.js
+api_params <dict>
+api_params.airline = WIG
+api_params.fltnum = 2784
+api_params.type = CL60
+api_params.orig = EDDG
+api_params.dest = EGLL
+api_params.date = 1794614400
+api_params.dephour = 75600
+api_params.depmin = 1920
+api_params.route = EDDG AMSAN L980 RKN L602 TENLI L980 IDRID M40 SABER EGLL
+api_params.stehour = 79200
+api_params.stemin = 1560
+api_params.reg = N208UH
+api_params.fin = 650
+api_params.selcal = 
+api_params.pax = 0
+api_params.altn = EGGP
+api_params.fl = 
+api_params.cpt = ....... .....
+api_params.pid = 472590
+api_params.fuelfactor = 1
+api_params.manualpayload = auto
+api_params.manualzfw = auto
+api_params.taxifuel = 0
+api_params.minfob = 0
+api_params.minfob_units = wgt
+api_params.minfod = 0
+api_params.minfod_units = wgt
+api_params.melfuel = 0
+api_params.melfuel_units = wgt
+api_params.atcfuel = 0
+api_params.atcfuel_units = wgt
+api_params.wxxfuel = 0
+api_params.wxxfuel_units = wgt
+api_params.addedfuel = 0
+api_params.addedfuel_units = wgt
+api_params.addedfuel_label = extra
+api_params.tankering = 0
+api_params.tankering_units = wgt
+api_params.flightrules = i
+api_params.flighttype = s
+api_params.contpct = auto
+api_params.resvrule = auto
+api_params.taxiout = 20
+api_params.taxiin = 8
+api_params.cargo = 0
+api_params.origrwy = 07
+api_params.destrwy = 09L
+api_params.climb = 250/300/78
+api_params.descent = 78/300/250
+api_params.cruisemode = M80
+api_params.cruisesub = auto
+api_params.planformat = lido
+api_params.pounds = 0
+api_params.navlog = 1
+api_params.etops = 1
+api_params.stepclimbs = 0
+api_params.tlr = 1
+api_params.notams_opt = 1
+api_params.firnot = 1
+api_params.maps = 1
+api_params.turntoflt = 
+api_params.turntoapt = 
+api_params.turntotime = 
+api_params.turnfrflt = 
+api_params.turnfrapt = 
+api_params.turnfrtime = 
+api_params.fuelstats = 
+api_params.contlabel = 
+api_params.static_id = 
+api_params.acdata = 
+api_params.acdata_parsed = 
+offset_data = Ogyb35A8y1CltEDxyMzUFQHP/eBWBGaJq0ZWff+8esYa3380Xwg2oXYrBOqT5US2M6pHpIWnmuD38xJr
+offset_length = 384.472590.193605444

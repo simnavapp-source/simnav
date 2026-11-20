@@ -1,0 +1,291 @@
+{
+  "schema": 1,
+  "style": "flat-silhouette",
+  "models": [
+    {
+      "id": "monomotor",
+      "name": "Monomotor",
+      "file": "MONOMOTOR.png",
+      "aliases": [
+        "mono"
+      ],
+      "pivotX": 0.5,
+      "pivotY": 0.4025,
+      "sourceStats": {
+        "source_size": [
+          1672,
+          941
+        ],
+        "source_bbox": [
+          299,
+          67,
+          1375,
+          857
+        ],
+        "canvas_side": 1163,
+        "offset": [
+          43,
+          186
+        ],
+        "components": 1,
+        "largest_component": 200033,
+        "alpha_partial": 4430
+      }
+    },
+    {
+      "id": "instrucao",
+      "name": "Instrução",
+      "file": "INSTRUÇÃO.png",
+      "aliases": [
+        "instrução",
+        "instrucao"
+      ],
+      "pivotX": 0.5004,
+      "pivotY": 0.3654,
+      "sourceStats": {
+        "source_size": [
+          1672,
+          941
+        ],
+        "source_bbox": [
+          243,
+          30,
+          1429,
+          899
+        ],
+        "canvas_side": 1281,
+        "offset": [
+          47,
+          205
+        ],
+        "components": 1,
+        "largest_component": 255367,
+        "alpha_partial": 4846
+      }
+    },
+    {
+      "id": "bimotor",
+      "name": "Bimotor",
+      "file": "BIMOTOR.png",
+      "aliases": [
+        "twin"
+      ],
+      "pivotX": 0.5012,
+      "pivotY": 0.3865,
+      "sourceStats": {
+        "source_size": [
+          1376,
+          768
+        ],
+        "source_bbox": [
+          308,
+          195,
+          1082,
+          742
+        ],
+        "canvas_side": 837,
+        "offset": [
+          31,
+          144
+        ],
+        "components": 1,
+        "largest_component": 112711,
+        "alpha_partial": 4118
+      }
+    },
+    {
+      "id": "regional",
+      "name": "Regional (turboélice)",
+      "file": "COMERCIAL REGIONAL.png",
+      "aliases": [
+        "comercial",
+        "comercial_regional",
+        "turboélice",
+        "turboelice",
+        "jet"
+      ],
+      "pivotX": 0.4995,
+      "pivotY": 0.4383,
+      "sourceStats": {
+        "source_size": [
+          1672,
+          941
+        ],
+        "source_bbox": [
+          356,
+          18,
+          1316,
+          920
+        ],
+        "canvas_side": 1037,
+        "offset": [
+          38,
+          67
+        ],
+        "components": 1,
+        "largest_component": 157859,
+        "alpha_partial": 5015
+      }
+    },
+    {
+      "id": "executiva",
+      "name": "Jato executivo",
+      "file": "JATO EXEC 1.png",
+      "aliases": [
+        "executivo",
+        "exec",
+        "jato executivo"
+      ],
+      "pivotX": 0.5,
+      "pivotY": 0.4663,
+      "sourceStats": {
+        "source_size": [
+          1672,
+          941
+        ],
+        "source_bbox": [
+          365,
+          16,
+          1310,
+          905
+        ],
+        "canvas_side": 1022,
+        "offset": [
+          38,
+          66
+        ],
+        "components": 1,
+        "largest_component": 180616,
+        "alpha_partial": 5588
+      }
+    },
+    {
+      "id": "executiva2",
+      "name": "Exec. leve",
+      "file": "JATO EXEC 2.png",
+      "aliases": [
+        "executivo 2",
+        "executiva 2",
+        "jato exec 2",
+        "exec2",
+        "exec leve"
+      ],
+      "pivotX": 0.5,
+      "pivotY": 0.486,
+      "sourceStats": {
+        "source_size": [
+          1672,
+          941
+        ],
+        "source_bbox": [
+          476,
+          18,
+          1198,
+          906
+        ],
+        "canvas_side": 961,
+        "offset": [
+          119,
+          36
+        ],
+        "components": 1,
+        "largest_component": 132964,
+        "alpha_partial": 4885
+      }
+    },
+    {
+      "id": "linha_aerea",
+      "name": "Linha aérea",
+      "file": "LINHA AEREA.png",
+      "aliases": [
+        "linha aérea",
+        "airliner"
+      ],
+      "pivotX": 0.501,
+      "pivotY": 0.5121,
+      "sourceStats": {
+        "source_size": [
+          1672,
+          941
+        ],
+        "source_bbox": [
+          359,
+          13,
+          1312,
+          926
+        ],
+        "canvas_side": 1030,
+        "offset": [
+          38,
+          58
+        ],
+        "components": 1,
+        "largest_component": 165381,
+        "alpha_partial": 5406
+      }
+    },
+    {
+      "id": "heavy",
+      "name": "Jato pesado",
+      "file": "HEAVY.png",
+      "aliases": [
+        "widebody",
+        "pesado"
+      ],
+      "pivotX": 0.5005,
+      "pivotY": 0.4642,
+      "sourceStats": {
+        "source_size": [
+          1672,
+          941
+        ],
+        "source_bbox": [
+          371,
+          12,
+          1302,
+          925
+        ],
+        "canvas_side": 1006,
+        "offset": [
+          37,
+          46
+        ],
+        "components": 1,
+        "largest_component": 181111,
+        "alpha_partial": 5444
+      }
+    },
+    {
+      "id": "helicoptero",
+      "name": "Helicóptero",
+      "file": "ASA ROTATIVA.png",
+      "aliases": [
+        "heli",
+        "asa rotativa",
+        "asa_rotativa"
+      ],
+      "pivotX": 0.5015,
+      "pivotY": 0.5025,
+      "sourceStats": {
+        "source_size": [
+          1672,
+          941
+        ],
+        "source_bbox": [
+          425,
+          13,
+          1246,
+          928
+        ],
+        "canvas_side": 990,
+        "offset": [
+          84,
+          37
+        ],
+        "components": 1,
+        "largest_component": 85528,
+        "alpha_partial": 4727
+      }
+    }
+  ]
+}
