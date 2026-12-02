@@ -4833,6 +4833,10 @@ const HUD_FILTERS = ["all", "nav", "engine", "fuel", "env"];
 const HUD_FIT_MIN = 0.75;
 const HUD_FIT_MAX = 1.5;
 let hudFitFrame = 0;
+// A fita só ajusta a densidade quando o layout muda (expandir, filtrar,
+// mostrar/ocultar ou redimensionar) e uma vez depois que a telemetria chega.
+// Recalcular a cada pacote fazia o texto e a barra de rolagem piscarem.
+let hudFitPending = false;
 
 function activeHudFilter() {
   const hud = $("map-hud");
@@ -4873,29 +4877,33 @@ function fitHudStrip() {
   }
   const available = scroll.clientWidth;
   if (!available) return;
+  // Margem de segurança: sem ela, uma diferença de 1 px entre a medição e o
+  // layout final fazia a barra de rolagem aparecer/sumir e mudar a altura.
+  const target = Math.max(1, available - 6);
   hud.style.setProperty("--hud-fit", "1");
   let natural = measureHudNaturalWidth(scroll);
   if (!natural) return;
   let fit = 1;
-  if (natural > available + 1) {
+  if (natural > target) {
     let attempts = 0;
-    while (natural > available + 1 && fit > HUD_FIT_MIN && attempts < 6) {
-      fit = Math.max(HUD_FIT_MIN, fit * (available / natural));
+    while (natural > target && fit > HUD_FIT_MIN && attempts < 6) {
+      fit = Math.max(HUD_FIT_MIN, fit * (target / natural));
       hud.style.setProperty("--hud-fit", String(fit));
       natural = measureHudNaturalWidth(scroll);
       attempts += 1;
     }
   } else if (activeHudFilter() !== "all") {
-    fit = Math.min(HUD_FIT_MAX, available / natural);
+    fit = Math.min(HUD_FIT_MAX, target / natural);
     if (fit > 1.001) {
       hud.style.setProperty("--hud-fit", String(fit));
       natural = measureHudNaturalWidth(scroll);
-      if (natural > available + 1) {
-        fit = Math.max(1, fit * (available / natural));
+      if (natural > target) {
+        fit = Math.max(1, fit * (target / natural));
         hud.style.setProperty("--hud-fit", String(fit));
       }
     }
   }
+  updateHudScrollbar();
 }
 
 function scheduleHudFit() {
@@ -4908,6 +4916,113 @@ function scheduleHudFit() {
     hudFitFrame = 0;
     fitHudStrip();
   });
+}
+
+// Barra de rolagem própria da fita. A nativa fica oculta para a altura não
+// mudar quando o conteúdo transborda; esta versão reserva 8 px e continua
+// clicável mesmo com o overlay dos filtros aberto.
+function updateHudScrollbar() {
+  const scroll = $("hud-scroll");
+  const bar = $("hud-scrollbar");
+  const thumb = $("hud-scrollbar-thumb");
+  if (!scroll || !bar || !thumb) return;
+  if (!scroll.clientWidth || !bar.clientWidth || bar.offsetParent === null) return;
+  const max = Math.max(0, scroll.scrollWidth - scroll.clientWidth);
+  bar.setAttribute("aria-valuemax", String(max));
+  bar.setAttribute("aria-valuenow", String(Math.round(scroll.scrollLeft)));
+  if (max <= 1) {
+    bar.classList.add("is-idle");
+    thumb.style.width = "100%";
+    thumb.style.transform = "translateX(0px)";
+    return;
+  }
+  bar.classList.remove("is-idle");
+  const track = bar.clientWidth;
+  const width = Math.max(24, Math.round(track * (scroll.clientWidth / scroll.scrollWidth)));
+  const left = Math.round((track - width) * (scroll.scrollLeft / max));
+  thumb.style.width = `${width}px`;
+  thumb.style.transform = `translateX(${left}px)`;
+}
+
+function initHudScrollbar() {
+  const scroll = $("hud-scroll");
+  const bar = $("hud-scrollbar");
+  const thumb = $("hud-scrollbar-thumb");
+  if (!scroll || !bar || !thumb || bar.dataset.bound === "1") return;
+  bar.dataset.bound = "1";
+  let drag = null;
+
+  const endDrag = () => {
+    drag = null;
+    bar.classList.remove("is-dragging");
+  };
+  const seekAt = (ev) => {
+    const max = scroll.scrollWidth - scroll.clientWidth;
+    if (max <= 0) return;
+    const rect = bar.getBoundingClientRect();
+    const thumbRect = thumb.getBoundingClientRect();
+    const span = Math.max(1, rect.width - thumbRect.width);
+    const x = ev.clientX - rect.left - thumbRect.width / 2;
+    scroll.scrollLeft = Math.min(1, Math.max(0, x / span)) * max;
+    updateHudScrollbar();
+  };
+
+  bar.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0) return;
+    const max = scroll.scrollWidth - scroll.clientWidth;
+    if (max <= 0) return;
+    const onThumb = ev.target === thumb ||
+      (ev.target.closest && ev.target.closest(".hud-scrollbar__thumb"));
+    if (onThumb) {
+      drag = { startX: ev.clientX, startLeft: scroll.scrollLeft, max };
+      bar.classList.add("is-dragging");
+      try { bar.setPointerCapture(ev.pointerId); } catch (e) {}
+    } else {
+      seekAt(ev);
+    }
+    ev.preventDefault();
+  });
+  bar.addEventListener("pointermove", (ev) => {
+    if (!drag) return;
+    const track = bar.clientWidth;
+    const thumbWidth = thumb.getBoundingClientRect().width;
+    const span = Math.max(1, track - thumbWidth);
+    scroll.scrollLeft = drag.startLeft + ((ev.clientX - drag.startX) / span) * drag.max;
+    updateHudScrollbar();
+    ev.preventDefault();
+  });
+  const finish = (ev) => {
+    if (!drag) return;
+    endDrag();
+    try { bar.releasePointerCapture(ev.pointerId); } catch (e) {}
+  };
+  bar.addEventListener("pointerup", finish);
+  bar.addEventListener("pointercancel", finish);
+  bar.addEventListener("lostpointercapture", endDrag);
+
+  bar.addEventListener("keydown", (ev) => {
+    const step = Math.max(32, Math.round(scroll.clientWidth * 0.25));
+    if (ev.key === "ArrowLeft") {
+      scroll.scrollLeft -= step;
+      updateHudScrollbar();
+      ev.preventDefault();
+    } else if (ev.key === "ArrowRight") {
+      scroll.scrollLeft += step;
+      updateHudScrollbar();
+      ev.preventDefault();
+    } else if (ev.key === "Home") {
+      scroll.scrollLeft = 0;
+      updateHudScrollbar();
+      ev.preventDefault();
+    } else if (ev.key === "End") {
+      scroll.scrollLeft = scroll.scrollWidth;
+      updateHudScrollbar();
+      ev.preventDefault();
+    }
+  });
+
+  scroll.addEventListener("scroll", updateHudScrollbar, { passive: true });
+  updateHudScrollbar();
 }
 
 function hudNum(value) {
@@ -5359,7 +5474,13 @@ function updateAdvancedHud(s, connected) {
   if (ffEl) ffEl.title = "Consumo de combustível (kg/h)";
   const fuelEl = $("hud-fuel");
   if (fuelEl) fuelEl.title = "Combustível a bordo (kg)";
-  scheduleHudFit();
+  // Um único ajuste depois que os valores reais chegaram. Depois disso a fita
+  // fica estável; não recalcula a cada pacote de telemetria.
+  if (hudFitPending) {
+    hudFitPending = false;
+    scheduleHudFit();
+  }
+  updateHudScrollbar();
 }
 
 function applyHudAdvanced(enabled) {
@@ -5372,6 +5493,7 @@ function applyHudAdvanced(enabled) {
     btn.setAttribute("aria-pressed", on ? "true" : "false");
     btn.title = on ? "Ocultar telemetria avançada" : "Mostrar telemetria avançada";
   }
+  hudFitPending = true;
   scheduleHudFit();
 }
 
@@ -5391,7 +5513,10 @@ function applyHudVisibility(visible) {
     btn.title = on ? "Ocultar fita de telemetria" : "Mostrar fita de telemetria";
     btn.setAttribute("aria-label", btn.title);
   }
-  if (on) scheduleHudFit();
+  if (on) {
+    hudFitPending = true;
+    scheduleHudFit();
+  }
   return on;
 }
 
@@ -5421,6 +5546,7 @@ function applyHudFilter(filter) {
     hud.classList.toggle("hud--filtered", value !== "all");
   }
   updateHudFilterButtons(value);
+  hudFitPending = true;
   scheduleHudFit();
   return value;
 }
@@ -5475,6 +5601,7 @@ function initHudTelemetry() {
       setHudVisible(!!(current && current.classList.contains("hud--hidden")));
     });
   }
+  initHudScrollbar();
   if (!btn) {
     scheduleHudFit();
     return;

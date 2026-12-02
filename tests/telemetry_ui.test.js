@@ -140,6 +140,20 @@ ok(html.includes('id="hud-filters"') &&
   /\.hud-toolbar\s*\{[^}]*z-index:\s*3/.test(css) &&
   css.includes(":not(.hud-group--time)"),
   "filtro por categoria da fita ausente ou fora da fita");
+ok(html.includes('id="hud-scrollbar"') && html.includes('id="hud-scrollbar-thumb"') &&
+  html.includes('role="scrollbar"') && html.includes('aria-controls="hud-scroll"') &&
+  app.includes("function updateHudScrollbar(") &&
+  app.includes("function initHudScrollbar(") &&
+  app.includes("const target = Math.max(1, available - 6)") &&
+  (app.match(/hudFitPending = true/g) || []).length >= 3 &&
+  /if \(hudFitPending\) \{\s*hudFitPending = false;\s*scheduleHudFit\(\);\s*\}\s*updateHudScrollbar\(\);/.test(app) &&
+  css.includes(".hud-scrollbar") &&
+  css.includes(".hud.hud--expanded .hud-scrollbar") &&
+  css.includes("scrollbar-width: none") &&
+  css.includes(".hud-scroll::-webkit-scrollbar { display: none; }") &&
+  css.includes("hud-scrollbar.is-dragging") &&
+  css.includes("hud-scrollbar.is-idle"),
+  "fita estática ou barra de rolagem própria ausente");
 ok(app.includes('const HUD_VISIBLE_KEY = "simnav.hud.visible.v1"') &&
   app.includes("function applyHudVisibility(") &&
   app.includes("function setHudVisible(") &&

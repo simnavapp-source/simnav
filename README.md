@@ -109,8 +109,9 @@ gera um voo fictício para você ver o mapa e os instrumentos funcionando.
   **HUD**, junto aos chips do topo (aeroportos, camadas e 3D), mostra ou esconde a
   fita. Dentro dela, o botão **+** abre a telemetria avançada em uma única linha,
   começando por **TAS, IAS e GS** em sequência. Os cartões são coloridos por
-  categoria e se expandem para preencher a fita, comprimindo-se quando novos campos
-  entram. Ao passar o mouse sobre a fita, os filtros **NAV, MOTOR, COMBUSTÍVEL e
+  categoria e se ajustam à largura; a fita mantém a altura estável e, quando
+  precisa rolar, usa uma barra própria que pode ser clicada ou arrastada.
+  Ao passar o mouse sobre a fita, os filtros **NAV, MOTOR, COMBUSTÍVEL e
   AMBIENTE** aparecem **dentro da própria fita**, cobrindo os cartões; **TODAS** é
   o padrão. Ao escolher uma categoria o painel se oculta (volta no próximo hover) e
   os cartões daquela categoria são ampliados automaticamente. **TEMPO ROTA**
