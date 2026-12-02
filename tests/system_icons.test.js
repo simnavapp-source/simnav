@@ -22,7 +22,7 @@ const channels = (process.env.SIMNAV_CHANNELS || "chrome")
   .split(",").map((s) => s.trim()).filter(Boolean);
 const results = [];
 
-const ICONS = [
+const LAUNCHER_ICONS = [
   ["Início", "inicio.svg"],
   ["Mapa", "mapa.svg"],
   ["Pesquisar", "pesquisar.svg"],
@@ -31,6 +31,16 @@ const ICONS = [
   ["Clima", "clima.svg"],
   ["Configurações", "configuracoes.svg"],
 ];
+// A rail vertical segue a ordem de uso; o Mapa fica acessível pela tela inicial.
+const RAIL_ICONS = [
+  ["Pesquisar", "pesquisar.svg"],
+  ["Plano de Voo", "plano-de-voo.svg"],
+  ["Clima", "clima.svg"],
+  ["Painel de Voo", "painel-de-voo.svg"],
+  ["Início", "inicio.svg"],
+  ["Configurações", "configuracoes.svg"],
+];
+const ALL_ICONS = [...new Map([...LAUNCHER_ICONS, ...RAIL_ICONS].map((item) => [item[1], item])).values()];
 
 async function step(channel, name, fn) {
   const started = Date.now();
@@ -51,13 +61,20 @@ function assertSourceGuards() {
   assert(!html.includes("?v=icones1") && html.includes("?v=icones2"),
     "as URLs dos ícones precisam de cache-bust novo");
 
-  for (const [label, file] of ICONS) {
+  for (const [label, file] of ALL_ICONS) {
     const src = `assets/icons/${file}?v=icones2`;
-    assert.strictEqual(html.split(src).length - 1, 2,
-      `${label} precisa aparecer uma vez no rail e outra no launcher: ${src}`);
+    const expected = file === "mapa.svg" ? 1 : 2;
+    assert.strictEqual(html.split(src).length - 1, expected,
+      `${label}: esperado ${expected} uso(s) de ${src}`);
     assert(fs.existsSync(path.join(iconDir, file)), `arquivo ausente: ${file}`);
     assert(html.includes(`aria-label="${label}"`), `rótulo ausente: ${label}`);
   }
+
+  assert(html.includes('id="intro-overlay"') && html.includes('id="intro-video"') &&
+    html.includes("assets/intro/intro.mp4"),
+    "a introdução em vídeo precisa estar no HTML");
+  assert(fs.existsSync(path.join(ROOT, "simnav", "static", "assets", "intro", "intro.mp4")),
+    "o vídeo da introdução precisa existir em assets/intro/intro.mp4");
 
   assert(!html.includes("#/gravador") && !html.includes("Gravador de Dados") &&
     !html.includes("cone_gravador_de_voo_hd.svg"),
@@ -70,7 +87,7 @@ function assertSourceGuards() {
     "dados_de_voo.png", "icone-clima.png", "icone-gravador.png", "config.png"]) {
     assert(!html.includes(old), `referência antiga ainda em uso: ${old}`);
   }
-  console.log("OK  Código-fonte: 7 SVG novos no rail/launcher, sem gravador e cache ficha14/icones2.");
+  console.log("OK  Código-fonte: 7 SVG novos no launcher, 6 na rail, introdução em vídeo e cache ficha14/icones2.");
 }
 
 async function runChannel(channel) {
@@ -106,8 +123,8 @@ async function runChannel(channel) {
           fallback: img.parentElement.classList.contains("icon-fallback"),
         }));
       });
-      assert.strictEqual(icons.length, ICONS.length * 2,
-        `esperados ${ICONS.length * 2} ícones, encontrados ${icons.length}`);
+      assert.strictEqual(icons.length, RAIL_ICONS.length + LAUNCHER_ICONS.length,
+        `esperados ${RAIL_ICONS.length + LAUNCHER_ICONS.length} ícones, encontrados ${icons.length}`);
       for (const icon of icons) {
         assert(icon.loaded, `SVG não carregou: ${icon.src}`);
         assert(!icon.fallback, `fallback textual apareceu: ${icon.src}`);
@@ -122,8 +139,8 @@ async function runChannel(channel) {
         launcher: [...document.querySelectorAll("#view-launcher .app-icon")]
           .map((b) => b.getAttribute("aria-label")),
       }));
-      assert.deepStrictEqual(state.rail, ICONS.map(([label]) => label), `rail: ${state.rail}`);
-      assert.deepStrictEqual(state.launcher, ICONS.map(([label]) => label), `launcher: ${state.launcher}`);
+      assert.deepStrictEqual(state.rail, RAIL_ICONS.map(([label]) => label), `rail: ${state.rail}`);
+      assert.deepStrictEqual(state.launcher, LAUNCHER_ICONS.map(([label]) => label), `launcher: ${state.launcher}`);
       await page.evaluate(() => { location.hash = "#/gravador"; });
       await page.waitForTimeout(150);
       const active = await page.evaluate(() =>

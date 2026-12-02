@@ -1588,11 +1588,15 @@ body.launcher-active { margin-left: 0; }
 body.launcher-active main { margin-left: 0; }
 body.launcher-active .rail { display: none; }
 
-.app-icon:nth-child(1) img, .rail-btn:nth-child(1) img { view-transition-name: vt-icon-inicio; }
-.app-icon:nth-child(2) img, .rail-btn:nth-child(2) img { view-transition-name: vt-icon-pesquisar; }
-.app-icon:nth-child(3) img, .rail-btn:nth-child(3) img { view-transition-name: vt-icon-plano-voo; }
-.app-icon:nth-child(4) img, .rail-btn:nth-child(4) img { view-transition-name: vt-icon-dados-voo; }
-.app-icon:nth-child(5) img, .rail-btn:nth-child(5) img { view-transition-name: vt-icon-config; }
+/* O nome acompanha a rota, não a posição: assim o ícone continua o mesmo
+   quando a rail muda de ordem ou o Mapa aparece só na tela inicial. */
+[data-route="#/"] img { view-transition-name: vt-icon-inicio; }
+[data-route="#/mapa"] img { view-transition-name: vt-icon-mapa; }
+[data-route="#/pesquisar"] img { view-transition-name: vt-icon-pesquisar; }
+[data-route="#/plano-voo"] img { view-transition-name: vt-icon-plano-voo; }
+[data-route="#/painel-voo"] img { view-transition-name: vt-icon-dados-voo; }
+[data-route="#/clima"] img { view-transition-name: vt-icon-clima; }
+[data-route="#/config"] img { view-transition-name: vt-icon-config; }
 
 /* ---- Painel de Voo (quatro quadros limitados e redimensionáveis) ---- */
 #view-instr {
@@ -4208,3 +4212,52 @@ select.plan-field {
 .clima-page--windy .clima-page__title{font-size:18px}
 .clima-page--windy .meteo-panel--page{height:calc(100vh - 44px)}
 #meteo-windy.meteo-view{padding:8px 10px 10px}
+
+/* ---------- Introdução ---------- */
+/* Enquanto o vídeo roda, a navegação e o conteúdo já carregam por trás. */
+html.intro-running > body > .rail,
+html.intro-running > body > main { visibility: hidden; }
+html.intro-running body { overflow: hidden; }
+
+.intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  opacity: 1;
+  transition: opacity .55s ease;
+}
+html:not(.intro-running) .intro-overlay,
+.intro-overlay.intro-done { opacity: 0; pointer-events: none; }
+.intro-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #000;
+  pointer-events: none;
+}
+.intro-skip {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .4);
+  background: rgba(0, 0, 0, .5);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: .85;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.intro-skip:hover,
+.intro-skip:focus-visible { opacity: 1; border-color: rgba(255, 255, 255, .8); outline: none; }
+@media (prefers-reduced-motion: reduce) {
+  .intro-overlay { transition: none; }
+}

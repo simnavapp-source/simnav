@@ -30666,6 +30666,108 @@ function initMeteo(){
   document.addEventListener("keydown",(e)=>{ if(e.key==="Escape" && meteoState.open){ const sug=document.getElementById("meteo-sug"); if(sug && !sug.classList.contains("hidden")){ sug.classList.add("hidden"); return; } meteoClose(); } });
 }
 
+// ---------- Introdução ----------
+// O vídeo cobre o primeiro carregamento. Por baixo dele, configuração, planos e
+// a tela de Plano de Voo terminam de carregar; a revelação só acontece quando o
+// vídeo terminou e o app sinalizou que está pronto.
+const INTRO_MAX_WAIT_MS = 20000;
+const introState = {
+  started: false,
+  finished: false,
+  videoEnded: false,
+  appReady: false,
+  overlay: null,
+  video: null,
+  finishTimer: null,
+  safetyTimer: null,
+};
+
+function introFinish() {
+  if (introState.finished) return;
+  introState.finished = true;
+  if (introState.finishTimer) { clearTimeout(introState.finishTimer); introState.finishTimer = null; }
+  if (introState.safetyTimer) { clearTimeout(introState.safetyTimer); introState.safetyTimer = null; }
+  const overlay = introState.overlay;
+  if (introState.video) { try { introState.video.pause(); } catch (e) {} }
+  if (overlay) overlay.classList.add("intro-done");
+  document.documentElement.classList.remove("intro-running");
+  if (overlay) setTimeout(() => { try { overlay.remove(); } catch (e) {} }, 700);
+  try { window.dispatchEvent(new Event("simnav:intro-done")); } catch (e) {}
+}
+
+function introMaybeFinish() {
+  if (introState.finished || !introState.videoEnded || !introState.appReady) return;
+  if (introState.finishTimer) return;
+  // Pequena pausa no último quadro antes de revelar a tela atual.
+  introState.finishTimer = setTimeout(introFinish, 320);
+}
+
+function introMarkVideoEnded() {
+  introState.videoEnded = true;
+  introMaybeFinish();
+}
+
+function introMarkAppReady() {
+  introState.appReady = true;
+  introMaybeFinish();
+}
+
+function initIntro() {
+  if (introState.started) return;
+  introState.started = true;
+  const overlay = document.getElementById("intro-overlay");
+  const video = document.getElementById("intro-video");
+  introState.overlay = overlay;
+  introState.video = video;
+  const skip = document.getElementById("intro-skip");
+  // Testes automatizados não ficam presos no vídeo. ?no-intro=1 desliga a
+  // introdução; ?force-intro=1 força o vídeo mesmo em navegador automatizado.
+  const forceIntro = /(?:[?&])force-intro=1(?:&|$)/.test(location.search);
+  const bypass = !forceIntro &&
+    (navigator.webdriver === true || /(?:[?&])no-intro=1(?:&|$)/.test(location.search));
+  if (bypass || !overlay || !video) {
+    introState.videoEnded = true;
+    introState.appReady = true;
+    introFinish();
+    return;
+  }
+  const endOnce = () => introMarkVideoEnded();
+  video.addEventListener("ended", endOnce, { once: true });
+  video.addEventListener("error", endOnce, { once: true });
+  if (skip) skip.addEventListener("click", introFinish);
+  // Se o autoplay for bloqueado, a duração do vídeo ainda conta como introdução.
+  const fallbackEnd = () => {
+    if (introState.videoEnded) return;
+    const seconds = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 3.5;
+    setTimeout(endOnce, Math.round(seconds * 1000) + 150);
+  };
+  const tryPlay = () => {
+    if (typeof video.play !== "function") { fallbackEnd(); return; }
+    const p = video.play();
+    if (p && typeof p.catch === "function") p.catch(fallbackEnd);
+  };
+  if (video.readyState >= 2) tryPlay();
+  else video.addEventListener("canplay", tryPlay, { once: true });
+  // Arquivo/codec ausente ou erro de rede não podem prender a tela para sempre.
+  introState.safetyTimer = setTimeout(introFinish, INTRO_MAX_WAIT_MS);
+}
+
+function warmRouteViewForIntro() {
+  try {
+    if (typeof initRouteView === "function") initRouteView();
+    if (typeof initRouteMap === "function") initRouteMap();
+    if (routeMap) { try { routeMap.invalidateSize(); } catch (e) {} }
+    if (typeof drawRouteOnRouteMap === "function") drawRouteOnRouteMap(planStore && planStore.value);
+  } catch (e) {
+    console.error("warmRouteViewForIntro:", e);
+  }
+}
+
+function introBootstrapReady() {
+  if (introState.started && !introState.finished) warmRouteViewForIntro();
+  introMarkAppReady();
+}
+
 function bootstrap() {
   registerAiswebWmsCache();
   initTabs();
@@ -30676,7 +30778,7 @@ function bootstrap() {
   initChartSearch();
   initActions();
   setupViewer();
-  loadConfig();
+  const cfgReady = loadConfig();
   loadAppAirac();
   refreshAiracCard();
   checkAirac(false);
@@ -30684,13 +30786,15 @@ function bootstrap() {
   initTelemetryDebug();
   initHudTelemetry();
   connectWS();
-  loadSavedPlans();
-  restorePlanRaw();
+  const plansReady = loadSavedPlans();
+  const rawReady = restorePlanRaw();
+  Promise.allSettled([cfgReady, plansReady, rawReady]).then(introBootstrapReady);
   try { initMeteo(); } catch (e) { console.error("initMeteo failed", e); }
   setInterval(() => checkAirac(false), 10 * 60 * 1000);
   window.addEventListener("focus", () => checkAirac(false));
   window.addEventListener("beforeunload", stopTelemetryWS);
 }
 
+initIntro();
 document.addEventListener("DOMContentLoaded", bootstrap);
 document.addEventListener("DOMContentLoaded", () => { try { if (!window.__meteoInit) initMeteo(); } catch(e){ console.error(e); } });

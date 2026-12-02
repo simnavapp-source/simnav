@@ -7,23 +7,30 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>SimNav</title>
+  <script>
+    // A introdução esconde o app já no primeiro paint. O app.js a encerra quando
+    // o vídeo termina e a rota terminou de carregar; o timeout é só uma rede de
+    // segurança para nunca deixar a tela presa se o vídeo falhar.
+    (function () {
+      var root = document.documentElement;
+      root.classList.add("intro-running");
+      window.setTimeout(function () { root.classList.remove("intro-running"); }, 20000);
+    })();
+  </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30">
+  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1">
   <link rel="icon" href="data:,">
 </head>
 <body>
 
+  <div class="intro-overlay" id="intro-overlay" aria-label="Introdução do SimNav">
+    <video class="intro-video" id="intro-video" src="assets/intro/intro.mp4" autoplay muted playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
+    <button class="intro-skip" id="intro-skip" type="button">Pular introdução</button>
+  </div>
+
   <aside class="rail" aria-label="Navegação">
     <div class="rail-nav">
-      <button class="rail-btn active" data-route="#/" data-view="launcher" onclick="navigate('#/')" aria-label="Início" aria-current="page">
-        <img src="assets/icons/inicio.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="I">
-        <span class="rail-label">Início</span>
-      </button>
-      <button class="rail-btn" data-route="#/mapa" data-view="map" onclick="navigate('#/mapa')" aria-label="Mapa">
-        <img src="assets/icons/mapa.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="M">
-        <span class="rail-label">Mapa</span>
-      </button>
       <button class="rail-btn" data-route="#/pesquisar" data-view="charts" onclick="navigate('#/pesquisar')" aria-label="Pesquisar">
         <img src="assets/icons/pesquisar.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="P">
         <span class="rail-label">Pesquisar</span>
@@ -32,13 +39,17 @@
         <img src="assets/icons/plano-de-voo.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="V">
         <span class="rail-label">Plano de Voo</span>
       </button>
+      <button class="rail-btn" data-route="#/clima" data-view="clima" onclick="navigate('#/clima')" aria-label="Clima">
+        <img src="assets/icons/clima.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="C">
+        <span class="rail-label">Clima</span>
+      </button>
       <button class="rail-btn" data-route="#/painel-voo" data-view="instr" onclick="navigate('#/painel-voo')" aria-label="Painel de Voo">
         <img src="assets/icons/painel-de-voo.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="P">
         <span class="rail-label">Painel de Voo</span>
       </button>
-      <button class="rail-btn" data-route="#/clima" data-view="clima" onclick="navigate('#/clima')" aria-label="Clima">
-        <img src="assets/icons/clima.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="C">
-        <span class="rail-label">Clima</span>
+      <button class="rail-btn active" data-route="#/" data-view="launcher" onclick="navigate('#/')" aria-label="Início" aria-current="page">
+        <img src="assets/icons/inicio.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="I">
+        <span class="rail-label">Início</span>
       </button>
       <button class="rail-btn" data-route="#/config" data-view="settings" onclick="navigate('#/config')" aria-label="Configurações">
         <img src="assets/icons/configuracoes.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="C">
@@ -1341,6 +1352,6 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1"></script>
 </body>
 </html>

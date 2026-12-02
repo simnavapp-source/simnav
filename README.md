@@ -104,6 +104,18 @@ gera um voo fictício para você ver o mapa e os instrumentos funcionando.
 
 ## Como usar
 
+### Abertura e navegação
+
+Ao abrir o app, um vídeo curto de introdução cobre a tela enquanto a configuração,
+os planos e a tela de **Plano de Voo** carregam em segundo plano. Quando o vídeo
+termina, a tela atual aparece; o botão **Pular introdução** revela o app na hora.
+A introdução só roda no carregamento completo da página, nunca ao trocar de tela
+por hash.
+
+A navegação vertical segue a ordem de uso: **Pesquisar**, **Plano de Voo**,
+**Clima/METAR**, **Painel de Voo**, **Início** e **Configurações**. O **Mapa**
+continua acessível pelo ícone da tela inicial e pela rota `#/mapa`.
+
 - **Mapa**: posição da aeronave em tempo real, com rota traçada. Botão *Seguir*
   volta a centralizar na aeronave. A fita de telemetria começa **oculta**; o botão
   **HUD**, junto aos chips do topo (aeroportos, camadas e 3D), mostra ou esconde a
