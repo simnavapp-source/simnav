@@ -254,17 +254,26 @@
             <div class="hud-card" title="Altitude MSL"><label>ALT <span class="hud-unit" data-hud-unit="altitude">FT</span></label><span id="hud-alt">--</span></div>
             <div class="hud-card" title="Altitude acima do solo"><label>AGL <span class="hud-unit" data-hud-unit="altitude">FT</span></label><span id="hud-agl">--</span></div>
             <div class="hud-card" title="Proa magnética"><label>HDG MAG</label><span id="hud-hdg">--</span></div>
-            <div class="hud-card" title="Razão de subida/descida"><label>VS <span class="hud-unit" data-hud-unit="vertical_speed">FPM</span></label><span id="hud-vs">--</span></div>
           </div>
           <div class="hud-extra-group" id="hud-extra">
             <div class="hud-group hud-group--nav" role="group" aria-label="Navegação avançada">
               <div class="hud-card" title="Track GPS verdadeiro"><label>TRK</label><span id="hud-trk">--</span></div>
-              <div class="hud-card" title="Ângulo de inclinação lateral"><label>BANK</label><span id="hud-bank">--</span></div>
               <div class="hud-card" title="Proa verdadeira"><label>HDG TRUE</label><span id="hud-hdg-true">--</span></div>
               <div class="hud-card" title="Correção de deriva (WCA) usada para manter a rota"><label>WCA</label><span id="hud-wca">--</span></div>
+              <div class="hud-card" title="Razão de subida/descida"><label>VS <span class="hud-unit" data-hud-unit="vertical_speed">FPM</span></label><span id="hud-vs">--</span></div>
+              <div class="hud-card" title="Ângulo de inclinação lateral"><label>BANK</label><span id="hud-bank">--</span></div>
               <div class="hud-card" title="Distância até o destino"><label>DIST <span class="hud-unit" data-hud-unit="distance">NM</span></label><span id="hud-dist">--</span></div>
-              <div class="hud-card" title="Descida até o destino"><label>DESC <span class="hud-unit" data-hud-unit="altitude">FT</span></label><span id="hud-desc">--</span></div>
-              <div class="hud-card" title="Distância restante até o TOD pelo perfil de descida"><label>TOD <span class="hud-unit" data-hud-unit="distance">NM</span></label><span id="hud-tod">--</span></div>
+              <div class="hud-card" title="Topo de subida: distância e tempo até o TOC">
+                <label>TOC <span class="hud-unit" data-hud-unit="distance">NM</span></label>
+                <span id="hud-toc">--</span>
+                <span class="hud-sub" id="hud-toc-ete">--</span>
+              </div>
+              <div class="hud-card" title="Início da descida: distância e tempo até o TOD">
+                <label>TOD <span class="hud-unit" data-hud-unit="distance">NM</span></label>
+                <span id="hud-tod">--</span>
+                <span class="hud-sub" id="hud-tod-ete">--</span>
+              </div>
+              <div class="hud-card" title="Descer até a elevação do destino"><label>DESCER <span class="hud-unit" data-hud-unit="altitude">FT</span></label><span id="hud-desc">--</span></div>
               <div class="hud-card" title="Tempo estimado até o destino (h/min)"><label>ETE <span class="hud-unit">H/M</span></label><span id="hud-ete">--</span></div>
               <div class="hud-card" title="Hora estimada de chegada (UTC)"><label>ETA</label><span id="hud-eta">--</span></div>
             </div>

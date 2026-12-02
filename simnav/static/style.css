@@ -460,6 +460,16 @@ main { flex: 1; position: relative; overflow: hidden; }
   color: #f8fafc;
   white-space: nowrap;
 }
+/* Tempo abaixo da distância no mesmo cartão de TOC/TOD: mantém distância e
+   tempo agrupados sem aumentar a largura da fita. */
+.hud-card span.hud-sub {
+  margin-top: 1px;
+  font-size: calc(clamp(9px, .58vw, 11px) * var(--hud-fit));
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--hud-cat, var(--muted));
+  opacity: .9;
+}
 .hud-toggle {
   pointer-events: auto;
   flex: 0 0 auto;
@@ -1474,10 +1484,27 @@ table.legs tr:hover td { background: rgba(255, 255, 255, 0.03); }
 .toc-tod-label--tod { border-color: rgba(245, 158, 11, .85); }
 .toc-tod-label--toc b { color: #86efac; }
 .toc-tod-label--tod b { color: #fcd34d; }
+.toc-tod-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
 .toc-tod-dist {
   font-variant-numeric: tabular-nums;
   color: #fde68a;
   font-weight: 700;
+}
+.toc-tod-time {
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+  font-weight: 700;
+  opacity: .92;
+}
+.toc-tod-time:not(:empty)::before {
+  content: "·";
+  margin-right: 3px;
+  opacity: .6;
 }
 
 .fix-label-box { display: inline-block; text-align: center; line-height: 1.15; }

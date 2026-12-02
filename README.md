@@ -115,19 +115,26 @@ gera um voo fictício para você ver o mapa e os instrumentos funcionando.
   AMBIENTE** aparecem **dentro da própria fita**, cobrindo os cartões; **TODAS** é
   o padrão. Ao escolher uma categoria o painel se oculta (volta no próximo hover) e
   os cartões daquela categoria são ampliados automaticamente. **TEMPO ROTA**
-  aparece ao final de todas as categorias. Navegação (TAS/IAS/GS, altitude, proa
-  magnética/verdadeira, track, banco, WCA, distância/descida, TOD, ETE/ETA), motor
-  (RPM, MAP, óleo, CHT, EGT, N1), combustível (consumo, quantidade e autonomia) e
-  ambiente (OAT, vento, QNH). As unidades (kg, kg/h, °C, hPa, kt, ft, nm) aparecem
-  no cabeçalho dos cartões; autonomia, ETE e tempo em rota usam **h/min** (ex.:
-  `3h35`). O estado da fita, do botão e do filtro fica salvo no navegador;
+  aparece ao final de todas as categorias. Navegação (TAS/IAS/GS, altitude, rumo
+  magnético, track, rumo verdadeiro, WCA, VS, banco, distância, TOC/TOD, descida,
+  ETE/ETA), motor (RPM, MAP, óleo, CHT, EGT, N1), combustível (consumo, quantidade
+  e autonomia) e ambiente (OAT, vento, QNH). **HDG MAG, TRK, HDG TRUE e WCA** ficam
+  juntos, na ordem em que o piloto os usa. As unidades (kg, kg/h, °C, hPa, kt, ft,
+  nm) aparecem no cabeçalho dos cartões; autonomia, ETE e tempo em rota usam
+  **h/min** (ex.: `3h35`). O cartão **DESCER** mostra quantos pés ainda faltam
+  para chegar à elevação do destino; o tooltip detalha a elevação e o VS
+  necessário. O estado da fita, do botão e do filtro fica salvo no navegador;
   distância/ETE/ETA usam o destino do plano ativo e, sem plano, recorrem à
   distância do waypoint GPS do simulador.
-- **TOC/TOD**: marcadores no mapa principal (2D e 3D) e no mapa do plano, calculados
-  pelo perfil de desempenho da aeronave. O TOC (verde) usa a FPM de subida e o TOD
-  (âmbar) usa a **FPM de descida** cadastrada no perfil. O cartão **TOD** da fita
-  mostra a distância restante até ele pela posição atual; o tooltip traz a FPM, o
-  tempo estimado e o perfil usado.
+- **TOC/TOD**: marcadores no mapa principal (2D e 3D) e no mapa do plano,
+  calculados pelo perfil de desempenho da aeronave. O TOC (verde) usa a FPM de
+  subida e o TOD (âmbar) usa a **FPM de descida** cadastrada no perfil. Cada ponto
+  mostra, no mapa, a distância e o tempo restantes pela posição atual (ou a
+  previsão desde a origem quando não há telemetria). Os cartões **TOC** e **TOD**
+  da fita seguem a mesma ideia, com a distância e o tempo no mesmo cartão. Ao
+  ultrapassar um ponto, ele some do mapa e da fita. Os rótulos ficam ancorados no
+  arco de círculo máximo da rota, centralizados sobre o ponto, sem deslocar para
+  a direita no zoom; o tooltip traz a FPM, o tempo desde a origem e o perfil usado.
 - **Instrumentos**: altitude (MSL/AGL), IAS/TAS/GS, rumo, razão de subida, combustível,
   vento, temperatura, QNH, fator G, fase do voo.
 - **Rota**: busque aeroportos/waypoints/VORs, monte a lista e clique em *Calcular rota*.

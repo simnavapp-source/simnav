@@ -99,7 +99,8 @@ const hudIds = [
   "hud-ete", "hud-eta", "hud-ff", "hud-fuel", "hud-endur", "hud-time",
   "hud-rpm", "hud-map", "hud-oil", "hud-cht", "hud-egt", "hud-n1",
   "hud-oat", "hud-wind", "hud-qnh", "hud-hdg-true", "hud-wca",
-  "hud-tod", "hud-toggle", "hud-extra", "hud-scroll",
+  "hud-toc", "hud-toc-ete", "hud-tod", "hud-tod-ete",
+  "hud-toggle", "hud-extra", "hud-scroll",
 ];
 ok(hudIds.every((id) => html.includes(`id="${id}"`)),
   "HUD avançado sem um dos campos de telemetria");
@@ -120,8 +121,15 @@ ok(app.includes("function updateAdvancedHud(") &&
   app.includes("function applyHudFilter(") && app.includes("function setHudFilter(") &&
   app.includes("measureHudNaturalWidth") && app.includes("HUD_FIT_MAX") &&
   app.includes("function routeTargetRemainingNm(") &&
+  app.includes("function tocTodRouteContext(") &&
+  app.includes("function tocTodPointInfo(") &&
+  app.includes("function tocTodRemainingInfo(") &&
   app.includes("function todRouteContext(") && app.includes("function todRemainingInfo(") &&
   app.includes("function refreshTocTodMapLabels(") &&
+  app.includes("function setHudCardShown(") &&
+  app.includes("state._tocTodPassed") &&
+  app.includes("data-toc-tod-time") &&
+  app.includes("greatCircleInterpolate(pts[i - 1], pts[i], t)") &&
   app.includes('"simnav-toc-tod"') &&
   app.includes("drawRouteOnMainMap(planStore.get(), { forceFit: !state.mapFitted })") &&
   app.includes("currentCrabDeg()"),
@@ -167,7 +175,8 @@ ok(app.includes('const HUD_VISIBLE_KEY = "simnav.hud.visible.v1"') &&
   html.includes(">AMBIENTE<") && !html.includes(">TEMPO<"),
   "fita opcional/oculta por padrão ou filtros por hover ausentes");
 ok(css.includes(".toc-tod-label") && css.includes(".toc-tod-dist") &&
-  css.includes(".toc-tod-label--tod"),
+  css.includes(".toc-tod-time") && css.includes(".toc-tod-meta") &&
+  css.includes(".toc-tod-label--tod") && css.includes(".hud-card span.hud-sub"),
   "rótulos TOC/TOD sem estilo no mapa");
 ok(css.includes(".hud-scroll") && css.includes("overflow-x: auto") &&
   css.includes("flex-wrap: nowrap") && css.includes("display: contents") &&
@@ -180,13 +189,23 @@ ok(css.includes(".hud-scroll") && css.includes("overflow-x: auto") &&
   css.includes(".hud.hud--expanded .hud-extra-group") &&
   /\.hud-extra-group \{[^}]*display: none/.test(css),
   "HUD não está em linha única, sem categorias ou sem grupo avançado oculto");
+const headingOrder = [
+  "<label>HDG MAG</label>", "<label>TRK</label>", "<label>HDG TRUE</label>", "<label>WCA</label>",
+];
+const headingOrderOk = headingOrder.every((needle, i, arr) =>
+  i === 0 || html.indexOf(arr[i - 1]) < html.indexOf(needle));
 ok(html.includes("<label>HDG MAG</label>") &&
   html.includes("<label>HDG TRUE</label>") &&
   html.includes("<label>WCA</label>") &&
   html.includes("<label>TRK</label>") &&
+  headingOrderOk &&
+  html.indexOf("<label>WCA</label>") < html.indexOf("<label>VS ") &&
   html.includes("<label>RPM</label>") &&
   html.includes("AUTONOMIA") &&
-  html.includes("<label>TOD ") &&
+  html.includes("<label>TOC ") && html.includes("<label>TOD ") &&
+  html.indexOf("<label>TOC ") < html.indexOf("<label>TOD ") &&
+  html.includes("<label>DESCER ") &&
+  !html.includes("<label>DESC ") &&
   html.includes('data-hud-unit="fuel_flow"') &&
   html.includes('data-hud-unit="temperature"') &&
   html.includes("TEMPO ROTA") &&

@@ -41,13 +41,15 @@ function extractFunction(name) {
 const names = [
   "numOrNull", "newProfileId", "migratePerfilShape", "normalizePerfis",
   "fmt1", "descentRuleNmPer1000Ft", "quickProfileLeg", "altitudeLabel", "fmtNumber",
-  "_haversineNm", "pointAlongRoute", "projectRoutePositionNm",
-  "routeTargetRemainingNm", "computeTocTod",
+  "_haversineNm", "isFiniteCoord", "greatCircleInterpolate", "pointAlongRoute",
+  "projectRoutePositionNm", "routeTargetRemainingNm", "navlogMinutes",
+  "tocTodFromSimbrief", "computeTocTod",
 ];
 const code = "(function(){\n" + names.map(extractFunction).join("\n") +
   "\nreturn { numOrNull, newProfileId, normalizePerfis, fmt1, descentRuleNmPer1000Ft," +
-  " quickProfileLeg, altitudeLabel, _haversineNm, pointAlongRoute," +
-  " projectRoutePositionNm, routeTargetRemainingNm, computeTocTod };\n})()";
+  " quickProfileLeg, altitudeLabel, _haversineNm, isFiniteCoord, greatCircleInterpolate," +
+  " pointAlongRoute, projectRoutePositionNm, routeTargetRemainingNm, navlogMinutes," +
+  " tocTodFromSimbrief, computeTocTod };\n})()";
 
 const ctx = {
   cfgState: { perfisCfg: { preferirTocTod: true }, migrationReport: { reservaMinDescartados: 0, perfisIncompletos: 0 } },
@@ -115,6 +117,35 @@ const afterTarget = lib.routeTargetRemainingNm({ lat: 0, lon: 2.5 }, straight, t
 assert.strictEqual(afterTarget.remainingNm, 0, "TOD: depois do alvo não fica negativo");
 assert.strictEqual(afterTarget.passed, true, "TOD: depois do alvo marca ultrapassado");
 
+// TOC/TOD têm de ficar sobre o arco de círculo máximo desenhado, não sobre a
+// corda reta entre os fixos. Em latitudes altas a diferença aparece no zoom.
+const gcA = { lat: 60, lon: 0 };
+const gcB = { lat: 60, lon: 10 };
+const gcMid = lib.greatCircleInterpolate(gcA, gcB, 0.5);
+const gcSegNm = lib._haversineNm(gcA.lat, gcA.lon, gcB.lat, gcB.lon);
+const gcAlong = lib.pointAlongRoute([gcA, gcB], [0, gcSegNm], gcSegNm / 2);
+near(gcAlong.lat, gcMid[0], 1e-6, "TOC/TOD no arco: latitude");
+near(gcAlong.lon, gcMid[1], 1e-6, "TOC/TOD no arco: longitude");
+assert.ok(gcAlong.lat > 60.05,
+  `TOC/TOD deveria subir no arco, mas ficou em ${gcAlong.lat}`);
+
+// SimBrief: distância acumulada desde a origem e tempo total de cada ponto.
+const sbPoints = lib.tocTodFromSimbrief({
+  ofp: {
+    navlog: [
+      { ident: "TOC", pos_lat: "53.6", pos_long: "142.9", distance: "8",
+        time_leg: "00:04:28", time_total: "00:04:28" },
+      { ident: "TOD", pos_lat: "59.4", pos_long: "150.0", distance: "420",
+        time_leg: "02:25:39", time_total: "02:30:07" },
+    ],
+  },
+});
+near(sbPoints[0].distanceFromOrigin, 8, 1e-9, "SimBrief: distância do TOC desde a origem");
+near(sbPoints[1].distanceFromOrigin, 428, 1e-9, "SimBrief: distância do TOD desde a origem");
+near(sbPoints[1].timeFromOrigin, 150 + 7 / 60, 1e-6, "SimBrief: tempo do TOD desde a origem");
+assert.strictEqual(sbPoints[0].kind, "simbrief", "SimBrief: origem do ponto marcada");
+near(lib.navlogMinutes("02:30:07"), 150 + 7 / 60, 1e-6, "SimBrief: parser de tempo");
+
 // (b) Caso anterior: 400 kt / 2000 ft/min a partir de 159 ft.
 const old = {
   subida: { ktas: 400, fpm: 2000 }, cruzeiro: { ktas: 400 },
@@ -151,4 +182,4 @@ assert.strictEqual(tipoRotativa.tipoAeronave, "asa-rotativa");
 const tipoAlias = lib.normalizePerfis([{ nome: "Heli", icao: "HELI", tipoAeronave: "rotativa" }])[0];
 assert.strictEqual(tipoAlias.tipoAeronave, "asa-rotativa");
 
-console.log("toc_tod.test.js: 14 checks OK");
+console.log("toc_tod.test.js: 21 checks OK");

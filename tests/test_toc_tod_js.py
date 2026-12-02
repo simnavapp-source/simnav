@@ -1,4 +1,5 @@
 """Executa os testes unitários JavaScript de TOC/TOD (quando Node está disponível)."""
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -15,4 +16,4 @@ def test_toc_tod_unit_js():
         [node, str(script)], capture_output=True, text=True, check=False
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "14 checks OK" in result.stdout
+    assert re.search(r"\d+ checks OK", result.stdout), result.stdout + result.stderr

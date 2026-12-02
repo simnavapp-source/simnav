@@ -1487,12 +1487,16 @@ const simnav3D = {
     try {
       const plan = state.currentPlan ||
         (typeof planStore !== "undefined" && planStore.get ? planStore.get() : null);
+      const sig = plan && typeof routePlanSignature === "function" ? routePlanSignature(plan) : "";
+      const passed = (state._tocTodPassed && state._tocTodPassed[sig]) || {};
       (activeTocTod(plan).points || []).forEach((p) => {
         const lat = Number(p && p.lat), lon = Number(p && p.lon);
         if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+        const ident = /TOD/i.test(String((p && p.ident) || "")) ? "TOD" : "TOC";
+        if (passed[ident]) return;
         tocTod.features.push({
           type: "Feature",
-          properties: { ident: /TOD/i.test(String((p && p.ident) || "")) ? "TOD" : "TOC" },
+          properties: { ident },
           geometry: { type: "Point", coordinates: [lon, lat] },
         });
       });
@@ -4838,6 +4842,20 @@ let hudFitFrame = 0;
 // Recalcular a cada pacote fazia o texto e a barra de rolagem piscarem.
 let hudFitPending = false;
 
+// Mostra/oculta um cartão da fita (por exemplo TOC/TOD já ultrapassados).
+// Só reajusta a densidade quando a visibilidade realmente muda, para a fita
+// continuar sem piscar a cada pacote de telemetria.
+function setHudCardShown(id, shown) {
+  const el = $(id);
+  const card = el && el.closest ? el.closest(".hud-card") : null;
+  if (!card) return;
+  const hidden = !shown;
+  if (card.classList.contains("hidden") === hidden) return;
+  card.classList.toggle("hidden", hidden);
+  hudFitPending = true;
+  scheduleHudFit();
+}
+
 function activeHudFilter() {
   const hud = $("map-hud");
   const value = hud && hud.dataset ? hud.dataset.hudFilter : "all";
@@ -5180,9 +5198,12 @@ function routeTargetRemainingNm(sample, pts, target) {
   };
 }
 
-let _todRouteCache = { key: "", pts: null, target: null, calc: null, legend: "" };
+let _tocTodRouteCache = { key: "", pts: null, targets: null, calc: null, legend: "" };
 
-function todRouteContext(plan) {
+// Contexto único para TOC e TOD: geometria da rota, alvos disponíveis e o
+// perfil usado no cálculo. Antes o contexto era só do TOD; agora a mesma
+// distância restante/tempo alimenta os dois pontos no mapa e na fita.
+function tocTodRouteContext(plan) {
   if (!plan) return null;
   const summary = (plan.ofp && plan.ofp.summary) || {};
   const prof = activeProfileForPlan(plan) || {};
@@ -5194,54 +5215,155 @@ function todRouteContext(plan) {
     plan._elevOrigemFt, plan.origin_elev, plan._elevDestinoFt, plan.destination_elev,
     plan.cruise_fl, plan.cruise_alt, summary.initial_altitude, summary.avg_wind_comp,
   ].join("|");
-  if (_todRouteCache.key === key) return _todRouteCache.target ? _todRouteCache : null;
-  const tt = safeFeature("todContext", { points: [], legend: "", calc: null },
-    () => activeTocTod(plan), "TOD indisponível");
-  const target = (Array.isArray(tt.points) ? tt.points : [])
-    .find((p) => /^TOD/i.test(String((p && p.ident) || ""))) || null;
+  if (_tocTodRouteCache.key === key) {
+    return _tocTodRouteCache.targets ? _tocTodRouteCache : null;
+  }
+  const tt = safeFeature("tocTodContext", { points: [], legend: "", calc: null },
+    () => activeTocTod(plan), "TOC/TOD indisponível");
+  const targets = {};
+  (Array.isArray(tt.points) ? tt.points : []).forEach((p) => {
+    const ident = String((p && p.ident) || "");
+    const keyIdent = /^TOD/i.test(ident) ? "TOD" : (/^TOC/i.test(ident) ? "TOC" : "");
+    if (keyIdent && !targets[keyIdent]) targets[keyIdent] = p;
+  });
   let pts = null;
-  if (target) {
+  if (targets.TOC || targets.TOD) {
     try { pts = routePointsFromPlan(plan); } catch (e) { pts = null; }
   }
-  if (!target || !Array.isArray(pts) || pts.length < 2) {
-    _todRouteCache = { key, pts: null, target: null, calc: tt.calc || null, legend: tt.legend || "" };
+  if (!(targets.TOC || targets.TOD) || !Array.isArray(pts) || pts.length < 2) {
+    _tocTodRouteCache = { key, pts: null, targets: null, calc: tt.calc || null, legend: tt.legend || "" };
     return null;
   }
-  _todRouteCache = { key, pts, target, calc: tt.calc || null, legend: tt.legend || "" };
-  return _todRouteCache;
+  _tocTodRouteCache = { key, pts, targets, calc: tt.calc || null, legend: tt.legend || "" };
+  return _tocTodRouteCache;
+}
+
+// Informações de um ponto (TOC ou TOD). Com telemetria válida mostra a
+// distância/tempo que ainda faltam; sem telemetria cai para a previsão desde a
+// origem (marcada com ~ nos rótulos do mapa).
+function tocTodPointInfo(sample, connected, target, ctx, speedKt) {
+  const plannedNm = target ? hudNum(target.distanceFromOrigin) : null;
+  const plannedMinRaw = target ? target.timeFromOrigin : null;
+  const plannedMin = hudNum(plannedMinRaw != null ? plannedMinRaw : (target && target.time));
+  const info = {
+    target: target || null,
+    remainingNm: null,
+    eteMin: null,
+    passed: false,
+    plannedNm,
+    plannedMin,
+    planned: false,
+    displayNm: plannedNm,
+    displayMin: plannedMin,
+  };
+  if (!target || !ctx) return info;
+  if (connected && validTelemetryPosition(sample)) {
+    const result = routeTargetRemainingNm(sample, ctx.pts, target);
+    if (result) {
+      info.remainingNm = result.remainingNm;
+      info.passed = !!result.passed;
+      if (!info.passed && info.remainingNm != null && speedKt != null && speedKt > 1) {
+        info.eteMin = info.remainingNm / speedKt * 60;
+      }
+      // Alvo ultrapassado: não há mais distância/tempo a exibir.
+      if (info.passed) {
+        info.displayNm = 0;
+        info.displayMin = 0;
+      } else {
+        info.displayNm = info.remainingNm;
+        info.displayMin = info.eteMin != null ? info.eteMin : plannedMin;
+      }
+    }
+  }
+  if (!info.passed) {
+    info.planned = info.remainingNm == null && plannedNm != null;
+    info.displayNm = info.remainingNm != null ? info.remainingNm : plannedNm;
+    info.displayMin = info.eteMin != null ? info.eteMin : plannedMin;
+  }
+  return info;
+}
+
+function tocTodRemainingInfo(s, connected) {
+  const plan = state.currentPlan ||
+    (typeof planStore !== "undefined" && planStore.get ? planStore.get() : null);
+  const ctx = tocTodRouteContext(plan);
+  const sig = plan && typeof routePlanSignature === "function" ? routePlanSignature(plan) : "";
+  const out = { toc: null, tod: null, ctx: ctx || null, calc: ctx ? ctx.calc : null, legend: ctx ? ctx.legend : "", sig };
+  if (!ctx) return out;
+  const sample = (connected && validTelemetryPosition(s))
+    ? { latitude: s.latitude, longitude: s.longitude } : null;
+  const speed = hudNum(s && s.groundspeed_kt);
+  if (ctx.targets.TOC) out.toc = tocTodPointInfo(sample, connected, ctx.targets.TOC, ctx, speed);
+  if (ctx.targets.TOD) out.tod = tocTodPointInfo(sample, connected, ctx.targets.TOD, ctx, speed);
+  return out;
+}
+
+// Compatibilidade: o TOD continua disponível pelos nomes antigos usados por
+// testes e por integrações que ainda consultam apenas a descida.
+function todRouteContext(plan) {
+  const ctx = tocTodRouteContext(plan);
+  if (!ctx || !ctx.targets.TOD) return null;
+  return { pts: ctx.pts, target: ctx.targets.TOD, calc: ctx.calc, legend: ctx.legend };
 }
 
 function todRemainingInfo(s, connected) {
-  const plan = state.currentPlan ||
-    (typeof planStore !== "undefined" && planStore.get ? planStore.get() : null);
-  const ctx = todRouteContext(plan);
-  if (!ctx || !ctx.target) return { remainingNm: null, target: null, calc: null, legend: "" };
-  if (!connected || !validTelemetryPosition(s)) {
-    return Object.assign({ remainingNm: null }, ctx);
-  }
-  const result = routeTargetRemainingNm(
-    { latitude: s.latitude, longitude: s.longitude }, ctx.pts, ctx.target);
-  return Object.assign({ remainingNm: null }, ctx, result || {});
+  const info = tocTodRemainingInfo(s, connected);
+  const tod = info.tod || {};
+  return {
+    remainingNm: tod.remainingNm != null ? tod.remainingNm : null,
+    target: tod.target || null,
+    calc: info.calc,
+    legend: info.legend,
+    passed: !!tod.passed,
+  };
 }
 
 function refreshTocTodMapLabels(info) {
   const entries = state._tocTodMarkers;
   if (!Array.isArray(entries) || !entries.length) return;
-  const remaining = info && info.remainingNm;
-  const text = remaining == null ? "--"
-    : `${fmt(remaining, remaining < 100 ? 1 : 0)} NM`;
-  state._tocTodMarkers = entries.filter((entry) => {
+  const kept = [];
+  entries.forEach((entry) => {
     const marker = entry && entry.marker;
-    if (!marker || !marker._map) return false;
-    if (entry.ident !== "TOD") return true;
-    try {
-      const tip = marker.getTooltip && marker.getTooltip();
-      const el = tip && (tip.getElement ? tip.getElement() : tip._container);
-      const dist = el && el.querySelector("[data-toc-tod-dist]");
-      if (dist) dist.textContent = text;
-    } catch (e) {}
-    return true;
+    if (!marker || !marker._map) return;
+    const key = entry.ident === "TOD" ? "tod" : "toc";
+    const sig = entry.sig || (info && info.sig) || "";
+    // Marcador de outra pré-visualização/plano: não usa a telemetria do plano
+    // ativo para escondê-lo ou trocar sua distância.
+    if (entry.sig && info && info.sig && entry.sig !== info.sig) {
+      kept.push(entry);
+      return;
+    }
+    const pointInfo = info && info[key];
+    // Ultrapassado: some do mapa e não volta no próximo redesenho da rota.
+    // O estado é separado por assinatura do plano para uma pré-visualização
+    // (ferry/Monitor) não apagar o que já foi voado no plano ativo.
+    if (pointInfo && pointInfo.passed) {
+      const byPlan = state._tocTodPassed || (state._tocTodPassed = {});
+      const passed = byPlan[sig] || (byPlan[sig] = {});
+      passed[entry.ident] = true;
+      try { entry.layer.removeLayer(marker); } catch (e) {}
+      return;
+    }
+    if (pointInfo) {
+      try {
+        const tip = marker.getTooltip && marker.getTooltip();
+        const el = tip && (tip.getElement ? tip.getElement() : tip._container);
+        const dist = el && el.querySelector("[data-toc-tod-dist]");
+        const time = el && el.querySelector("[data-toc-tod-time]");
+        const nm = pointInfo.displayNm;
+        const min = pointInfo.displayMin;
+        const prefix = pointInfo.planned ? "~" : "";
+        if (dist) {
+          dist.textContent = nm == null ? "--" : `${prefix}${fmt(nm, nm < 100 ? 1 : 0)} NM`;
+        }
+        if (time) {
+          time.textContent = min == null ? "" : `${prefix}${hudDurationFromMinutes(min)}`;
+        }
+      } catch (e) {}
+    }
+    kept.push(entry);
   });
+  state._tocTodMarkers = kept;
 }
 
 function updateHudUnits(s) {
@@ -5368,8 +5490,13 @@ function updateAdvancedHud(s, connected) {
 
   const endMin = fuel !== null && ff !== null && ff > 0 ? (fuel / ff) * 60 : null;
   const rangeNm = endMin !== null && gs !== null && gs > 0 ? (endMin / 60) * gs : null;
-  const todInfo = todRemainingInfo(s, connected);
-  const todNm = todInfo.remainingNm;
+  const tocTodInfo = tocTodRemainingInfo(s, connected);
+  const tocInfo = tocTodInfo.toc;
+  const todInfo = tocTodInfo.tod;
+  const tocNm = tocInfo ? tocInfo.displayNm : null;
+  const tocEteMin = tocInfo ? tocInfo.displayMin : null;
+  const todNm = todInfo ? todInfo.displayNm : null;
+  const todEteMin = todInfo ? todInfo.displayMin : null;
 
   setText("hud-ias", ias === null ? "--" : fmt(ias, 0));
   setText("hud-tas", tas === null ? "--" : fmt(tas, 0));
@@ -5380,7 +5507,13 @@ function updateAdvancedHud(s, connected) {
   setText("hud-dist", distNm === null ? "--"
     : fmt(distNm, distNm < 100 ? 1 : 0));
   setText("hud-desc", descentFt === null ? "--" : fmt(descentFt, 0));
+  setText("hud-toc", tocNm === null ? "--" : fmt(tocNm, tocNm < 100 ? 1 : 0));
+  setText("hud-toc-ete", tocEteMin === null ? "--" : hudDurationFromMinutes(tocEteMin));
   setText("hud-tod", todNm === null ? "--" : fmt(todNm, todNm < 100 ? 1 : 0));
+  setText("hud-tod-ete", todEteMin === null ? "--" : hudDurationFromMinutes(todEteMin));
+  // Pontos já ultrapassados não precisam mais ocupar espaço na fita.
+  setHudCardShown("hud-toc", !!tocInfo && !tocInfo.passed);
+  setHudCardShown("hud-tod", !!todInfo && !todInfo.passed);
   setText("hud-ete", hudDuration(eteS));
   setText("hud-eta", hudClockUTC(etaS));
   setText("hud-ff", ff === null ? "--" : fmt(ff, 0));
@@ -5400,9 +5533,11 @@ function updateAdvancedHud(s, connected) {
 
   const descEl = $("hud-desc");
   if (descEl) {
-    descEl.title = descentFt === null ? "Descida para o destino"
-      : `Descida para o destino: ${fmt(descentFt, 0)} ft` +
-        (vsReq === null ? "" : ` · VS requerido: ${fmt(vsReq, 0)} fpm`);
+    descEl.title = descentFt === null
+      ? "Informe a altitude atual e a elevação do destino para calcular a descida"
+      : `Descer ${fmt(descentFt, 0)} ft para chegar à elevação do destino` +
+        (destElev !== null ? ` (${fmt(destElev, 0)} ft)` : "") +
+        (vsReq === null ? "" : ` · VS necessário: ${fmt(vsReq, 0)} fpm`);
   }
   const endEl = $("hud-endur");
   if (endEl) {
@@ -5416,22 +5551,33 @@ function updateAdvancedHud(s, connected) {
   if (etaEl) etaEl.title = "Hora estimada de chegada (UTC)";
   const distEl = $("hud-dist");
   if (distEl) distEl.title = "Distância até o destino (nm)";
-  const todEl = $("hud-tod");
-  if (todEl) {
-    const todFpm = todInfo.target ? hudNum(todInfo.target.fpm) : null;
-    const todEteMin = todNm !== null && gs !== null && gs > 0
-      ? (todNm / gs) * 60 : null;
-    todEl.title = todInfo.target
-      ? (todNm === null
-        ? "TOD: sem posição válida para calcular a distância restante"
-        : `TOD a ${fmt(todNm, todNm < 100 ? 1 : 0)} nm` +
-          (todInfo.passed ? " (ultrapassado)" : "") +
-          (todFpm !== null && todFpm > 0 ? ` · descida ${fmt(todFpm, 0)} ft/min` : "") +
-          (todEteMin !== null ? ` · ${hudDurationFromMinutes(todEteMin)}` : "") +
-          (todInfo.legend ? ` · ${todInfo.legend}` : ""))
-      : "TOD indisponível: defina o perfil de descida (FPM) e a altitude de cruzeiro";
+  function tocTodTitle(info, ident) {
+    if (!info || !info.target) {
+      return `${ident} indisponível: defina o perfil de desempenho e a altitude de cruzeiro`;
+    }
+    const fpm = hudNum(info.target.fpm);
+    const parts = [];
+    const nm = info.displayNm;
+    const min = info.displayMin;
+    if (nm != null) {
+      parts.push(`${info.planned ? "previsto " : ""}${fmt(nm, nm < 100 ? 1 : 0)} nm ${info.planned ? "desde a origem" : "restantes"}`);
+    }
+    if (min != null) parts.push(`${info.planned ? "previsto " : ""}${hudDurationFromMinutes(min)}`);
+    if (fpm !== null && fpm > 0) {
+      parts.push(`${ident === "TOC" ? "subida" : "descida"} ${fmt(fpm, 0)} ft/min`);
+    }
+    if (tocTodInfo.legend) parts.push(tocTodInfo.legend);
+    return `${ident}: ${parts.filter(Boolean).join(" · ")}`;
   }
-  refreshTocTodMapLabels(todInfo);
+  const tocEl = $("hud-toc");
+  if (tocEl) tocEl.title = tocTodTitle(tocInfo, "TOC");
+  const todEl = $("hud-tod");
+  if (todEl) todEl.title = tocTodTitle(todInfo, "TOD");
+  const tocEteEl = $("hud-toc-ete");
+  if (tocEteEl) tocEteEl.title = "Tempo estimado até o TOC";
+  const todEteEl = $("hud-tod-ete");
+  if (todEteEl) todEteEl.title = "Tempo estimado até o TOD";
+  refreshTocTodMapLabels(tocTodInfo);
   const rpmEl = $("hud-rpm");
   if (rpmEl) {
     rpmEl.title = rpm !== null ? `Motor 1: ${fmt(rpm, 0)} rpm` +
@@ -6499,22 +6645,32 @@ function greatCircleIntermediate(a, b, stepNm = ROUTE_GC_STEP_NM) {
   return out;
 }
 
-function greatCircleMidpoint(a, b) {
+// Interpola um ponto no arco de círculo máximo entre a e b na fração f (0..1).
+// É a mesma geometria usada pelo L.polyline da rota; sem isso o TOC/TOD era
+// interpolado em linha reta entre os fixos e, ao dar zoom, saía para o lado da
+// magenta (a diferença cresce com o quadrado do zoom).
+function greatCircleInterpolate(a, b, f) {
   const la1 = Number(a && a.lat), lo1 = Number(a && a.lon);
   const la2 = Number(b && b.lat), lo2 = Number(b && b.lon);
   if (!isFiniteCoord(la1, lo1) || !isFiniteCoord(la2, lo2)) return null;
+  const t = Math.max(0, Math.min(1, Number(f) || 0));
   const r = Math.PI / 180;
   const p1 = la1 * r, l1 = lo1 * r, p2 = la2 * r, l2 = lo2 * r;
   const d = _haversineNm(la1, lo1, la2, lo2) / 3440.065;
   const sinD = Math.sin(d);
-  if (Math.abs(sinD) < 1e-9) return [(la1 + la2) / 2, (lo1 + lo2) / 2];
-  const f = 0.5;
-  const A = Math.sin((1 - f) * d) / sinD;
-  const B = Math.sin(f * d) / sinD;
+  if (Math.abs(sinD) < 1e-9) {
+    return [la1 + (la2 - la1) * t, lo1 + (lo2 - lo1) * t];
+  }
+  const A = Math.sin((1 - t) * d) / sinD;
+  const B = Math.sin(t * d) / sinD;
   const x = A * Math.cos(p1) * Math.cos(l1) + B * Math.cos(p2) * Math.cos(l2);
   const y = A * Math.cos(p1) * Math.sin(l1) + B * Math.cos(p2) * Math.sin(l2);
   const z = A * Math.sin(p1) + B * Math.sin(p2);
   return [Math.atan2(z, Math.hypot(x, y)) / r, Math.atan2(y, x) / r];
+}
+
+function greatCircleMidpoint(a, b) {
+  return greatCircleInterpolate(a, b, 0.5);
 }
 
 // Ponto médio e tangente de uma polyline já projetada na tela. Usar a mesma
@@ -6893,38 +7049,71 @@ function drawRoute(points, options) {
   }
 
   // TOC/TOD: desenhados antes dos fixos para nunca sumirem se um rótulo
-  // posterior falhar. TOC verde, TOD âmbar; o TOD mostra a distância restante
-  // até ele, atualizada pela telemetria (perfil de descida do cadastro).
-  const tocTod = (options && Array.isArray(options.tocTod)) ? options.tocTod : [];
+  // posterior falhar. O próprio drawRoute busca os pontos quando o chamador
+  // não os passa (mapa principal, pré-visualizações e widgets do Monitor).
+  // TOC verde, TOD âmbar; ambos mostram distância e tempo até o ponto.
+  const tocPlan = ctxPlan || state.currentPlan || {};
+  const tocSig = (typeof routePlanSignature === "function")
+    ? routePlanSignature(tocPlan) : String((tocPlan && tocPlan.id) || "");
+  const tocPassedByPlan = state._tocTodPassed || (state._tocTodPassed = {});
+  const tocPassed = tocPassedByPlan[tocSig] || {};
+  let tocTod = (options && Array.isArray(options.tocTod)) ? options.tocTod : null;
+  if (!tocTod) {
+    try {
+      tocTod = activeTocTod(tocPlan).points || [];
+    } catch (e) { tocTod = []; }
+  }
   state._tocTodMarkers = (state._tocTodMarkers || []).filter((entry) =>
     entry && entry.layer !== ctxLayer);
+  function tocTodPlannedText(t) {
+    const nm = Number(t && t.distanceFromOrigin);
+    const minRaw = t ? (t.timeFromOrigin != null ? t.timeFromOrigin : t.time) : null;
+    const min = Number(minRaw);
+    const parts = [];
+    if (Number.isFinite(nm) && nm > 0) parts.push(`${fmt(nm, nm < 100 ? 1 : 0)} NM`);
+    if (Number.isFinite(min) && min > 0) parts.push(hudDurationFromMinutes(min));
+    return parts.join(" · ") || "--";
+  }
   safeFeature("tocTodMarkers", undefined, () => {
     tocTod.forEach((t) => {
       const lat = Number(t && t.lat), lon = Number(t && t.lon);
       if (!isFinite(lat) || !isFinite(lon)) return;
       const ident = /TOD/i.test(String((t && t.ident) || "")) ? "TOD" : "TOC";
+      // Já ultrapassado: não volta ao mapa no próximo redesenho da rota.
+      if (tocPassed[ident]) return;
       const color = ident === "TOD" ? "#f59e0b" : "#22c55e";
       const m = L.circleMarker([lat, lon], {
         pane: routePane, radius: 7, color, weight: 2.5, fillColor: color, fillOpacity: 0.32,
       }).addTo(ctxLayer);
       const fpm = Number(t && t.fpm);
+      const fromOrigin = Number(t && t.distanceFromOrigin);
+      const timeOriginRaw = t ? (t.timeFromOrigin != null ? t.timeFromOrigin : t.time) : null;
+      const timeOrigin = Number(timeOriginRaw);
       const legNm = Number(t && t.distance);
       const detail = [
         ident === "TOD" ? "Início da descida" : "Topo de subida",
-        Number.isFinite(legNm) && legNm > 0 ? `${fmt(legNm, 0)} NM` : "",
+        Number.isFinite(fromOrigin) && fromOrigin > 0
+          ? `previsto ${fmt(fromOrigin, 0)} NM da origem`
+          : (Number.isFinite(legNm) && legNm > 0 ? `${fmt(legNm, 0)} NM no trecho` : ""),
+        Number.isFinite(timeOrigin) && timeOrigin > 0
+          ? `${hudDurationFromMinutes(timeOrigin)} da origem` : "",
         Number.isFinite(fpm) && fpm > 0 ? `${fmt(fpm, 0)} ft/min` : "",
-        (t && t.kind === "calculated") ? "perfil de desempenho" : "",
+        (t && t.kind === "calculated") ? "perfil de desempenho"
+          : ((t && t.kind === "simbrief") ? "SimBrief" : ""),
       ].filter(Boolean).join(" · ");
       if (detail) { try { m.bindPopup(detail); } catch (e) {} }
-      const dist = ident === "TOD"
-        ? '<span class="toc-tod-dist" data-toc-tod-dist>--</span>' : "";
       const html = `<div class="toc-tod-label toc-tod-label--${ident.toLowerCase()}">` +
-        `<b>${ident}</b>${dist}</div>`;
+        `<b>${ident}</b>` +
+        `<span class="toc-tod-meta">` +
+          `<span class="toc-tod-dist" data-toc-tod-dist>${escHtml(tocTodPlannedText(t))}</span>` +
+          `<span class="toc-tod-time" data-toc-tod-time></span>` +
+        `</span></div>`;
+      // Somente acima/abaixo: o rótulo fica sempre centrado no ponto e não
+      // escorrega para a direita quando o zoom aumenta.
       addLabelTask(m, html, [
-        { dir: "top", offset: [0, -8] }, { dir: "bottom", offset: [0, 8] },
-        { dir: "right", offset: [8, 0] }, { dir: "left", offset: [-8, 0] },
+        { dir: "top", offset: [0, -10] }, { dir: "bottom", offset: [0, 10] },
       ], "toc-tod-tip", 2);
-      state._tocTodMarkers.push({ layer: ctxLayer, marker: m, ident, point: t });
+      state._tocTodMarkers.push({ layer: ctxLayer, marker: m, ident, point: t, sig: tocSig });
     });
   }, "Marcadores TOC/TOD indisponíveis");
 
@@ -12204,6 +12393,10 @@ function pointAlongRoute(pts, cumulative, distance) {
     if (cumulative[i] >= distance) {
       const seg = cumulative[i] - cumulative[i - 1];
       const t = seg > 0 ? (distance - cumulative[i - 1]) / seg : 0;
+      // Interpola no arco desenhado (grande círculo), não na corda reta.
+      // Assim o TOC/TOD fica exatamente sobre a magenta em qualquer zoom.
+      const ll = greatCircleInterpolate(pts[i - 1], pts[i], t);
+      if (ll) return { lat: ll[0], lon: ll[1] };
       return {
         lat: Number(pts[i - 1].lat) + (Number(pts[i].lat) - Number(pts[i - 1].lat)) * t,
         lon: Number(pts[i - 1].lon) + (Number(pts[i].lon) - Number(pts[i - 1].lon)) * t,
@@ -12281,9 +12474,11 @@ function computeTocTod(plano, perfilAeronave) {
   const sbTod = sb.find((x) => x.ident === "TOD");
   const points = [
     { ident: "TOC", lat: tocAt.lat, lon: tocAt.lon, distance: climbNm, time: climbMin,
+      distanceFromOrigin: climbNm, timeFromOrigin: climbMin,
       kind: "calculated", fpm: fpmUp, ktas: gsUp, altitudeFt: alt, profile: perfil.icao || "" },
     { ident: "TOD", lat: todAt.lat, lon: todAt.lon, distance: descentNm,
-      time: climbMin + cruiseMin, kind: "calculated", fpm: fpmDown, ktas: gsDown,
+      time: climbMin + cruiseMin, distanceFromOrigin: total - descentNm,
+      timeFromOrigin: climbMin + cruiseMin, kind: "calculated", fpm: fpmDown, ktas: gsDown,
       altitudeFt: alt, profile: perfil.icao || "" },
   ];
   const simbriefTip = sbToc || sbTod
@@ -12298,6 +12493,7 @@ function refreshActivePlanTocTod() {
   if (!plan) return;
   planStore.set(plan);
   try { drawRouteOnRouteMap(); } catch (e) {}
+  try { drawRouteOnMainMap(plan); } catch (e) {}
 }
 
 // ---------- Ações do cartão de configuração ----------
@@ -20723,16 +20919,46 @@ function altitudeLabel(feet) {
   return n >= 18000 ? "FL" + String(Math.round(n / 100)).padStart(3, "0") : fmtNumber(n) + " ft";
 }
 
+// Converte os tempos do navlog do SimBrief ("02:25:39" ou minutos) em minutos.
+function navlogMinutes(value) {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  const text = String(value).trim();
+  if (!text) return null;
+  if (/^\d+(?:\.\d+)?$/.test(text)) return Number(text);
+  const parts = text.split(":").map((part) => Number(part));
+  if (!parts.length || parts.some((n) => !Number.isFinite(n))) return null;
+  if (parts.length === 3) return parts[0] * 60 + parts[1] + parts[2] / 60;
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  return null;
+}
+
 function tocTodFromSimbrief(plan) {
   const navlog = (plan && plan.ofp && Array.isArray(plan.ofp.navlog)) ? plan.ofp.navlog : [];
-  return navlog
-    .filter((x) => /^(TOC|TOD|TOPC|TOPD)$/i.test(String((x && x.ident) || "")))
-    .map((x) => ({
-      ident: /TOD/i.test(String(x.ident)) ? "TOD" : "TOC",
+  const points = [];
+  let cumulativeNm = 0;
+  let cumulativeMin = 0;
+  navlog.forEach((x) => {
+    const legNm = Number(x && x.distance) || 0;
+    cumulativeNm += legNm;
+    const totalMin = navlogMinutes(x && x.time_total);
+    const legMin = totalMin != null ? null : navlogMinutes(x && x.time_leg);
+    if (totalMin != null) cumulativeMin = totalMin;
+    else if (legMin != null) cumulativeMin += legMin;
+    else if (legNm > 0 && Number(x && x.gs) > 0) cumulativeMin += legNm / Number(x.gs) * 60;
+    const ident = String((x && x.ident) || "");
+    if (!/^(TOC|TOD|TOPC|TOPD)$/i.test(ident)) return;
+    points.push({
+      ident: /TOD/i.test(ident) ? "TOD" : "TOC",
       lat: x.pos_lat,
       lon: x.pos_long,
-      distance: x.distance,
-    }));
+      distance: legNm,
+      distanceFromOrigin: cumulativeNm,
+      timeFromOrigin: cumulativeMin > 0 ? cumulativeMin : null,
+      kind: "simbrief",
+    });
+  });
+  return points;
 }
 
 function activeTocTod(plan) {
