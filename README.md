@@ -110,10 +110,11 @@ gera um voo fictício para você ver o mapa e os instrumentos funcionando.
   fita. Dentro dela, o botão **+** abre a telemetria avançada em uma única linha,
   começando por **TAS, IAS e GS** em sequência. Os cartões são coloridos por
   categoria e se expandem para preencher a fita, comprimindo-se quando novos campos
-  entram. Ao passar o mouse sobre a fita, aparecem os filtros **NAV, MOTOR,
-  COMBUSTÍVEL e AMBIENTE**; ao escolher uma categoria o painel se oculta e os
-  cartões daquela categoria são ampliados automaticamente. **TEMPO ROTA** aparece
-  ao final de todas as categorias. Navegação (TAS/IAS/GS, altitude, proa
+  entram. Ao passar o mouse sobre a fita, os filtros **NAV, MOTOR, COMBUSTÍVEL e
+  AMBIENTE** aparecem **dentro da própria fita**, cobrindo os cartões; **TODAS** é
+  o padrão. Ao escolher uma categoria o painel se oculta (volta no próximo hover) e
+  os cartões daquela categoria são ampliados automaticamente. **TEMPO ROTA**
+  aparece ao final de todas as categorias. Navegação (TAS/IAS/GS, altitude, proa
   magnética/verdadeira, track, banco, WCA, distância/descida, TOD, ETE/ETA), motor
   (RPM, MAP, óleo, CHT, EGT, N1), combustível (consumo, quantidade e autonomia) e
   ambiente (OAT, vento, QNH). As unidades (kg, kg/h, °C, hPa, kt, ft, nm) aparecem

@@ -254,8 +254,12 @@ main { flex: 1; position: relative; overflow: hidden; }
   background: rgba(125, 211, 252, .35);
   border-radius: 99px;
 }
-/* Barra de categorias: flutua acima da fita e aparece no hover/foco. */
+/* A barra de categorias vive DENTRO da fita: no hover ela cobre o mesmo
+   retângulo dos cartões, então o mouse não perde o foco ao ir do cartão para
+   o filtro. O botão + fica acima da camada para continuar acessível. */
 .hud-toolbar {
+  position: relative;
+  z-index: 3;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -264,25 +268,22 @@ main { flex: 1; position: relative; overflow: hidden; }
 }
 .hud-filters {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(100% + 8px);
+  inset: 0;
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  gap: 6px;
   min-width: 0;
-  padding: 6px;
-  border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  background: var(--glass);
+  padding: 6px 38px 6px 12px;
+  border-radius: 12px;
+  background: rgba(7, 13, 23, .97);
   backdrop-filter: blur(16px);
-  box-shadow: var(--shadow);
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, .18);
   opacity: 0;
   visibility: hidden;
-  transform: translateY(4px);
-  transition: opacity .12s ease, transform .12s ease, visibility .12s;
+  transition: opacity .12s ease, visibility .12s;
   pointer-events: none;
 }
 /* Passar o mouse (ou focar um controle) abre os filtros sem exigir clique. */
@@ -290,14 +291,12 @@ main { flex: 1; position: relative; overflow: hidden; }
 .hud:focus-within .hud-filters {
   opacity: 1;
   visibility: visible;
-  transform: none;
   pointer-events: auto;
 }
 /* Depois de escolher uma categoria, o painel some até o mouse sair da fita. */
 .hud.hud--filters-dismissed .hud-filters {
   opacity: 0;
   visibility: hidden;
-  transform: translateY(4px);
   pointer-events: none;
 }
 /* Recolhida, a barra não ocupa uma linha: o botão + flutua à direita e a

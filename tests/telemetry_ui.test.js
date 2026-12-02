@@ -135,8 +135,11 @@ ok(html.includes('id="hud-filters"') &&
   css.includes(".hud.hud-measuring") &&
   css.includes(".hud-filters") && css.includes("hud--filters-dismissed") &&
   css.includes(".hud:hover .hud-filters") &&
+  /\.hud-filters\s*\{[^}]*inset:\s*0/.test(css) &&
+  !css.includes("bottom: calc(100% + 8px)") &&
+  /\.hud-toolbar\s*\{[^}]*z-index:\s*3/.test(css) &&
   css.includes(":not(.hud-group--time)"),
-  "filtro por categoria da fita ausente");
+  "filtro por categoria da fita ausente ou fora da fita");
 ok(app.includes('const HUD_VISIBLE_KEY = "simnav.hud.visible.v1"') &&
   app.includes("function applyHudVisibility(") &&
   app.includes("function setHudVisible(") &&
