@@ -23,7 +23,7 @@ const BASE = (process.env.SIMNAV_URL || "http://127.0.0.1:8000/?v=intro-video-te
 const URL = BASE + (BASE.includes("?") ? "&" : "?") + "force-intro=1";
 const channels = (process.env.SIMNAV_CHANNELS || "chrome")
   .split(",").map((s) => s.trim()).filter(Boolean);
-const RAIL = ["Pesquisar", "Plano de Voo", "Clima", "Painel de Voo", "Início", "Configurações"];
+const RAIL = ["Pesquisar", "Plano de Voo", "Mapa", "Painel de Voo", "Início", "Configurações"];
 
 function assertSources() {
   const html = fs.readFileSync(path.join(STATIC, "index.html"), "utf8");
@@ -111,8 +111,22 @@ async function runChannel(channel) {
     assert.strictEqual(after.overlay, false, "overlay deveria sair do DOM depois do fade");
     assert.deepStrictEqual(after.active, ["view-launcher"], `tela ativa: ${after.active}`);
 
+    // Link direto para outra rota: a vinheta entrega a tela inicial mesmo assim.
+    await page.goto(URL + "&deep=1#/config", { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.documentElement.classList.contains("intro-running"),
+      null, { timeout: 15000 });
+    await page.evaluate(() => document.getElementById("intro-skip").click());
+    await page.waitForFunction(() => !document.documentElement.classList.contains("intro-running"),
+      null, { timeout: 3000 });
+    const deep = await page.evaluate(() => ({
+      hash: location.hash,
+      active: [...document.querySelectorAll(".view.active")].map((v) => v.id),
+    }));
+    assert.strictEqual(deep.hash, "#/", `hash depois da vinheta: ${deep.hash}`);
+    assert.deepStrictEqual(deep.active, ["view-launcher"], `tela ativa no link direto: ${deep.active}`);
+
     assert.deepStrictEqual(consoleErrors, [], `erros de console [${channel}]: ${JSON.stringify(consoleErrors)}`);
-    console.log(`OK  [${channel}] introdução em vídeo, ordem da rail e revelação do app`);
+    console.log(`OK  [${channel}] introdução em vídeo, ordem da rail e retorno à tela inicial`);
   } finally {
     await page.close();
     await context.close();

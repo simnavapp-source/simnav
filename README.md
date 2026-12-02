@@ -113,8 +113,12 @@ A introdução só roda no carregamento completo da página, nunca ao trocar de 
 por hash.
 
 A navegação vertical segue a ordem de uso: **Pesquisar**, **Plano de Voo**,
-**Clima/METAR**, **Painel de Voo**, **Início** e **Configurações**. O **Mapa**
-continua acessível pelo ícone da tela inicial e pela rota `#/mapa`.
+**Mapa**, **Painel de Voo**, **Início** e **Configurações**.
+
+O clima fica dentro da **Pesquisar**: no card do aeródromo, o botão
+**METAR decodificado** abre a tela de METAR já carregada com o ICAO consultado, e
+o botão **Vento** abre o Windy centrado no aeródromo. O botão *Voltar* dessa tela
+retorna à Pesquisar.
 
 - **Mapa**: posição da aeronave em tempo real, com rota traçada. Botão *Seguir*
   volta a centralizar na aeronave. A fita de telemetria começa **oculta**; o botão

@@ -224,5 +224,17 @@ ok(css.includes("#view-charts.active { display: flex") && css.includes("min-heig
   "a página de Pesquisar precisa ocupar toda a altura até a conexão");
 ok(html.includes("?v=20261125painel30") && app.includes('build: "painel30"'),
   "build/cache bust deveria ser painel30");
+ok(app.includes('data-ap-weather="metar"') && app.includes("METAR decodificado") &&
+   app.includes("assets/icons/clima.svg?v=icones2") && app.includes("openMeteoFromSearch"),
+  "o card da Pesquisar precisa abrir o METAR decodificado com o ICAO consultado");
+ok(app.includes('data-ap-weather="wind"') && app.includes("openWindyFromSearch") &&
+   app.includes("assets/icons/wind.svg?v=wind1"),
+  "o card da Pesquisar precisa abrir o Windy no aeródromo");
+ok(app.includes("meteoState.pending") && app.includes('meteoState.origin === "pesquisar"'),
+  "o METAR/Windy deve abrir direto e voltar para a Pesquisar");
+ok(css.includes(".ap-weather-actions") && css.includes(".ap-weather-btn"),
+  "os atalhos de clima precisam de estilos no card da Pesquisar");
+ok(!html.includes('data-route="#/clima"'),
+  "o clima não deve ter ícone próprio na navegação");
 
 console.log(`${checks} checks OK`);

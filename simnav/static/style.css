@@ -885,6 +885,56 @@ textarea { resize: vertical; font-family: inherit; }
 #view-charts #airport-card .ap-title b { font-size: 20px; }
 #view-charts #airport-card .ap-title span { font-size: 14px; }
 #view-charts #airport-card .ap-title .ap-show-map { margin-left: auto; white-space: nowrap; padding: 6px 10px; font-size: 12px; }
+
+/* Ações de clima no card da Pesquisar: atalho para o METAR decodificado e
+   para o Windy já centrado no aeródromo consultado. */
+#airport-card .ap-weather-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: stretch;
+  margin: 0 0 12px;
+}
+#airport-card .ap-weather-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 5px 11px 5px 6px;
+  border: 1px solid rgba(125, 211, 252, 0.25);
+  border-radius: 10px;
+  background: rgba(8, 14, 24, 0.62);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, transform .12s ease;
+}
+#airport-card .ap-weather-btn img {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: block;
+  border-radius: 8px;
+  object-fit: cover;
+}
+#airport-card .ap-weather-btn--wind img {
+  padding: 5px;
+  box-sizing: border-box;
+  object-fit: contain;
+  background: rgba(255, 255, 255, .06);
+}
+#airport-card .ap-weather-btn span { line-height: 1.15; }
+#airport-card .ap-weather-btn:hover,
+#airport-card .ap-weather-btn:focus-visible {
+  border-color: rgba(125, 211, 252, 0.7);
+  background: rgba(20, 40, 60, 0.86);
+  outline: none;
+}
+#airport-card .ap-weather-btn:active { transform: scale(.97); }
+#airport-card .ap-weather-actions + .ap-section { margin-top: 0; }
 .result {
   display: flex;
   justify-content: space-between;
@@ -4211,6 +4261,9 @@ select.plan-field {
 .clima-page--windy .clima-page__head{margin-bottom:2px}
 .clima-page--windy .clima-page__title{font-size:18px}
 .clima-page--windy .meteo-panel--page{height:calc(100vh - 44px)}
+/* Aberto direto pela Pesquisar: o título "Clima" não precisa repetir o METAR. */
+.clima-page--direct .clima-page__head{display:none}
+.clima-page--direct .meteo-panel--page{height:calc(100vh - 28px)}
 #meteo-windy.meteo-view{padding:8px 10px 10px}
 
 /* ---------- Introdução ---------- */

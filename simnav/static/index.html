@@ -14,12 +14,16 @@
     (function () {
       var root = document.documentElement;
       root.classList.add("intro-running");
-      window.setTimeout(function () { root.classList.remove("intro-running"); }, 20000);
+      // A rede de segurança só começa depois que o documento terminou de ser
+      // lido; assim uma conexão lenta não revela o app antes da hora.
+      window.addEventListener("DOMContentLoaded", function () {
+        window.setTimeout(function () { root.classList.remove("intro-running"); }, 30000);
+      }, { once: true });
     })();
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1">
+  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1">
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -39,9 +43,9 @@
         <img src="assets/icons/plano-de-voo.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="V">
         <span class="rail-label">Plano de Voo</span>
       </button>
-      <button class="rail-btn" data-route="#/clima" data-view="clima" onclick="navigate('#/clima')" aria-label="Clima">
-        <img src="assets/icons/clima.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="C">
-        <span class="rail-label">Clima</span>
+      <button class="rail-btn" data-route="#/mapa" data-view="map" onclick="navigate('#/mapa')" aria-label="Mapa">
+        <img src="assets/icons/mapa.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="M">
+        <span class="rail-label">Mapa</span>
       </button>
       <button class="rail-btn" data-route="#/painel-voo" data-view="instr" onclick="navigate('#/painel-voo')" aria-label="Painel de Voo">
         <img src="assets/icons/painel-de-voo.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="P">
@@ -91,10 +95,6 @@
           <button class="app-icon" data-route="#/painel-voo" onclick="navigate('#/painel-voo')" aria-label="Painel de Voo">
             <img src="assets/icons/painel-de-voo.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="P">
             <span class="app-label">Painel de Voo</span>
-          </button>
-          <button class="app-icon" data-route="#/clima" onclick="navigate('#/clima')" aria-label="Clima">
-            <img src="assets/icons/clima.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="C">
-            <span class="app-label">Clima</span>
           </button>
           <button class="app-icon" data-route="#/config" onclick="navigate('#/config')" aria-label="Configurações">
             <img src="assets/icons/configuracoes.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="C">
@@ -1014,7 +1014,7 @@
         </div>
         <div id="meteo-panel" class="meteo-panel meteo-panel--page meteo-open" aria-hidden="false">
           <div class="meteo-panel__head">
-            <button id="meteo-back" class="meteo-iconbtn hidden" type="button" aria-label="Voltar para Clima">
+            <button id="meteo-back" class="meteo-iconbtn hidden" type="button" aria-label="Voltar">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5-7 7 7 7"/></svg>
             </button>
             <div class="meteo-panel__title" id="meteo-title"></div>
@@ -1352,6 +1352,6 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1"></script>
 </body>
 </html>

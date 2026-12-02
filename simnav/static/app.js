@@ -2928,8 +2928,28 @@ function setTab(name) {
     try {
       initMeteo();
       meteoStopTimer();
+      const pending = meteoState.pending || null;
+      meteoState.pending = null;
+      meteoState.origin = pending ? (pending.origin || null) : null;
+      const page = document.querySelector(".clima-page");
+      if (page) page.classList.toggle("clima-page--direct", !!pending);
       meteoResetTransient();
-      meteoShowView("home");
+      if (pending && pending.view === "windy") {
+        const lat = Number(pending.lat), lon = Number(pending.lon);
+        if (isFinite(lat) && isFinite(lon)) {
+          meteoState.windy.lat = lat;
+          meteoState.windy.lon = lon;
+          meteoState.windy.zoom = 7;
+        }
+        meteoWindyRenderControls();
+        meteoShowView("windy");
+      } else if (pending && pending.icao) {
+        meteoShowView("metar", { noFocus: true });
+        meteoLoad(pending.icao, { force: true });
+        meteoStartTimer();
+      } else {
+        meteoShowView("home");
+      }
       meteoState.open = true;
       const p = document.getElementById("meteo-panel");
       if (p) { p.classList.remove("hidden"); p.classList.add("meteo-open"); p.setAttribute("aria-hidden","false"); p.style.display="flex"; }
@@ -7505,6 +7525,16 @@ function renderAirportCard(icao, info, charts) {
   setChartContentVisible(true);
   card.classList.remove("hidden");
   card.innerHTML = AirportInfoCard(info, { ids: true, icao: icao, charts: charts || [] });
+  card.querySelectorAll("[data-ap-weather]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const code = btn.getAttribute("data-icao") || icao;
+      if (btn.getAttribute("data-ap-weather") === "metar") {
+        openMeteoFromSearch(code);
+      } else {
+        openWindyFromSearch(code, btn.getAttribute("data-lat"), btn.getAttribute("data-lon"));
+      }
+    });
+  });
   fillAirportFir(icao, lat, lon);
   if (isFinite(Number(lat)) && isFinite(Number(lon))) {
     const head = card.querySelector(".ap-head");
@@ -7793,6 +7823,7 @@ function AirportInfoCard(info, opts) {
   const data = info || {};
   const local = data.local || {};
   const name = data.name || local.name || "";
+  const icaoId = String(o.icao || data.icao || local.icao || "").toUpperCase();
   const elev = data.elevation_ft != null ? data.elevation_ft : local.elevation_ft;
   const lat = data.lat != null ? data.lat : local.lat;
   const lon = data.lon != null ? data.lon : local.lon;
@@ -7931,7 +7962,21 @@ function AirportInfoCard(info, opts) {
       `<div class="ap-meta"${attr("ap-meta")}>${escHtml(metaParts.filter(Boolean).join(" \u00b7 "))}</div></div>` +
       `<div class="ap-wind"><label>Vento</label><span${attr("ap-wind-val")}>${escHtml(wind)}</span>` +
       `<label>Pista sugerida</label><span${attr("ap-rwy-val")}>${escHtml(rwyVal)}</span></div></div>`;
+  const hasCoords = isFinite(Number(lat)) && isFinite(Number(lon));
+  const coordAttrs = hasCoords ? ` data-lat="${escHtml(lat)}" data-lon="${escHtml(lon)}"` : "";
+  const weatherActionsHtml = compact ? "" :
+    `<div class="ap-weather-actions" aria-label="Ações de clima">` +
+      `<button class="ap-weather-btn" type="button" data-ap-weather="metar" data-icao="${escHtml(icaoId)}" title="METAR decodificado">` +
+        `<img src="assets/icons/clima.svg?v=icones2" alt="">` +
+        `<span>METAR decodificado</span>` +
+      `</button>` +
+      `<button class="ap-weather-btn ap-weather-btn--wind" type="button" data-ap-weather="wind" data-icao="${escHtml(icaoId)}"${coordAttrs} title="Windy no aeródromo">` +
+        `<img src="assets/icons/wind.svg?v=wind1" alt="">` +
+        `<span>Vento</span>` +
+      `</button>` +
+    `</div>`;
   const weatherHtml =
+    weatherActionsHtml +
     `<div class="ap-section${compact ? " ap-section--weather" : ""}"><label>METAR</label><pre${attr("ap-metar")} class="metar${compact ? " metar--clamp" : ""}">${escHtml(metarRaw)}</pre>${tools("metar")}</div>` +
     `<div class="ap-section${compact ? " ap-section--weather" : ""}"><label>TAF</label><pre${attr("ap-taf")} class="metar${compact ? " metar--clamp" : ""}">${escHtml(tafRaw)}</pre>${tools("taf")}</div>`;
   const runwaysHtml = `<div class="ap-section"><label>Pistas</label>` +
@@ -29779,6 +29824,7 @@ const METEO_LEVELS = [
 const meteoState = {
   open:false, view:"home", icao:"", data:null, loading:false, abort:null,
   lastFetchAt:0, cache:new Map(), recent:[], timer:null, sugAbort:null, sugTimer:null,
+  pending:null, origin:null,
   windy:{overlay:"wind", level:"surface", lat:-15.78, lon:-47.93, zoom:5, detail:false}
 };
 
@@ -30513,7 +30559,7 @@ function meteoRenderShortcuts(){
   el.innerHTML = items.map(it=>`<button type="button" class="meteo-shortcut" data-icao="${escHtml(it.icao)}">${escHtml(it.icao)}</button>`).join("");
   el.querySelectorAll("[data-icao]").forEach(b=>b.addEventListener("click",()=>meteoLoad(b.getAttribute("data-icao"),{force:true})));
 }
-function meteoShowView(view){
+function meteoShowView(view, opts){
   meteoState.view=view;
   const home=document.getElementById("meteo-home");
   const metar=document.getElementById("meteo-metar");
@@ -30527,7 +30573,11 @@ function meteoShowView(view){
   document.querySelector('.clima-page')?.classList.toggle('clima-page--windy', view==="windy");
   const title=document.getElementById("meteo-title");
   if(title) title.textContent = view==="metar"?"METAR": view==="windy"?"Windy":"";
-  if(view==="metar"){ meteoRenderShortcuts(); setTimeout(()=>document.getElementById("meteo-icao")?.focus(),50); }
+  if(view==="metar"){
+    meteoRenderShortcuts();
+    // Aberto pela Pesquisar, não rouba o foco nem abre o teclado do tablet.
+    if(!(opts && opts.noFocus)) setTimeout(()=>document.getElementById("meteo-icao")?.focus(),50);
+  }
   if(view==="windy"){ meteoWindyLoad(); }
 }
 function meteoOpen(){
@@ -30538,6 +30588,19 @@ function meteoOpen(){
   meteoState.open=true;
   meteoShowView("home");
   meteoStartTimer();
+}
+function openMeteoFromSearch(icao){
+  const code=meteoNormIcao(icao);
+  if(code.length!==4) return;
+  meteoState.pending={icao:code,view:"metar",origin:"pesquisar"};
+  if(routeFromHash()==="clima") setTab("clima");
+  else location.hash="#/clima";
+}
+function openWindyFromSearch(icao,lat,lon){
+  const code=meteoNormIcao(icao);
+  meteoState.pending={icao:code,view:"windy",origin:"pesquisar",lat,lon};
+  if(routeFromHash()==="clima") setTab("clima");
+  else location.hash="#/clima";
 }
 function meteoClose(){
   const p=document.getElementById("meteo-panel"); if(!p) return;
@@ -30638,7 +30701,15 @@ function initMeteo(){
   const input=document.getElementById("meteo-icao");
   const sbtn=document.getElementById("meteo-search-btn");
   close?.addEventListener("click", meteoClose);
-  back?.addEventListener("click", ()=>{ meteoResetTransient(); meteoShowView("home"); });
+  back?.addEventListener("click", ()=>{
+    if (meteoState.origin === "pesquisar") {
+      meteoState.origin = null;
+      navigate("#/pesquisar");
+      return;
+    }
+    meteoResetTransient();
+    meteoShowView("home");
+  });
   cMetar?.addEventListener("click", ()=>{ meteoResetTransient(); meteoShowView("metar"); meteoStartTimer(); });
   cWindy?.addEventListener("click", ()=>{ meteoWindyRenderControls(); meteoShowView("windy"); });
   input?.addEventListener("input", ()=>{
@@ -30676,11 +30747,24 @@ const introState = {
   finished: false,
   videoEnded: false,
   appReady: false,
+  returnHome: false,
   overlay: null,
   video: null,
   finishTimer: null,
   safetyTimer: null,
 };
+
+function introReturnHome() {
+  try {
+    if (typeof routeFromHash === "function" && routeFromHash() === "launcher") return;
+    // A vinheta sempre entrega a tela inicial, mesmo quando o link abriu outra
+    // rota. replaceState evita criar uma entrada extra no histórico.
+    history.replaceState(history.state, "", location.pathname + location.search + "#/");
+    if (typeof setTab === "function") setTab("launcher");
+  } catch (e) {
+    try { if (typeof navigate === "function") navigate("#/"); } catch (_e) {}
+  }
+}
 
 function introFinish() {
   if (introState.finished) return;
@@ -30689,6 +30773,7 @@ function introFinish() {
   if (introState.safetyTimer) { clearTimeout(introState.safetyTimer); introState.safetyTimer = null; }
   const overlay = introState.overlay;
   if (introState.video) { try { introState.video.pause(); } catch (e) {} }
+  if (introState.returnHome) introReturnHome();
   if (overlay) overlay.classList.add("intro-done");
   document.documentElement.classList.remove("intro-running");
   if (overlay) setTimeout(() => { try { overlay.remove(); } catch (e) {} }, 700);
@@ -30731,6 +30816,8 @@ function initIntro() {
     introFinish();
     return;
   }
+  // Usuário real: a introdução termina sempre na tela inicial.
+  introState.returnHome = true;
   const endOnce = () => introMarkVideoEnded();
   video.addEventListener("ended", endOnce, { once: true });
   video.addEventListener("error", endOnce, { once: true });

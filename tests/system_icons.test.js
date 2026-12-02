@@ -28,14 +28,13 @@ const LAUNCHER_ICONS = [
   ["Pesquisar", "pesquisar.svg"],
   ["Plano de Voo", "plano-de-voo.svg"],
   ["Painel de Voo", "painel-de-voo.svg"],
-  ["Clima", "clima.svg"],
   ["Configurações", "configuracoes.svg"],
 ];
-// A rail vertical segue a ordem de uso; o Mapa fica acessível pela tela inicial.
+// A rail vertical segue a ordem de uso; o clima agora é aberto pela Pesquisar.
 const RAIL_ICONS = [
   ["Pesquisar", "pesquisar.svg"],
   ["Plano de Voo", "plano-de-voo.svg"],
-  ["Clima", "clima.svg"],
+  ["Mapa", "mapa.svg"],
   ["Painel de Voo", "painel-de-voo.svg"],
   ["Início", "inicio.svg"],
   ["Configurações", "configuracoes.svg"],
@@ -63,12 +62,20 @@ function assertSourceGuards() {
 
   for (const [label, file] of ALL_ICONS) {
     const src = `assets/icons/${file}?v=icones2`;
-    const expected = file === "mapa.svg" ? 1 : 2;
-    assert.strictEqual(html.split(src).length - 1, expected,
-      `${label}: esperado ${expected} uso(s) de ${src}`);
+    assert.strictEqual(html.split(src).length - 1, 2,
+      `${label}: esperado rail + launcher usando ${src}`);
     assert(fs.existsSync(path.join(iconDir, file)), `arquivo ausente: ${file}`);
     assert(html.includes(`aria-label="${label}"`), `rótulo ausente: ${label}`);
   }
+
+  assert(fs.existsSync(path.join(iconDir, "clima.svg")),
+    "o ícone do clima precisa continuar disponível para a Pesquisar");
+  assert(app.includes('assets/icons/clima.svg?v=icones2') && app.includes('data-ap-weather="metar"'),
+    "o atalho METAR decodificado com o ícone do clima não está na Pesquisar");
+  assert(app.includes('assets/icons/wind.svg?v=wind1') && app.includes('data-ap-weather="wind"'),
+    "o atalho de vento com ícone próprio não está na Pesquisar");
+  assert(!html.includes('data-route="#/clima"'),
+    "o clima não deve mais ocupar um ícone próprio na navegação");
 
   assert(html.includes('id="intro-overlay"') && html.includes('id="intro-video"') &&
     html.includes("assets/intro/intro.mp4"),
@@ -87,7 +94,7 @@ function assertSourceGuards() {
     "dados_de_voo.png", "icone-clima.png", "icone-gravador.png", "config.png"]) {
     assert(!html.includes(old), `referência antiga ainda em uso: ${old}`);
   }
-  console.log("OK  Código-fonte: 7 SVG novos no launcher, 6 na rail, introdução em vídeo e cache ficha14/icones2.");
+  console.log("OK  Código-fonte: 6 SVG na rail/launcher, clima na Pesquisar, introdução em vídeo e cache ficha14/icones2.");
 }
 
 async function runChannel(channel) {
