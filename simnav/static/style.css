@@ -212,23 +212,245 @@ main { flex: 1; position: relative; overflow: hidden; }
 #map-hud button, #map-layers .chip, #view-map > .back-btn { pointer-events: auto; }
 
 /* ---------- HUD ---------- */
+/* Uma única linha. Em telas estreitas a faixa rola na horizontal em vez de
+   quebrar os campos para uma segunda linha. */
 .hud {
+  --hud-fit: 1;
   position: absolute;
-  left: 14px;
-  bottom: 26px;
+  left: 8px;
+  right: 8px;
+  bottom: 18px;
   z-index: 500;
   display: flex;
-  gap: 10px;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: calc(3px * var(--hud-fit));
+  max-width: calc(100vw - 16px);
   background: var(--glass);
   backdrop-filter: blur(16px);
   border: 1px solid var(--line-strong);
-  border-radius: 14px;
-  padding: 10px 16px;
+  border-radius: 13px;
+  padding: 5px;
   box-shadow: var(--shadow);
 }
-.hud div { display: flex; flex-direction: column; min-width: 68px; }
-.hud label { font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
-.hud span { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent); }
+/* A fita é opcional: o botão HUD nos chips do mapa mostra/oculta. */
+.hud.hud--hidden { display: none; }
+.hud-scroll {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: calc(3px * var(--hud-fit));
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  pointer-events: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(125, 211, 252, .35) transparent;
+}
+.hud-scroll::-webkit-scrollbar { height: 3px; }
+.hud-scroll::-webkit-scrollbar-thumb {
+  background: rgba(125, 211, 252, .35);
+  border-radius: 99px;
+}
+/* Barra de categorias: flutua acima da fita e aparece no hover/foco. */
+.hud-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 1px;
+}
+.hud-filters {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--glass);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px);
+  transition: opacity .12s ease, transform .12s ease, visibility .12s;
+  pointer-events: none;
+}
+/* Passar o mouse (ou focar um controle) abre os filtros sem exigir clique. */
+.hud:hover .hud-filters,
+.hud:focus-within .hud-filters {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  pointer-events: auto;
+}
+/* Depois de escolher uma categoria, o painel some até o mouse sair da fita. */
+.hud.hud--filters-dismissed .hud-filters {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px);
+  pointer-events: none;
+}
+/* Recolhida, a barra não ocupa uma linha: o botão + flutua à direita e a
+   faixa mantém a altura compacta. */
+.hud:not(.hud--expanded) .hud-toolbar {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+  padding: 0;
+}
+.hud:not(.hud--expanded) .hud-scroll { padding-right: 30px; }
+.hud-filter {
+  --chip: rgba(148, 163, 184, .8);
+  --chip-bg: rgba(148, 163, 184, .14);
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(18, 27, 42, .55);
+  color: var(--muted);
+  font: inherit;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .05em;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.hud-filter:hover, .hud-filter:focus-visible {
+  border-color: var(--chip);
+  color: #f8fafc;
+  outline: none;
+}
+.hud-filter.is-active {
+  border-color: var(--chip);
+  background: var(--chip-bg);
+  color: #f8fafc;
+}
+.hud-filter[data-hud-filter="all"] { --chip: var(--accent); --chip-bg: rgba(125, 211, 252, .16); }
+.hud-filter--nav { --chip: #7dd3fc; --chip-bg: rgba(14, 165, 233, .2); }
+.hud-filter--engine { --chip: #fbbf24; --chip-bg: rgba(217, 119, 6, .22); }
+.hud-filter--fuel { --chip: #86efac; --chip-bg: rgba(22, 163, 74, .2); }
+.hud-filter--env { --chip: #c4b5fd; --chip-bg: rgba(124, 58, 237, .22); }
+.hud-group {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: calc(3px * var(--hud-fit));
+  flex: 1 1 auto;
+  min-width: max-content;
+}
+.hud-group + .hud-group {
+  margin-left: 1px;
+  padding-left: 4px;
+  border-left: 1px solid rgba(148, 163, 184, .18);
+}
+/* As duas metades da navegação são contíguas: sem separador entre elas. */
+.hud-group--nav + .hud-group--nav {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+}
+.hud-extra-group { display: none; }
+/* display:contents devolve os grupos ao flex da fita e permite que todos
+   cresçam/diminuam juntos conforme a largura disponível. */
+.hud.hud--expanded .hud-extra-group { display: contents; }
+
+/* Filtro por categoria: esconde os grupos fora da categoria ativa, mas o
+   TEMPO ROTA continua visível ao final de todas as categorias. */
+.hud[data-hud-filter="nav"] .hud-group:not(.hud-group--nav):not(.hud-group--time),
+.hud[data-hud-filter="engine"] .hud-group:not(.hud-group--engine):not(.hud-group--time),
+.hud[data-hud-filter="fuel"] .hud-group:not(.hud-group--fuel):not(.hud-group--time),
+.hud[data-hud-filter="env"] .hud-group:not(.hud-group--env):not(.hud-group--time) { display: none; }
+/* Com uma única categoria visível não há separadores entre grupos. */
+.hud:not([data-hud-filter="all"]) .hud-group {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+}
+/* Durante a medição, os cartões usam a largura natural (sem flex-grow) para
+   que o auto-fit saiba quanto espaço realmente existe. */
+.hud.hud-measuring .hud-group,
+.hud.hud-measuring .hud-card { flex: 0 0 auto; }
+
+/* Cores por categoria: navegação, motor, combustível, ambiente e tempo. */
+.hud-group--nav { --hud-cat: #7dd3fc; --hud-bg: rgba(14, 165, 233, .12); --hud-border: rgba(125, 211, 252, .32); }
+.hud-group--engine { --hud-cat: #fbbf24; --hud-bg: rgba(217, 119, 6, .15); --hud-border: rgba(251, 191, 36, .36); }
+.hud-group--fuel { --hud-cat: #86efac; --hud-bg: rgba(22, 163, 74, .13); --hud-border: rgba(134, 239, 172, .34); }
+.hud-group--env { --hud-cat: #c4b5fd; --hud-bg: rgba(124, 58, 237, .14); --hud-border: rgba(196, 181, 253, .34); }
+.hud-group--time { --hud-cat: #fda4af; --hud-bg: rgba(225, 29, 72, .12); --hud-border: rgba(253, 164, 175, .34); }
+
+.hud-card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-width: max-content;
+  padding: calc(clamp(4px, .34vw, 6.5px) * var(--hud-fit)) calc(clamp(6px, .55vw, 9.5px) * var(--hud-fit)) calc(clamp(5px, .38vw, 7.5px) * var(--hud-fit));
+  border: 1px solid var(--hud-border, rgba(148, 163, 184, .3));
+  border-left: clamp(2px, .16vw, 3px) solid var(--hud-cat, var(--accent));
+  border-radius: 8px;
+  background: var(--hud-bg, rgba(18, 27, 42, .55));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.hud-card label {
+  font-size: calc(clamp(7px, .46vw, 9px) * var(--hud-fit));
+  line-height: 1.1;
+  color: var(--hud-cat, var(--muted));
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.hud-card label .hud-unit {
+  margin-left: 2px;
+  font-size: .82em;
+  font-weight: 600;
+  letter-spacing: 0;
+  opacity: .72;
+}
+.hud-card span {
+  font-size: calc(clamp(12px, .86vw, 17px) * var(--hud-fit));
+  line-height: 1.15;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+  white-space: nowrap;
+}
+.hud-toggle {
+  pointer-events: auto;
+  flex: 0 0 auto;
+  align-self: stretch;
+  margin-left: auto;
+  min-width: 23px;
+  padding: 2px 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: rgba(18, 27, 42, 0.55);
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+.hud-toggle:hover, .hud-toggle:focus-visible { border-color: var(--accent); outline: none; }
+
+@media (max-width: 900px) {
+  .hud { left: 6px; right: 6px; bottom: 10px; padding: 4px; gap: 4px; }
+  .hud-card { min-width: max-content; padding: 2px 3px 3px; }
+  .hud-card label { font-size: 6px; }
+  .hud-card span { font-size: 10.5px; }
+  .hud-filter { padding: 1px 6px; font-size: 8px; }
+  .hud-toggle { min-width: 22px; font-size: 13px; }
+}
 
 /* ---------- connection indicator (no fluxo da barra lateral) ---------- */
 /* Nada de position:fixed aqui: o indicador nunca pode cobrir Salvar/Descartar
@@ -290,7 +512,7 @@ main { flex: 1; position: relative; overflow: hidden; }
   letter-spacing: .04em;
   padding: 5px 8px;
 }
-.hud-invalid { width: 100%; text-align: center; pointer-events: none; }
+.hud-invalid { width: auto; flex: 0 0 auto; text-align: center; white-space: nowrap; pointer-events: none; }
 .telemetry-warning { margin: 8px 0; font-size: 11px; }
 .telemetry-invalid-banner { margin: 8px 0; }
 .telemetry-debug-log {
@@ -1188,6 +1410,39 @@ table.legs tr:hover td { background: rgba(255, 255, 255, 0.03); }
 .wp-label-box { display: inline-block; line-height: 1.2; }
 .wp-label-name { font-weight: 700; color: #fff; white-space: nowrap; }
 .wp-label-freq { font-size: 9px; font-weight: 600; color: rgba(255,255,255,.85); }
+/* TOC/TOD: rótulo compacto com a distância restante ao TOD. */
+.leaflet-tooltip.toc-tod-tip {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.leaflet-tooltip.toc-tod-tip::before { display: none; }
+.toc-tod-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 5px;
+  border: 1px solid rgba(148, 163, 184, .45);
+  border-radius: 6px;
+  background: rgba(8, 19, 29, .88);
+  color: #f8fafc;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: .03em;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+}
+.toc-tod-label--toc { border-color: rgba(34, 197, 94, .8); }
+.toc-tod-label--tod { border-color: rgba(245, 158, 11, .85); }
+.toc-tod-label--toc b { color: #86efac; }
+.toc-tod-label--tod b { color: #fcd34d; }
+.toc-tod-dist {
+  font-variant-numeric: tabular-nums;
+  color: #fde68a;
+  font-weight: 700;
+}
 
 .fix-label-box { display: inline-block; text-align: center; line-height: 1.15; }
 .fix-name { font-weight: 700; }

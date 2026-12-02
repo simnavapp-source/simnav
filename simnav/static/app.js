@@ -1483,7 +1483,22 @@ const simnav3D = {
         },
       });
     }
-    const sources = { "simnav-route": route, "simnav-airports": airports, "simnav-aircraft": aircraft };
+    const tocTod = { type: "FeatureCollection", features: [] };
+    try {
+      const plan = state.currentPlan ||
+        (typeof planStore !== "undefined" && planStore.get ? planStore.get() : null);
+      (activeTocTod(plan).points || []).forEach((p) => {
+        const lat = Number(p && p.lat), lon = Number(p && p.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+        tocTod.features.push({
+          type: "Feature",
+          properties: { ident: /TOD/i.test(String((p && p.ident) || "")) ? "TOD" : "TOC" },
+          geometry: { type: "Point", coordinates: [lon, lat] },
+        });
+      });
+    } catch (e) {}
+    const sources = { "simnav-route": route, "simnav-airports": airports,
+      "simnav-aircraft": aircraft, "simnav-toc-tod": tocTod };
     Object.keys(sources).forEach((id) => {
       const src = map.getSource(id);
       if (src) src.setData(sources[id]);
@@ -1497,6 +1512,14 @@ const simnav3D = {
         paint: {
           "circle-radius": 4, "circle-color": "#35e0c0",
           "circle-stroke-width": 1, "circle-stroke-color": "#08131d",
+        },
+      },
+      {
+        id: "simnav-toc-tod-pt", type: "circle", source: "simnav-toc-tod",
+        paint: {
+          "circle-radius": 7,
+          "circle-color": ["match", ["get", "ident"], "TOD", "#f59e0b", "#22c55e"],
+          "circle-stroke-width": 2, "circle-stroke-color": "#08131d",
         },
       },
       ...RouteStyle.mapLibreLayers(),
@@ -2924,6 +2947,15 @@ function setTab(name) {
     requestAnimationFrame(showRouteMap);
     // Fallback: some embedded browsers do not fire rAF immediately after a hash change.
     setTimeout(showRouteMap, 250);
+  } else if (name === "map") {
+    // Redesenha ao entrar no mapa: TOC/TOD podem depender de cartas/perfil que
+    // terminaram de carregar depois do último desenho.
+    requestAnimationFrame(() => {
+      try {
+        if (state.map) state.map.invalidateSize();
+        drawRouteOnMainMap(planStore.get(), { forceFit: !state.mapFitted });
+      } catch (e) {}
+    });
   } else if (routeMap) {
     try { routeMap.invalidateSize(); } catch (e) {}
   }
@@ -4688,7 +4720,8 @@ function updateTelemetry(s) {
   setText("hud-alt", fmt(s.altitude_msl_ft, 0));
   setText("hud-agl", fmt(s.altitude_agl_ft, 0));
   setText("hud-gs", fmt(s.groundspeed_kt, 0));
-  setText("hud-hdg", fmt(s.heading_mag_deg, 0));
+  const hdgMag = validTelemetryHeading(s.heading_mag_deg);
+  setText("hud-hdg", hdgMag === null ? "--" : fmt(hdgMag, 0) + "°");
   setText("hud-vs", fmtVerticalSpeed(s.vertical_speed_fpm));
 
   setText("i-alt", fmt(s.altitude_msl_ft, 0) + " ft");
@@ -4731,6 +4764,7 @@ function updateTelemetry(s) {
   setText("i-phase", s.on_ground === null ? "--" : (s.on_ground ? "No solo" : "Em voo"));
 
   updateEndurance(s);
+  updateAdvancedHud(s, connected);
   // Rotação do ícone: heading verdadeiro → ground track → heading magnético.
   // Campo X-Plane: sim/flightmodel/position/true_psi (heading_true_deg);
   // MSFS: PLANE_HEADING_DEGREES_TRUE.
@@ -4784,6 +4818,678 @@ function updateEndurance(s) {
       <div class="item"><label>Alcance pela GS</label><span>${range ? fmt(range, 0) + " nm" : "--"}</span></div>
       <div class="item total"><label>Fonte</label><span>Telemetria ao vivo</span></div>`;
   }
+}
+
+// ---------------------------------------------------------------------------
+// HUD avançado opcional (mapa): IAS/TAS, proa, track GPS, banco, distância,
+// descida, ETE/ETA, combustível/autonomia e tempo em rota. Os valores vêm da
+// telemetria; quando o simulador não fornece um campo, calculamos a partir do
+// plano ativo e da posição. O grupo só aparece quando o piloto pede.
+// ---------------------------------------------------------------------------
+const HUD_ADV_KEY = "simnav.hud.advanced.v1";
+const HUD_FILTER_KEY = "simnav.hud.filter.v1";
+const HUD_VISIBLE_KEY = "simnav.hud.visible.v1";
+const HUD_FILTERS = ["all", "nav", "engine", "fuel", "env"];
+const HUD_FIT_MIN = 0.75;
+const HUD_FIT_MAX = 1.5;
+let hudFitFrame = 0;
+
+function activeHudFilter() {
+  const hud = $("map-hud");
+  const value = hud && hud.dataset ? hud.dataset.hudFilter : "all";
+  return HUD_FILTERS.indexOf(value) >= 0 ? value : "all";
+}
+
+// Mede a largura natural dos cartões (sem flex-grow) para o auto-fit saber
+// quanto espaço sobra ou falta. As posições reais funcionam mesmo quando o
+// conteúdo já transbordou a faixa.
+function measureHudNaturalWidth(scroll) {
+  const hud = $("map-hud");
+  if (!hud) return 0;
+  hud.classList.add("hud-measuring");
+  const cards = Array.from(scroll.querySelectorAll(".hud-card"))
+    .filter((card) => card.getBoundingClientRect().width > 0);
+  let width = 0;
+  if (cards.length) {
+    const first = cards[0].getBoundingClientRect();
+    const last = cards[cards.length - 1].getBoundingClientRect();
+    width = last.right - first.left;
+  }
+  hud.classList.remove("hud-measuring");
+  return width;
+}
+
+// Ajusta a densidade da fita: começa no tamanho grande e reduz só o necessário
+// para caber. Com uma única categoria escolhida, amplia os cartões para ocupar
+// a faixa. Se nem no mínimo couber, a faixa rola na horizontal.
+function fitHudStrip() {
+  const hud = $("map-hud");
+  const scroll = $("hud-scroll");
+  if (!hud || !scroll) return;
+  if (hud.classList.contains("hud--hidden")) return;
+  if (!hud.classList.contains("hud--expanded")) {
+    hud.style.setProperty("--hud-fit", "1");
+    return;
+  }
+  const available = scroll.clientWidth;
+  if (!available) return;
+  hud.style.setProperty("--hud-fit", "1");
+  let natural = measureHudNaturalWidth(scroll);
+  if (!natural) return;
+  let fit = 1;
+  if (natural > available + 1) {
+    let attempts = 0;
+    while (natural > available + 1 && fit > HUD_FIT_MIN && attempts < 6) {
+      fit = Math.max(HUD_FIT_MIN, fit * (available / natural));
+      hud.style.setProperty("--hud-fit", String(fit));
+      natural = measureHudNaturalWidth(scroll);
+      attempts += 1;
+    }
+  } else if (activeHudFilter() !== "all") {
+    fit = Math.min(HUD_FIT_MAX, available / natural);
+    if (fit > 1.001) {
+      hud.style.setProperty("--hud-fit", String(fit));
+      natural = measureHudNaturalWidth(scroll);
+      if (natural > available + 1) {
+        fit = Math.max(1, fit * (available / natural));
+        hud.style.setProperty("--hud-fit", String(fit));
+      }
+    }
+  }
+}
+
+function scheduleHudFit() {
+  if (hudFitFrame) return;
+  if (typeof requestAnimationFrame !== "function") {
+    fitHudStrip();
+    return;
+  }
+  hudFitFrame = requestAnimationFrame(() => {
+    hudFitFrame = 0;
+    fitHudStrip();
+  });
+}
+
+function hudNum(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function hudPlanDestination(plan) {
+  if (!plan) return null;
+  const lat = hudNum(plan.destination_lat);
+  const lon = hudNum(plan.destination_lon);
+  if (lat !== null && lon !== null) {
+    return { lat, lon, elev: hudNum(plan.destination_elev) };
+  }
+  const wps = Array.isArray(plan.waypoints) ? plan.waypoints : [];
+  for (let i = wps.length - 1; i >= 0; i -= 1) {
+    const w = wps[i] || {};
+    const wlat = hudNum(w.lat);
+    const wlon = hudNum(w.lon);
+    if (wlat !== null && wlon !== null) return { lat: wlat, lon: wlon, elev: null };
+  }
+  return null;
+}
+
+function hudDestination() {
+  const plan = state.currentPlan ||
+    (typeof planStore !== "undefined" && planStore.get ? planStore.get() : null);
+  const dest = hudPlanDestination(plan);
+  if (dest) return dest;
+  const pts = Array.isArray(state.routePoints) ? state.routePoints : [];
+  const last = pts.length ? pts[pts.length - 1] : null;
+  const lat = hudNum(last && last.lat);
+  const lon = hudNum(last && last.lon);
+  return lat !== null && lon !== null ? { lat, lon, elev: null } : null;
+}
+
+function hudDestinationElevation(plan, dest) {
+  const direct = hudNum(dest && dest.elev);
+  if (direct !== null) return direct;
+  const arr = normIcaoCode(plan && plan.arr);
+  const api = (typeof flightCharts !== "undefined" && flightCharts.airports &&
+    flightCharts.airports[arr]) || {};
+  const apiElev = hudNum(api.elevation_ft);
+  if (apiElev !== null) return apiElev;
+  const localElev = hudNum(api.local && api.local.elevation_ft);
+  if (localElev !== null) return localElev;
+  return hudNum(plan && plan.destination_elev);
+}
+
+// Tempo no formato h/min usado na fita: 3h35; abaixo de uma hora, 35m.
+function hudDurationFromMinutes(minutes) {
+  const total = hudNum(minutes);
+  if (total === null || total < 0) return "--";
+  const whole = Math.round(total);
+  const h = Math.floor(whole / 60);
+  const m = whole % 60;
+  if (h <= 0) return `${m}m`;
+  return `${h}h${String(m).padStart(2, "0")}`;
+}
+
+function hudDuration(seconds) {
+  const total = hudNum(seconds);
+  if (total === null || total < 0) return "--";
+  return hudDurationFromMinutes(total / 60);
+}
+
+function hudClockUTC(unixSeconds) {
+  const total = hudNum(unixSeconds);
+  if (total === null) return "--";
+  const date = new Date(total * 1000);
+  if (Number.isNaN(date.getTime())) return "--";
+  return `${String(date.getUTCHours()).padStart(2, "0")}:` +
+    `${String(date.getUTCMinutes()).padStart(2, "0")}Z`;
+}
+
+function hudBank(value) {
+  const angle = hudNum(value);
+  if (angle === null) return "--";
+  const abs = Math.abs(angle);
+  if (abs < 1) return "0°";
+  return `${Math.round(abs)}° ${angle > 0 ? "R" : "L"}`;
+}
+
+function hudTempC(value) {
+  const temp = hudNum(value);
+  return temp === null ? "--" : `${fmt(temp, 0)}°`;
+}
+
+function hudWind(dir, speed) {
+  if (dir === null || speed === null) return "--";
+  return `${fmt(dir, 0)}/${fmt(speed, 0)}`;
+}
+
+function hudSignedAngle(value) {
+  const angle = hudNum(value);
+  if (angle === null) return "--";
+  const abs = Math.abs(angle);
+  if (abs < 0.05) return "0°";
+  return `${fmt(abs, abs < 10 ? 1 : 0)}° ${angle > 0 ? "R" : "L"}`;
+}
+
+// ---------- TOD: distância restante ao longo da rota ----------
+// Projeta um ponto (aeronave ou TOD) no segmento mais próximo da rota e
+// devolve a distância percorrida ao longo dela. Sem dependências de DOM.
+function projectRoutePositionNm(lat, lon, pts) {
+  const pLat = Number(lat), pLon = Number(lon);
+  if (!Number.isFinite(pLat) || !Number.isFinite(pLon)) return null;
+  if (!Array.isArray(pts) || pts.length < 2) return null;
+  let cumulative = 0;
+  let best = null;
+  for (let i = 1; i < pts.length; i += 1) {
+    const a = pts[i - 1] || {}, b = pts[i] || {};
+    const aLat = Number(a.lat), aLon = Number(a.lon);
+    const bLat = Number(b.lat), bLon = Number(b.lon);
+    if (![aLat, aLon, bLat, bLon].every(Number.isFinite)) continue;
+    const segNm = _haversineNm(aLat, aLon, bLat, bLon);
+    // Plano local: 1° de latitude = 60 NM; longitude corrigida pelo cosseno.
+    const kx = Math.cos(((aLat + bLat) / 2) * Math.PI / 180) * 60;
+    const bx = (bLon - aLon) * kx;
+    const by = (bLat - aLat) * 60;
+    const px = (pLon - aLon) * kx;
+    const py = (pLat - aLat) * 60;
+    const len2 = bx * bx + by * by;
+    const t = len2 > 0 ? Math.max(0, Math.min(1, (px * bx + py * by) / len2)) : 0;
+    const dx = px - t * bx;
+    const dy = py - t * by;
+    const offNm = Math.sqrt(dx * dx + dy * dy);
+    if (!best || offNm < best.offNm) {
+      best = { alongNm: cumulative + t * segNm, offNm };
+    }
+    cumulative += segNm;
+  }
+  return best;
+}
+
+// Distância que ainda falta para chegar ao alvo (ex.: TOD), medida sobre a
+// rota. Positivo antes do alvo; zero (com passed=true) depois de ultrapassá-lo.
+function routeTargetRemainingNm(sample, pts, target) {
+  if (!sample || !target) return null;
+  const lat = Number(sample.latitude != null ? sample.latitude : sample.lat);
+  const lon = Number(sample.longitude != null ? sample.longitude : sample.lon);
+  const tLat = Number(target.lat), tLon = Number(target.lon);
+  if (![lat, lon, tLat, tLon].every(Number.isFinite)) return null;
+  const aircraft = projectRoutePositionNm(lat, lon, pts);
+  const tod = projectRoutePositionNm(tLat, tLon, pts);
+  if (!aircraft || !tod) return null;
+  const remaining = tod.alongNm - aircraft.alongNm;
+  return {
+    remainingNm: Math.max(0, remaining),
+    passed: remaining < 0,
+    aircraftAlongNm: aircraft.alongNm,
+    targetAlongNm: tod.alongNm,
+    offRouteNm: aircraft.offNm,
+  };
+}
+
+let _todRouteCache = { key: "", pts: null, target: null, calc: null, legend: "" };
+
+function todRouteContext(plan) {
+  if (!plan) return null;
+  const summary = (plan.ofp && plan.ofp.summary) || {};
+  const prof = activeProfileForPlan(plan) || {};
+  const key = [
+    routePlanSignature(plan), plan.perfilId || "",
+    prof.subida && prof.subida.fpm, prof.subida && prof.subida.ktas,
+    prof.descida && prof.descida.fpm, prof.descida && prof.descida.ktas,
+    prof.cruzeiro && prof.cruzeiro.ktas,
+    plan._elevOrigemFt, plan.origin_elev, plan._elevDestinoFt, plan.destination_elev,
+    plan.cruise_fl, plan.cruise_alt, summary.initial_altitude, summary.avg_wind_comp,
+  ].join("|");
+  if (_todRouteCache.key === key) return _todRouteCache.target ? _todRouteCache : null;
+  const tt = safeFeature("todContext", { points: [], legend: "", calc: null },
+    () => activeTocTod(plan), "TOD indisponível");
+  const target = (Array.isArray(tt.points) ? tt.points : [])
+    .find((p) => /^TOD/i.test(String((p && p.ident) || ""))) || null;
+  let pts = null;
+  if (target) {
+    try { pts = routePointsFromPlan(plan); } catch (e) { pts = null; }
+  }
+  if (!target || !Array.isArray(pts) || pts.length < 2) {
+    _todRouteCache = { key, pts: null, target: null, calc: tt.calc || null, legend: tt.legend || "" };
+    return null;
+  }
+  _todRouteCache = { key, pts, target, calc: tt.calc || null, legend: tt.legend || "" };
+  return _todRouteCache;
+}
+
+function todRemainingInfo(s, connected) {
+  const plan = state.currentPlan ||
+    (typeof planStore !== "undefined" && planStore.get ? planStore.get() : null);
+  const ctx = todRouteContext(plan);
+  if (!ctx || !ctx.target) return { remainingNm: null, target: null, calc: null, legend: "" };
+  if (!connected || !validTelemetryPosition(s)) {
+    return Object.assign({ remainingNm: null }, ctx);
+  }
+  const result = routeTargetRemainingNm(
+    { latitude: s.latitude, longitude: s.longitude }, ctx.pts, ctx.target);
+  return Object.assign({ remainingNm: null }, ctx, result || {});
+}
+
+function refreshTocTodMapLabels(info) {
+  const entries = state._tocTodMarkers;
+  if (!Array.isArray(entries) || !entries.length) return;
+  const remaining = info && info.remainingNm;
+  const text = remaining == null ? "--"
+    : `${fmt(remaining, remaining < 100 ? 1 : 0)} NM`;
+  state._tocTodMarkers = entries.filter((entry) => {
+    const marker = entry && entry.marker;
+    if (!marker || !marker._map) return false;
+    if (entry.ident !== "TOD") return true;
+    try {
+      const tip = marker.getTooltip && marker.getTooltip();
+      const el = tip && (tip.getElement ? tip.getElement() : tip._container);
+      const dist = el && el.querySelector("[data-toc-tod-dist]");
+      if (dist) dist.textContent = text;
+    } catch (e) {}
+    return true;
+  });
+}
+
+function updateHudUnits(s) {
+  const units = s && s.units;
+  if (!units) return;
+  document.querySelectorAll("[data-hud-unit]").forEach((el) => {
+    const value = units[el.dataset.hudUnit];
+    if (value) el.textContent = String(value);
+  });
+}
+
+function resetFlightClock() {
+  state.flightClock = { startedAt: 0, accumulatedMs: 0, running: false };
+  state._flightClockPlan = state.currentPlan || null;
+}
+
+// Tempo em rota: conta desde a decolagem e congela no solo. Reinicia quando o
+// plano ativo muda (novo trecho) ou quando a página é recarregada.
+function updateFlightClock(connected, s) {
+  const plan = state.currentPlan || null;
+  if (!state.flightClock || state._flightClockPlan !== plan) resetFlightClock();
+  const clock = state.flightClock;
+  const gs = hudNum(s && s.groundspeed_kt);
+  const airborne = !!connected && !!s && (
+    s.on_ground === false ||
+    (s.on_ground === null && gs !== null && gs > 30)
+  );
+  const now = Date.now();
+  if (airborne && !clock.running) {
+    clock.running = true;
+    clock.startedAt = now;
+  } else if (!airborne && clock.running) {
+    clock.accumulatedMs += Math.max(0, now - clock.startedAt);
+    clock.running = false;
+    clock.startedAt = 0;
+  }
+  return clock.accumulatedMs +
+    (clock.running ? Math.max(0, now - clock.startedAt) : 0);
+}
+
+// Track de solo de reserva: se o simulador não expõe o track GPS, deriva o
+// rumo do deslocamento entre duas posições válidas. Mantém o último valor
+// enquanto a aeronave estiver parada ou o sinal oscilar.
+function hudTrackFallback(s, connected, directTrack) {
+  if (directTrack !== null) return directTrack;
+  if (!connected || !validTelemetryPosition(s)) return state._hudTrackDeg ?? null;
+  const lat = Number(s.latitude);
+  const lon = Number(s.longitude);
+  const now = Date.now();
+  const prev = state._hudTrackPos;
+  if (!prev) {
+    state._hudTrackPos = { lat, lon, at: now };
+    return state._hudTrackDeg ?? null;
+  }
+  if (now - prev.at < 1000) return state._hudTrackDeg ?? null;
+  const moved = distanceNm(prev, { lat, lon });
+  if (moved >= 0.02) {
+    const brg = bearing(prev.lat, prev.lon, lat, lon);
+    if (Number.isFinite(brg)) state._hudTrackDeg = normalizeHeading(brg);
+    state._hudTrackPos = { lat, lon, at: now };
+  } else if (now - prev.at > 15000) {
+    state._hudTrackPos = { lat, lon, at: now };
+  }
+  return state._hudTrackDeg ?? null;
+}
+
+function updateAdvancedHud(s, connected) {
+  updateHudUnits(s);
+  const plan = state.currentPlan ||
+    (typeof planStore !== "undefined" && planStore.get ? planStore.get() : null);
+  const dest = hudDestination();
+  const altFt = hudNum(s.altitude_msl_ft);
+  const ias = hudNum(s.indicated_airspeed_kt);
+  const tas = hudNum(s.true_airspeed_kt);
+  const gs = hudNum(s.groundspeed_kt);
+  const trk = hudTrackFallback(s, connected, validTelemetryHeading(s.track_deg));
+  const hdgTrue = validTelemetryHeading(s.heading_true_deg);
+  const wcaDeg = currentCrabDeg();
+  const bank = hudNum(s.roll_deg);
+  const ff = hudNum(s.fuel_flow_kg_h);
+  const fuel = hudNum(s.fuel_total_kg);
+  const rpm = hudNum(s.engine_rpm);
+  const rpmPct = hudNum(s.engine_rpm_pct);
+  const mapInHg = hudNum(s.engine_map_inhg);
+  const oilC = hudNum(s.engine_oil_temp_c);
+  const chtC = hudNum(s.engine_cht_c);
+  const egtC = hudNum(s.engine_egt_c);
+  const rawN1 = hudNum(s.engine_n1_pct);
+  const n1Pct = rawN1 !== null && rawN1 > 0 ? rawN1 : null;
+  const oatC = hudNum(s.outside_temp_c);
+  const windDir = validTelemetryHeading(s.wind_direction_deg);
+  const windSpeed = hudNum(s.wind_speed_kt);
+  const qnhHpa = hudNum(s.qnh_hpa);
+
+  // Distância direta até o destino do plano ativo. O GPS_WP_DISTANCE do
+  // simulador aponta para o próximo waypoint, não necessariamente o destino,
+  // por isso ele é apenas fallback.
+  let distNm = null;
+  if (dest && connected && validTelemetryPosition(s)) {
+    distNm = distanceNm({ lat: Number(s.latitude), lon: Number(s.longitude) }, dest);
+  }
+  if (distNm === null) distNm = hudNum(s.gps_distance_nm);
+
+  let eteS = null;
+  if (distNm !== null) {
+    const speed = gs !== null && gs > 1 ? gs : (tas !== null && tas > 1 ? tas : null);
+    if (speed !== null) eteS = (distNm / speed) * 3600;
+  }
+  if (eteS === null) {
+    const gpsEte = hudNum(s.gps_ete_s);
+    if (gpsEte !== null && gpsEte > 0) eteS = gpsEte;
+  }
+  const etaS = eteS !== null ? Date.now() / 1000 + eteS : null;
+
+  const destElev = hudDestinationElevation(plan, dest);
+  let descentFt = null;
+  let vsReq = null;
+  if (altFt !== null && destElev !== null) {
+    descentFt = Math.max(0, altFt - destElev);
+    if (descentFt > 0 && eteS !== null && eteS > 10) {
+      vsReq = -(descentFt / (eteS / 3600));
+    }
+  }
+
+  const endMin = fuel !== null && ff !== null && ff > 0 ? (fuel / ff) * 60 : null;
+  const rangeNm = endMin !== null && gs !== null && gs > 0 ? (endMin / 60) * gs : null;
+  const todInfo = todRemainingInfo(s, connected);
+  const todNm = todInfo.remainingNm;
+
+  setText("hud-ias", ias === null ? "--" : fmt(ias, 0));
+  setText("hud-tas", tas === null ? "--" : fmt(tas, 0));
+  setText("hud-trk", trk === null ? "--" : fmt(trk, 0) + "°");
+  setText("hud-bank", hudBank(bank));
+  setText("hud-hdg-true", hdgTrue === null ? "--" : fmt(hdgTrue, 0) + "°");
+  setText("hud-wca", hudSignedAngle(wcaDeg));
+  setText("hud-dist", distNm === null ? "--"
+    : fmt(distNm, distNm < 100 ? 1 : 0));
+  setText("hud-desc", descentFt === null ? "--" : fmt(descentFt, 0));
+  setText("hud-tod", todNm === null ? "--" : fmt(todNm, todNm < 100 ? 1 : 0));
+  setText("hud-ete", hudDuration(eteS));
+  setText("hud-eta", hudClockUTC(etaS));
+  setText("hud-ff", ff === null ? "--" : fmt(ff, 0));
+  setText("hud-fuel", fuel === null ? "--" : fmt(fuel, 0));
+  setText("hud-endur", hudDurationFromMinutes(endMin));
+  setText("hud-rpm", rpm !== null ? fmt(rpm, 0)
+    : (rpmPct !== null ? fmt(rpmPct, 0) + "%" : "--"));
+  setText("hud-map", mapInHg === null ? "--" : fmt(mapInHg, 1));
+  setText("hud-oil", hudTempC(oilC));
+  setText("hud-cht", hudTempC(chtC));
+  setText("hud-egt", hudTempC(egtC));
+  setText("hud-n1", n1Pct === null ? "--" : fmt(n1Pct, 0) + "%");
+  setText("hud-oat", hudTempC(oatC));
+  setText("hud-wind", hudWind(windDir, windSpeed));
+  setText("hud-qnh", qnhHpa === null ? "--" : fmt(qnhHpa, 0));
+  setText("hud-time", hudDuration(updateFlightClock(connected, s) / 1000));
+
+  const descEl = $("hud-desc");
+  if (descEl) {
+    descEl.title = descentFt === null ? "Descida para o destino"
+      : `Descida para o destino: ${fmt(descentFt, 0)} ft` +
+        (vsReq === null ? "" : ` · VS requerido: ${fmt(vsReq, 0)} fpm`);
+  }
+  const endEl = $("hud-endur");
+  if (endEl) {
+    endEl.title = rangeNm === null ? "Autonomia restante (h/min)"
+      : `Autonomia restante: ${hudDurationFromMinutes(endMin)} · ` +
+        `alcance ${fmt(rangeNm, 0)} nm pela GS`;
+  }
+  const eteEl = $("hud-ete");
+  if (eteEl) eteEl.title = "Tempo estimado até o destino";
+  const etaEl = $("hud-eta");
+  if (etaEl) etaEl.title = "Hora estimada de chegada (UTC)";
+  const distEl = $("hud-dist");
+  if (distEl) distEl.title = "Distância até o destino (nm)";
+  const todEl = $("hud-tod");
+  if (todEl) {
+    const todFpm = todInfo.target ? hudNum(todInfo.target.fpm) : null;
+    const todEteMin = todNm !== null && gs !== null && gs > 0
+      ? (todNm / gs) * 60 : null;
+    todEl.title = todInfo.target
+      ? (todNm === null
+        ? "TOD: sem posição válida para calcular a distância restante"
+        : `TOD a ${fmt(todNm, todNm < 100 ? 1 : 0)} nm` +
+          (todInfo.passed ? " (ultrapassado)" : "") +
+          (todFpm !== null && todFpm > 0 ? ` · descida ${fmt(todFpm, 0)} ft/min` : "") +
+          (todEteMin !== null ? ` · ${hudDurationFromMinutes(todEteMin)}` : "") +
+          (todInfo.legend ? ` · ${todInfo.legend}` : ""))
+      : "TOD indisponível: defina o perfil de descida (FPM) e a altitude de cruzeiro";
+  }
+  refreshTocTodMapLabels(todInfo);
+  const rpmEl = $("hud-rpm");
+  if (rpmEl) {
+    rpmEl.title = rpm !== null ? `Motor 1: ${fmt(rpm, 0)} rpm` +
+      (rpmPct !== null ? ` (${fmt(rpmPct, 0)}% do máximo)` : "")
+      : (rpmPct !== null ? `Motor 1: ${fmt(rpmPct, 0)}% do RPM máximo`
+        : "RPM do motor 1");
+  }
+  const mapEl = $("hud-map");
+  if (mapEl) mapEl.title = "Pressão de admissão (inHg)";
+  const hdgTrueEl = $("hud-hdg-true");
+  if (hdgTrueEl) hdgTrueEl.title = "Proa verdadeira (°)";
+  const wcaEl = $("hud-wca");
+  if (wcaEl) {
+    const actualDrift = trk !== null && hdgTrue !== null
+      ? shortestArcDeg(hdgTrue, trk) : null;
+    wcaEl.title = "Correção de deriva (WCA) para manter a rota/track: " +
+      hudSignedAngle(wcaDeg) +
+      (actualDrift === null ? ""
+        : ` · deriva atual (track − proa verdadeira): ${hudSignedAngle(actualDrift)}`);
+  }
+  const oilEl = $("hud-oil");
+  if (oilEl) oilEl.title = "Temperatura do óleo do motor";
+  const chtEl = $("hud-cht");
+  if (chtEl) chtEl.title = "Temperatura do cabeçote (CHT, °C)";
+  const egtEl = $("hud-egt");
+  if (egtEl) egtEl.title = "Temperatura dos gases de escape (EGT, °C)";
+  const n1El = $("hud-n1");
+  if (n1El) n1El.title = "N1 da turbina (%)";
+  const oatEl = $("hud-oat");
+  if (oatEl) oatEl.title = "Temperatura externa (OAT, °C)";
+  const windEl = $("hud-wind");
+  if (windEl) {
+    windEl.title = windDir !== null && windSpeed !== null
+      ? `Vento: ${fmt(windDir, 0)}° / ${fmt(windSpeed, 0)} kt`
+      : "Vento";
+  }
+  const qnhEl = $("hud-qnh");
+  if (qnhEl) qnhEl.title = "Ajuste do altímetro (QNH, hPa)";
+  const ffEl = $("hud-ff");
+  if (ffEl) ffEl.title = "Consumo de combustível (kg/h)";
+  const fuelEl = $("hud-fuel");
+  if (fuelEl) fuelEl.title = "Combustível a bordo (kg)";
+  scheduleHudFit();
+}
+
+function applyHudAdvanced(enabled) {
+  const hud = $("map-hud");
+  const btn = $("hud-toggle");
+  const on = !!enabled;
+  if (hud) hud.classList.toggle("hud--expanded", on);
+  if (btn) {
+    btn.textContent = on ? "−" : "+";
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.title = on ? "Ocultar telemetria avançada" : "Mostrar telemetria avançada";
+  }
+  scheduleHudFit();
+}
+
+// A fita começa oculta no mapa principal: quem precisa de tela limpa não deve
+// conviver com ela. O botão HUD nos chips do topo restaura a preferência.
+function applyHudVisibility(visible) {
+  const hud = $("map-hud");
+  const btn = $("map-hud-btn");
+  const on = !!visible;
+  if (hud) {
+    hud.classList.toggle("hud--hidden", !on);
+    if (!on) hud.classList.remove("hud--filters-dismissed");
+  }
+  if (btn) {
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.classList.toggle("is-active", on);
+    btn.title = on ? "Ocultar fita de telemetria" : "Mostrar fita de telemetria";
+    btn.setAttribute("aria-label", btn.title);
+  }
+  if (on) scheduleHudFit();
+  return on;
+}
+
+function setHudVisible(visible) {
+  const on = applyHudVisibility(visible);
+  try { localStorage.setItem(HUD_VISIBLE_KEY, on ? "1" : "0"); } catch (e) {}
+  return on;
+}
+
+function normalizeHudFilter(value) {
+  return HUD_FILTERS.indexOf(value) >= 0 ? value : "all";
+}
+
+function updateHudFilterButtons(filter) {
+  document.querySelectorAll("#hud-filters .hud-filter").forEach((btn) => {
+    const active = btn.dataset.hudFilter === filter;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+}
+
+function applyHudFilter(filter) {
+  const hud = $("map-hud");
+  const value = normalizeHudFilter(filter);
+  if (hud) {
+    hud.dataset.hudFilter = value;
+    hud.classList.toggle("hud--filtered", value !== "all");
+  }
+  updateHudFilterButtons(value);
+  scheduleHudFit();
+  return value;
+}
+
+// Escolher uma categoria abre a telemetria avançada, pois motor/combustível/
+// ambiente ficam no grupo expansível. Depois da escolha o painel de filtros
+// some até o mouse sair da fita. "TODAS" mantém a fita aberta.
+function setHudFilter(filter, options) {
+  const value = normalizeHudFilter(filter);
+  if (value !== "all") applyHudAdvanced(true);
+  applyHudFilter(value);
+  if (!options || options.dismiss !== false) {
+    const hud = $("map-hud");
+    if (hud) hud.classList.add("hud--filters-dismissed");
+    // Sem o foco no chip, o painel não reaparece pelo :focus-within quando o
+    // mouse sai da fita depois da escolha.
+    const active = document.activeElement;
+    if (active && active.classList && active.classList.contains("hud-filter")) {
+      try { active.blur(); } catch (e) {}
+    }
+  }
+  try { localStorage.setItem(HUD_FILTER_KEY, value); } catch (e) {}
+  return value;
+}
+
+function initHudTelemetry() {
+  const btn = $("hud-toggle");
+  const hud = $("map-hud");
+  let stored = false;
+  try { stored = localStorage.getItem(HUD_ADV_KEY) === "1"; } catch (e) {}
+  let storedFilter = "all";
+  try {
+    storedFilter = normalizeHudFilter(localStorage.getItem(HUD_FILTER_KEY));
+  } catch (e) {}
+  let storedVisible = false;
+  try { storedVisible = localStorage.getItem(HUD_VISIBLE_KEY) === "1"; } catch (e) {}
+  applyHudAdvanced(stored || storedFilter !== "all");
+  applyHudFilter(storedFilter);
+  applyHudVisibility(storedVisible);
+  window.addEventListener("resize", scheduleHudFit, { passive: true });
+  document.querySelectorAll("#hud-filters .hud-filter").forEach((chip) => {
+    chip.addEventListener("click", () => setHudFilter(chip.dataset.hudFilter));
+  });
+  if (hud) {
+    // Ao sair da fita o painel volta a abrir no próximo hover.
+    hud.addEventListener("mouseleave", () => hud.classList.remove("hud--filters-dismissed"));
+  }
+  const visBtn = $("map-hud-btn");
+  if (visBtn) {
+    visBtn.addEventListener("click", () => {
+      const current = $("map-hud");
+      setHudVisible(!!(current && current.classList.contains("hud--hidden")));
+    });
+  }
+  if (!btn) {
+    scheduleHudFit();
+    return;
+  }
+  btn.addEventListener("click", () => {
+    const next = !(hud && hud.classList.contains("hud--expanded"));
+    if (next) {
+      applyHudAdvanced(true);
+    } else {
+      // Recolher volta o filtro para TODAS, evitando uma fita vazia depois.
+      setHudFilter("all", { dismiss: false });
+      applyHudAdvanced(false);
+    }
+    try { localStorage.setItem(HUD_ADV_KEY, next ? "1" : "0"); } catch (e) {}
+  });
 }
 
 function connectWS() {
@@ -6058,6 +6764,43 @@ function drawRoute(points, options) {
       if (rect) placed.push({ rect, priority: task.priority });
     });
   }
+
+  // TOC/TOD: desenhados antes dos fixos para nunca sumirem se um rótulo
+  // posterior falhar. TOC verde, TOD âmbar; o TOD mostra a distância restante
+  // até ele, atualizada pela telemetria (perfil de descida do cadastro).
+  const tocTod = (options && Array.isArray(options.tocTod)) ? options.tocTod : [];
+  state._tocTodMarkers = (state._tocTodMarkers || []).filter((entry) =>
+    entry && entry.layer !== ctxLayer);
+  safeFeature("tocTodMarkers", undefined, () => {
+    tocTod.forEach((t) => {
+      const lat = Number(t && t.lat), lon = Number(t && t.lon);
+      if (!isFinite(lat) || !isFinite(lon)) return;
+      const ident = /TOD/i.test(String((t && t.ident) || "")) ? "TOD" : "TOC";
+      const color = ident === "TOD" ? "#f59e0b" : "#22c55e";
+      const m = L.circleMarker([lat, lon], {
+        pane: routePane, radius: 7, color, weight: 2.5, fillColor: color, fillOpacity: 0.32,
+      }).addTo(ctxLayer);
+      const fpm = Number(t && t.fpm);
+      const legNm = Number(t && t.distance);
+      const detail = [
+        ident === "TOD" ? "Início da descida" : "Topo de subida",
+        Number.isFinite(legNm) && legNm > 0 ? `${fmt(legNm, 0)} NM` : "",
+        Number.isFinite(fpm) && fpm > 0 ? `${fmt(fpm, 0)} ft/min` : "",
+        (t && t.kind === "calculated") ? "perfil de desempenho" : "",
+      ].filter(Boolean).join(" · ");
+      if (detail) { try { m.bindPopup(detail); } catch (e) {} }
+      const dist = ident === "TOD"
+        ? '<span class="toc-tod-dist" data-toc-tod-dist>--</span>' : "";
+      const html = `<div class="toc-tod-label toc-tod-label--${ident.toLowerCase()}">` +
+        `<b>${ident}</b>${dist}</div>`;
+      addLabelTask(m, html, [
+        { dir: "top", offset: [0, -8] }, { dir: "bottom", offset: [0, 8] },
+        { dir: "right", offset: [8, 0] }, { dir: "left", offset: [-8, 0] },
+      ], "toc-tod-tip", 2);
+      state._tocTodMarkers.push({ layer: ctxLayer, marker: m, ident, point: t });
+    });
+  }, "Marcadores TOC/TOD indisponíveis");
+
   if (!airportMode) points.forEach((p, idx) => {
     if (!isFinite(p.lat) || !isFinite(p.lon)) return;
     const isProcFixPoint = !!p.procApprox;
@@ -6125,22 +6868,6 @@ function drawRoute(points, options) {
       bindProcFixPopup(marker, p.ident, p.lat, p.lon, p.procedure, note);
     }
   });
-
-  // TOC / TOD markers use coordinates supplied by the OFP (or by a future
-  // performance calculation). No position is interpolated here.
-  const tocTod = (options && Array.isArray(options.tocTod)) ? options.tocTod : [];
-  safeFeature("tocTodMarkers", undefined, () => {
-    tocTod.forEach((t) => {
-      const lat = Number(t && t.lat), lon = Number(t && t.lon);
-      if (!isFinite(lat) || !isFinite(lon)) return;
-      const m = L.circleMarker([lat, lon], {
-        pane: routePane, radius: 6, color: "#facc15", weight: 2, fillColor: "#facc15", fillOpacity: 0.28,
-      }).addTo(ctxLayer);
-      addLabelTask(m, String((t && t.ident) || "TOC/TOD"), [
-        { dir: "top", offset: [0, -6] }, { dir: "bottom", offset: [0, 6] },
-      ], "wp-label", 2);
-    });
-  }, "Marcadores TOC/TOD indisponíveis");
 
   // Origin/destination markers. No mapa do plano o rótulo segue a mesma
   // nomenclatura compacta de fixos/aerovias; no Monitor/main permanece o
@@ -11371,12 +12098,20 @@ function computeTocTod(plano, perfilAeronave) {
     (fl != null ? fl * 100 : null);
   const dep = plan.dep || ((plan.ofp || {}).origin || {}).icao_code || "";
   const arr = plan.arr || ((plan.ofp || {}).destination || {}).icao_code || "";
-  const elevO = numOrNull(plan._elevOrigemFt) != null
-    ? numOrNull(plan._elevOrigemFt)
-    : numOrNull(((typeof flightCharts !== "undefined" && flightCharts.airports[dep]) || {}).elevation_ft);
-  const elevD = numOrNull(plan._elevDestinoFt) != null
-    ? numOrNull(plan._elevDestinoFt)
-    : numOrNull(((typeof flightCharts !== "undefined" && flightCharts.airports[arr]) || {}).elevation_ft);
+  // A elevação pode vir do plano salvo, do cadastro de aeroportos das cartas
+  // ou do próprio plano. A ordem importa: o mapa principal precisa calcular
+  // TOC/TOD mesmo antes de as cartas terminarem de carregar.
+  const chartElev = (icao) => numOrNull(
+    ((typeof flightCharts !== "undefined" && flightCharts.airports && flightCharts.airports[icao]) || {}).elevation_ft);
+  const pickElev = (...values) => {
+    for (const value of values) {
+      const n = numOrNull(value);
+      if (n != null) return n;
+    }
+    return null;
+  };
+  const elevO = pickElev(plan._elevOrigemFt, plan.origin_elev, chartElev(dep));
+  const elevD = pickElev(plan._elevDestinoFt, plan.destination_elev, chartElev(arr));
   const ktasUp = numOrNull(perfil.subida && perfil.subida.ktas);
   const fpmUp = numOrNull(perfil.subida && perfil.subida.fpm);
   const ktasDown = numOrNull(perfil.descida && perfil.descida.ktas);
@@ -11418,9 +12153,11 @@ function computeTocTod(plano, perfilAeronave) {
   const sbToc = sb.find((x) => x.ident === "TOC");
   const sbTod = sb.find((x) => x.ident === "TOD");
   const points = [
-    { ident: "TOC", lat: tocAt.lat, lon: tocAt.lon, distance: climbNm, time: climbMin, kind: "calculated" },
+    { ident: "TOC", lat: tocAt.lat, lon: tocAt.lon, distance: climbNm, time: climbMin,
+      kind: "calculated", fpm: fpmUp, ktas: gsUp, altitudeFt: alt, profile: perfil.icao || "" },
     { ident: "TOD", lat: todAt.lat, lon: todAt.lon, distance: descentNm,
-      time: climbMin + cruiseMin, kind: "calculated" },
+      time: climbMin + cruiseMin, kind: "calculated", fpm: fpmDown, ktas: gsDown,
+      altitudeFt: alt, profile: perfil.icao || "" },
   ];
   const simbriefTip = sbToc || sbTod
     ? "SimBrief: " + [sbToc ? `TOC ${fmtNumber(Math.round(Number(sbToc.distance) || 0))} NM da origem` : "",
@@ -29589,6 +30326,7 @@ function bootstrap() {
   checkAirac(false);
   initConnIndicator();
   initTelemetryDebug();
+  initHudTelemetry();
   connectWS();
   loadSavedPlans();
   restorePlanRaw();

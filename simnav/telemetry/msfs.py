@@ -1,3 +1,4 @@
+import math
 import threading
 import time
 
@@ -12,9 +13,65 @@ except Exception:
 
 LB_TO_KG = 0.45359237
 GAL_TO_KG_JETA = 3.028
+M_TO_NM = 1.0 / 1852.0
+RANKINE_OFFSET = 491.67
+PSI_TO_INHG = 2.03602
 FLOW_WINDOW_S = 5.0
 FLOW_MAX_AGE_S = 30.0
 DEAD_CYCLES_LIMIT = 3
+
+
+def meters_to_nm(value):
+    """GPS_WP_DISTANCE vem em metros; o HUD usa milhas náuticas."""
+    try:
+        return float(value) * M_TO_NM
+    except (TypeError, ValueError):
+        return None
+
+
+def radians_to_deg(value):
+    """Proa/track do MSFS vêm em radianos; o contrato usa graus 0..360."""
+    try:
+        radians = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(radians):
+        return None
+    return math.degrees(radians) % 360.0
+
+
+def radians_to_signed_deg(value):
+    """Atitude (pitch/bank) em radianos para graus no intervalo -180..180."""
+    try:
+        radians = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(radians):
+        return None
+    return ((math.degrees(radians) + 180.0) % 360.0) - 180.0
+
+
+def rankine_to_c(value):
+    """Temperaturas de motor do MSFS vêm em Rankine."""
+    try:
+        rankine = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(rankine) or rankine <= 0.0:
+        return None
+    return (rankine - RANKINE_OFFSET) * 5.0 / 9.0
+
+
+def psi_to_inhg(value):
+    """Manifold pressure do MSFS vem em psi; o HUD usa inHg."""
+    try:
+        psi = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(psi) or psi <= 0.0:
+        return None
+    return psi * PSI_TO_INHG
+
 
 MSFS_VARS = {
     "aircraft_title": "TITLE",
@@ -27,13 +84,27 @@ MSFS_VARS = {
     "true_airspeed_kt": "AIRSPEED_TRUE",
     "groundspeed_kt": "GROUND_VELOCITY",
     "vertical_speed_fpm": "VERTICAL_SPEED",
-    "heading_mag_deg": "PLANE_HEADING_DEGREES_MAGNETIC",
-    "heading_true_deg": "PLANE_HEADING_DEGREES_TRUE",
-    "pitch_deg": "PLANE_PITCH_DEGREES",
-    "roll_deg": "PLANE_BANK_DEGREES",
+    # Heading/pitch/bank are radians despite the SimVar names.
+    "heading_mag_rad": "PLANE_HEADING_DEGREES_MAGNETIC",
+    "heading_true_rad": "PLANE_HEADING_DEGREES_TRUE",
+    # GPS ground track is in radians; converted to degrees in _run().
+    "gps_ground_track_rad": "GPS_GROUND_TRUE_TRACK",
+    "gps_distance_m": "GPS_WP_DISTANCE",
+    "gps_ete_s": "GPS_WP_ETE",
+    "gps_eta_s": "GPS_WP_ETA",
+    "pitch_rad": "PLANE_PITCH_DEGREES",
+    "roll_rad": "PLANE_BANK_DEGREES",
     "on_ground": "SIM_ON_GROUND",
     "fuel_total_lb": "FUEL_TOTAL_QUANTITY_WEIGHT",
     "fuel_flow_pph": "ENG_FUEL_FLOW_PPH",
+    # Motor 1. Percentual é fallback quando o RPM absoluto não é exposto.
+    "engine_rpm": "GENERAL_ENG_RPM:1",
+    "engine_rpm_pct": "GENERAL_ENG_PCT_MAX_RPM:1",
+    "engine_map_psi": "RECIP_ENG_MANIFOLD_PRESSURE:1",
+    "engine_oil_temp_r": "GENERAL_ENG_OIL_TEMPERATURE:1",
+    "engine_cht_c": "RECIP_ENG_CYLINDER_HEAD_TEMPERATURE:1",
+    "engine_egt_r": "GENERAL_ENG_EXHAUST_GAS_TEMPERATURE:1",
+    "engine_n1_pct": "TURB_ENG_N1:1",
     "outside_temp_c": "AMBIENT_TEMPERATURE",
     "wind_speed_kt": "AMBIENT_WIND_VELOCITY",
     "wind_direction_deg": "AMBIENT_WIND_DIRECTION",
@@ -146,6 +217,26 @@ class MSFSSource(TelemetrySource):
                 self._requests = None
                 time.sleep(2.0)
                 continue
+
+            distance_m = state.pop("gps_distance_m", None)
+            state["gps_distance_nm"] = meters_to_nm(distance_m)
+            track_rad = state.pop("gps_ground_track_rad", None)
+            state["track_deg"] = radians_to_deg(track_rad)
+            heading_mag_rad = state.pop("heading_mag_rad", None)
+            state["heading_mag_deg"] = radians_to_deg(heading_mag_rad)
+            heading_true_rad = state.pop("heading_true_rad", None)
+            state["heading_true_deg"] = radians_to_deg(heading_true_rad)
+            pitch_rad = state.pop("pitch_rad", None)
+            state["pitch_deg"] = radians_to_signed_deg(pitch_rad)
+            roll_rad = state.pop("roll_rad", None)
+            state["roll_deg"] = radians_to_signed_deg(roll_rad)
+
+            oil_r = state.pop("engine_oil_temp_r", None)
+            state["engine_oil_temp_c"] = rankine_to_c(oil_r)
+            egt_r = state.pop("engine_egt_r", None)
+            state["engine_egt_c"] = rankine_to_c(egt_r)
+            map_psi = state.pop("engine_map_psi", None)
+            state["engine_map_inhg"] = psi_to_inhg(map_psi)
 
             fuel_lb = state.pop("fuel_total_lb", None)
             flow_pph = state.pop("fuel_flow_pph", None)

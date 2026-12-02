@@ -105,7 +105,27 @@ gera um voo fictício para você ver o mapa e os instrumentos funcionando.
 ## Como usar
 
 - **Mapa**: posição da aeronave em tempo real, com rota traçada. Botão *Seguir*
-  volta a centralizar na aeronave.
+  volta a centralizar na aeronave. A fita de telemetria começa **oculta**; o botão
+  **HUD**, junto aos chips do topo (aeroportos, camadas e 3D), mostra ou esconde a
+  fita. Dentro dela, o botão **+** abre a telemetria avançada em uma única linha,
+  começando por **TAS, IAS e GS** em sequência. Os cartões são coloridos por
+  categoria e se expandem para preencher a fita, comprimindo-se quando novos campos
+  entram. Ao passar o mouse sobre a fita, aparecem os filtros **NAV, MOTOR,
+  COMBUSTÍVEL e AMBIENTE**; ao escolher uma categoria o painel se oculta e os
+  cartões daquela categoria são ampliados automaticamente. **TEMPO ROTA** aparece
+  ao final de todas as categorias. Navegação (TAS/IAS/GS, altitude, proa
+  magnética/verdadeira, track, banco, WCA, distância/descida, TOD, ETE/ETA), motor
+  (RPM, MAP, óleo, CHT, EGT, N1), combustível (consumo, quantidade e autonomia) e
+  ambiente (OAT, vento, QNH). As unidades (kg, kg/h, °C, hPa, kt, ft, nm) aparecem
+  no cabeçalho dos cartões; autonomia, ETE e tempo em rota usam **h/min** (ex.:
+  `3h35`). O estado da fita, do botão e do filtro fica salvo no navegador;
+  distância/ETE/ETA usam o destino do plano ativo e, sem plano, recorrem à
+  distância do waypoint GPS do simulador.
+- **TOC/TOD**: marcadores no mapa principal (2D e 3D) e no mapa do plano, calculados
+  pelo perfil de desempenho da aeronave. O TOC (verde) usa a FPM de subida e o TOD
+  (âmbar) usa a **FPM de descida** cadastrada no perfil. O cartão **TOD** da fita
+  mostra a distância restante até ele pela posição atual; o tooltip traz a FPM, o
+  tempo estimado e o perfil usado.
 - **Instrumentos**: altitude (MSL/AGL), IAS/TAS/GS, rumo, razão de subida, combustível,
   vento, temperatura, QNH, fator G, fase do voo.
 - **Rota**: busque aeroportos/waypoints/VORs, monte a lista e clique em *Calcular rota*.

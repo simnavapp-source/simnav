@@ -41,11 +41,13 @@ function extractFunction(name) {
 const names = [
   "numOrNull", "newProfileId", "migratePerfilShape", "normalizePerfis",
   "fmt1", "descentRuleNmPer1000Ft", "quickProfileLeg", "altitudeLabel", "fmtNumber",
-  "_haversineNm", "pointAlongRoute", "computeTocTod",
+  "_haversineNm", "pointAlongRoute", "projectRoutePositionNm",
+  "routeTargetRemainingNm", "computeTocTod",
 ];
 const code = "(function(){\n" + names.map(extractFunction).join("\n") +
   "\nreturn { numOrNull, newProfileId, normalizePerfis, fmt1, descentRuleNmPer1000Ft," +
-  " quickProfileLeg, altitudeLabel, _haversineNm, pointAlongRoute, computeTocTod };\n})()";
+  " quickProfileLeg, altitudeLabel, _haversineNm, pointAlongRoute," +
+  " projectRoutePositionNm, routeTargetRemainingNm, computeTocTod };\n})()";
 
 const ctx = {
   cfgState: { perfisCfg: { preferirTocTod: true }, migrationReport: { reservaMinDescartados: 0, perfisIncompletos: 0 } },
@@ -99,6 +101,20 @@ const quick = lib.quickProfileLeg(100, 550, 10000);
 near(quick.minutos, 18.1818, 0.05, "a) teste rápido minutos");
 near(quick.nm, 30.3030, 0.05, "a) teste rápido NM");
 
+// Distância restante ao TOD medida sobre a rota (aeronave antes, no e depois do alvo).
+const straight = [
+  { lat: 0, lon: 0 }, { lat: 0, lon: 1 }, { lat: 0, lon: 2 }, { lat: 0, lon: 3 },
+];
+const todTarget = { lat: 0, lon: 2 };
+const before = lib.routeTargetRemainingNm({ lat: 0, lon: 0.5 }, straight, todTarget);
+near(before.remainingNm, 90.06, 0.4, "TOD: distância restante antes do alvo");
+assert.strictEqual(before.passed, false, "TOD: antes do alvo não está ultrapassado");
+const atTarget = lib.routeTargetRemainingNm({ lat: 0, lon: 2 }, straight, todTarget);
+near(atTarget.remainingNm, 0, 0.05, "TOD: no alvo a distância restante zera");
+const afterTarget = lib.routeTargetRemainingNm({ lat: 0, lon: 2.5 }, straight, todTarget);
+assert.strictEqual(afterTarget.remainingNm, 0, "TOD: depois do alvo não fica negativo");
+assert.strictEqual(afterTarget.passed, true, "TOD: depois do alvo marca ultrapassado");
+
 // (b) Caso anterior: 400 kt / 2000 ft/min a partir de 159 ft.
 const old = {
   subida: { ktas: 400, fpm: 2000 }, cruzeiro: { ktas: 400 },
@@ -135,4 +151,4 @@ assert.strictEqual(tipoRotativa.tipoAeronave, "asa-rotativa");
 const tipoAlias = lib.normalizePerfis([{ nome: "Heli", icao: "HELI", tipoAeronave: "rotativa" }])[0];
 assert.strictEqual(tipoAlias.tipoAeronave, "asa-rotativa");
 
-console.log("toc_tod.test.js: 9 checks OK");
+console.log("toc_tod.test.js: 14 checks OK");

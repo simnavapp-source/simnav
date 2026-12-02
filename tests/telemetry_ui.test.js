@@ -93,4 +93,87 @@ ok(css.includes("#map-hud, #map-layers") && css.includes("pointer-events: none")
   css.includes("#map-hud button, #map-layers .chip"),
   "overlays da tela podem interceptar pan/zoom");
 
+// HUD avançado opcional na tela do mapa.
+const hudIds = [
+  "hud-ias", "hud-tas", "hud-trk", "hud-bank", "hud-dist", "hud-desc",
+  "hud-ete", "hud-eta", "hud-ff", "hud-fuel", "hud-endur", "hud-time",
+  "hud-rpm", "hud-map", "hud-oil", "hud-cht", "hud-egt", "hud-n1",
+  "hud-oat", "hud-wind", "hud-qnh", "hud-hdg-true", "hud-wca",
+  "hud-tod", "hud-toggle", "hud-extra", "hud-scroll",
+];
+ok(hudIds.every((id) => html.includes(`id="${id}"`)),
+  "HUD avançado sem um dos campos de telemetria");
+ok(app.includes("function updateAdvancedHud(") &&
+  app.includes("updateAdvancedHud(s, connected)") &&
+  app.includes("function initHudTelemetry(") &&
+  app.includes('const HUD_ADV_KEY = "simnav.hud.advanced.v1"') &&
+  app.includes("hud--expanded") &&
+  app.includes("gps_distance_nm") && app.includes("gps_ete_s") &&
+  app.includes("engine_rpm") && app.includes("engine_oil_temp_c") &&
+  app.includes("function hudDuration(") && app.includes("function updateFlightClock(") &&
+  app.includes("function hudTrackFallback(") &&
+  app.includes("hudTrackFallback(s, connected, validTelemetryHeading(s.track_deg))") &&
+  app.includes("function updateHudUnits(") && app.includes("function hudSignedAngle(") &&
+  app.includes("function fitHudStrip(") && app.includes("HUD_FIT_MIN") &&
+  app.includes("function hudDurationFromMinutes(") &&
+  app.includes('const HUD_FILTER_KEY = "simnav.hud.filter.v1"') &&
+  app.includes("function applyHudFilter(") && app.includes("function setHudFilter(") &&
+  app.includes("measureHudNaturalWidth") && app.includes("HUD_FIT_MAX") &&
+  app.includes("function routeTargetRemainingNm(") &&
+  app.includes("function todRouteContext(") && app.includes("function todRemainingInfo(") &&
+  app.includes("function refreshTocTodMapLabels(") &&
+  app.includes('"simnav-toc-tod"') &&
+  app.includes("drawRouteOnMainMap(planStore.get(), { forceFit: !state.mapFitted })") &&
+  app.includes("currentCrabDeg()"),
+  "cálculo/toggle do HUD avançado ausente");
+ok(html.includes('id="hud-filters"') &&
+  ["all", "nav", "engine", "fuel", "env"].every((cat) =>
+    html.includes(`data-hud-filter="${cat}"`)) &&
+  !html.includes('data-hud-filter="time"') &&
+  css.includes(".hud-toolbar") && css.includes(".hud-filter") &&
+  css.includes('.hud[data-hud-filter="engine"]') &&
+  css.includes(".hud.hud-measuring") &&
+  css.includes(".hud-filters") && css.includes("hud--filters-dismissed") &&
+  css.includes(".hud:hover .hud-filters") &&
+  css.includes(":not(.hud-group--time)"),
+  "filtro por categoria da fita ausente");
+ok(app.includes('const HUD_VISIBLE_KEY = "simnav.hud.visible.v1"') &&
+  app.includes("function applyHudVisibility(") &&
+  app.includes("function setHudVisible(") &&
+  app.includes('$("map-hud-btn")') &&
+  html.includes('id="map-hud-btn"') &&
+  html.includes("hud--hidden") &&
+  app.includes("hud--filters-dismissed") &&
+  app.includes('setHudFilter("all", { dismiss: false })') &&
+  css.includes(".hud.hud--hidden") &&
+  html.includes(">MOTOR<") && html.includes(">COMBUSTÍVEL<") &&
+  html.includes(">AMBIENTE<") && !html.includes(">TEMPO<"),
+  "fita opcional/oculta por padrão ou filtros por hover ausentes");
+ok(css.includes(".toc-tod-label") && css.includes(".toc-tod-dist") &&
+  css.includes(".toc-tod-label--tod"),
+  "rótulos TOC/TOD sem estilo no mapa");
+ok(css.includes(".hud-scroll") && css.includes("overflow-x: auto") &&
+  css.includes("flex-wrap: nowrap") && css.includes("display: contents") &&
+  css.includes("flex: 1 1 auto") && css.includes("--hud-fit") &&
+  css.includes(".hud-unit") &&
+  css.includes(".hud-group--nav") && css.includes(".hud-group--engine") &&
+  css.includes(".hud-group--fuel") && css.includes(".hud-group--env") &&
+  css.includes(".hud-group--time") &&
+  css.includes(".hud-extra-group") &&
+  css.includes(".hud.hud--expanded .hud-extra-group") &&
+  /\.hud-extra-group \{[^}]*display: none/.test(css),
+  "HUD não está em linha única, sem categorias ou sem grupo avançado oculto");
+ok(html.includes("<label>HDG MAG</label>") &&
+  html.includes("<label>HDG TRUE</label>") &&
+  html.includes("<label>WCA</label>") &&
+  html.includes("<label>TRK</label>") &&
+  html.includes("<label>RPM</label>") &&
+  html.includes("AUTONOMIA") &&
+  html.includes("<label>TOD ") &&
+  html.includes('data-hud-unit="fuel_flow"') &&
+  html.includes('data-hud-unit="temperature"') &&
+  html.includes("TEMPO ROTA") &&
+  html.includes("H/M"),
+  "rótulos/unidades do HUD não seguem o padrão de aviação");
+
 console.log(`${checks} checks OK`);
