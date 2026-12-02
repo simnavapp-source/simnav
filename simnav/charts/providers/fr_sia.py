@@ -42,11 +42,22 @@ MEDIA_ROOT = "https://www.sia.aviation-civile.gouv.fr/media"
 HOME_RE = re.compile(
     r"dvd/(eAIP_(\d{2})_([A-Z]{3})_(\d{4}))/([^/]+)/home\.html"
 )
+# Each package's home page publishes its own effective date in the JS init call,
+# which can differ from the global edition shown on /plandesite (e.g. CAR-SAM-NAM
+# stays on AIRAC 2026-10-01 while metropolitan France moves to 2026-11-26).
+PACKAGE_INIT_RE = re.compile(
+    r"init\s*\(\s*['\"][^'\"]*['\"]\s*,\s*['\"](\d{4})['\"]\s*,\s*"
+    r"['\"](\d{2})['\"]\s*,\s*['\"](\d{2})['\"]",
+    re.IGNORECASE,
+)
 # Default ICAO prefix -> SIA eAIP package folder.
 DEFAULT_PACKAGES = {
     "LF": "FRANCE",
     "NT": "PAC-P",
     "NW": "PAC-N",
+    "SO": "CAR-SAM-NAM",  # French Guiana / Antilles-Guyane
+    "TF": "CAR-SAM-NAM",  # Guadeloupe/Martinica/St Barth/St Martin (GP/MQ/BL/MF)
+    "FM": "RUN",  # Réunion (FMEE/FMEP) and Mayotte (FMCZ)
 }
 PDF_RE = re.compile(
     r"""href=["']([^"']*Cartes/[^"']+?\.pdf)["']""", re.IGNORECASE
@@ -89,6 +100,17 @@ def parse_home(sitemap_html: str) -> Optional[str]:
     except (KeyError, ValueError):
         return None
     return f"{folder}|{iso}"
+
+
+def parse_package_init(home_html: str) -> Optional[str]:
+    """Return ``YYYY-MM-DD`` from a package's ``init(...)`` call, if present."""
+    match = PACKAGE_INIT_RE.search(home_html or "")
+    if not match:
+        return None
+    try:
+        return f"{int(match.group(1)):04d}-{int(match.group(2)):02d}-{int(match.group(3)):02d}"
+    except ValueError:
+        return None
 
 
 def classify_fr(filename: str) -> str:
@@ -155,11 +177,19 @@ class FrSiaProvider(ChartProvider):
         self.sitemap_url = self.config.get("sitemap_url", SITEMAP_URL)
         self.media_root = self.config.get("media_root", MEDIA_ROOT)
         self.cache_seconds = float(self.config.get("cache_seconds", 21600))
-        packages = self.config.get("packages") or DEFAULT_PACKAGES
-        # Normalize keys to uppercase prefixes.
-        self.packages = {str(k).upper(): str(v) for k, v in packages.items()}
+        packages = self.config.get("packages") or {}
+        # Merge the validated defaults with the configured map so overseas
+        # packages (SO/TF/FM) keep working even when config.json carries an
+        # older packages list. Configured entries win on conflicts.
+        merged = dict(DEFAULT_PACKAGES)
+        merged.update({str(k).upper(): str(v) for k, v in packages.items()})
+        self.packages = merged
         restrict = self.config.get("restrict_to")
-        self.prefixes = [p.upper() for p in (restrict or self.packages.keys())]
+        configured = [p.upper() for p in (restrict or self.packages.keys())]
+        # config.json keeps the approved five flight profiles and may contain an
+        # older restrict_to list. Keep every published package discoverable so
+        # overseas territories (SO/TF/FM) continue to work at runtime.
+        self.prefixes = sorted(set(configured) | {p.upper() for p in DEFAULT_PACKAGES})
         self._edition: Optional[tuple] = None  # (folder, iso)
         self._edition_fetched = 0.0
         self._roots: dict = {}
@@ -204,6 +234,17 @@ class FrSiaProvider(ChartProvider):
         if not edition:
             return cached[1] if cached else None
         folder, iso = edition
+        # The package can lag behind the global edition. Read its own home page
+        # and prefer the effective date advertised there.
+        package_home = f"{self.media_root}/dvd/{folder}/{package}/home.html"
+        try:
+            home = await client.get(
+                package_home, headers=DEFAULT_HEADERS, timeout=45
+            )
+            if home.status_code == 200:
+                iso = parse_package_init(home.text) or iso
+        except httpx.HTTPError:
+            pass
         root = f"{self.media_root}/dvd/{folder}/{package}/AIRAC-{iso}/html/eAIP/"
         self._roots[package] = (now, root)
         return root

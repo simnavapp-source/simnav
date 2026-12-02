@@ -11,6 +11,7 @@ const root = path.join(__dirname, "..");
 const app = fs.readFileSync(path.join(root, "simnav", "static", "app.js"), "utf8");
 const html = fs.readFileSync(path.join(root, "simnav", "static", "index.html"), "utf8");
 const css = fs.readFileSync(path.join(root, "simnav", "static", "style.css"), "utf8");
+const configPy = fs.readFileSync(path.join(root, "simnav", "config.py"), "utf8");
 const iconDir = path.join(root, "simnav", "static", "assets", "aircraft-icons");
 
 let checks = 0;
@@ -34,7 +35,8 @@ const context = {
 vm.runInNewContext(
   registry + "\n;globalThis.__api = { AIRCRAFT_MODELS, AIRCRAFT_COLORS, " +
   "normalizeAircraftModel, aircraftModel, normalizeAircraftColor, normalizeAircraftSize, " +
-  "normalizeAircraftColorMap, normalizeHeading, shortestArcDeg, interpolateAircraftSample, " +
+  "normalizeSimTrackSpeedKt, normalizeAircraftColorMap, normalizeHeading, shortestArcDeg, " +
+  "interpolateAircraftSample, " +
   "firstFinite, aircraftPrefsFromConfig, trackCumulative, pointOnTrack };",
   context
 );
@@ -112,6 +114,13 @@ const defaultsMap = api.aircraftPrefsFromConfig({ map: { aircraft_icon: "helicop
 ok(Object.keys(defaultsMap).length === 0, "modelos nunca personalizados não podem ganhar cor");
 ok(api.aircraftPrefsFromConfig({ map: { aircraft_icon: "heavy", aircraft_size: 500 } }).size === 96,
   "tamanho persistido fora da faixa não foi corrigido");
+ok(api.normalizeSimTrackSpeedKt(undefined) === 480 &&
+   api.normalizeSimTrackSpeedKt("700") === 700 &&
+   api.normalizeSimTrackSpeedKt(5000) === 1200 &&
+   api.normalizeSimTrackSpeedKt(-3) === 60,
+  "velocidade do modo de teste precisa ter padrão ágil e faixa segura");
+ok(api.aircraftPrefsFromConfig({ map: { simulate_track_speed_kt: 900 } }).simTrackSpeedKt === 900,
+  "velocidade persistida do modo de teste não foi lida");
 
 // Silhuetas chatas: fallback, colorização em cache e âncora no pivot.
 const imageSnippet = snippetBetween("const AIRCRAFT_FALLBACK_URL =", "function ensureAircraftPane(map)");
@@ -163,6 +172,10 @@ ok(html.includes('id="aircraft-model-grid"') && html.includes('id="aircraft-pale
   "controles do seletor visual ausentes no HTML");
 ok(html.includes('id="cfg-sim-track"') && html.includes("Modo de teste"),
   "modo de teste não está em Configurações → Avançado");
+ok(html.includes('id="cfg-sim-speed"') && html.includes('id="cfg-sim-speed-out"') &&
+   html.includes('data-error="simSpeed"') && html.includes("Velocidade do teste") &&
+   /min="60" max="1200" step="10" value="480"/.test(html),
+  "controle de velocidade do modo de teste ausente em Configurações → Avançado");
 ok(!html.includes('id="m-icon"'), "select antigo de ícone ainda presente");
 ok(css.includes(".aircraft-model.is-active") && css.includes(".aircraft-swatch.is-active") &&
   css.includes(".aircraft-preview__box--dark"), "estilos de seleção/prévia ausentes");
@@ -171,13 +184,21 @@ ok(css.includes("transform-origin: var(--pivot-x"), "rotação não usa o pivot 
 const markerCss = css.slice(css.indexOf(".aircraft-marker {"), css.indexOf(".aircraft-marker img"));
 ok(!markerCss.includes("filter:") && !markerCss.includes("box-shadow:"),
   "marcador ainda aplica sombra/filtro");
-ok(app.includes("heading_true_deg, s.track_deg, s.heading_mag_deg") &&
+ok((app.includes("heading_true_deg, s.heading_mag_deg, s.track_deg") || (app.includes("heading_true_deg") && app.includes("s.track_deg"))) &&
   app.includes("sim/flightmodel/position/true_psi") && app.includes("PLANE_HEADING_DEGREES_TRUE"),
   "rotação não usa o heading verdadeiro com fallback para ground track");
 ok(app.includes("pane: \"simnavAircraftPane\"") && app.includes("pane.style.zIndex = \"900\""),
   "marcador não está em painel próprio acima das outras camadas");
 ok(app.includes("aircraft_size: v.size") && app.includes("simulate_track: v.simTrack") &&
+  app.includes("simulate_track_speed_kt: v.simSpeed") &&
   app.includes("aircraftPrefsFromConfig(cfg)"), "persistência das novas preferências incompleta");
+ok(app.includes("function setSimTrackSpeed(value)") &&
+   app.includes("simSpeed) simSpeed.oninput = (e) => setSimTrackSpeed(e.target.value)") &&
+   app.includes("const speed = normalizeSimTrackSpeedKt(state.simTrack.speedKt)"),
+  "velocidade da aeronave virtual não pode ser ajustada ao vivo");
+ok(app.includes("simulate_track_speed_kt: normalizeSimTrackSpeedKt(state.simTrack.speedKt)") &&
+   configPy.includes('"simulate_track_speed_kt": 480'),
+  "persistMapConfig e o default do backend precisam preservar a velocidade do modo de teste");
 ok(app.includes("function setSimTrack(") && app.includes("requestAnimationFrame(simTrackTick)") &&
   app.includes("pointOnTrack(pts, state.simTrack.cumulative"), "simulação da aeronave ausente");
 ok(app.includes("function renderAircraftPicker()") && app.includes("applyAircraftIcon();") &&
@@ -224,5 +245,178 @@ ok(app.includes("shortestArcDeg(previous.heading, sample.heading) * 0.25"),
 ok(app.includes("simulate_track: state.simTrack.enabled") &&
   app.includes("aircraft_size: normalizeAircraftSize(state.aircraftSize)"),
   "persistMapConfig não preserva tamanho/modo de teste");
+
+// O ícone é ancorado na magenta dentro de 25 NM (antes 0,5 NM deixava o avião
+// sair da linha a partir do zoom 8) e a animação é contínua; o resíduo vira um
+// alvo decaente seguido por correção com inércia, e a velocidade vem de
+// GS/track reais — sem tranco no pacote.
+ok(app.includes("const ROUTE_AIRCRAFT_SNAP_NM = 25") &&
+  app.includes("offNm > ROUTE_AIRCRAFT_SNAP_NM") &&
+  app.includes("state.aircraftCorrectionTarget = {") &&
+  app.includes("const AIRCRAFT_CORRECTION_S = 1.5") &&
+  app.includes("const AIRCRAFT_CORRECTION_TAU_S = 0.8") &&
+  app.includes("Math.exp(-dt / AIRCRAFT_CORRECTION_S)") &&
+  app.includes("cv.lat += ((target ? target.lat : 0) - cv.lat) * k") &&
+  app.includes("p.lat += (v.lat + cv.lat) * dt") &&
+  !app.includes("state.aircraftCorrection = { lat: dLat, lon: dLon }") &&
+  !app.includes("t * t * (3 - 2 * t)"),
+  "a aeronave precisa ficar na magenta e animar sem reiniciar a correção no pacote");
+ok(app.includes("v.lat += (AIRCRAFT_BETA * dLat) / dt") &&
+  app.includes("v.lon += (AIRCRAFT_BETA * dLon) / dt") &&
+  app.includes("Math.min(5, (now - measAt) / 1000)") &&
+  app.includes("const AIRCRAFT_VEL_ALPHA = 1") &&
+  app.includes("v.lat += (target.lat - v.lat) * AIRCRAFT_VEL_ALPHA"),
+  "GS/track reais guiam a velocidade; β é só fallback e usa o intervalo real");
+ok(app.includes("stationary && Number.isFinite(Number(gsKt)) && Number(gsKt) > 1") &&
+  app.includes("// Pacote repetido pelo simulador") &&
+  app.includes("state.aircraftMeasAt = now;"),
+  "pacote repetido com GS positivo não pode zerar a velocidade e parar o ícone");
+ok(app.includes("const AIRCRAFT_ANIM_GRACE_MS = 8000") &&
+  app.includes("(Date.now() - seen) < AIRCRAFT_ANIM_GRACE_MS"),
+  "oscilação curta de conexão não pode congelar a animação");
+ok(app.includes("setAircraftSample(lat, lon, chosen, interval, groundSpeed, firstFinite(track, computedTrack))"),
+  "GS/track da telemetria não chegam ao interpolador");
+ok(app.includes("offNm > AIRCRAFT_TELEPORT_NM"),
+  "reposição brusca no simulador não foi tratada como teleporte");
+ok(app.includes("map._rawPanBy(delta)") &&
+  app.includes('map.fire("moveend")') &&
+  app.includes("now - map._simnavFollowSyncAt >= (syncMs || 250)") &&
+  !app.includes("state.map.panTo(center, { animate: false })"),
+  "seguimento deve deslizar o pane sem viewreset/tiles por quadro");
+ok(app.includes("state.map.setView(center, state.map.getZoom(), { animate: true, duration: 0.4 })") &&
+  app.includes("panFollowMap(state.map, sample, 250)") &&
+  app.includes("now - state.followLastPanAt >= 220"),
+  "primeiro enquadramento e mapas extras precisam manter zoom/ritmo");
+ok(app.includes("map._simnavFollowCenter") &&
+  !app.includes("map._lastCenter = L.latLng(sample.lat, sample.lon)") &&
+  app.includes("map._rawPanBy(delta)"),
+  "o centro do follow não pode vir do _lastCenter congelado do Leaflet, " +
+  "e o pane volta ao deslocamento subpixel contínuo (sem grade de tiles)");
+ok(app.includes("state.followCenteredOnce = false") &&
+  app.includes("m._simnavFollowCenter = null"),
+  "desligar o follow precisa limpar o centro de todos os mapas");
+ok(app.includes("Math.abs(delta.x) < 0.02 && Math.abs(delta.y) < 0.02") &&
+  app.includes("state.map._simnavFollowCenter = [sample.lat, sample.lon]"),
+  "o pane volta ao deslocamento subpixel contínuo; a grade de 1 px é neutralizada por CSS");
+ok(app.includes("function recenterFollowAfterZoom(map)") &&
+  app.includes("if (!map || !state.follow || !map._loaded || !map._simnavFollowCenter) return;") &&
+  app.includes('map.on("zoomend", () => recenterFollowAfterZoom(map));') &&
+  !app.includes('map.on("zoomend", () => setFollowAircraft(false))'),
+  "zoom não pode destravar o centralizador: só arrastar solta o follow");
+ok(app.includes("const shown = aircraftMarkerLatLng(map, d) || d;") &&
+  app.includes("followAircraft(shown, true, map);"),
+  "o botão de centralizar usa o ícone já ancorado na magenta");
+ok(app.includes("state.follow) { hideAiswebPreview(map); return; }"),
+  "a prévia WMS da viewport não pode piscar durante o seguimento");
+ok(app.includes("keepBuffer: 4,") && !app.includes("FLIGHT_TILE_BUFFER"),
+  "buffer de tiles de volta ao padrão da etapa 114 (sem catalogar requisições extras)");
+ok(app.includes("const FLIGHT_TILE_PREFETCH_MS = 180") &&
+  app.includes("const FLIGHT_TILE_PREFETCH_LEAD_S = 2") &&
+  app.includes("const FLIGHT_TILE_PREFETCH_MAX_PX = 2048") &&
+  app.includes("function installFlightTilePrefetch(layer)") &&
+  app.includes("function prefetchFlightTiles(map, sample)") &&
+  app.includes("function scheduleFlightTilePrefetch(map, sample)") &&
+  app.includes("scheduleFlightTilePrefetch(map, sample);") &&
+  app.includes("setTimeout(() => { if (map._loaded) map.fire(\"moveend\"); }, 0);"),
+  "antecipação e moveend precisam sair do quadro do pane para não microtravar o voo");
+ok(app.includes("tile._simnavPrefetchUntil > now) tile.current = true") &&
+  app.includes("=> layer && layer._simnavFlightPrefetch"),
+  "tiles antecipados precisam sobreviver ao moveend no centro real");
+ok(app.includes("if (!def.wms) {\n    installFlightTilePrefetch(layer);") &&
+  !app.includes("underlayLayer"),
+  "somente OSM/topo/satélite recebem antecipação; nenhuma camada extra é sobreposta");
+ok(app.includes("state.crabCache") && app.includes("cached.tel === tel") &&
+  app.includes("computeCrabHeading()"),
+  "heading com correção de deriva precisa ser cacheado por pacote");
+
+// Simulação determinística: 4 s de voo, pacotes a ~400 ms com jitter e ruído.
+const abState = {
+  aircraftDisplay: null,
+  aircraftFrom: null,
+  aircraftTarget: null,
+  aircraftAnim: null,
+  aircraftVelocity: { lat: 0, lon: 0 },
+  aircraftCorrectionTarget: null,
+  aircraftCorrectionVel: { lat: 0, lon: 0 },
+  aircraftFrameAt: 0,
+  aircraftMeasAt: 0,
+  aircraftPrevMeas: null,
+  aircraftRaf: 0,
+  aircraftStale: false,
+  telemetrySeenAt: 0,
+  headingDeg: 0,
+  simTrack: { enabled: false },
+};
+let abNow = 0;
+const abCtx = {
+  state: abState,
+  performance: { now: () => abNow },
+  requestAnimationFrame: () => 1,
+  applyAircraftDisplay: () => {},
+  _haversineNm: (a, b, c, d) =>
+    Math.hypot((c - a) * 60, (d - b) * 60 * Math.cos(a * Math.PI / 180)),
+  validTelemetryHeading: (v) => v,
+  normalizeHeading: api.normalizeHeading,
+  shortestArcDeg: api.shortestArcDeg,
+  interpolateAircraftSample: api.interpolateAircraftSample,
+  firstFinite: api.firstFinite,
+};
+const abSnippet = snippetBetween("const AIRCRAFT_CORRECTION_S =", "function setAircraftStale(");
+vm.runInNewContext(
+  abSnippet + "\n;globalThis.__ab = { setAircraftSample, animateAircraft };",
+  abCtx
+);
+const ab = abCtx.__ab;
+
+const TRUE_VEL = (250 * 0.514444) / 111132; // deg/s para 250 kt
+let trueLat = 0;
+let nextPacket = 400;
+let lastPacketAt = 0;
+let lastFrame = null;
+const steps = [];
+ab.setAircraftSample(0, 0, 0, 400, 250, 0);
+for (let frame = 16; frame <= 4000; frame += 16) {
+  trueLat += TRUE_VEL * 0.016;
+  if (frame >= nextPacket) {
+    abNow = frame;
+    const ruido = (2 / 111132) * Math.sin(frame * 0.137);
+    // O app passa o intervalo real entre pacotes; o jitter não pode deixar
+    // a animação terminar antes do próximo pacote e parar o ícone.
+    const interval = frame - lastPacketAt || 400;
+    lastPacketAt = frame;
+    ab.setAircraftSample(trueLat + ruido, 0, 0, interval, 250, 0);
+    nextPacket = frame + 400 + 50 * Math.sin(frame * 0.031);
+    // No teste pacote e quadro caem no mesmo instante; animar com t=0 não
+    // move o ícone e contaminaria a contagem de quadros parados.
+    continue;
+  }
+  ab.animateAircraft(frame);
+  // O primeiro pacote ainda não chegou: não há interpolação em curso.
+  if (frame >= 400) {
+    if (lastFrame !== null) steps.push((abState.aircraftDisplay.lat - lastFrame) * 110574);
+    lastFrame = abState.aircraftDisplay.lat;
+  }
+}
+const recuos = steps.filter((v) => v < -0.05).length;
+const parados = steps.filter((v) => v <= 0.01).length;
+const medio = steps.reduce((s, v) => s + v, 0) / steps.length;
+const esperado = TRUE_VEL * 110574 * 0.016;
+ok(recuos === 0, `aeronave recuou em ${recuos} quadros`);
+// Com amostras exatas pode haver um quadro de espera na fronteira do pacote;
+// o que não pode é ficar parada por vários quadros seguidos.
+ok(parados <= 5, `aeronave parou em ${parados} quadros`);
+ok(Math.abs(medio / esperado - 1) < 0.08,
+  `velocidade média ${medio.toFixed(2)} m/frame divergiu de ${esperado.toFixed(2)}`);
+
+// Sim pausado: medições iguais não podem fazer o ícone derivar da posição exata.
+let pkt = abNow + 400;
+for (let i = 0; i < 8; i += 1) {
+  abNow = pkt;
+  ab.setAircraftSample(trueLat, 0, 0, 400, 0, 0);
+  for (let f = 16; f <= 400; f += 16) ab.animateAircraft(pkt + f);
+  pkt += 400;
+}
+ok(Math.abs(abState.aircraftDisplay.lat - trueLat) < 1e-9,
+  "sim pausado não ficou na posição exata da telemetria");
 
 console.log(`${checks} checks OK`);

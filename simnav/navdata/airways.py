@@ -36,9 +36,16 @@ def expand_airway(segments, airway, start, end):
             continue
         coords.setdefault(a, (seg.lat1, seg.lon1))
         coords.setdefault(b, (seg.lat2, seg.lon2))
-        edges[a].append(b)
-        if str(getattr(seg, "direction", "two-way") or "two-way").upper() != "ONE-WAY":
+        d = str(getattr(seg, "direction", "N") or "N").upper()
+        # N/two-way = both; F/one-way = fix1->fix2; B = fix2->fix1
+        if d in ("N", "TWO-WAY"):
+            edges[a].append(b); edges[b].append(a)
+        elif d in ("F", "ONE-WAY"):
+            edges[a].append(b)
+        elif d == "B":
             edges[b].append(a)
+        else:
+            edges[a].append(b); edges[b].append(a)
 
     if start not in coords or end not in coords:
         return None

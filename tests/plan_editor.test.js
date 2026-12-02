@@ -194,7 +194,9 @@ async function runChannel(channel) {
         !document.getElementById("route-state-b").classList.contains("hidden"), null, { timeout: 5000 });
       assert.strictEqual(await page.locator("#route-yz").count(), 0, "campo Y/Z ainda existe");
       assert.strictEqual(await page.locator("#plan-section-airports, .plan-section").count() >= 4, true);
-      assert(await page.locator("#plan-btn").isHidden(), "botão obrigatório ainda aparece");
+      assert(await page.locator("#plan-btn").isVisible(), "botão Autoroute não aparece");
+      assert.strictEqual((await page.locator("#plan-btn").innerText()).trim(), "Autoroute");
+      assert(await page.locator("#routefinder-btn").isVisible(), "botão Route Finder não aparece");
 
       await setAirportExact(page, "orig", "EDDG");
       await setAirportExact(page, "dest", "EGLL");
@@ -623,9 +625,9 @@ async function runChannel(channel) {
       assert(planVisual && planVisual.magenta > 0 && planVisual.casing > 0,
         `estilo do mapa do plano incompleto: ${JSON.stringify(planVisual)}`);
 
-      await page.click('#plan-footer [data-foot="monitor"]');
+      await page.evaluate(() => navigate("#/painel-voo"));
       await page.waitForFunction(() =>
-        location.hash === "#/dados-voo" && !!document.querySelector("#monitor .leaflet-container"),
+        location.hash === "#/painel-voo" && !!document.querySelector("#monitor .leaflet-container"),
       null, { timeout: 15000 });
       await page.waitForFunction(() => {
         const el = document.getElementById("monitor");

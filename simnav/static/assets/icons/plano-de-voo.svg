@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="plano-voo-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+          <defs>
+            <!-- Borda metálica escura do squircle -->
+            <linearGradient id="squircleBorderGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#4A4E54"/>
+              <stop offset="50%" stop-color="#232629"/>
+              <stop offset="100%" stop-color="#383C42"/>
+            </linearGradient>
+
+            <!-- Fundo preto interno -->
+            <linearGradient id="squircleBgGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#0E0E10"/>
+              <stop offset="100%" stop-color="#000000"/>
+            </linearGradient>
+
+            <!-- Moldura branca do mapa dobrado -->
+            <linearGradient id="mapPaperGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="55%" stop-color="#E8F1F5"/>
+              <stop offset="100%" stop-color="#C8D8E0"/>
+            </linearGradient>
+
+            <!-- Painel esquerdo do mapa (ciano luminoso para verde-água) -->
+            <linearGradient id="mapPanelLeftGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#26E8FF"/>
+              <stop offset="50%" stop-color="#00C4CC"/>
+              <stop offset="100%" stop-color="#00B87A"/>
+            </linearGradient>
+
+            <!-- Painel central do mapa (azul-oceano para verde-floresta) -->
+            <linearGradient id="mapPanelCenterGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#0088D1"/>
+              <stop offset="52%" stop-color="#009E60"/>
+              <stop offset="100%" stop-color="#19B82E"/>
+            </linearGradient>
+
+            <!-- Painel direito do mapa (ciano-celeste para verde-esmeralda) -->
+            <linearGradient id="mapPanelRightGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#33D6FF"/>
+              <stop offset="55%" stop-color="#00B38F"/>
+              <stop offset="100%" stop-color="#1EC93B"/>
+            </linearGradient>
+
+            <!-- Recortes exatos dos 3 painéis internos do mapa -->
+            <clipPath id="clipMapLeft">
+              <polygon points="106,292 162,273 151,382 81,401"/>
+            </clipPath>
+            <clipPath id="clipMapCenter">
+              <polygon points="162,273 227,293 225,400 151,382"/>
+            </clipPath>
+            <clipPath id="clipMapRight">
+              <polygon points="227,293 292,273 278,382 225,400"/>
+            </clipPath>
+
+            <!-- Marcador/Pino laranja-avermelhado na aba esquerda do mapa -->
+            <linearGradient id="mapPinOrangeGrad" x1="20%" y1="10%" x2="80%" y2="95%">
+              <stop offset="0%" stop-color="#FF7A45"/>
+              <stop offset="50%" stop-color="#E84A27"/>
+              <stop offset="100%" stop-color="#A6260E"/>
+            </linearGradient>
+
+            <!-- Rota tracejada superior vermelha/coral -->
+            <linearGradient id="routeCoralGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#D9483B"/>
+              <stop offset="50%" stop-color="#E86252"/>
+              <stop offset="100%" stop-color="#D14334"/>
+            </linearGradient>
+
+            <!-- Rota tracejada inferior laranja-dourada -->
+            <linearGradient id="routeGoldGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#B87A14"/>
+              <stop offset="50%" stop-color="#E69E45"/>
+              <stop offset="100%" stop-color="#F2B366"/>
+            </linearGradient>
+
+            <!-- Asas azuis vibrantes do avião -->
+            <linearGradient id="planeWingTopGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#5CE1FF"/>
+              <stop offset="45%" stop-color="#00A6F5"/>
+              <stop offset="100%" stop-color="#0066CC"/>
+            </linearGradient>
+
+            <linearGradient id="planeWingBottomGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#29C7FF"/>
+              <stop offset="55%" stop-color="#0090E0"/>
+              <stop offset="100%" stop-color="#0052B4"/>
+            </linearGradient>
+
+            <!-- Fuselagem branca/prateada com reflexo azulado -->
+            <linearGradient id="planeFuselageGrad" x1="15%" y1="15%" x2="85%" y2="85%">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="48%" stop-color="#F0F8FF"/>
+              <stop offset="76%" stop-color="#9CCDF2"/>
+              <stop offset="100%" stop-color="#4A89C7"/>
+            </linearGradient>
+
+            <!-- Prancheta marrom 3D -->
+            <linearGradient id="boardWoodGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#B58B6D"/>
+              <stop offset="35%" stop-color="#8C6246"/>
+              <stop offset="80%" stop-color="#69452E"/>
+              <stop offset="100%" stop-color="#4A2E1D"/>
+            </linearGradient>
+
+            <!-- Folha de papel creme/amarela da prancheta -->
+            <linearGradient id="paperSheetGrad" x1="0%" y1="0%" x2="85%" y2="100%">
+              <stop offset="0%" stop-color="#FFFDF0"/>
+              <stop offset="55%" stop-color="#FCEBB6"/>
+              <stop offset="100%" stop-color="#F5D37A"/>
+            </linearGradient>
+
+            <!-- Presilha metálica azulada da prancheta -->
+            <linearGradient id="clipBlueMetalGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#A8E8FF"/>
+              <stop offset="38%" stop-color="#47B8E8"/>
+              <stop offset="78%" stop-color="#1976A8"/>
+              <stop offset="100%" stop-color="#0E4A6E"/>
+            </linearGradient>
+
+            <!-- Checkmarks verdes -->
+            <linearGradient id="checkGreenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#43B02A"/>
+              <stop offset="100%" stop-color="#227012"/>
+            </linearGradient>
+
+            <!-- Sombra projetada da prancheta sobre o mapa -->
+            <filter id="clipboardShadow" x="-20%" y="-20%" width="145%" height="145%">
+              <feDropShadow dx="-6" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.65"/>
+            </filter>
+
+            <!-- Brilho sutil do avião -->
+            <filter id="planeGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0099FF" flood-opacity="0.3"/>
+            </filter>
+          </defs>
+
+          <!-- 1. Base Squircle 512x512 -->
+          <rect x="16" y="16" width="480" height="480" rx="112" ry="112" fill="url(#squircleBorderGrad)"/>
+          <rect x="28" y="28" width="456" height="456" rx="100" ry="100" fill="url(#squircleBgGrad)"/>
+
+          <!-- 2. Mapa Dobrado em 3 Painéis (Canto Inferior Esquerdo) -->
+          <g>
+            <!-- Moldura branca externa do mapa sanfonado -->
+            <polygon points="99,285 163,263 151,392 70,413" fill="url(#mapPaperGrad)"/>
+            <polygon points="163,263 228,285 225,412 151,392" fill="#DCE8EE"/>
+            <polygon points="228,285 299,263 284,392 225,412" fill="url(#mapPaperGrad)"/>
+
+            <!-- Painel Esquerdo -->
+            <g clip-path="url(#clipMapLeft)">
+              <rect x="75" y="268" width="95" height="140" fill="url(#mapPanelLeftGrad)"/>
+              <!-- Mancha orgânica verde-esmeralda na base -->
+              <path d="M 85 352 Q 116 322 158 345 L 155 390 L 82 402 Z" fill="#00C46A" opacity="0.85"/>
+              <!-- Rio/baía azul-escuro -->
+              <path d="M 116 368 Q 134 345 156 346 L 154 364 Q 134 362 118 378 Z" fill="#007AB8" opacity="0.7"/>
+              <!-- Sombra na dobra 1 -->
+              <rect x="144" y="268" width="22" height="140" fill="#002B36" opacity="0.18"/>
+            </g>
+
+            <!-- Painel Central -->
+            <g clip-path="url(#clipMapCenter)">
+              <rect x="148" y="268" width="84" height="140" fill="url(#mapPanelCenterGrad)"/>
+              <!-- Relevo verde vibrante central -->
+              <path d="M 152 315 Q 190 326 226 342 L 225 398 L 151 382 Z" fill="#18A832"/>
+              <!-- Detalhe de lago/rio azul no canto inferior esquerdo do painel central -->
+              <path d="M 152 355 L 178 362 L 176 388 L 151 382 Z" fill="#0082B3" opacity="0.75"/>
+              <!-- Sombra de vinco nas duas laterais do painel central -->
+              <rect x="150" y="268" width="14" height="140" fill="#001F29" opacity="0.32"/>
+              <rect x="214" y="268" width="14" height="140" fill="#001F29" opacity="0.28"/>
+            </g>
+
+            <!-- Painel Direito -->
+            <g clip-path="url(#clipMapRight)">
+              <rect x="222" y="268" width="75" height="140" fill="url(#mapPanelRightGrad)"/>
+              <!-- Massa terrestre verde-viva -->
+              <path d="M 225 335 Q 256 320 286 305 L 280 385 L 225 400 Z" fill="#22C944"/>
+              <!-- Enseada azul-oceano na lateral direita -->
+              <path d="M 252 340 Q 272 332 286 336 L 280 385 L 246 392 Z" fill="#008CD6" opacity="0.82"/>
+              <!-- Sombra na dobra 2 -->
+              <rect x="224" y="268" width="16" height="140" fill="#002B36" opacity="0.2"/>
+            </g>
+
+            <!-- Linhas finas de vinco entre os painéis -->
+            <line x1="163" y1="263" x2="151" y2="392" stroke="#8FA8B5" stroke-width="1.3" opacity="0.7"/>
+            <line x1="228" y1="285" x2="225" y2="412" stroke="#8FA8B5" stroke-width="1.3" opacity="0.7"/>
+
+            <!-- Pino / Marcador Laranja-Avermelhado na aba esquerda do mapa -->
+            <g transform="translate(128, 326) rotate(-32)">
+              <!-- Sombra projetada do marcador -->
+              <ellipse cx="0" cy="22" rx="10" ry="4.5" fill="#003D29" opacity="0.45"/>
+              <!-- Corpo do marcador estilo pino/gota inclinada -->
+              <path d="M 0 -22&#10;                       C -11 -22, -18 -14, -18 -4&#10;                       C -18 6, -8 14, 0 22&#10;                       C 8 14, 18 6, 18 -4&#10;                       C 18 -14, 11 -22, 0 -22 Z" fill="url(#mapPinOrangeGrad)" stroke="#7A2412" stroke-width="1.5"/>
+              <!-- Círculo claro interno do pino -->
+              <circle cx="0" cy="-5" r="6" fill="#FFD1B3" opacity="0.85"/>
+            </g>
+          </g>
+
+          <!-- 3. Duas Rotas Tracejadas Curvas Convergindo para o Avião -->
+          <!-- Rota Superior Maior (Vermelha / Coral): sai da borda esquerda do mapa, sobe em arco amplo até a fuselagem do avião -->
+          <path d="M 99 271&#10;                   C 72 195, 134 114, 232 124&#10;                   C 268 127, 294 134, 314 142" fill="none" stroke="url(#routeCoralGrad)" stroke-width="11" stroke-linecap="round" stroke-dasharray="12 16"/>
+
+          <!-- Rota Inferior Menor (Laranja / Dourada): sai do centro do mapa e sobe em arco suave até a cauda do avião -->
+          <g>
+            <!-- Semente/ponto inicial oval laranja-oliva no centro do mapa -->
+            <ellipse cx="196" cy="318" rx="6.5" ry="11" transform="rotate(8 196 318)" fill="#9E7316"/>
+            <path d="M 201 294&#10;                     C 214 256, 245 224, 286 196" fill="none" stroke="url(#routeGoldGrad)" stroke-width="10.5" stroke-linecap="round" stroke-dasharray="11 15"/>
+          </g>
+
+          <!-- 4. Avião Comercial Estilizado (Canto Superior Direito, apontando para cima/direita ~42°) -->
+          <g filter="url(#planeGlow)">
+            <!-- Turbina superior esquerda (branca/prateada) -->
+            <ellipse cx="352" cy="100" rx="8.5" ry="6.5" transform="rotate(-42 352 100)" fill="#E6F4FF" stroke="#4D88B8" stroke-width="1.5"/>
+            <!-- Turbina inferior direita (branca/prateada) -->
+            <ellipse cx="413" cy="161" rx="8.5" ry="6.5" transform="rotate(-42 413 161)" fill="#E6F4FF" stroke="#4D88B8" stroke-width="1.5"/>
+
+            <!-- Asa Superior Esquerda (azul vibrante com borda de ataque luminosa) -->
+            <path d="M 374 114&#10;                     L 304 92&#10;                     C 296 90, 291 96, 296 102&#10;                     L 346 141 Z" fill="url(#planeWingTopGrad)" stroke="#004C99" stroke-width="1.5" stroke-linejoin="round"/>
+            <!-- Reflexo claro na borda da asa superior -->
+            <path d="M 370 115 L 304 95 C 300 94, 298 96, 300 98 L 364 119 Z" fill="#99F0FF" opacity="0.7"/>
+
+            <!-- Asa Inferior Direita (azul vibrante) -->
+            <path d="M 398 136&#10;                     L 414 210&#10;                     C 415 217, 408 221, 403 215&#10;                     L 368 164 Z" fill="url(#planeWingBottomGrad)" stroke="#004C99" stroke-width="1.5" stroke-linejoin="round"/>
+            <!-- Reflexo claro na asa inferior -->
+            <path d="M 396 140 L 410 209 C 411 212, 409 213, 407 210 L 391 145 Z" fill="#7CE4FF" opacity="0.55"/>
+
+            <!-- Estabilizador Horizontal Esquerdo da Cauda -->
+            <path d="M 318 164&#10;                     L 288 158&#10;                     C 283 157, 281 162, 285 166&#10;                     L 306 180 Z" fill="url(#planeWingTopGrad)" stroke="#004C99" stroke-width="1.4" stroke-linejoin="round"/>
+
+            <!-- Estabilizador Vertical / Leme Direito da Cauda -->
+            <path d="M 332 178&#10;                     L 334 208&#10;                     C 334 213, 329 215, 325 211&#10;                     L 313 189 Z" fill="url(#planeWingBottomGrad)" stroke="#004C99" stroke-width="1.4" stroke-linejoin="round"/>
+
+            <!-- Fuselagem Principal (branca/prateada com sombreamento azulado na metade inferior) -->
+            <path d="M 428 89&#10;                     C 434 95, 424 114, 400 137&#10;                     L 328 186&#10;                     C 316 194, 305 198, 299 192&#10;                     C 294 187, 298 176, 307 164&#10;                     L 368 106&#10;                     C 394 84, 421 82, 428 89 Z" fill="url(#planeFuselageGrad)" stroke="#1D5B96" stroke-width="1.6"/>
+
+            <!-- Brilho especular branco no dorso superior da fuselagem -->
+            <path d="M 421 91&#10;                     C 414 87, 394 91, 371 110&#10;                     L 311 167&#10;                     C 305 174, 303 180, 305 182&#10;                     L 374 116&#10;                     C 396 97, 415 93, 421 91 Z" fill="#FFFFFF" opacity="0.92"/>
+
+            <!-- Para-brisa / Janela da cabine de comando (cockpit) -->
+            <path d="M 412 95&#10;                     C 417 94, 421 97, 420 102&#10;                     C 417 104, 413 102, 410 99 Z" fill="#0A3B6E"/>
+          </g>
+
+          <!-- 5. Prancheta Marrom Inclinada (Canto Inferior Direito, rotacionada ~11°) -->
+          <g filter="url(#clipboardShadow)" transform="translate(352, 336) rotate(11)">
+            <!-- Base de madeira marrom com cantos arredondados e borda chanfrada -->
+            <rect x="-76" y="-92" width="152" height="184" rx="18" ry="18" fill="url(#boardWoodGrad)" stroke="#3B2314" stroke-width="2"/>
+            <!-- Realce luminoso na borda superior e esquerda da madeira -->
+            <path d="M -58 -90 L 58 -90 C 67 -90, 74 -83, 74 -74 L 74 74 C 74 83, 67 90, 58 90 L -58 90 C -67 90, -74 83, -74 74 L -74 -74 C -74 -83, -67 -90, -58 -90 Z" fill="none" stroke="#CFA688" stroke-width="2.2" opacity="0.55"/>
+
+            <!-- Folha de papel creme/amarela -->
+            <rect x="-58" y="-73" width="116" height="148" rx="6" ry="6" fill="url(#paperSheetGrad)" stroke="#B88E4A" stroke-width="1.2"/>
+
+            <!-- Detalhe azulado no canto inferior direito do papel (conforme referência) -->
+            <path d="M 24 75&#10;                     C 26 59, 40 49, 58 51&#10;                     L 58 69&#10;                     C 58 72.5, 55.5 75, 52 75 Z" fill="#40B8E0" opacity="0.72"/>
+            <path d="M 32 75&#10;                     C 34 64, 44 56, 58 58&#10;                     L 58 69&#10;                     C 58 72.5, 55.5 75, 52 75 Z" fill="#80E0FF" opacity="0.55"/>
+
+            <!-- 3 Checkmarks Verdes à Esquerda -->
+            <g fill="none" stroke="url(#checkGreenGrad)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round">
+              <!-- Check 1 -->
+              <polyline points="-42,-36 -33,-27 -17,-44"/>
+              <!-- Check 2 -->
+              <polyline points="-42,-8 -33,1 -17,-16"/>
+              <!-- Check 3 -->
+              <polyline points="-42,20 -33,29 -17,12"/>
+            </g>
+
+            <!-- 4 Linhas Horizontais Marrons à Direita -->
+            <g stroke="#855828" stroke-width="6" stroke-linecap="round">
+              <line x1="-5" y1="-34" x2="42" y2="-34"/>
+              <line x1="-5" y1="-13" x2="42" y2="-13"/>
+              <line x1="-5" y1="8" x2="42" y2="8"/>
+              <line x1="-5" y1="29" x2="36" y2="29"/>
+            </g>
+
+            <!-- Sombra da presilha sobre o topo da folha de papel -->
+            <rect x="-40" y="-66" width="80" height="9" rx="4" fill="#593B1D" opacity="0.35"/>
+
+            <!-- Presilha Metálica Azulada no Topo da Prancheta -->
+            <g>
+              <!-- Argola superior arredondada com furo -->
+              <path d="M -18 -88&#10;                       C -18 -101, -10 -109, 0 -109&#10;                       C 10 -109, 18 -101, 18 -88 Z" fill="url(#clipBlueMetalGrad)" stroke="#0B3B59" stroke-width="1.8"/>
+              <!-- Furo interno da argola -->
+              <circle cx="0" cy="-94" r="5.5" fill="#091522"/>
+
+              <!-- Barra horizontal principal da presilha -->
+              <rect x="-40" y="-89" width="80" height="24" rx="7" ry="7" fill="url(#clipBlueMetalGrad)" stroke="#0B3B59" stroke-width="1.8"/>
+
+              <!-- Brilho especular superior na presilha azulada -->
+              <rect x="-35" y="-85" width="70" height="5.5" rx="2.75" fill="#D6F5FF" opacity="0.78"/>
+            </g>
+          </g>
+        </svg>

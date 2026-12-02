@@ -52,6 +52,29 @@ async function boot(page) {
   // bloqueia telemetria ao vivo para cenários determinísticos de ausência/presença
   await page.evaluate(() => {
     try { localStorage.clear(); } catch (e) {}
+    // O Painel de Voo começa vazio na interface; este teste semeia um perfil
+    // com os widgets que exercitam os dados reais, sem depender do default.
+    try {
+      localStorage.setItem("simnav.painel.v1", JSON.stringify({
+        versao: 2,
+        perfilAtivo: "Cruzeiro",
+        perfis: {
+          Cruzeiro: {
+            layout: "2x2",
+            slots: [
+              { id: 1, paginas: ["pfd", "combustivel", "sistemas"] },
+              { id: 2, paginas: ["carta-aproximacao", "carta-aeroporto"] },
+              { id: 3, paginas: ["mapa", "perfil-vertical"] },
+              { id: 4, paginas: ["metar-origem", "metar-destino", "taf"] },
+            ],
+          },
+        },
+      }));
+    } catch (e) {}
+    if (typeof monitorState !== "undefined") {
+      monitorState.mounted = false;
+      monitorState.profile = null;
+    }
     window.__testBlockTelemetry = true;
     if (!window.__testOrigUpdateTelemetry && typeof updateTelemetry === "function") {
       window.__testOrigUpdateTelemetry = updateTelemetry;
@@ -71,8 +94,8 @@ async function boot(page) {
 }
 
 async function openMonitorByClick(page) {
-  // navegação real por clique no atalho do launcher (Dados do Voo/Monitor)
-  const icon = page.locator('#view-launcher .app-icon[data-route="#/dados-voo"]').first();
+  // navegação real por clique no atalho do launcher (Painel de Voo)
+  const icon = page.locator('#view-launcher .app-icon[data-route="#/painel-voo"]').first();
   await icon.click();
   await page.waitForFunction(() => document.querySelector("#view-instr") && document.querySelector("#view-instr").classList.contains("active"),
     null, { timeout: 10000 });
@@ -167,7 +190,7 @@ async function addWidgetToSlot(page, slotIndex, widgetId) {
     if (!profile || !profile.slots || !profile.slots[slotIndex]) return;
     const slot = profile.slots[slotIndex];
     if ((slot.paginas || []).indexOf(widgetId) === -1) slot.paginas.push(widgetId);
-    try { localStorage.setItem("simnav.monitor.v1", JSON.stringify(monitorState.profile)); } catch (e) {}
+    try { localStorage.setItem("simnav.painel.v1", JSON.stringify(monitorState.profile)); } catch (e) {}
     monitorState.mounted = false;
     const container = document.getElementById("monitor");
     if (container) container.innerHTML = "";
@@ -224,9 +247,10 @@ async function runChannel(channel) {
       await clearTelemetry(page);
       await ensureSlotPage(page, 0, "pfd");
       await ensureSlotPage(page, 0, "combustivel");
-      const pfd = await pageOf(page, "pfd").innerText();
+      const pfdHtml = await pageOf(page, "pfd").innerHTML();
       const comb = await pageOf(page, "combustivel").innerText();
-      assert(/sem dados/i.test(pfd), `PFD deveria indicar sem dados: ${pfd}`);
+      assert(/mw-pfd-svg/.test(pfdHtml), `PFD vetorial ausente: ${pfdHtml.slice(0, 200)}`);
+      assert(/AGUARDANDO TELEMETRIA/i.test(pfdHtml), `PFD deveria aguardar telemetria: ${pfdHtml.slice(0, 300)}`);
       assert(/sem dados/i.test(comb), `Combustível deveria indicar sem dados: ${comb}`);
     });
 
@@ -313,12 +337,12 @@ async function runChannel(channel) {
       assert(slotCount >= 1, `slots do monitor ausentes: ${slotCount}`);
       const mapCount = await page.locator('#monitor .page[data-widget="mapa"]').count();
       assert(mapCount >= 1, "widget de mapa ausente");
-      const chartCount = await page.locator('#monitor .page[data-widget="carta-aproximacao"]').count();
-      assert(chartCount >= 1, "widget de carta ausente");
+      const chartCount = await page.locator('#monitor .page[data-widget="cartas-fixadas"]').count();
+      assert(chartCount >= 1, "widget de cartas ausente");
       await clearPlan(page);
       await ensureSlotPage(page, 3, "metar-origem");
       const metarO = await pageOf(page, "metar-origem").innerText();
-      assert(/sem dados|sem METAR/i.test(metarO), `METAR deveria degradar sem plano: ${metarO}`);
+      assert(/sem plano de voo|sem dados|sem METAR/i.test(metarO), `METAR deveria degradar sem plano: ${metarO}`);
     });
 
     await step(channel, "Interação real de navegação de slot preservada", async () => {

@@ -41,12 +41,13 @@ ok(app.includes('setText("i-alt"') && app.includes('setText("i-phase"') &&
 ok(app.includes("function stopTelemetryWS(") &&
   app.includes("state.ws && (state.ws.readyState === WebSocket.CONNECTING || state.ws.readyState === WebSocket.OPEN)"),
   "reconexão WebSocket pode duplicar sockets/timers");
-ok(app.includes("state.map.panTo(center") && app.includes("state.map.getZoom()") &&
+ok(app.includes("panFollowMap(state.map, sample, 250)") &&
+  app.includes("map._rawPanBy(delta)") && app.includes("state.map.getZoom()") &&
   app.includes("state.map.on(\"dragstart\", () => setFollowAircraft(false))"),
   "modo seguir não preserva zoom/solta ao arrastar");
 ok(app.includes("if (state.aircraftDisplay) applyAircraftDisplay();"),
   "marcador criado após a telemetria não é posicionado imediatamente");
-ok(/L\.DomEvent\.on\(btn, "click", \(\) => \{[\s\S]{0,260}?setFollowAircraft\(true\);[\s\S]{0,120}?followAircraft\(d, true, map\);/.test(app),
+ok(/L\.DomEvent\.on\(btn, "click", \(\) => \{[\s\S]{0,320}?setFollowAircraft\(true\);[\s\S]{0,160}?followAircraft\(shown, true, map\);/.test(app),
   "mira não reativa o seguimento após arrastar");
 ok(!/map\.on\("zoom(end)?",\s*\(\)\s*=>\s*setFollowAircraft\(false\)\)/.test(app),
   "zoom desliga o follow (só drag deve desligar)");

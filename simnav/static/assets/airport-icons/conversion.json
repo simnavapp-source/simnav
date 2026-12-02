@@ -1,0 +1,58 @@
+{
+  "principal": {
+    "epsilon_px": 0.7,
+    "contours": 1,
+    "points": 59,
+    "depths": {
+      "0": 1
+    },
+    "mask_pixels": 9986,
+    "alpha_mae_0_255": 3.25
+  },
+  "secundario": {
+    "epsilon_px": 0.7,
+    "contours": 3,
+    "points": 85,
+    "depths": {
+      "0": 1,
+      "1": 1,
+      "2": 1
+    },
+    "mask_pixels": 5165,
+    "alpha_mae_0_255": 6.66
+  },
+  "terciario": {
+    "epsilon_px": 0.7,
+    "contours": 2,
+    "points": 87,
+    "depths": {
+      "0": 1,
+      "1": 1
+    },
+    "mask_pixels": 4506,
+    "alpha_mae_0_255": 5.57
+  },
+  "fazenda": {
+    "epsilon_px": 0.7,
+    "contours": 2,
+    "points": 80,
+    "depths": {
+      "0": 1,
+      "1": 1
+    },
+    "mask_pixels": 4453,
+    "alpha_mae_0_255": 6.89
+  },
+  "heliporto": {
+    "epsilon_px": 0.7,
+    "contours": 3,
+    "points": 114,
+    "depths": {
+      "0": 1,
+      "1": 1,
+      "2": 1
+    },
+    "mask_pixels": 4277,
+    "alpha_mae_0_255": 9.66
+  }
+}

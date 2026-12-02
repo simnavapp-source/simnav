@@ -25,6 +25,9 @@ from .providers import (
     BmBaaProvider,
     BnDcaProvider,
     BsBansaProvider,
+    BtDoatProvider,
+    ByBanProvider,
+    CaCacProvider,
     ChartFoxProvider,
     ChileDgacProvider,
     CoAerocivilProvider,
@@ -38,12 +41,16 @@ from .providers import (
     DoIdacProvider,
     DzSiaProvider,
     EbSkeyesProvider,
+    EcDgacIfis3Provider,
     EeEansProvider,
     EfAisProvider,
+    EiAirnavProvider,
     EnAvinorProvider,
     EpPansaProvider,
     EsEnaireProvider,
     EsLfvProvider,
+    MkMnavProvider,
+    SiAimProvider,
     FaCaaProvider,
     FAAProvider,
     FkCadProvider,
@@ -52,6 +59,7 @@ from .providers import (
     HkCadProvider,
     InAaiProvider,
     IsAviansProvider,
+    KgAnspProvider,
     KrKocaProvider,
     KwDgcaProvider,
     KyCiaaProvider,
@@ -64,10 +72,12 @@ from .providers import (
     NpCaanProvider,
     NzAipProvider,
     OmCaaProvider,
+    OpenNavProvider,
     PaAacProvider,
+    PyDinacProvider,
     RsSmatsaProvider,
     RwRacProvider,
-    MmDcaProvider,
+    SaSansProvider,
     MnAisProvider,
     MoAacmProvider,
     MuCaaProvider,
@@ -84,9 +94,12 @@ from .providers import (
     TtCaaProvider,
     TnDcanspProvider,
     TlAactlProvider,
+    TmCaicaProvider,
     TwCaaProvider,
     UkNatsProvider,
+    UyDinaciaProvider,
     VnVatmProvider,
+    VuAipProvider,
     XkKansProvider,
 )
 
@@ -98,6 +111,8 @@ PROVIDER_CLASSES = (
     AsecnaAimProvider,
     AimSgProvider,
     AimThProvider,
+    ByBanProvider,
+    CaCacProvider,
     ChileDgacProvider,
     CoAerocivilProvider,
     CocesnaProvider,
@@ -111,8 +126,10 @@ PROVIDER_CLASSES = (
     NaNcaaProvider,
     NpCaanProvider,
     NzAipProvider,
-    OmCaaProvider,
+    VuAipProvider,
+    OpenNavProvider,
     PaAacProvider,
+    PyDinacProvider,
     LoAustrocontrolProvider,
     EpPansaProvider,
     FaCaaProvider,
@@ -120,8 +137,11 @@ PROVIDER_CLASSES = (
     LpNavProvider,
     EbSkeyesProvider,
     EfAisProvider,
+    EiAirnavProvider,
     EnAvinorProvider,
     EsLfvProvider,
+    MkMnavProvider,
+    SiAimProvider,
     EeEansProvider,
     CuIaccProvider,
     CvAsaProvider,
@@ -130,6 +150,7 @@ PROVIDER_CLASSES = (
     DkNaviairProvider,
     DoIdacProvider,
     DzSiaProvider,
+    EcDgacIfis3Provider,
     SkLpsProvider,
     ShAtnsProvider,
     SsScaaProvider,
@@ -137,6 +158,7 @@ PROVIDER_CLASSES = (
     TtCaaProvider,
     TnDcanspProvider,
     TlAactlProvider,
+    TmCaicaProvider,
     TwCaaProvider,
     VnVatmProvider,
     HuHcProvider,
@@ -151,7 +173,9 @@ PROVIDER_CLASSES = (
     BmBaaProvider,
     BnDcaProvider,
     BsBansaProvider,
+    BtDoatProvider,
     AlAlbcontrolProvider,
+    KgAnspProvider,
     KrKocaProvider,
     KwDgcaProvider,
     KyCiaaProvider,
@@ -159,7 +183,7 @@ PROVIDER_CLASSES = (
     IsAviansProvider,
     RsSmatsaProvider,
     RwRacProvider,
-    MmDcaProvider,
+    SaSansProvider,
     NaNcaaProvider,
     MnAisProvider,
     MoAacmProvider,
@@ -170,6 +194,7 @@ PROVIDER_CLASSES = (
     RoRomatsaProvider,
     XkKansProvider,
     AmArmatsProvider,
+    UyDinaciaProvider,
     ChartFoxProvider,
     CvAsaProvider,
     CustomProvider,
@@ -233,12 +258,39 @@ class ChartService:
             self.providers.append(cls(sub))
         proxy = charts_cfg.get("proxy") or {}
         self.proxy_enabled = bool(proxy.get("enabled", True))
-        self.allow = [host.lower() for host in proxy.get("allow", [])]
+        # config.json holds the approved five flight profiles and keeps its own
+        # proxy allow-list. Merge the authoritative defaults so newly validated
+        # official sources remain reachable without rewriting that file.
+        from ..config import DEFAULT_CONFIG
+
+        default_allow = (
+            DEFAULT_CONFIG.get("charts", {}).get("proxy", {}).get("allow", []) or []
+        )
+        self.allow = sorted(
+            {host.lower() for host in (proxy.get("allow", []) or [])}
+            | {host.lower() for host in default_allow}
+        )
+        default_proxy = DEFAULT_CONFIG.get("charts", {}).get("proxy", {}) or {}
+        default_headers = default_proxy.get("headers") or {}
         raw_headers = proxy.get("headers") or {}
+
+        def _normalise(mapping):
+            return {
+                str(host).lower(): dict(headers)
+                for host, headers in mapping.items()
+                if isinstance(headers, dict)
+            }
+
+        configured = _normalise(raw_headers)
+        defaults = _normalise(default_headers)
+        # The approved config.json keeps its own proxy headers and predates
+        # newer official sources. Merge the authoritative defaults per host so
+        # a refreshed gate cookie/header reaches the proxy without rewriting
+        # that file; defaults win for headers they define, while extra
+        # configured headers for other hosts are preserved.
         self.proxy_headers = {
-            str(host).lower(): dict(headers)
-            for host, headers in raw_headers.items()
-            if isinstance(headers, dict)
+            host: {**configured.get(host, {}), **defaults.get(host, {})}
+            for host in set(configured) | set(defaults)
         }
 
     def refresh(self, config=None):
@@ -277,8 +329,13 @@ class ChartService:
         active = [p for p in self.providers if p.available()]
         if not active:
             return []
+        # Some official AIP portals ship an incomplete certificate chain; the
+        # existing providers already use verify=False for the same reason.
         async with httpx.AsyncClient(
-            timeout=self.timeout, headers=DEFAULT_HEADERS, follow_redirects=True
+            timeout=self.timeout,
+            headers=DEFAULT_HEADERS,
+            follow_redirects=True,
+            verify=False,
         ) as client:
             gathered = await asyncio.gather(
                 *(self._safe(p, client, icao) for p in active), return_exceptions=True

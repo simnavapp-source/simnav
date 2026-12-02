@@ -33,6 +33,7 @@ import httpx
 from ..base import DEFAULT_HEADERS, Chart, ChartProvider
 
 HOME_URL = "https://aim-india.aai.aero/"
+DEFAULT_BASE = "https://aim-india.aai.aero/eaip/"
 TAG_RE = re.compile(r"<[^>]+>")
 # Any published package root, e.g. .../eaip/eaip-v2-09-2026/index-en-GB.html
 ROOT_RE = re.compile(
@@ -49,6 +50,10 @@ IFRAME_RE = re.compile(
 )
 PDF_RE = re.compile(r"href='([^']+?\.pdf)'", re.IGNORECASE)
 RUNWAY_RE = re.compile(r"RWY-(\d{2}[LRC]?)(?:-(\d{2}[LRC]?))?", re.IGNORECASE)
+COVER_DATE_RE = re.compile(
+    r"Currently\s+Effective\s+Issue.*?(\d{1,2})\s+([A-Z]{3})\s+(\d{4})",
+    re.IGNORECASE | re.DOTALL,
+)
 
 MONTHS = {
     "JAN": 1, "FEB": 2, "MAR": 3, "APR": 4, "MAY": 5, "JUN": 6,
@@ -182,6 +187,7 @@ class InAaiProvider(ChartProvider):
     def __init__(self, config=None):
         super().__init__(config)
         self.home_url = self.config.get("home_url", HOME_URL)
+        self.base_url = str(self.config.get("base_url") or DEFAULT_BASE)
         self.root_ttl = float(self.config.get("cache_seconds", 6 * 3600))
         self.page_ttl = 6 * 3600.0
         self._root: Optional[str] = None
@@ -193,22 +199,80 @@ class InAaiProvider(ChartProvider):
     def supports(self, icao: str) -> bool:
         return (icao or "").upper().startswith("V")
 
+    @staticmethod
+    def _months(count: int = 12):
+        now = time.gmtime()
+        year, month = now.tm_year, now.tm_mon
+        for _ in range(count):
+            yield year, month
+            month -= 1
+            if month == 0:
+                month = 12
+                year -= 1
+
     async def _root_cached(self, client: httpx.AsyncClient) -> Optional[str]:
         now = time.monotonic()
         if self._root and (now - self._root_fetched) < self.root_ttl:
             return self._root
+        today = time.strftime("%Y-%m-%d", time.gmtime())
+
+        # Legacy landing page (kept for older mirrors that still list packages).
         try:
             response = await client.get(
                 self.home_url, headers=DEFAULT_HEADERS, timeout=45
             )
         except httpx.HTTPError:
-            return self._root
-        if response.status_code != 200:
-            return self._root
-        today = time.strftime("%Y-%m-%d", time.gmtime())
-        found = select_root(response.text, today)
-        if found:
-            self._root = urljoin(self.home_url, found)
+            response = None
+        if response is not None and response.status_code == 200:
+            found = select_root(response.text, today)
+            if found:
+                self._root = urljoin(self.home_url, found)
+                self._root_fetched = now
+                return self._root
+
+        # The current site is a SPA, but the eAIP package folders remain public.
+        # Folder months match the effective month (eaip-v2-11-2026 = 26 NOV 2026).
+        best_url = None
+        best_date = ""
+        for year, month in self._months():
+            index_url = urljoin(
+                self.base_url, f"eaip-v2-{month:02d}-{year}/index-en-GB.html"
+            )
+            try:
+                index = await client.get(
+                    index_url, headers=DEFAULT_HEADERS, timeout=45
+                )
+            except httpx.HTTPError:
+                continue
+            if index.status_code != 200 or "eAIS Package" not in index.text:
+                continue
+            effective = ""
+            try:
+                cover = await client.get(
+                    urljoin(index_url, "Cover-body-en-GB.html"),
+                    headers=DEFAULT_HEADERS,
+                    timeout=45,
+                )
+            except httpx.HTTPError:
+                cover = None
+            if cover is not None and cover.status_code == 200:
+                match = COVER_DATE_RE.search(cover.text)
+                if match:
+                    day, mon, year_text = match.groups()
+                    try:
+                        effective = (
+                            f"{int(year_text):04d}-"
+                            f"{MONTHS[mon.upper()]:02d}-{int(day):02d}"
+                        )
+                    except (KeyError, ValueError):
+                        effective = ""
+            if effective and effective > today:
+                continue
+            if best_url is None or (effective and effective > best_date):
+                best_url = index_url
+                best_date = effective
+        if best_url:
+            self._root = best_url
             self._root_fetched = now
         return self._root
 

@@ -1,5 +1,8 @@
 import asyncio
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 from simnav.charts import ChartService
 from simnav.charts.base import extract_runway
@@ -18,6 +21,8 @@ from simnav.charts.providers.chartfox import ChartFoxProvider
 from simnav.charts.providers.chile_dgac import ChileDgacProvider, parse_index as parse_cl_index
 from simnav.charts.providers.co_aerocivil import CoAerocivilProvider
 from simnav.charts.providers.co_aerocivil import (
+    _root_from_index as co_root,
+    classify_chart as co_classify,
     parse_ad_page as parse_co_page,
     parse_menu as parse_co_menu,
 )
@@ -78,11 +83,37 @@ from simnav.charts.providers.ge_airnav import GeAirnavProvider
 from simnav.charts.providers.ba_bhansa import BaBhansaProvider
 from simnav.charts.providers.al_albcontrol import AlAlbcontrolProvider
 from simnav.charts.providers.kw_dgca import KwDgcaProvider
+from simnav.charts.providers.pa_aac import PaAacProvider
+from simnav.charts.providers.ca_cac import (
+    BUNDLE_RE,
+    CaCacProvider,
+    parse_bundle as parse_cac_bundle,
+)
+from simnav.charts.providers.cocesna import (
+    CocesnaProvider,
+    STATE_CFG as COCESNA_STATE_CFG,
+    classify_cocesna,
+    parse_ad_page as parse_cocesna_ad_page,
+)
+from simnav.charts.providers.ec_dgac_ifis3 import (
+    EcDgacIfis3Provider,
+    classify_ec,
+    parse_ad_page as parse_ec_ad_page,
+)
+from simnav.charts.providers.uy_dinacia import (
+    UyDinaciaProvider,
+    chart_url_from_index as uy_chart_url,
+    classify_uy,
+    parse_aip_options as uy_options,
+    parse_chart_index as uy_index,
+)
+from simnav.charts.pdfutil import image_to_pdf
 from simnav.charts.providers.fr_sia import (
     FrSiaProvider,
     classify_fr,
     parse_ad_page as parse_fr_ad_page,
     parse_home as parse_fr_home,
+    parse_package_init as parse_fr_package_init,
     runway_from_name as fr_runway_from_name,
 )
 from simnav.charts.providers.hk_cad import HkCadProvider
@@ -90,6 +121,11 @@ from simnav.charts.providers.xk_kans import XkKansProvider
 from simnav.charts.providers.am_armats import AmArmatsProvider
 from simnav.charts.providers.is_avians import IsAviansProvider
 from simnav.charts.providers.rs_smatsa import RsSmatsaProvider
+from simnav.charts.providers.by_ban import ByBanProvider, EDITION_RE as BY_EDITION_RE
+from simnav.charts.providers.ei_airnav import EiAirnavProvider, EDITION_RE as EI_EDITION_RE
+from simnav.charts.providers.eu_table import classify_eu_table, parse_table
+from simnav.charts.providers.mk_mnav import MkMnavProvider, parse_tree as parse_mk_tree
+from simnav.charts.providers.si_aim import SiAimProvider
 from simnav.charts.providers.mn_ais import MnAisProvider
 from simnav.charts.providers.dk_naviair import DkNaviairProvider
 from simnav.charts.providers.in_aai import (
@@ -100,6 +136,11 @@ from simnav.charts.providers.in_aai import (
     runway_from_name,
     select_root,
 )
+from simnav.charts.providers.bt_doat import BtDoatProvider
+from simnav.charts.providers.bd_caab import BdCaabProvider
+from simnav.charts.providers.kg_ansp import KgAnspProvider
+from simnav.charts.providers.sa_sans import SaSansProvider
+from simnav.charts.providers.tm_caica import TmCaicaProvider
 from simnav.charts.providers.lo_austrocontrol import (
     LoAustrocontrolProvider,
     classify_description as classify_lo_description,
@@ -107,10 +148,30 @@ from simnav.charts.providers.lo_austrocontrol import (
     parse_chart_page as parse_lo_chart_page,
     parse_cycle as parse_lo_cycle,
 )
+from simnav.charts.providers.opennav import (
+    OpenNavProvider,
+    chart_type as opennav_chart_type,
+    parse as parse_opennav,
+)
+from simnav.charts.providers.py_dinac import (
+    PyDinacProvider,
+    airac_label as py_airac_label,
+    assign_pages as py_assign_pages,
+    classify_chart as py_classify,
+    parse_chart_index as py_parse_chart_index,
+    parse_index_url as py_parse_index_url,
+)
 from simnav.charts.providers.nz_aip import (
     NzAipProvider,
     classify_section as classify_nz_section,
     parse_category as parse_nz_category,
+    parse_documents as parse_nz_documents,
+)
+from simnav.charts.providers.vu_aip import (
+    VuAipProvider,
+    build_charts as build_vu_charts,
+    classify_section as classify_vu_section,
+    parse_chart_outline as parse_vu_outline,
 )
 from simnav.charts.providers.uk_nats import (
     UkNatsProvider,
@@ -151,6 +212,29 @@ class ChartsTest(unittest.TestCase):
             self.assertNotIn("&amp;", chart.url)
             self.assertEqual(chart.source, "aisweb")
 
+    def test_aisweb_relative_download_links(self):
+        page = """<html><body><hr id="cartas">
+        <h4>ADC</h4>
+        <ul class="list">
+        <li><a href="/download/?arquivo=de0b4a8e-6ed9&amp;apikey=1">SBGR ADC</a></li>
+        </ul>
+        <h4>IAC</h4>
+        <ul class="list">
+        <li><a href="//aisweb.decea.gov.br/download/?arquivo=99f0a802&amp;apikey=1">ILS M RWY 28R</a></li>
+        </ul>
+        </body></html>"""
+        charts = AISWebProvider.parse(page, "SBGR", "https://aisweb.decea.mil.br")
+        self.assertEqual(len(charts), 2)
+        self.assertTrue(
+            charts[0].url.startswith("https://aisweb.decea.mil.br/download/")
+        )
+        self.assertIn("&apikey=1", charts[0].url)
+        self.assertNotIn("&amp;", charts[0].url)
+        # Protocol-relative links are resolved and normalised to .mil.br too.
+        self.assertTrue(
+            charts[1].url.startswith("https://aisweb.decea.mil.br/download/")
+        )
+
     def test_aisweb_restrict(self):
         provider = AISWebProvider({"restrict_to": ["S"]})
         self.assertTrue(provider.supports("SBGR"))
@@ -182,9 +266,11 @@ class ChartsTest(unittest.TestCase):
             }
         }
         service = ChartService(config)
+        from simnav.config import DEFAULT_CONFIG
+
         self.assertEqual(
-            service.headers_for("https://www.aip.net.nz/assets/AIP/x.pdf"),
-            {"Cookie": "disclaimer=1"},
+            service.headers_for("https://www.aip.net.nz/files/CHARTS/x.pdf"),
+            DEFAULT_CONFIG["charts"]["proxy"]["headers"]["www.aip.net.nz"],
         )
         self.assertEqual(service.headers_for("https://evil.example.com/a.pdf"), {})
 
@@ -470,6 +556,294 @@ class FrSiaTest(unittest.TestCase):
         self.assertFalse(provider.supports("EGLL"))
         self.assertFalse(provider.supports("SBGR"))
 
+    def test_supports_french_guiana(self):
+        provider = FrSiaProvider({})
+        self.assertTrue(provider.supports("SOCA"))
+        self.assertEqual(provider._package_for("SOCA"), "CAR-SAM-NAM")
+        self.assertEqual(classify_fr("AD_2_SOCA_IAC_RWY08_RNP.pdf"), "IAC")
+        self.assertEqual(fr_runway_from_name("AD_2_SOCA_AOC_RWY08-26.pdf"), "")
+
+    def test_supports_french_antilles(self):
+        provider = FrSiaProvider({})
+        for icao in ("TFFR", "TFFF", "TFFG", "TFFJ"):
+            self.assertTrue(provider.supports(icao))
+            self.assertEqual(provider._package_for(icao), "CAR-SAM-NAM")
+        self.assertEqual(
+            classify_fr("AD_2_TFFF_IAC_RWY12_RNP_Y.pdf"),
+            "IAC",
+        )
+
+    def test_defaults_allow_french_antilles(self):
+        from simnav.config import DEFAULT_CONFIG, load_config
+
+        fr = DEFAULT_CONFIG["charts"]["fr_sia"]
+        for icao in ("TFFR", "TFFF", "TFFG", "TFFJ"):
+            self.assertTrue(any(icao.startswith(p) for p in fr["restrict_to"]))
+        self.assertEqual(fr["packages"]["TF"], "CAR-SAM-NAM")
+
+        # config.json keeps the approved five profiles and has an older
+        # restrict_to list; the provider must still expose validated sources.
+        runtime = FrSiaProvider(load_config()["charts"]["fr_sia"])
+        for icao in ("SOCA", "TFFR", "TFFF", "TFFG", "TFFJ"):
+            self.assertTrue(runtime.supports(icao))
+
+    def test_reunion_mayotte_use_run_package(self):
+        from simnav.config import DEFAULT_CONFIG, load_config
+
+        fr = DEFAULT_CONFIG["charts"]["fr_sia"]
+        self.assertEqual(fr["packages"]["FM"], "RUN")
+        self.assertIn("FM", fr["restrict_to"])
+        runtime = FrSiaProvider(load_config()["charts"]["fr_sia"])
+        for icao in ("FMEE", "FMEP", "FMCZ"):
+            self.assertTrue(runtime.supports(icao))
+            self.assertEqual(runtime._package_for(icao), "RUN")
+        # An older config without FM still gets the validated default.
+        legacy = FrSiaProvider(
+            {"packages": {"LF": "FRANCE"}, "restrict_to": ["LF"]}
+        )
+        self.assertTrue(legacy.supports("FMEE"))
+        self.assertEqual(legacy._package_for("FMEE"), "RUN")
+        self.assertEqual(legacy._package_for("LFPG"), "FRANCE")
+
+    def test_package_init_date(self):
+        page = """<body onLoad="init('CAR SAM NAM','2026','10','01','10')">"""
+        self.assertEqual(parse_fr_package_init(page), "2026-10-01")
+        self.assertIsNone(parse_fr_package_init("<html></html>"))
+
+
+class EcDgacIfis3Test(unittest.TestCase):
+    AD_PAGE = """
+    <h1>SEQM AD 2.24 CARTAS RELATIVAS AL AERÓDROMO</h1>
+    <table>
+      <tr><td>Plano de aeródromo/helipuerto - OACI</td><td>AD 2 SEQM 15.1-1</td></tr>
+      <tr><td>Carta de salida normalizada - SID 1</td><td>AD 2 SEQM 27.1</td></tr>
+      <tr><td>Instrument Approach Chart - ILS RWY 35L</td><td>AD 2 SEQM 28.4-1</td></tr>
+      <tr><td>Plano de estacionamiento y atraque de aeronaves</td><td>AD 2 SEQM 17.1-1</td></tr>
+    </table>
+    """
+
+    def test_classify(self):
+        self.assertEqual(classify_ec("Plano de aeródromo/helipuerto - OACI"), "ADC")
+        self.assertEqual(classify_ec("Carta de salida normalizada - SID 1"), "SID")
+        self.assertEqual(classify_ec("Carta de aproximación por instrumentos ILS"), "IAC")
+        self.assertEqual(classify_ec("Plano de estacionamiento y atraque"), "PDC")
+        self.assertEqual(classify_ec("Plano de obstáculos de aeródromo"), "AOC")
+
+    def test_parse_ad_page(self):
+        entries = parse_ec_ad_page(self.AD_PAGE, "SEQM")
+        self.assertEqual(len(entries), 4)
+        self.assertEqual(entries[0]["type"], "ADC")
+        self.assertEqual(entries[1]["type"], "SID")
+        self.assertEqual(entries[0]["key"], "AD 2 SEQM 15.1-1")
+        self.assertIn("download/s/AD%202%20SEQM%2015.1-1", entries[0]["url"])
+
+    def test_supports(self):
+        provider = EcDgacIfis3Provider({})
+        self.assertTrue(provider.supports("SEQM"))
+        self.assertFalse(provider.supports("SBGR"))
+
+    def test_image_to_pdf(self):
+        try:
+            from PIL import Image
+        except Exception:
+            self.skipTest("Pillow não instalado")
+        import io
+
+        buffer = io.BytesIO()
+        Image.new("RGB", (640, 900), "white").save(buffer, "JPEG")
+        pdf = image_to_pdf(buffer.getvalue())
+        self.assertTrue(pdf)
+        self.assertTrue(pdf.startswith(b"%PDF"))
+
+
+class UyDinaciaTest(unittest.TestCase):
+    AIP_PAGE = """
+    <select name="field_indice_aip_target_id">
+      <option value="738">SUMU AD 2.9 - Montevideo (es)</option>
+      <option value="777">SUMU AD 2.9 - Montevideo (en)</option>
+      <option value="769">SUAG AD 2.1 - Artigas (en)</option>
+    </select>
+    """
+    FILTER_PAGE = """
+    <a href="/sites/default/files/aip/2026-10/Ad2-9%20%281%29.pdf">Download</a>
+    """
+    INDEX_TEXT = """
+    SUMU AD 2.9-24 CHARTS RELATED TO AN AERODROME
+    Aerodrome/Heliport Chart - ICAO RWY 01/19......................... AD 2.9-29
+    Aerodrome Ground Movement Chart - ICAO............................ AD 2.9-33
+    Instrument Approach Chart - ICAO ILS V RWY 25..................... AD 2.9-45
+    Instrument Approach Chart - ICAO RNP Z RWY 07..................... AD 2.9-57
+    """
+
+    def test_options_prefer_english_term(self):
+        terms = uy_options(self.AIP_PAGE)
+        self.assertEqual(terms["SUMU"], "777")
+        self.assertEqual(terms["SUAG"], "769")
+
+    def test_pdf_url(self):
+        self.assertEqual(
+            uy_chart_url(self.FILTER_PAGE),
+            "https://www.dinacia.gub.uy/sites/default/files/aip/2026-10/Ad2-9%20%281%29.pdf",
+        )
+
+    def test_classify(self):
+        self.assertEqual(classify_uy("Aerodrome/Heliport Chart - ICAO"), "ADC")
+        self.assertEqual(classify_uy("Aerodrome Ground Movement Chart - ICAO"), "AGMC")
+        self.assertEqual(classify_uy("Instrument Approach Chart - ILS RWY 25"), "IAC")
+
+    def test_parse_index(self):
+        entries = uy_index(self.INDEX_TEXT)
+        self.assertEqual([e["page"] for e in entries], [29, 33, 45, 57])
+        self.assertEqual(entries[0]["type"], "ADC")
+        self.assertEqual(entries[2]["runway"], "25")
+
+    def test_supports(self):
+        provider = UyDinaciaProvider({})
+        self.assertTrue(provider.supports("SUMU"))
+        self.assertFalse(provider.supports("SAEZ"))
+
+
+class CaCacTest(unittest.TestCase):
+    INDEX_HTML = """
+    <a href="/en/cac20261029.pdf">Download current issue</a>
+    <a href="/en/cac20261224.pdf">Download next issue</a>
+    """
+
+    class StubResponse:
+        status_code = 200
+
+        def __init__(self, text: str, url: str):
+            self.text = text
+            self.url = url
+
+    class StubClient:
+        async def get(self, url, **kwargs):
+            return CaCacTest.StubResponse(CaCacTest.INDEX_HTML, url)
+
+    class StubPage:
+        def __init__(self, text: str):
+            self._text = text
+
+        def extract_text(self):
+            return self._text
+
+    class StubReader:
+        def __init__(self, _content):
+            self.pages = [
+                CaCacTest.StubPage(
+                    "CYYZ-AD-1CYYZ-AD-1 TORONTO/LESTER B. PEARSON INTL, ON "
+                    "AERODROME CHART CYYZ"
+                ),
+                CaCacTest.StubPage("AERODROME CHART LEGEND CYYZ-AD-1 CYUL-AD-1"),
+                CaCacTest.StubPage(
+                    "CYYZ-GM-4BCYYZ-GM-4B CENTRAL DE-ICING FACILITY CYYZ"
+                ),
+                CaCacTest.StubPage(
+                    "CYVR-APD-1CYVR-APD-1 VANCOUVER INTL, BC PARKING AREAS CYVR"
+                ),
+            ]
+
+    def test_supports(self):
+        provider = CaCacProvider({})
+        self.assertTrue(provider.supports("CYYZ"))
+        self.assertTrue(provider.supports("CYVR"))
+        self.assertFalse(provider.supports("KJFK"))
+        self.assertFalse(provider.supports("MZBZ"))
+
+    def test_bundle_regex_prefers_current_issue(self):
+        href = BUNDLE_RE.search(self.INDEX_HTML).group(1)
+        self.assertEqual(href, "/en/cac20261029.pdf")
+
+    def test_parse_bundle_classifies_and_skips_legend(self):
+        with patch("pypdf.PdfReader", self.StubReader):
+            pages = parse_cac_bundle(b"%PDF")
+        self.assertEqual(set(pages), {"CYYZ", "CYVR"})
+        self.assertEqual(
+            [(number, chart_type) for number, chart_type, _ in pages["CYYZ"]],
+            [(1, "ADC"), (3, "AGMC")],
+        )
+        self.assertEqual(pages["CYVR"][0][1], "PDC")
+        self.assertTrue(pages["CYYZ"][0][2].startswith("CYYZ-AD-1 TORONTO"))
+
+    def test_defaults_allow_proxy(self):
+        from simnav.config import DEFAULT_CONFIG
+
+        charts = DEFAULT_CONFIG["charts"]
+        self.assertEqual(charts["ca_cac"]["restrict_to"], ["CY"])
+        self.assertIn("www.navcanada.ca", charts["proxy"]["allow"])
+
+
+class CocesnaTest(unittest.TestCase):
+    AD_PAGE = """
+    <table>
+      <tr><td>PLANO DE AERODROMO</td>
+          <td><a href="Maps/AD/MN_AD 2. PLANO DE AERODROMO.pdf">P</a></td></tr>
+      <tr><td>MINIMOS DESCENSOS VOR DME</td>
+          <td><a href="Maps/AD/MN_AD 2. MINIMOS DESCENSOS VOR DME.pdf">P</a></td></tr>
+      <tr><td>ILS 1 RWY 10 (CAT I)</td>
+          <td><a href="Maps/AD/MN_AD 2. ILS 1 RWY 10 (CAT I).pdf">P</a></td></tr>
+      <tr><td>SID RWY 10 1A</td>
+          <td><a href="Maps/AD/MN_AD 2. SID RWY 10 1A.pdf">P</a></td></tr>
+      <tr><td>STAR RWY 10 RNAV 1A</td>
+          <td><a href="Maps/AD/MN_AD 2. STAR RWY 10 RNAV 1A.pdf">P</a></td></tr>
+      <tr><td>PLANO DE OBSTACULOS TIPO A</td>
+          <td><a href="Maps/AD/MN_AD 2. PLANO DE OBSTACULOS TIPO A.pdf">P</a></td></tr>
+      <tr><td>CBF</td><td><a href="/old/MN_AD_2_CBF.pdf">old</a></td></tr>
+    </table>
+    """
+
+    def test_state_cfg_covers_all_members(self):
+        for prefix in ("MZ", "MS", "MH", "MG", "MN", "MR"):
+            self.assertIn(prefix, COCESNA_STATE_CFG)
+        provider = CocesnaProvider({})
+        for icao in ("MZBZ", "MSLP", "MHTG", "MGGT", "MNMG", "MROC"):
+            self.assertTrue(provider.supports(icao))
+        self.assertFalse(provider.supports("SBGR"))
+
+    def test_classify_spanish_and_tokens(self):
+        self.assertEqual(classify_cocesna("PLANO DE AERODROMO"), "ADC")
+        self.assertEqual(classify_cocesna("PLANO DE OBSTACULOS TIPO A"), "AOC")
+        self.assertEqual(classify_cocesna("MINIMOS DESCENSOS VOR DME"), "MIN")
+        self.assertEqual(classify_cocesna("ILS 1 RWY 10", "MN ILS 1 RWY 10.pdf"), "IAC")
+        self.assertEqual(
+            classify_cocesna("SID RWY 10", "MR_AD-2.MROC IAC ILS Z RWY 07 A.pdf"), "IAC"
+        )
+        self.assertEqual(classify_cocesna("APC A", "MR_AD-2.MROC APC A.pdf"), "PDC")
+        self.assertEqual(classify_cocesna("GMC", "MG_AD-2.MGGT GMC.pdf"), "AGMC")
+        self.assertEqual(classify_cocesna("CBF", "MZ_AD_2_MZBZ CBF.pdf"), "OTHER")
+
+    def test_parse_ad_page_skips_printable_and_old_pdfs(self):
+        page = (
+            '<link rel="alternate" href="../../pdf/ES+EN-AD-2.MNMG-es-ES.pdf">'
+            + self.AD_PAGE
+        )
+        charts = parse_cocesna_ad_page(page, "https://example.test/ad.html", "MNMG")
+        self.assertEqual(len(charts), 6)
+        self.assertEqual({c.type for c in charts}, {"ADC", "AOC", "MIN", "IAC", "SID", "STAR"})
+        self.assertTrue(all("/old/" not in c.url for c in charts))
+        self.assertTrue(all("ES+EN-AD-2" not in c.url for c in charts))
+
+
+class PaAacTest(unittest.TestCase):
+    def test_supports(self):
+        provider = PaAacProvider({})
+        self.assertTrue(provider.supports("MPTO"))
+        self.assertTrue(provider.supports("MPPA"))
+        self.assertFalse(provider.supports("MZBZ"))
+
+    def test_defaults_allow_proxy(self):
+        from simnav.config import DEFAULT_CONFIG
+
+        charts = DEFAULT_CONFIG["charts"]
+        self.assertEqual(
+            set(charts["cocesna"]["restrict_to"]),
+            {"MZ", "MS", "MH", "MG", "MN", "MR"},
+        )
+        self.assertEqual(charts["pa_aac"]["restrict_to"], ["MP"])
+        allow = charts["proxy"]["allow"]
+        self.assertIn("www.cocesna.org", allow)
+        self.assertIn("www.aeronautica.gob.pa", allow)
+
 
 class NzAipTest(unittest.TestCase):
     CATEGORY = """<html><body>
@@ -499,6 +873,51 @@ class NzAipTest(unittest.TestCase):
         self.assertEqual(len(index["NZQN"]), 3)
         # The textual AD 2 document is not an aerodrome chart and is skipped.
         self.assertNotIn("NZAA", index)
+
+    NEW_HOME = (
+        '<html><script>self.__next_f.push([1,"'
+        '{\\"currentStorageBlobPath\\":\\"CHARTS/NZWN/NZWN-Ground/'
+        'wellington-aerodrome/wellington_1.pdf\\",'
+        '\\"currentStorageFileName\\":\\"NZWN_51.1_51.2.pdf\\",'
+        '\\"compiledDocumentName\\":\\"Wellington - Aerodrome\\"}'
+        '{\\"currentStorageBlobPath\\":\\"CHARTS/NZQN/NZQN-Approach/'
+        'queenstown-rnav/queenstown_1.pdf\\",'
+        '\\"currentStorageFileName\\":\\"NZQN_45.1_45.2.pdf\\"}'
+        '{\\"currentStorageBlobPath\\":\\"GEN/GEN-3/GEN_3.4.pdf\\",'
+        '\\"currentStorageFileName\\":\\"GEN_3.4.pdf\\"}'
+        '"])</script></html>'
+    )
+
+    def test_parse_documents_new_layout(self):
+        index = parse_nz_documents(self.NEW_HOME)
+        self.assertEqual(
+            index["NZWN"],
+            ["/files/CHARTS/NZWN/NZWN-Ground/NZWN_51.1_51.2.pdf"],
+        )
+        self.assertEqual(
+            index["NZQN"],
+            ["/files/CHARTS/NZQN/NZQN-Approach/NZQN_45.1_45.2.pdf"],
+        )
+        self.assertNotIn("GEN", index)
+
+    def test_fetch_new_layout(self):
+        class StubResponse:
+            status_code = 200
+            text = NzAipTest.NEW_HOME
+
+        class StubClient:
+            async def get(inner, url, headers=None, timeout=None):
+                return StubResponse()
+
+        provider = NzAipProvider({})
+        charts = asyncio.run(provider.fetch(StubClient(), "NZWN"))
+        self.assertEqual(len(charts), 1)
+        self.assertEqual(charts[0].type, "ADC")
+        self.assertTrue(
+            charts[0].url.startswith(
+                "https://www.aip.net.nz/files/CHARTS/NZWN/NZWN-Ground/"
+            )
+        )
 
     def test_fetch_uses_stub_client(self):
         calls = {"category": 0}
@@ -537,6 +956,54 @@ class NzAipTest(unittest.TestCase):
         self.assertTrue(provider.supports("NZQN"))
         self.assertFalse(provider.supports("EGLL"))
         self.assertFalse(provider.supports("SBGR"))
+
+
+class VuAipTest(unittest.TestCase):
+    OUTLINE = [
+        ("AIP VANUATU", 0),
+        ("ENR 1.1 General Rules", 217),
+        ("CHARTS", 503),
+        ("NVVV — PORT VILA", 503),
+        ("31.1 — Arrival/Departure", 546),
+        ("43.1 — VOR/LOC/DME RWY 11 CAT A,B,C", 548),
+        ("51.1 — Aerodrome (1)", 562),
+        ("62.1 — SID RWY 11", 564),
+        ("ENROUTE CHARTS", 567),
+    ]
+
+    def test_classify_section(self):
+        self.assertEqual(classify_vu_section("31"), "OTHER")
+        self.assertEqual(classify_vu_section("43"), "IAC")
+        self.assertEqual(classify_vu_section("44"), "IAC")
+        self.assertEqual(classify_vu_section("45"), "IAC")
+        self.assertEqual(classify_vu_section("51"), "ADC")
+        self.assertEqual(classify_vu_section("62"), "SID")
+        self.assertEqual(classify_vu_section("99"), "OTHER")
+
+    def test_parse_outline(self):
+        records = parse_vu_outline(self.OUTLINE)
+        self.assertEqual(len(records), 4)
+        self.assertEqual(records[0]["icao"], "NVVV")
+        self.assertEqual(records[0]["section"], "31.1")
+        self.assertEqual(records[0]["page"], 547)
+        self.assertEqual(records[-1]["title"], "SID RWY 11")
+
+    def test_build_charts(self):
+        records = parse_vu_outline(self.OUTLINE)
+        charts = build_vu_charts(
+            records, "NVVV", "https://example.com/aip.pdf", "vu_aip"
+        )
+        self.assertEqual(len(charts), 4)
+        self.assertEqual({c.type for c in charts}, {"OTHER", "IAC", "ADC", "SID"})
+        self.assertTrue(all(c.url == "https://example.com/aip.pdf" for c in charts))
+        self.assertEqual(charts[0].page, 547)
+
+    def test_supports(self):
+        provider = VuAipProvider({})
+        self.assertTrue(provider.supports("NVVV"))
+        self.assertTrue(provider.supports("NVSS"))
+        self.assertFalse(provider.supports("NFFN"))
+        self.assertFalse(provider.supports("NZAA"))
 
 
 class LoAustrocontrolTest(unittest.TestCase):
@@ -1124,6 +1591,41 @@ class FaCaaTest(unittest.TestCase):
 <tr><td>Terms</td><td></td><td></td>
  <td><a href="https://caasanwebsitestorage.blob.core.windows.net/shared-documents/SACAA%20Terms%20of%20Use.pdf">Download</a></td></tr>
 </table>"""
+    CHARTS = """<table>
+<tr><td>O.R Tambo INTL- FAOR</td><td>Standard Departure Chart — Instrument (SID)</td>
+ <td>RNAV (GNSS) RWY 21R GEROX 1C</td><td>DEP_23</td><td>26 November 2026</td>
+ <td><a href="https://caasanwebsitestorage.blob.core.windows.net/aeronautical-charts/S098-26%20FAOR%20GEROX%201C%20SID%20DEP-23%20RWY%2021R_v8.0.pdf">Download</a></td></tr>
+<tr><td>O.R Tambo INTL- FAOR</td><td>Aerodrome Obstacle Chart</td>
+ <td>Type A RWY 03R/21L</td><td>AD OBST TYPE A-02</td><td>27 APR 2017</td>
+ <td><a href="https://caasanwebsitestorage.blob.core.windows.net/aeronautical-charts/Obstacle%20Type%20A%20ORTIA_RWY_03R-21L.pdf">Download</a></td></tr>
+<tr><td>King Phalo – FAEL</td><td>Instrument Approach Chart</td>
+ <td>VOR Y RWY 29</td><td>VOR_03</td><td>03 JUL 2008</td>
+ <td><a href="https://caasanwebsitestorage.blob.core.windows.net/aeronautical-charts/IAC-01.pdf">Download</a></td></tr>
+<tr><td>King Shaka INTL – FALE (Durban)</td><td>Aeronautical Data Tabulation</td>
+ <td>RNAV (GNSS) RWY 06 APMAT 1A</td><td>ARR_01A</td><td>06 MAY 2010</td>
+ <td><a href="https://caasanwebsitestorage.blob.core.windows.net/aeronautical-charts/ARR-01A.pdf">Download</a></td></tr>
+<tr><td>Kimberley – FAKM</td><td>Restricted Visibility Chart</td>
+ <td>Restricted Visibility Chart</td><td>AD_02</td><td>17/04/2025</td>
+ <td><a href="https://caasanwebsitestorage.blob.core.windows.net/aeronautical-charts/FAKM_AD-02.pdf">Download</a></td></tr>
+</table>"""
+
+    def test_parse_rich_chart_index_uses_row_context(self):
+        index = parse_fa_page(self.CHARTS)
+        # The tabulation row (generic ARR-01A.pdf) must be skipped.
+        self.assertEqual(set(index), {"FAOR", "FAEL", "FAKM"})
+        sid = index["FAOR"][0]
+        self.assertEqual(sid["type"], "SID")
+        self.assertEqual(sid["runway"], "21R")
+        self.assertEqual(sid["name"], "RNAV (GNSS) RWY 21R GEROX 1C")
+        self.assertEqual(index["FAOR"][1]["type"], "AOC")
+        # A generic file name still maps to its aerodrome via the first cell.
+        iac = index["FAEL"][0]
+        self.assertEqual(iac["type"], "IAC")
+        self.assertEqual(iac["runway"], "29")
+        self.assertTrue(iac["url"].endswith("IAC-01.pdf"))
+        self.assertEqual(index["FAKM"][0]["type"], "OTHER")
+        # No entry is created without a row-context ICAO.
+        self.assertNotIn("ARR", index)
 
     def test_classify_description(self):
         self.assertEqual(classify_fa("FALE ILS Y RWY 06"), "IAC")
@@ -2292,6 +2794,25 @@ class CoAerocivilTest(unittest.TestCase):
         self.assertEqual(extract_runway(by_type["IAC"].name), "29")
         self.assertTrue(all(c.source == "co_aerocivil" for c in charts))
 
+    def test_classify_descriptive_procedures(self):
+        self.assertEqual(
+            co_classify("SID - ICAO - TOBK4R OSUS4R RWY 14L", "SID.pdf"), "SID"
+        )
+        self.assertEqual(co_classify("STAR - ICAO - ...", "STAR.pdf"), "STAR")
+        self.assertEqual(co_classify("IAC - ICAO - ILS RWY 18", "IAC.pdf"), "IAC")
+        self.assertEqual(co_classify("PATC - ICAO", "PATC.pdf"), "OTHER")
+
+    def test_root_prefers_effective_issue(self):
+        index = (
+            "<h2>Currently Effective Issue</h2>"
+            "<a href='A 73-26_2026_10_01\\index.html'>current</a>"
+            "<h2>Next Issues</h2>"
+            "<a href='A 74-26_2027_01_21\\index.html'>future</a>"
+        )
+        root = co_root(index, "https://eaip-colombia.atnaerocivil.gov.co/eaip/")
+        self.assertTrue(root.endswith("/A%2073-26_2026_10_01/"))
+        self.assertNotIn("A%2074", root)
+
     def test_supports(self):
         provider = CoAerocivilProvider({})
         self.assertTrue(provider.supports("SKBO"))
@@ -2684,6 +3205,554 @@ class DkNaviairTest(unittest.TestCase):
     def test_fetch_unknown_icao_returns_empty(self):
         provider = self._provider()
         self.assertEqual(asyncio.run(provider.fetch(None, "EXXX")), [])
+
+
+class OpenNavTest(unittest.TestCase):
+    PAGE = """<html><body>
+      <a href="/pdf/UHWW/ad2-rus-uhww-txt.pdf">DATA, TEXTS, TABLES</a>
+      <a href="/pdf/UHWW/ad2-rus-uhww-031.pdf">AERODROME CHART - ICAO</a>
+      <a href="/pdf/UHWW/ad2-rus-uhww-033.pdf">AERODROME OBSTACLE CHART - ICAO. TYPE A. RWY 07R/25L</a>
+      <a href="/pdf/UHWW/ad2-rus-uhww-035.pdf">PRECISION APPROACH TERRAIN CHART - ICAO. RWY 07R</a>
+      <a href="/pdf/UHWW/ad2-rus-uhww-069.pdf">STANDARD DEPARTURE CHART INSTRUMENT (SID) - ICAO. RWY 07L/R</a>
+      <a href="https://opennav.com/pdf/UHWW/ad2-rus-uhww-081.pdf">ILS RWY 07R</a>
+    </body></html>"""
+
+    def test_classify(self):
+        self.assertEqual(opennav_chart_type("AERODROME CHART - ICAO"), "ADC")
+        self.assertEqual(opennav_chart_type("AERODROME OBSTACLE CHART - ICAO"), "AOC")
+        self.assertEqual(opennav_chart_type("PRECISION APPROACH TERRAIN CHART - ICAO"), "AOC")
+        self.assertEqual(opennav_chart_type("ILS Y RWY 07R"), "IAC")
+        self.assertEqual(opennav_chart_type("STANDARD DEPARTURE CHART INSTRUMENT (SID)"), "SID")
+        self.assertEqual(opennav_chart_type("STANDARD ARRIVAL CHART - ICAO"), "STAR")
+        self.assertEqual(opennav_chart_type("AIRCRAFT PARKING CHART - ICAO"), "PDC")
+        self.assertEqual(opennav_chart_type("AERODROME GROUND MOVEMENT CHART"), "AGMC")
+
+    def test_parse_builds_local_targets(self):
+        charts = parse_opennav(self.PAGE, "UHWW")
+        self.assertEqual(len(charts), 6)
+        by_id = {c.id: c for c in charts}
+        adc = by_id["opennav-UHWW-ad2-rus-uhww-031"]
+        self.assertEqual(adc.type, "ADC")
+        self.assertEqual(adc.url, "https://opennav.com/pdf/UHWW/ad2-rus-uhww-031.pdf")
+        self.assertEqual(adc.source, "opennav")
+        self.assertEqual(by_id["opennav-UHWW-ad2-rus-uhww-035"].runway, "07R")
+        # "07L/R" cobre as duas cabeceiras: não pode virar uma carta só de 07L.
+        self.assertEqual(by_id["opennav-UHWW-ad2-rus-uhww-069"].runway, "")
+        self.assertEqual(by_id["opennav-UHWW-ad2-rus-uhww-033"].runway, "")
+        self.assertEqual(len({c.id for c in charts}), 6)
+
+    def test_supports_only_catalogued_russian_prefixes(self):
+        provider = OpenNavProvider({})
+        self.assertTrue(provider.supports("UHWW"))
+        self.assertTrue(provider.supports("UUEE"))
+        self.assertFalse(provider.supports("SBGR"))
+
+    def test_registered_by_default(self):
+        from simnav.config import DEFAULT_CONFIG
+
+        service = ChartService(DEFAULT_CONFIG)
+        provider = service.provider("opennav")
+        self.assertIsNotNone(provider)
+        self.assertTrue(provider.available())
+        self.assertTrue(provider.supports("UHWW"))
+
+    def test_catalog_russia_uses_opennav(self):
+        import json
+
+        path = Path(__file__).resolve().parents[1] / "catalog" / "sources.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        countries = data.get("countries") or data.get("sources") or []
+        ru = next(c for c in countries if c.get("code") == "RU")
+        self.assertEqual(ru["connector"], "opennav")
+        self.assertEqual(ru["status"], "partial")
+        self.assertIn("UH", ru["icao_prefixes"])
+        self.assertIn("ADC", ru["chart_types"])
+        self.assertIn("STAR", ru["chart_types"])
+
+    def test_fetch_copies_pdfs_to_local_cache(self):
+        calls = {"page": 0, "pdf": 0}
+
+        class StubResponse:
+            def __init__(self, text="", content=b""):
+                self.status_code = 200
+                self.text = text
+                self.content = content
+
+        class StubClient:
+            async def get(inner, url, headers=None, timeout=None):
+                if "/airport/" in url:
+                    calls["page"] += 1
+                    return StubResponse(text=OpenNavTest.PAGE)
+                calls["pdf"] += 1
+                return StubResponse(content=b"%PDF-1.4\n%stub\n")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            provider = OpenNavProvider({"cache_dir": tmp})
+            charts = asyncio.run(provider.fetch(StubClient(), "UHWW"))
+            self.assertEqual(len(charts), 6)
+            self.assertEqual({c.source for c in charts}, {"opennav"})
+            self.assertTrue(all(c.url.startswith("/charts/opennav/UHWW/") for c in charts))
+            self.assertTrue(all(Path(tmp, "UHWW", c.url.rsplit("/", 1)[-1]).is_file() for c in charts))
+            self.assertEqual(calls["page"], 1)
+            self.assertEqual(calls["pdf"], 6)
+            # Index and PDFs are reused on a second lookup.
+            asyncio.run(provider.fetch(StubClient(), "UHWW"))
+            self.assertEqual(calls["page"], 1)
+            self.assertEqual(calls["pdf"], 6)
+            self.assertEqual(asyncio.run(provider.fetch(StubClient(), "SBGR")), [])
+
+
+class PyDinacTest(unittest.TestCase):
+    PAGE = """<html><body>
+      <a href="/v3/../downloads/AMDT_AIRAC_02_2026.rar">AIP PARAGUAY</a>
+    </body></html>"""
+
+    INDEX = """ AIP  AD 2.1 -13
+SGAS AD 2.1 -24 CARTAS RELATIVAS AL AERÓDROMO
+Plano de Aeródromo  AD 2.1 -14
+Plano de Estacionamiento y Atraque de Aeronaves  AD 2.1 -14.2
+Carta de Aproximación por Instrumentos - ILS or LOC Y RWY 20  AD 2.1 -16
+Carta de Salida Normalizada - Vuelo por Instrumentos SID ROLOK RWY 02  AD 2.1 -23
+Carta de Llegada Normalizada - Vuelo por Instrumentos STAR DEVOS RWY 20  AD 2.1 -42
+Carta de Aproximación Visual (VAC)  AD 2.1 -48
+"""
+
+    def test_parse_index_url_and_airac(self):
+        url = py_parse_index_url(
+            self.PAGE, "https://rapy.dinac.gov.py/v3/index.php/ais/aip-paraguay"
+        )
+        self.assertEqual(url, "https://www.dinac.gov.py/downloads/AMDT_AIRAC_02_2026.rar")
+        self.assertEqual(py_airac_label(url), "AMDT AIRAC 02/2026")
+        self.assertEqual(py_parse_index_url("<html></html>"), "")
+
+    def test_parse_chart_index(self):
+        charts = py_parse_chart_index(self.INDEX)
+        self.assertEqual(len(charts), 6)
+        by_id = {item["id"]: item for item in charts}
+        self.assertEqual(by_id["14"]["type"], "ADC")
+        self.assertEqual(by_id["14.2"]["type"], "PDC")
+        self.assertEqual(by_id["16"]["type"], "IAC")
+        self.assertEqual(by_id["16"]["runway"], "20")
+        self.assertEqual(by_id["23"]["type"], "SID")
+        self.assertEqual(by_id["42"]["type"], "STAR")
+        self.assertEqual(by_id["48"]["type"], "VAC")
+        self.assertIn("ILS or LOC Y RWY 20", by_id["16"]["name"])
+
+    def test_assign_pages(self):
+        entries = py_parse_chart_index(self.INDEX)
+        texts = [""] * 30
+        texts[16] = "AD 2.1 -16 ILS or LOC Y RWY 20"
+        texts[22] = "AD 2.1 -23 SID ROLOK RWY 02"
+        pages = py_assign_pages(texts, entries, 14)
+        self.assertEqual(pages["16"], 17)
+        self.assertEqual(pages["23"], 23)
+        self.assertTrue(all(1 <= page <= 30 for page in pages.values()))
+
+    def test_registered_by_default_and_catalog(self):
+        import json
+
+        from simnav.config import DEFAULT_CONFIG
+
+        service = ChartService(DEFAULT_CONFIG)
+        provider = service.provider("py_dinac")
+        self.assertIsNotNone(provider)
+        self.assertTrue(provider.available())
+        self.assertTrue(provider.supports("SGAS"))
+        self.assertFalse(provider.supports("SBGR"))
+        path = Path(__file__).resolve().parents[1] / "catalog" / "sources.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        countries = data.get("countries") or data.get("sources") or []
+        py = next(c for c in countries if c.get("code") == "PY")
+        self.assertEqual(py["connector"], "py_dinac")
+        self.assertEqual(py["status"], "available")
+        self.assertFalse(py["auth_required"])
+
+    def test_pdf_path_rejects_traversal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            provider = PyDinacProvider({"cache_dir": tmp})
+            self.assertIsNone(provider.pdf_path("SGAS", "../bundle.rar"))
+            folder = Path(tmp) / "SGAS"
+            folder.mkdir()
+            pdf = folder / "AD 2.1_SGAS.pdf.pdf"
+            pdf.write_bytes(b"%PDF-1.4\n")
+            self.assertEqual(provider.pdf_path("SGAS", pdf.name), pdf)
+
+
+class EuTableTest(unittest.TestCase):
+    PAGE = """<table>
+      <tr><td rowspan="2">Aerodrome Chart - ICAO</td><td>AD 2.1</td></tr>
+      <tr><td><a href="../../graphics/EI_AD_2_EIDW_24-1_en.pdf"></a></td></tr>
+      <tr><td>Instrument Approach Chart - ILS RWY 28L - ICAO</td><td>AD 2.1</td></tr>
+      <tr><td><a href="../../graphics/EI_AD_2_EIDW_24-27.1_en.pdf"></a></td></tr>
+      <tr><td>AIP AMDT</td></tr>
+      <tr><td><a href="../pdf/EI_AMDT_2026_10_en.pdf"></a></td></tr>
+    </table>"""
+
+    def test_classify_eu_table(self):
+        self.assertEqual(classify_eu_table("Aerodrome Chart - ICAO"), "ADC")
+        self.assertEqual(classify_eu_table("Aircraft Parking/Docking Chart"), "PDC")
+        self.assertEqual(classify_eu_table("Aerodrome Ground Movement Chart"), "AGMC")
+        self.assertEqual(classify_eu_table("Aerodrome Obstacle Chart RWY 10R"), "AOC")
+        self.assertEqual(classify_eu_table("Standard Departure Chart - RNAV RWY 28L"), "SID")
+        self.assertEqual(classify_eu_table("Standard Arrival Chart - RNAV RWY 28L"), "STAR")
+        self.assertEqual(classify_eu_table("Instrument Approach Chart - ILS RWY 28L"), "IAC")
+        self.assertEqual(classify_eu_table("Visual Approach Chart"), "VAC")
+        self.assertEqual(classify_eu_table("Aerodrome Minimums"), "MIN")
+        self.assertEqual(classify_eu_table("something odd", ""), "")
+
+    def test_parse_table_two_row_layout(self):
+        url = "https://www.airnav.ie/x/html/eAIP/EI-AD-2.EIDW-en-IE.html"
+        charts = parse_table(self.PAGE, url, "ei_airnav", "EIDW")
+        self.assertEqual([c.type for c in charts], ["ADC", "IAC"])
+        self.assertEqual(charts[1].runway, "28L")
+        self.assertEqual(
+            charts[0].url,
+            "https://www.airnav.ie/x/graphics/EI_AD_2_EIDW_24-1_en.pdf",
+        )
+        self.assertIn("Aerodrome Chart", charts[0].name)
+
+
+class ByBanTest(unittest.TestCase):
+    HISTORY = '<a href="/AIP/Belarus261001/html/index.html">current</a>'
+    AD = """<table>
+      <tr><td rowspan="2">Aerodrome Chart – ICAO</td><td>UMMS AD 2.24.1</td></tr>
+      <tr><td><a href="../../graphics/eAIP/UMMS AD 2.24.1.pdf"></a></td></tr>
+      <tr><td>Instrument Approach Chart – ILS RWY 13</td><td>UMMS AD 2.24.2</td></tr>
+      <tr><td><a href="../../graphics/eAIP/UMMS AD 2.24.2.pdf"></a></td></tr>
+    </table>"""
+
+    class StubResponse:
+        status_code = 200
+
+        def __init__(self, text, url):
+            self.text = text
+            self.url = url
+
+    class StubClient:
+        def __init__(self):
+            self.urls = []
+
+        async def get(self, url, headers=None, timeout=None):
+            ByBanTest.StubClient.last = url
+            if "amdt" in url:
+                return ByBanTest.StubResponse(
+                    ByBanTest.HISTORY, "https://www.ban.by/en/amdt"
+                )
+            return ByBanTest.StubResponse(ByBanTest.AD, url)
+
+    def test_edition_regex(self):
+        match = BY_EDITION_RE.search(self.HISTORY)
+        self.assertEqual(match.group(1), "/AIP/Belarus261001/html/index.html")
+
+    def test_fetch_discovers_and_parses(self):
+        provider = ByBanProvider({})
+        self.assertTrue(provider.supports("UMMS"))
+        self.assertFalse(provider.supports("LOWW"))
+        charts = asyncio.run(provider.fetch(self.StubClient(), "UMMS"))
+        self.assertEqual([c.type for c in charts], ["ADC", "IAC"])
+        self.assertEqual(charts[0].source, "by_ban")
+        self.assertEqual(
+            charts[0].url,
+            "https://www.ban.by/AIP/Belarus261001/graphics/eAIP/UMMS AD 2.24.1.pdf",
+        )
+
+
+class SiAimTest(unittest.TestCase):
+    AD = """<table>
+      <tr><td rowspan="2">Aerodrome Chart - ICAO</td><td>LJLJ AD 2.24.1</td></tr>
+      <tr><td><a href="../../graphics/eAIP/LJ_AD_2_LJLJ_01-1_en.pdf"></a></td></tr>
+      <tr><td>Instrument Approach Chart - ILS RWY 31</td><td>LJLJ AD 2.24.2</td></tr>
+      <tr><td><a href="../../graphics/eAIP/LJ_AD_2_LJLJ_12-1_en.pdf"></a></td></tr>
+    </table>"""
+
+    class StubResponse:
+        status_code = 200
+
+        def __init__(self, text):
+            self.text = text
+
+    class StubClient:
+        async def get(self, url, headers=None, timeout=None):
+            return SiAimTest.StubResponse(SiAimTest.AD)
+
+    def test_fetch(self):
+        provider = SiAimProvider(
+            {"root_url": "https://aim.sloveniacontrol.si/aim/eAIP/Operations/2026-11-04/html/eAIP"}
+        )
+        self.assertTrue(provider.supports("LJLJ"))
+        self.assertFalse(provider.supports("LOWW"))
+        charts = asyncio.run(provider.fetch(self.StubClient(), "LJLJ"))
+        self.assertEqual([c.type for c in charts], ["ADC", "IAC"])
+        self.assertEqual(charts[0].source, "si_aim")
+        self.assertEqual(charts[1].runway, "31")
+
+
+class MkMnavTest(unittest.TestCase):
+    TREE = """
+    ['LWSK - Skopje', '../html/emptypage.htm',
+      ['Textpages', '../pdf/aerodromes/LW_AD_2_LWSK_en.pdf'],
+      ['LWSK Charts', '',
+        ['LWSK AD 2.24-3 (ADC)', '../aipcharts/LWSK/LW_AD_2_LWSK_24_3_en.pdf'],
+        ['LWSK AD 2.24-9 (IAC - ILS RWY34 A,B)', '../aipcharts/LWSK/LW_AD_2_LWSK_24_9_en.pdf'],
+      ],
+    ],
+    ['LWOH Charts', '',
+      ['LWOH AD 2.24-3 (ADC)', '../aipcharts/LWOH/LW_AD_2_LWOH_24_3_en.pdf'],
+    ],
+    """
+
+    def test_parse_tree_filters_icao(self):
+        charts = parse_mk_tree(
+            self.TREE,
+            "https://ais.m-nav.info/eAIP/current/en/tree_items.js",
+            "LWSK",
+            "mk_mnav",
+        )
+        self.assertEqual([c.type for c in charts], ["ADC", "IAC"])
+        self.assertEqual(charts[0].source, "mk_mnav")
+        self.assertEqual(
+            charts[1].url,
+            "https://ais.m-nav.info/eAIP/current/aipcharts/LWSK/LW_AD_2_LWSK_24_9_en.pdf",
+        )
+
+    def test_supports(self):
+        provider = MkMnavProvider({})
+        self.assertTrue(provider.supports("LWSK"))
+        self.assertFalse(provider.supports("LJLJ"))
+
+
+class EiAirnavTest(unittest.TestCase):
+    HISTORY = """
+    <a href="https://www.airnav.ie/AIRAC/2026-11-26-AIRAC/html/index.html">current</a>
+    <a href="https://www.airnav.ie/AIRAC_OCT_2026_2/2026-10-29-AIRAC/html/index.html">old</a>
+    """
+    AD = """<table>
+      <tr><td rowspan="2">Aerodrome Chart - ICAO</td><td>EIDW AD 2.24.1</td></tr>
+      <tr><td><a href="../../graphics/eAIP/EI_AD_2_EIDW_24-1_en.pdf"></a></td></tr>
+      <tr><td>Standard Departure Chart - Instrument RNAV RWY 28L CAT A, B - ICAO</td></tr>
+      <tr><td><a href="../../graphics/eAIP/EI_AD_2_EIDW_24-10.1_en.pdf"></a></td></tr>
+    </table>"""
+
+    class StubResponse:
+        status_code = 200
+
+        def __init__(self, text, url):
+            self.text = text
+            self.url = url
+
+    class StubClient:
+        async def get(self, url, headers=None, timeout=None):
+            if "aeronautical-information-management" in url:
+                return EiAirnavTest.StubResponse(
+                    EiAirnavTest.HISTORY,
+                    "https://www.airnav.ie/air-traffic-management/"
+                    "aeronautical-information-management",
+                )
+            return EiAirnavTest.StubResponse(EiAirnavTest.AD, url)
+
+    def test_edition_regex_prefers_current(self):
+        match = EI_EDITION_RE.search(self.HISTORY)
+        self.assertEqual(
+            match.group(1),
+            "https://www.airnav.ie/AIRAC/2026-11-26-AIRAC/html/index.html",
+        )
+
+    def test_fetch_discovers_root_and_parses(self):
+        provider = EiAirnavProvider({})
+        self.assertTrue(provider.supports("EIDW"))
+        self.assertFalse(provider.supports("EGLL"))
+        charts = asyncio.run(provider.fetch(self.StubClient(), "EIDW"))
+        self.assertEqual([c.type for c in charts], ["ADC", "SID"])
+        self.assertEqual(charts[0].source, "ei_airnav")
+        self.assertEqual(charts[1].runway, "28L")
+        self.assertEqual(
+            charts[0].url,
+            "https://www.airnav.ie/AIRAC/2026-11-26-AIRAC/graphics/eAIP/"
+            "EI_AD_2_EIDW_24-1_en.pdf",
+        )
+
+    def test_registered_by_default(self):
+        from simnav.config import DEFAULT_CONFIG
+
+        service = ChartService(DEFAULT_CONFIG)
+        for name in ("by_ban", "si_aim", "mk_mnav", "ei_airnav"):
+            self.assertIsNotNone(service.provider(name))
+        self.assertIn("www.airnav.ie", DEFAULT_CONFIG["charts"]["proxy"]["allow"])
+
+
+class AsiaProvidersTest(unittest.TestCase):
+    class StubResponse:
+        def __init__(self, text="", url="", status_code=200, content=b""):
+            self.text = text
+            self.url = url
+            self.status_code = status_code
+            self.content = content
+
+    SA_HISTORY = """
+      <a href="AIRAC AIP AMDT 12_26_2026_11_26/index.html">current</a>
+      <a href="AIRAC AIP AMDT 13_26_2026_12_24/index.html">future</a>
+      <a href="AIRAC AIP AMDT 11_26_2026_10_29/index.html">old</a>
+    """
+    SA_MENU = """
+      <a href="AD 2 OEJN JEDDAH - KING ABDULAZIZ INTERNATIONAL-en-US.html#AD-2-OEJN">
+        OEJN</a>
+    """
+    SA_PAGE = """
+      <a href="https://example.com/eTOD/Obstacle/OEJN-Obstacles.pdf">eTOD</a>
+      <a href="../documents/Root_WePub/Sans_Rep/Charts/AD 2/AD 2 OEJN/Aerodrome Chart - ICAO.pdf">x</a>
+      <a href="../documents/Root_WePub/Sans_Rep/Charts/AD 2/AD 2 OEJN/Aircraft Parking-Docking Chart - ICAO (Apron A).pdf">x</a>
+      <a href="../documents/Root_WePub/Sans_Rep/Charts/AD 2/AD 2 OEJN/Standard Departure Chart - Instrument - ICAO (RWY 16L).pdf">x</a>
+    """
+
+    def test_sa_selects_effective_edition_and_parses_charts(self):
+        class StubClient:
+            async def get(self, url, headers=None, timeout=None):
+                if "History-en-SA" in url:
+                    return AsiaProvidersTest.StubResponse(
+                        AsiaProvidersTest.SA_HISTORY, url
+                    )
+                if url.endswith("eAIP/menu.html"):
+                    return AsiaProvidersTest.StubResponse(
+                        AsiaProvidersTest.SA_MENU, url
+                    )
+                return AsiaProvidersTest.StubResponse(
+                    AsiaProvidersTest.SA_PAGE, url
+                )
+
+        provider = SaSansProvider({})
+        charts = asyncio.run(provider.fetch(StubClient(), "OEJN"))
+        self.assertEqual(len(charts), 3)
+        self.assertEqual({c.type for c in charts}, {"ADC", "PDC", "SID"})
+        for chart in charts:
+            self.assertIn("12_26_2026_11_26", chart.url)
+            self.assertNotIn("eTOD", chart.url)
+        sid = next(c for c in charts if c.type == "SID")
+        self.assertEqual(sid.runway, "16L")
+
+    KG_ROOT = """
+      <a href="/eaip/2026-11-26-AIRAC/html">current</a>
+      <a href="/eaip/2026-12-24-AIRAC/html">future</a>
+    """
+    KG_PAGE = """
+      <a href="../../graphics/eAIP/7240421_UC_AD_2_UCFM_ADC_en.pdf">x</a>
+      <a href="../../graphics/eAIP/UC_AD_2_UCFM_SID_07_en.pdf">x</a>
+      <a href="../../graphics/eAIP/7088411_UC_AD_2_UCFM_ILS_DME_07_en.pdf">x</a>
+      <a href="../../graphics/eAIP/7139885_UC_AD_2_UCFM_AOC_A_07_25_en.pdf">x</a>
+    """
+
+    def test_kg_selects_effective_edition_and_classifies(self):
+        class StubClient:
+            async def get(self, url, headers=None, timeout=None, follow_redirects=False):
+                if url.rstrip("/") == "https://ais.ansp.kg":
+                    return AsiaProvidersTest.StubResponse(
+                        AsiaProvidersTest.KG_ROOT, "https://ais.ansp.kg/"
+                    )
+                return AsiaProvidersTest.StubResponse(
+                    AsiaProvidersTest.KG_PAGE, url
+                )
+
+        provider = KgAnspProvider({})
+        charts = asyncio.run(provider.fetch(StubClient(), "UCFM"))
+        self.assertEqual({c.type for c in charts}, {"ADC", "SID", "IAC", "AOC"})
+        self.assertIn("2026-11-26-AIRAC", charts[0].url)
+        self.assertTrue(charts[0].name.startswith("Aerodrome Chart"))
+        sid = next(c for c in charts if c.type == "SID")
+        self.assertEqual(sid.runway, "07")
+
+    TM_MENU = """
+      ItemLink("../aiptkm/ad/ad2/utaa/ad2-utaa-txt.pdf","DATA, TEXTS, TABLES");
+      ItemLink("../aiptkm/ad/ad2/utaa/ad2-utaa-031-031-1.pdf","(31) AERODROME CHART - ICAO");
+      ItemLink("../aiptkm/ad/ad2/utaa/ad2-utaa-097.pdf","(97) INSTRUMENT APPROACH CHART - ICAO. ILS CAT I/II. RWY 11L");
+      ItemLink("../aiptkm/ad/ad2/utak/ad2-utak-031-031-1.pdf","(31) AERODROME CHART - ICAO");
+    """
+
+    def test_tm_parses_menu_by_aerodrome(self):
+        provider = TmCaicaProvider({})
+        charts = provider._parse(self.TM_MENU, "UTAA")
+        self.assertEqual(len(charts), 2)
+        self.assertEqual([c.type for c in charts], ["ADC", "IAC"])
+        self.assertEqual(charts[0].name, "AERODROME CHART - ICAO")
+        self.assertEqual(charts[1].runway, "11L")
+        self.assertEqual(
+            charts[0].url,
+            "http://www.caica.ru/aiptkm/validaip/aiptkm/ad/ad2/utaa/"
+            "ad2-utaa-031-031-1.pdf",
+        )
+
+    BT_INDEX = """
+      <a href="https://www.doat.gov.bt/wp-content/uploads/2026/05/AD2_1-Aerodromes-VQPR.pdf?ver=1">x</a>
+    """
+
+    def test_bt_index_accepts_query_strings(self):
+        class StubClient:
+            async def get(self, url, headers=None, timeout=None, follow_redirects=False):
+                if "AD2_1-Aerodromes" in url:
+                    return AsiaProvidersTest.StubResponse(
+                        b"%PDF-1.7".decode("latin-1"), url, content=b"%PDF-1.7"
+                    )
+                return AsiaProvidersTest.StubResponse(
+                    AsiaProvidersTest.BT_INDEX, url
+                )
+
+        with patch(
+            "simnav.charts.providers.bt_doat.page_count", return_value=20
+        ):
+            provider = BtDoatProvider({})
+            charts = asyncio.run(provider.fetch(StubClient(), "VQPR"))
+        self.assertEqual(len(charts), 1)
+        self.assertEqual(charts[0].pages, 20)
+        self.assertIn("VQPR.pdf", charts[0].url)
+
+    BD_INDEX = '<a href="vghs.pdf">vghs.pdf</a>'
+
+    def test_bd_falls_back_to_direct_icao_pdf(self):
+        class StubClient:
+            async def get(self, url, headers=None, timeout=None, follow_redirects=False):
+                if url.endswith("aerodromes/"):
+                    return AsiaProvidersTest.StubResponse(
+                        AsiaProvidersTest.BD_INDEX, url
+                    )
+                return AsiaProvidersTest.StubResponse(
+                    b"%PDF-1.7".decode("latin-1"), url, content=b"%PDF-1.7"
+                )
+
+        with patch(
+            "simnav.charts.providers.bd_caab.page_count", return_value=9
+        ):
+            provider = BdCaabProvider({})
+            charts = asyncio.run(provider.fetch(StubClient(), "VGEG"))
+        self.assertEqual(len(charts), 1)
+        self.assertTrue(charts[0].url.endswith("/vgeg.pdf"))
+        self.assertEqual(charts[0].pages, 9)
+
+    def test_in_aai_discovers_monthly_package_from_cover(self):
+        index_url = (
+            "https://aim-india.aai.aero/eaip/eaip-v2-11-2026/index-en-GB.html"
+        )
+
+        class StubClient:
+            async def get(self, url, headers=None, timeout=None):
+                if url == "https://aim-india.aai.aero/":
+                    return AsiaProvidersTest.StubResponse(
+                        "<html>spa</html>", url
+                    )
+                if "eaip-v2-11-2026/index-en-GB.html" in url:
+                    return AsiaProvidersTest.StubResponse(
+                        "<html>eAIS Package</html>", index_url
+                    )
+                if url.endswith("Cover-body-en-GB.html"):
+                    return AsiaProvidersTest.StubResponse(
+                        "<html>Currently Effective Issue Identifier "
+                        "Effective Date 26 NOV 2026</html>",
+                        index_url.rsplit("/", 1)[0] + "/Cover-body-en-GB.html",
+                    )
+                return AsiaProvidersTest.StubResponse(
+                    "missing", url, status_code=404
+                )
+
+        provider = InAaiProvider({})
+        root = asyncio.run(provider._root_cached(StubClient()))
+        self.assertEqual(root, index_url)
 
 
 if __name__ == "__main__":

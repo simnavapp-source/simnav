@@ -33,6 +33,7 @@ def _playwright_available() -> bool:
 def test_plan_export_import_js():
     env = os.environ.copy()
     env.setdefault("SIMNAV_URL", "http://127.0.0.1:8000/?v=plan-export-test#/")
+    env.setdefault("SIMNAV_CHANNELS", "chrome")
     proc = subprocess.run(["node", str(SCRIPT)], cwd=ROOT, env=env,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           text=True, encoding="utf-8", errors="replace")

@@ -120,7 +120,9 @@ function validateCommon(result, scenario, consoleDelta) {
   assert(result.routeRows > 0, `${scenario}: tabela de rota sem linhas`);
   assert.deepStrictEqual(result.tabs, ["Plano", "Procedimentos", "Cartas"], `${scenario}: abas ausentes`);
   assert(result.chartsBarExists, `${scenario}: faixa Cartas do voo ausente do DOM`);
-  assert(result.grid && result.grid.split(/\s+/).length === 2, `${scenario}: tela não tem 2 colunas`);
+  // 3 colunas = painel + divisor arrastável + mapa (2 quando o divisor não existe).
+  const cols = result.grid ? result.grid.split(/\s+/).filter(Boolean).length : 0;
+  assert(cols === 2 || cols === 3, `${scenario}: tela não tem 2/3 colunas (${result.grid})`);
   if (scenario !== "C") {
     assert.strictEqual(consoleDelta.length, 0, `${scenario}: console com erros: ${JSON.stringify(consoleDelta)}`);
   } else {

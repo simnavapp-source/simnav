@@ -8,15 +8,15 @@
   "use strict";
 
   const palette = {
-    // Halo fino: a magenta domina a linha, sem o aspecto "grosso vermelho-escuro".
-    casing: { color: "#a02c30", weight: 6, opacity: 0.35 },
-    line: { color: "#e8575a", weight: 4, opacity: 0.95 },
-    fix: { color: "#d100b8", strokeWidth: 2, tipClass: "fix-label-tip" },
+    // Navigraph-like route style (line + leg labels + route fixes only)
+    casing: { color: "#b068e0", weight: 0, opacity: 0 },
+    line: { color: "#b068e0", weight: 10, weightLowZoom: 6, opacity: 0.9 },
     procedure: {
-      halo: { color: "#ffffff", weight: 7, opacity: 0.85 },
-      core: { color: "#d100b8", weight: 3, opacity: 0.95 },
-      dashArray: "5 6",
+      halo: { color: "#b068e0", weight: 0, opacity: 0 },
+      core: { color: "#b068e0", weight: 7, opacity: 0.9 },
+      dashArray: null,
     },
+    fix: { color: "#1f5f9e", stroke: "#ffffff", strokeWidth: 2, tipClass: "wp-label" },
     alternate: { color: "#7b8794", weight: 2, opacity: 0.85, dashArray: "4 5", marker: "#f59e0b" },
     endpoint: { origin: "#22c55e", destination: "#ef4444", radius: 9, stroke: "#ffffff", strokeWidth: 2 },
     tocTod: { color: "#facc15", radius: 6, fillOpacity: 0.28 },

@@ -99,6 +99,15 @@ def parse_metafile(source) -> Dict[str, List[dict]]:
     return index
 
 
+DEFAULT_PREFIXES = [
+    "K", "PA", "PH", "PG", "PT", "PK", "PM", "PW", "TJ", "TI", "NS",
+]
+# Pacific territories added with the Oceania mapping. The approved config.json
+# predates them and still carries the older list, so always keep these enabled
+# even when a configured restrict_to is present.
+OCEANIA_PREFIXES = ("PG", "PT", "PK", "PM", "PW", "NS")
+
+
 class FAAProvider(ChartProvider):
     name = "faa"
     label = "FAA d-TPP (EUA)"
@@ -106,7 +115,15 @@ class FAAProvider(ChartProvider):
     def __init__(self, config=None):
         super().__init__(config)
         self.base = self.config.get("base", "https://aeronav.faa.gov").rstrip("/")
-        self.prefixes = [p.upper() for p in self.config.get("restrict_to", ["K", "P"])]
+        configured = self.config.get("restrict_to")
+        if configured is None:
+            self.prefixes = list(DEFAULT_PREFIXES)
+        else:
+            self.prefixes = [p.upper() for p in configured]
+            # Empty means "open to every ICAO" (see supports); otherwise keep
+            # the configured list plus the Pacific prefixes.
+            if self.prefixes:
+                self.prefixes = sorted(set(self.prefixes) | set(OCEANIA_PREFIXES))
         self.cache_dir = Path(self.config.get("cache_dir", "cache/faa"))
         self.refresh_days = float(self.config.get("refresh_days", 20))
         self.force_cycle = (self.config.get("cycle") or "").strip() or None

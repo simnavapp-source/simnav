@@ -15,4 +15,4 @@ def test_toc_tod_unit_js():
         [node, str(script)], capture_output=True, text=True, check=False
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "6 checks OK" in result.stdout
+    assert "9 checks OK" in result.stdout

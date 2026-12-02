@@ -27,6 +27,15 @@ GROUP_RE = re.compile(r"<h4>([^<]+)</h4>\s*<ul[^>]*>(.*?)</ul>", re.DOTALL | re.
 LINK_RE = re.compile(r'<a[^>]*href="([^"]+)"[^>]*>(.*?)</a>', re.DOTALL | re.IGNORECASE)
 TAG_RE = re.compile(r"<[^>]+>")
 ARQUIVO_RE = re.compile(r"[?&]arquivo=([^&]+)", re.IGNORECASE)
+# A AISWEB passou a publicar os links de download em aisweb.decea.gov.br, que
+# não resolve publicamente. O mesmo arquivo está disponível em .mil.br (base do
+# provider), então normalizamos o host aqui para não depender do HTML externo.
+LEGACY_DOWNLOAD_HOST_RE = re.compile(r"aisweb\.decea\.gov\.br", re.IGNORECASE)
+DOWNLOAD_HOST = "aisweb.decea.mil.br"
+
+
+def _normalize_download_url(url: str) -> str:
+    return LEGACY_DOWNLOAD_HOST_RE.sub(DOWNLOAD_HOST, url)
 
 DEFAULT_TYPES = [
     "ADC", "VAC", "SID", "STAR", "IAC", "AOC", "AGMC",
@@ -66,10 +75,10 @@ class AISWebProvider(ChartProvider):
         response = await client.get(url)
         if response.status_code != 200:
             return []
-        return self.parse(response.text, icao)
+        return self.parse(response.text, icao, self.base)
 
     @staticmethod
-    def parse(page: str, icao: str) -> List[Chart]:
+    def parse(page: str, icao: str, base: str = "") -> List[Chart]:
         match = SECTION_RE.search(page)
         if not match:
             return []
@@ -82,7 +91,14 @@ class AISWebProvider(ChartProvider):
             if chart_type not in DEFAULT_TYPES:
                 continue
             for link in LINK_RE.finditer(body):
-                href = html.unescape(link.group(1)).strip()
+                href = _normalize_download_url(html.unescape(link.group(1)).strip())
+                # Since late 2026 the AISWEB page emits relative download links
+                # ("/download/?arquivo=…"). Resolve them against the provider
+                # base so the proxy receives an absolute, allow-listed URL.
+                if href.startswith("//"):
+                    href = "https:" + href
+                elif href.startswith("/"):
+                    href = (base or f"https://{DOWNLOAD_HOST}").rstrip("/") + href
                 name = _clean(link.group(2))
                 if not href.lower().startswith("http") or "download" not in href.lower():
                     continue

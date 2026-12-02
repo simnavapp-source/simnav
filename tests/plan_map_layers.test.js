@@ -66,6 +66,12 @@ Object.keys(PLAN_ICON_PATHS).forEach((name) => {
   ok(/^<svg width="14" height="14"/.test(svg), `ícone ${name} sem width/height explícitos`);
   ok(!/[^\x00-\x7F]/.test(svg), `ícone ${name} contém unicode`);
 });
+ok(PLAN_ICON_PATHS.airports.includes('fill="currentColor"') &&
+   PLAN_ICON_PATHS.airports.includes('stroke="none"') &&
+   PLAN_ICON_PATHS.airports.includes("fill-rule=\"evenodd\"") &&
+   !PLAN_ICON_PATHS.airports.includes("-color.svg") &&
+   !app.includes("airports: '<path d=\"M3 20h18"),
+  "a barra precisa usar o aeroporto com pista em currentColor, sem cor própria e sem o desenho preenchido");
 
 ["plan-map-toolbar", "plan-weather-rail", "plan-weather-panel", "plan-weather-groups", "plan-weather-close"].forEach((id) => {
   ok(html.includes(`id="${id}"`), `elemento #${id} ausente do index.html`);
@@ -410,8 +416,9 @@ ok(html.includes("Estimativa para simulação. Não substitui MORA/MEA oficiais.
 ok(app.includes('const TERRAIN_ANALYSIS_ATTRIBUTION') &&
   app.includes("Mapzen/AWS Terrain Tiles") && app.includes("Open-Meteo Elevation (CC BY 4.0)"),
   "atribuição completa dos dados de relevo ausente");
-ok(app.includes("plan-foot-attr") && app.includes("${escHtml(TERRAIN_ANALYSIS_ATTRIBUTION)}"),
-  "atribuição de relevo não aparece no rodapé do plano");
+ok(!app.includes('class="plan-foot-attr"') &&
+  !app.includes("${escHtml(TERRAIN_ANALYSIS_ATTRIBUTION)}"),
+  "atribuição de relevo ainda aparece no rodapé do plano");
 ok(app.includes('key: "terrainElev", label: "Elev. máx. (ft)"') &&
   app.includes('key: "terrainSuggested", label: "Alt. mín. sugerida"'),
   "colunas de elevação e altitude mínima ausentes na tabela do plano");

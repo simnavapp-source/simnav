@@ -47,6 +47,12 @@ DEFAULT_CONFIG = {
             "base": "https://aisweb.decea.mil.br",
             "restrict_to": ["S"],
         },
+        "opennav": {
+            "enabled": True,
+            "base": "https://opennav.com",
+            "restrict_to": ["UU", "UL", "US", "UN", "UH", "UI", "UR", "UW", "UO", "UE"],
+            "cache_seconds": 21600,
+        },
         "chartfox": {
             "enabled": False,
             "base": "https://api.chartfox.org",
@@ -59,13 +65,34 @@ DEFAULT_CONFIG = {
         "faa": {
             "enabled": True,
             "base": "https://aeronav.faa.gov",
-            "restrict_to": ["K", "PA", "PH", "PG", "PW", "TJ", "TI", "NS"],
+            "restrict_to": ["K", "PA", "PH", "PG", "PT", "PK", "PM", "PW", "TJ", "TI", "NS"],
             "refresh_days": 20,
         },
         "anac_ar": {
             "enabled": True,
             "base": "https://ais.anac.gob.ar",
             "cache_seconds": 21600,
+        },
+        "py_dinac": {
+            "enabled": True,
+            "index_url": "https://rapy.dinac.gov.py/v3/index.php/ais/aip-paraguay",
+            "restrict_to": ["SG"],
+            "cache_seconds": 21600,
+            "refresh_days": 7,
+        },
+        "ec_dgac_ifis3": {
+            "enabled": True,
+            "index_url": "https://www.ais.aviacioncivil.gob.ec/ifis3/aip/",
+            "download_url": "https://www.ais.aviacioncivil.gob.ec/ifis3/aip/download/s/",
+            "restrict_to": ["SE"],
+            "cache_seconds": 21600,
+        },
+        "uy_dinacia": {
+            "enabled": True,
+            "index_url": "https://www.dinacia.gub.uy/ais/aip-uruguay",
+            "restrict_to": ["SU"],
+            "cache_seconds": 21600,
+            "refresh_days": 7,
         },
         "aim_sg": {
             "enabled": True,
@@ -85,10 +112,29 @@ DEFAULT_CONFIG = {
             ],
             "cache_seconds": 21600,
         },
+        "ca_cac": {
+            "enabled": True,
+            "index_url": "https://www.navcanada.ca/en/aeronautical-information/operational-guides.aspx",
+            "restrict_to": ["CY"],
+            "cache_seconds": 21600,
+            "bundle_seconds": 3600,
+        },
         "co_aerocivil": {
             "enabled": True,
             "index_url": "https://eaip-colombia.atnaerocivil.gov.co/eaip/",
             "cache_seconds": 3600,
+        },
+        "cocesna": {
+            "enabled": True,
+            "restrict_to": ["MZ", "MS", "MH", "MG", "MN", "MR"],
+            "cache_seconds": 21600,
+        },
+        "pa_aac": {
+            "enabled": True,
+            "index_url": "https://www.aeronautica.gob.pa/ais-aip/",
+            "restrict_to": ["MP"],
+            "cache_seconds": 21600,
+            "bundle_seconds": 3600,
         },
         "es_enaire": {
             "enabled": True,
@@ -114,6 +160,7 @@ DEFAULT_CONFIG = {
         "in_aai": {
             "enabled": True,
             "home_url": "https://aim-india.aai.aero/",
+            "base_url": "https://aim-india.aai.aero/eaip/",
             "restrict_to": ["V"],
             "cache_seconds": 21600,
         },
@@ -126,14 +173,24 @@ DEFAULT_CONFIG = {
                 "NT": "PAC-P",
                 "NW": "PAC-N",
                 "NL": "PAC-N",
+                "SO": "CAR-SAM-NAM",
+                "TF": "CAR-SAM-NAM",
+                "FM": "RUN",
             },
-            "restrict_to": ["LF", "NT", "NW", "NL"],
+            "restrict_to": ["LF", "NT", "NW", "NL", "SO", "TF", "FM"],
             "cache_seconds": 21600,
         },
         "nz_aip": {
             "enabled": True,
+            "index_url": "https://www.aip.net.nz/",
             "category_url": "https://www.aip.net.nz/document-category/Aerodrome-Charts/",
             "restrict_to": ["NZ"],
+            "cache_seconds": 21600,
+        },
+        "vu_aip": {
+            "enabled": True,
+            "pdf_url": "https://vli.vu/wp-content/uploads/2022/11/c48a7-aip_vanuatu_bkmk_17jun21.pdf",
+            "restrict_to": ["NV"],
             "cache_seconds": 21600,
         },
         "om_caa": {
@@ -249,6 +306,27 @@ DEFAULT_CONFIG = {
             "restrict_to": ["OT"],
             "cache_seconds": 21600,
         },
+        "sa_sans": {
+            "enabled": True,
+            "history_url": (
+                "https://aimss.sans.com.sa/assets/FileManagerFiles/"
+                "History-en-SA.html"
+            ),
+            "restrict_to": ["OE"],
+            "cache_seconds": 21600,
+        },
+        "kg_ansp": {
+            "enabled": True,
+            "index_url": "https://ais.ansp.kg/",
+            "restrict_to": ["UC"],
+            "cache_seconds": 21600,
+        },
+        "tm_caica": {
+            "enabled": True,
+            "menu_url": "http://www.caica.ru/aiptkm/validaip/html/menueng.htm",
+            "restrict_to": ["UT"],
+            "cache_seconds": 21600,
+        },
         "tn_dcansp": {
             "enabled": True,
             "index_url": "https://aim.dc-ansp.org/eAIP/default.html",
@@ -277,6 +355,7 @@ DEFAULT_CONFIG = {
         "fa_caa": {
             "enabled": True,
             "index_pages": [
+                "https://www.caa.co.za/industry-information/aeronautical-information-aeronautical-charts/",
                 "https://www.caa.co.za/aip/",
                 "https://www.caa.co.za/industry-information/aip-amendments/",
             ],
@@ -304,7 +383,7 @@ DEFAULT_CONFIG = {
         "en_avinor": {
             "enabled": True,
             "index_url": (
-                "https://aim-prod.avinor.no/no/AIP/View/Index/155/"
+                "https://aim-prod.avinor.no/no/AIP/View/Index/156/"
                 "history-no-NO.html"
             ),
             "restrict_to": ["EN"],
@@ -328,6 +407,15 @@ DEFAULT_CONFIG = {
             "restrict_to": ["EE"],
             "cache_seconds": 21600,
         },
+        "ei_airnav": {
+            "enabled": True,
+            "history_url": (
+                "https://www.airnav.ie/air-traffic-management/"
+                "aeronautical-information-management"
+            ),
+            "restrict_to": ["EI"],
+            "cache_seconds": 21600,
+        },
         "cz_rlp": {
             "enabled": True,
             "html_root": "https://aim.rlp.cz/eaip/html/",
@@ -338,6 +426,12 @@ DEFAULT_CONFIG = {
             "enabled": True,
             "api_url": "https://aim.naviair.dk/umbraco/api/naviairapi/getnodesforparent",
             "restrict_to": ["EK", "BG"],
+            "cache_seconds": 21600,
+        },
+        "by_ban": {
+            "enabled": True,
+            "history_url": "https://www.ban.by/en/aeronautical-information-aip/amdt",
+            "restrict_to": ["UM"],
             "cache_seconds": 21600,
         },
         "do_idac": {
@@ -365,6 +459,21 @@ DEFAULT_CONFIG = {
             "enabled": True,
             "index_url": "https://aim.lps.sk/web/index.php?fn=200&lng=en",
             "restrict_to": ["LZ"],
+            "cache_seconds": 21600,
+        },
+        "si_aim": {
+            "enabled": True,
+            "root_url": (
+                "https://aim.sloveniacontrol.si/aim/eAIP/Operations/"
+                "2026-11-04/html/eAIP/"
+            ),
+            "restrict_to": ["LJ"],
+            "cache_seconds": 21600,
+        },
+        "mk_mnav": {
+            "enabled": True,
+            "tree_url": "https://ais.m-nav.info/eAIP/current/en/tree_items.js",
+            "restrict_to": ["LW"],
             "cache_seconds": 21600,
         },
         "lv_lgs": {
@@ -480,6 +589,12 @@ DEFAULT_CONFIG = {
             "cache_seconds": 21600,
             "bundle_seconds": 3600,
         },
+        "bt_doat": {
+            "enabled": True,
+            "index_url": "https://www.doat.gov.bt/aip/",
+            "restrict_to": ["VQ"],
+            "cache_seconds": 21600,
+        },
         "mn_ais": {
             "enabled": True,
             "index_url": "https://ais.mn/files/aip/eAIP/valid/html/index-en-MN.html",
@@ -504,13 +619,23 @@ DEFAULT_CONFIG = {
                 "aip.caat.or.th",
                 "aipchile.dgac.gob.cl",
                 "eaip-colombia.atnaerocivil.gov.co",
+                "www.cocesna.org",
+                "www.aeronautica.gob.pa",
+                "www.navcanada.ca",
+                "aip.dfs.de",
+                "www.ban.by",
+                "aim.sloveniacontrol.si",
+                "ais.m-nav.info",
+                "www.airnav.ie",
                 "aip.enaire.es",
                 "www.aurora.nats.co.uk",
                 "nats-uk.ead-it.com",
                 "www.airservicesaustralia.com",
                 "aim-india.aai.aero",
+                "aim-india.aai.aero.in",
                 "www.sia.aviation-civile.gouv.fr",
                 "www.aip.net.nz",
+                "vli.vu",
                 "eaip.austrocontrol.at",
                 "docs.pansa.pl",
                 "www.caa.co.za",
@@ -554,6 +679,9 @@ DEFAULT_CONFIG = {
                 "aim.mtt.gov.bh",
                 "www.aacm.gov.mo",
                 "aim.gov.qa",
+                "aimss.sans.com.sa",
+                "ais.ansp.kg",
+                "www.caica.ru",
                 "aim.dc-ansp.org",
                 "www.caymanairports.com",
                 "www.airportauthority.bm",
@@ -561,12 +689,19 @@ DEFAULT_CONFIG = {
                 "www.gov.fk",
                 "eaip.gaca.gov.sy",
                 "civil-aviation.govmu.org",
+                "eaip.asa.cv",
+                "www.ncaa.com.na",
                 "aip.sna.gob.do",
                 "aismet.avianet.cu",
                 "sscaa.gov.ss",
                 "caa.gov.ly",
                 "aim.vatm.vn",
                 "www.ais.gov.mm",
+                "new.caab.gov.bd",
+                "aip.caam.gov.my",
+                "e-aip.caanepal.gov.np",
+                "www.aimibsrilanka.lk",
+                "www.doat.gov.bt",
                 "bansabahamas.com",
                 "aactl.gov.tl",
                 "www.afgais.com",
@@ -576,7 +711,12 @@ DEFAULT_CONFIG = {
                 "chartfox.org",
             ],
             "headers": {
-                "www.aip.net.nz": {"Cookie": "disclaimer=1"},
+                "www.aip.net.nz": {
+                    "Cookie": "aip-disclaimer-accepted=1",
+                    "Sec-Fetch-Mode": "navigate",
+                    "Sec-Fetch-Dest": "document",
+                    "Referer": "https://www.aip.net.nz/",
+                },
             },
         },
     },
@@ -600,7 +740,10 @@ DEFAULT_CONFIG = {
         "aircraft_colors": {},
         "aircraft_size": 48,
         "simulate_track": False,
+        "simulate_track_speed_kt": 480,
         "head_up": False,
+        "navaid_range_nm": None,
+        "zoom_readout": True,
         "layers": {"airports": True, "navaids": True, "fixes": True, "airways": True},
     },
 }

@@ -51,6 +51,17 @@ function assertSourceGuards() {
   assert(html.includes('id="wp-search"') && html.includes('id="search-results"'),
     "controles da busca global ausentes");
   assert(html.includes('id="up-dialog"'), "diálogo de ponto ausente");
+  assert(app.includes('function parseUserCoord') && app.includes('replace(",", ".")'),
+    "coordenadas com vírgula decimal precisam ser aceitas");
+  assert(html.includes('id="up-lat" class="plan-field" type="text" inputmode="decimal"') &&
+    html.includes('id="up-lon" class="plan-field" type="text" inputmode="decimal"'),
+    "os campos de coordenadas precisam aceitar vírgula");
+  assert(html.includes('id="up-add-route" type="checkbox"') &&
+    app.includes('addToRoute && addUserPointToRoute(point.id, insertIndex)'),
+    "salvar um ponto novo precisa poder inseri-lo na rota");
+  assert(!app.includes('const lat = Number($("up-lat").value);') &&
+    !app.includes('const lon = Number($("up-lon").value);'),
+    "coordenadas vazias não podem virar zero");
   assert(!app.includes("user_point_id"), "FlightPlan não pode ganhar user_point_id");
 }
 
@@ -158,6 +169,12 @@ async function savePoint(page, ident, name, lat, lon) {
   await page.fill("#up-name", name);
   await page.fill("#up-lat", String(lat));
   await page.fill("#up-lon", String(lon));
+  // Os fluxos antigos verificam apenas o catálogo; a inserção automática tem
+  // seu próprio cenário no fim deste arquivo.
+  const addRoute = page.locator("#up-add-route");
+  if (await addRoute.count() && await addRoute.isEnabled() && await addRoute.isChecked()) {
+    await addRoute.uncheck();
+  }
   await page.click("#up-save");
   await page.waitForFunction(() =>
     document.getElementById("up-dialog").classList.contains("hidden"), null, { timeout: 5000 });
@@ -253,7 +270,7 @@ async function runChannel(channel) {
       await page.fill("#up-lon", "10");
       await page.click("#up-save");
       const error = await page.locator("#up-error").innerText();
-      assert(error.includes("Ident deve ter 2 a 8 letras ou números."), `erro: ${error}`);
+      assert(error.includes("Identificação deve ter pelo menos 2 caracteres."), `erro: ${error}`);
       const total = await page.evaluate(() =>
         JSON.parse(localStorage.getItem("simnav.userPoints.v1")).points.length);
       assert.strictEqual(total, 1, "ponto inválido foi gravado");
@@ -265,13 +282,15 @@ async function runChannel(channel) {
     await step(channel, "Editar ponto salvo", async () => {
       await page.locator('#user-points-list button[data-edit]').first().click();
       await page.waitForSelector("#up-dialog:not(.hidden)", { timeout: 5000 });
-      assert.strictEqual(await page.locator("#up-dialog-title").innerText(), "Editar ponto");
+      assert.strictEqual(await page.locator("#up-dialog-title").innerText(), "Editar ponto de usuário");
       assert.strictEqual(await page.inputValue("#up-ident"), "PONTOA");
       await page.fill("#up-name", "Ponto editado");
+      await page.fill("#up-desc", "Referência visual conferida na carta");
       await page.click("#up-save");
       await page.waitForFunction(() => {
         const data = JSON.parse(localStorage.getItem("simnav.userPoints.v1") || "{}");
-        return (data.points || []).some((p) => p.ident === "PONTOA" && p.name === "Ponto editado");
+        return (data.points || []).some((p) => p.ident === "PONTOA" && p.name === "Ponto editado" &&
+          p.description === "Referência visual conferida na carta");
       }, null, { timeout: 5000 });
       const row = await page.locator("#user-points-list").innerText();
       assert(row.includes("Ponto editado"), `lista não refletiu a edição: ${row}`);
@@ -308,7 +327,9 @@ async function runChannel(channel) {
       assert(!JSON.stringify(payload).includes('"source"'), "payload vazou a origem do ponto");
       assert(!JSON.stringify(payload).includes('"user_point"'), "payload vazou tipo de ponto do catálogo");
       const savedPoint = payload.points.find((p) => p.ident === "PONTOA");
-      const forbidden = ["id", "name", "createdAt", "updatedAt", "user_point_id", "source", "userPointId"];
+      // `name` é metadado legítimo do waypoint (o mesmo que fixos/corredor usam);
+      // o que não pode vazar é a identidade do catálogo local.
+      const forbidden = ["id", "createdAt", "updatedAt", "user_point_id", "source", "userPointId"];
       forbidden.forEach((key) => assert(!(key in savedPoint),
         `waypoint vazou metadado do catálogo (${key}): ${JSON.stringify(savedPoint)}`));
       await page.waitForFunction(() =>
@@ -457,6 +478,58 @@ async function runChannel(channel) {
         const data = JSON.parse(localStorage.getItem("simnav.userPoints.v1") || "{}");
         return !(data.points || []).some((p) => p.ident === "MAPA1");
       }, null, { timeout: 5000 });
+    });
+
+    await step(channel, "Coordenadas com vírgula entram na rota e persistem", async () => {
+      await page.click("#user-points-new");
+      await page.waitForSelector("#up-dialog:not(.hidden)", { timeout: 5000 });
+      await page.fill("#up-ident", "VISTA1");
+      await page.fill("#up-name", "Ponto turístico");
+      await page.fill("#up-lat", "43,06361");
+      await page.fill("#up-lon", "131,90806");
+      assert(await page.isChecked("#up-add-route"), "inserção na rota não veio marcada por padrão");
+      await page.click("#up-save");
+      await page.waitForFunction(() => {
+        const data = JSON.parse(localStorage.getItem("simnav.userPoints.v1") || "{}");
+        return (data.points || []).some((p) => p.ident === "VISTA1" &&
+          p.lat === 43.06361 && p.lon === 131.90806);
+      }, null, { timeout: 5000 });
+      await page.waitForFunction(() =>
+        (planStore.get().waypoints || []).some((w) => w.ident === "VISTA1" &&
+          Math.abs(w.lat - 43.06361) < 1e-6 && Math.abs(w.lon - 131.90806) < 1e-6),
+      null, { timeout: 15000 });
+      const drawn = await page.evaluate(() => {
+        let found = 0;
+        routeMap.eachLayer((layer) => {
+          const ll = layer.getLatLng && layer.getLatLng();
+          if (ll && Math.abs(ll.lat - 43.06361) < 1e-5 &&
+            Math.abs(ll.lng - 131.90806) < 1e-5) found++;
+        });
+        return found;
+      });
+      assert(drawn > 0, "o marcador do ponto não foi desenhado no mapa do Plano");
+      const status = await page.locator("#search-status").innerText();
+      assert(status.includes("Ponto salvo e inserido na rota."), `status: ${status}`);
+
+      await page.waitForFunction(() => {
+        const data = JSON.parse(localStorage.getItem("simnav.planos.v1") || "{}");
+        const plan = data.planos.find((p) => p.id === data.ativo);
+        return !!(plan && (plan.plan.waypoints || []).some((w) => w.ident === "VISTA1"));
+      }, null, { timeout: 10000 });
+
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => typeof navigate === "function" &&
+        !!document.querySelector(".rail-btn"), null, { timeout: 15000 });
+      await openEditor(page);
+      await page.waitForFunction(() =>
+        (planStore.get().waypoints || []).some((w) => w.ident === "VISTA1"),
+      null, { timeout: 10000 });
+      const panelOpen = await page.evaluate(() =>
+        !document.getElementById("user-points-body").classList.contains("hidden"));
+      if (!panelOpen) await page.click("#user-points-toggle");
+      await page.waitForFunction(() =>
+        document.getElementById("user-points-list").textContent.includes("VISTA1"),
+      null, { timeout: 5000 });
     });
 
     assert.deepStrictEqual(errors, [], `erros de console [${channel}]: ${JSON.stringify(errors)}`);

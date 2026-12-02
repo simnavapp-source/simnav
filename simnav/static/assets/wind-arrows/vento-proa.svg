@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 162" role="img" aria-label="vento proa">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="0"><stop offset="0.00" stop-color="#00c100" stop-opacity="1"/><stop offset="0.10" stop-color="#00cc00" stop-opacity="1"/><stop offset="0.25" stop-color="#00da00" stop-opacity="1"/><stop offset="0.60" stop-color="#00cd00" stop-opacity="1"/><stop offset="0.85" stop-color="#00f000" stop-opacity="1"/><stop offset="1.00" stop-color="#00e700" stop-opacity="1"/></linearGradient>
+    <linearGradient id="brilho" x1="0" y1="0" x2="0" y2="1"><stop offset="0.00" stop-color="#ffffff" stop-opacity="0.38"/><stop offset="0.30" stop-color="#ffffff" stop-opacity="0.3"/><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.05"/><stop offset="0.55" stop-color="#000000" stop-opacity="0.05"/><stop offset="0.70" stop-color="#000000" stop-opacity="0.18"/><stop offset="1.00" stop-color="#000000" stop-opacity="0.28"/></linearGradient>
+  </defs>
+  <path d="M 779,81 L 585,0 L 606,45 L 605,47 L 377,53 L 189,60 L 10,64 L 0,65 L 0,98 L 183,102 L 303,107 L 605,116 L 606,118 L 585,161 L 701,112 Z" fill="url(#base)"/>
+  <path d="M 779,81 L 585,0 L 606,45 L 605,47 L 377,53 L 189,60 L 10,64 L 0,65 L 0,98 L 183,102 L 303,107 L 605,116 L 606,118 L 585,161 L 701,112 Z" fill="url(#brilho)"/>
+</svg>

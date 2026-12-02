@@ -158,7 +158,8 @@ def parse_awy_file(path):
             except ValueError:
                 continue
         # Coluna 7 do XP AWY1101: N = sem restrição, F = sentido fix1 -> fix2.
-        direction = "one-way" if parts[6] == "F" else "two-way"
+        dir_raw = parts[6].upper() if len(parts)>6 else "N"
+        direction = dir_raw if dir_raw in ("N","F","B") else "N"
         segments.append(
             AirwaySegment(
                 airway=airway,
@@ -199,6 +200,42 @@ def _extract_runways(parts):
                 continue
         index += 1
     return runways
+
+
+# Linhas de solo do apt.dat que hoje são descartadas pelo parser. Só contamos
+# o que o formato realmente traz; nunca inferimos tipo de combustível ou VASI.
+TAXIWAY_NODE_CODES = {"1200"}
+TAXIWAY_EDGE_CODES = {"1201", "1202", "1206"}
+LIGHT_ELEMENT_CODES = {"111", "112", "113", "114", "115", "116"}
+# O campo de "porte" do 1300 também aceita listas de tipos de aeronave
+# (ex.: "jets|turboprops|props"). Normalizamos para a maior capacidade citada.
+PARKING_SIZE_ALIASES = (
+    ("heavy", "heavy"),
+    ("jets", "jets"), ("jet", "jets"),
+    ("turboprops", "turboprops"), ("turboprop", "turboprops"),
+    ("props", "props"), ("prop", "props"),
+    ("helos", "helos"), ("helo", "helos"),
+    ("small", "small"), ("medium", "medium"), ("large", "large"),
+)
+
+
+def _parking_size_bucket(raw):
+    tokens = set(re.split(r"[|,\s]+", (raw or "").strip().lower()))
+    for token, bucket in PARKING_SIZE_ALIASES:
+        if token in tokens:
+            return bucket
+    return ""
+
+
+def _empty_ground():
+    return {
+        "parking_positions": 0,
+        "parking_types": {},
+        "parking_sizes": {},
+        "taxiway_nodes": 0,
+        "taxiway_segments": 0,
+        "lighting_elements": 0,
+    }
 
 
 def parse_apt_file(path, progress=None):
@@ -245,6 +282,7 @@ def parse_apt_file(path, progress=None):
                     lon=0.0,
                     elevation_ft=_to_float(parts[1]),
                     type=type_map.get(code, "airport"),
+                    ground=_empty_ground(),
                 )
                 total += 1
                 if progress and total % 2000 == 0:
@@ -265,6 +303,25 @@ def parse_apt_file(path, progress=None):
                         current.helipads.append(Runway(ident=tokens[0], lat=lat, lon=lon))
             elif current is not None and code in ("100", "101"):
                 current.runways.extend(_extract_runways(parts))
+            elif current is not None and code in TAXIWAY_NODE_CODES:
+                current.ground["taxiway_nodes"] += 1
+            elif current is not None and code in TAXIWAY_EDGE_CODES:
+                current.ground["taxiway_segments"] += 1
+            elif current is not None and code in LIGHT_ELEMENT_CODES:
+                current.ground["lighting_elements"] += 1
+            elif current is not None and code == "1300":
+                # 1300 lat lon heading tipo porte nome...
+                if len(parts) >= 6:
+                    current.ground["parking_positions"] += 1
+                    ptype = parts[4].strip().lower()
+                    size = parts[5].strip().lower()
+                    if ptype:
+                        buckets = current.ground["parking_types"]
+                        buckets[ptype] = buckets.get(ptype, 0) + 1
+                    bucket = _parking_size_bucket(size)
+                    if bucket:
+                        buckets = current.ground["parking_sizes"]
+                        buckets[bucket] = buckets.get(bucket, 0) + 1
 
     if current is not None and finalize(current):
         airports.append(current)

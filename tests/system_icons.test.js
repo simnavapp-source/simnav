@@ -1,0 +1,157 @@
+// Ícones do sistema: os SVG novos substituem os PNG no rail e no launcher.
+// O Gravador de Dados sai da navegação e fica reservado para Configurações.
+//
+// Uso: SIMNAV_CHANNELS=chrome node tests/system_icons.test.js
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+
+let chromium;
+try {
+  ({ chromium } = require("playwright"));
+} catch (e) {
+  console.error("Playwright não está instalado neste ambiente.");
+  console.error("Instale com: npm i -D playwright");
+  process.exit(2);
+}
+
+const ROOT = path.join(__dirname, "..");
+const BASE = (process.env.SIMNAV_URL || "http://127.0.0.1:8000/?v=system-icons-test")
+  .replace(/#.*$/, "");
+const channels = (process.env.SIMNAV_CHANNELS || "chrome")
+  .split(",").map((s) => s.trim()).filter(Boolean);
+const results = [];
+
+const ICONS = [
+  ["Início", "inicio.svg"],
+  ["Mapa", "mapa.svg"],
+  ["Pesquisar", "pesquisar.svg"],
+  ["Plano de Voo", "plano-de-voo.svg"],
+  ["Painel de Voo", "painel-de-voo.svg"],
+  ["Clima", "clima.svg"],
+  ["Configurações", "configuracoes.svg"],
+];
+
+async function step(channel, name, fn) {
+  const started = Date.now();
+  await fn();
+  const row = { canal: channel, fluxo: name, ok: true, ms: Date.now() - started };
+  results.push(row);
+  console.log(`OK  [${channel}] ${name} (${row.ms} ms)`);
+}
+
+function assertSourceGuards() {
+  const html = fs.readFileSync(path.join(ROOT, "simnav", "static", "index.html"), "utf8");
+  const app = fs.readFileSync(path.join(ROOT, "simnav", "static", "app.js"), "utf8");
+  const iconDir = path.join(ROOT, "simnav", "static", "assets", "icons");
+
+  assert(!html.includes("&amp;ficha10") && !html.includes("&amp;ficha11") &&
+    !html.includes("&amp;ficha12") && !html.includes("&amp;ficha13") && html.includes("&amp;ficha14"),
+  "o cache-bust precisa considerar app.js/index.html alterados");
+  assert(!html.includes("?v=icones1") && html.includes("?v=icones2"),
+    "as URLs dos ícones precisam de cache-bust novo");
+
+  for (const [label, file] of ICONS) {
+    const src = `assets/icons/${file}?v=icones2`;
+    assert.strictEqual(html.split(src).length - 1, 2,
+      `${label} precisa aparecer uma vez no rail e outra no launcher: ${src}`);
+    assert(fs.existsSync(path.join(iconDir, file)), `arquivo ausente: ${file}`);
+    assert(html.includes(`aria-label="${label}"`), `rótulo ausente: ${label}`);
+  }
+
+  assert(!html.includes("#/gravador") && !html.includes("Gravador de Dados") &&
+    !html.includes("cone_gravador_de_voo_hd.svg"),
+  "o Gravador de Dados ainda está na navegação");
+  assert(!app.includes('"#/gravador"'), "a rota #/gravador precisa sair do ROUTE_MAP");
+  assert(fs.existsSync(path.join(iconDir, "cone_gravador_de_voo_hd.svg")),
+    "o SVG do gravador deve ficar guardado para uso nas Configurações");
+
+  for (const old of ["inicio.png", "icone-mapa.png", "pesquisar.png", "icone-plano-voo.png",
+    "dados_de_voo.png", "icone-clima.png", "icone-gravador.png", "config.png"]) {
+    assert(!html.includes(old), `referência antiga ainda em uso: ${old}`);
+  }
+  console.log("OK  Código-fonte: 7 SVG novos no rail/launcher, sem gravador e cache ficha14/icones2.");
+}
+
+async function runChannel(channel) {
+  const launchOptions = { headless: true };
+  if (channel !== "chromium") launchOptions.channel = channel;
+  const browser = await chromium.launch(launchOptions);
+  const context = await browser.newContext({ viewport: { width: 1296, height: 886 } });
+  const page = await context.newPage();
+  const consoleErrors = [];
+  page.on("pageerror", (err) => {
+    const text = String(err);
+    if (/Transition was skipped/i.test(text)) return;
+    consoleErrors.push(text);
+  });
+  page.on("console", (msg) => {
+    if (msg.type() !== "error") return;
+    const text = msg.text();
+    if (/Transition was skipped|Failed to load resource|favicon/i.test(text)) return;
+    consoleErrors.push(text);
+  });
+
+  try {
+    await step(channel, "Todos os ícones carregam sem fallback", async () => {
+      await page.goto(BASE, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() =>
+        typeof cfgState !== "undefined" && cfgState.loaded === true &&
+        document.querySelector(".view.active"), null, { timeout: 20000 });
+      const icons = await page.evaluate(() => {
+        const nodes = [...document.querySelectorAll(".rail-nav .rail-btn img, #view-launcher .app-icon img")];
+        return nodes.map((img) => ({
+          src: img.getAttribute("src"),
+          loaded: img.complete && img.naturalWidth > 0,
+          fallback: img.parentElement.classList.contains("icon-fallback"),
+        }));
+      });
+      assert.strictEqual(icons.length, ICONS.length * 2,
+        `esperados ${ICONS.length * 2} ícones, encontrados ${icons.length}`);
+      for (const icon of icons) {
+        assert(icon.loaded, `SVG não carregou: ${icon.src}`);
+        assert(!icon.fallback, `fallback textual apareceu: ${icon.src}`);
+        assert(icon.src.includes("?v=icones2"), `cache-bust ausente: ${icon.src}`);
+      }
+    });
+
+    await step(channel, "Gravador não aparece na navegação", async () => {
+      const state = await page.evaluate(() => ({
+        rail: [...document.querySelectorAll(".rail-nav .rail-btn")]
+          .map((b) => b.getAttribute("aria-label")),
+        launcher: [...document.querySelectorAll("#view-launcher .app-icon")]
+          .map((b) => b.getAttribute("aria-label")),
+      }));
+      assert.deepStrictEqual(state.rail, ICONS.map(([label]) => label), `rail: ${state.rail}`);
+      assert.deepStrictEqual(state.launcher, ICONS.map(([label]) => label), `launcher: ${state.launcher}`);
+      await page.evaluate(() => { location.hash = "#/gravador"; });
+      await page.waitForTimeout(150);
+      const active = await page.evaluate(() =>
+        [...document.querySelectorAll(".view.active")].map((v) => v.id));
+      assert.deepStrictEqual(active, ["view-launcher"], `rota inválida ativou: ${active}`);
+    });
+
+    assert.deepStrictEqual(consoleErrors, [], `erros de console [${channel}]: ${JSON.stringify(consoleErrors)}`);
+  } finally {
+    await page.close();
+    await context.close();
+    await browser.close();
+  }
+}
+
+(async () => {
+  assertSourceGuards();
+  for (const channel of channels) {
+    try {
+      await runChannel(channel);
+    } catch (err) {
+      console.error(`FALHA [${channel}] ${err && err.message ? err.message : err}`);
+      if (err && err.stack) console.error(err.stack);
+      process.exitCode = 1;
+      break;
+    }
+  }
+  const out = path.join(__dirname, "system_icons.results.json");
+  fs.writeFileSync(out, JSON.stringify({ ok: process.exitCode !== 1, results }, null, 2));
+  if (!process.exitCode) console.log(`OK: ${results.length} verificações. Resultado salvo em ${out}`);
+})();

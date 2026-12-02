@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import re
+import time
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, List, Optional
@@ -15,7 +16,9 @@ from ..charts.base import DEFAULT_HEADERS
 from ..config import resolve_paths, save_config
 from ..flight import route as route_calc
 from ..flight.geo import haversine_nm
+from ..flight.ferry import plan_ferry
 from ..navdata.airways import expand_airway
+from ..navdata.autoroute import build_autoroute
 from ..telemetry.common import finite_number, valid_position
 from ..telemetry.debug_geo import (
     navdata_runways,
@@ -61,6 +64,33 @@ def _parse_icao_coord(token):
 class PlanRequest(BaseModel):
     points: List[Any]
     perf: Optional[dict] = None
+
+
+class AutoRouteRequest(BaseModel):
+    dep: str = ""
+    arr: str = ""
+    alt: str = ""
+    rules: str = "IFR"
+    cruise_fl: Optional[float] = None
+    # "routefinder" usa a rota otimizada do ASALaS; "local" mantém o gerador
+    # DCT do AIRAC (padrão, também usado nos testes sem rede).
+    provider: str = "local"
+
+
+class FerryPlanRequest(BaseModel):
+    dep: str = ""
+    arr: str = ""
+    autonomy_nm: float = 0
+    margin_pct: float = 10
+    paved_only: bool = True
+    min_runway_ft: float = 0
+    international_only: bool = True
+    avoid_countries: List[str] = []
+    tas_kt: Optional[float] = None
+    # Categorias cadastradas no perfil da aeronave (paved/grass/dirt/gravel/snow/sand).
+    surfaces: List[str] = []
+    # jet/avgas, cadastrado no perfil: define o filtro de aeroporto estruturado.
+    fuel_type: str = "jet"
 
 
 class SourceRequest(BaseModel):
@@ -197,6 +227,68 @@ def _decode_data_url(body: bytes, media_type: str) -> Optional[bytes]:
         return base64.b64decode(payload)
     except Exception:
         return None
+
+
+# Rota otimizada do Route Finder (ASALaS). O serviço é externo e pode falhar;
+# o gerador local continua como fallback. Cache curto evita consultas repetidas.
+_ROUTEFINDER_URL = "https://rfinder.asalink.net/free/"
+_ROUTEFINDER_ACTION = _ROUTEFINDER_URL + "autoroute_rtx.php"
+_ROUTEFINDER_CACHE = {}
+_ROUTEFINDER_TTL_S = 600.0
+
+
+def routefinder_route(dep, arr, cruise_fl=None):
+    """Devolve (route_text, cycle) consultando o Route Finder com a mesma sessão.
+
+    Levanta exceção em qualquer falha upstream; quem chama decide o fallback.
+    """
+    dep = (dep or "").strip().upper()
+    arr = (arr or "").strip().upper()
+    level = max(0, min(410, int(round(float(cruise_fl or 330)))))
+    key = (dep, arr, level)
+    now = time.monotonic()
+    cached = _ROUTEFINDER_CACHE.get(key)
+    if cached and now - cached[0] < _ROUTEFINDER_TTL_S:
+        return cached[1]
+
+    with httpx.Client(timeout=15.0, follow_redirects=True, headers={
+        "User-Agent": "SimNav/0.1 (flight deck)",
+    }) as client:
+        page = client.get(_ROUTEFINDER_URL)
+        page.raise_for_status()
+        html = page.text
+        token = (
+            re.search(r'name=["\']?k["\']?[^>]*value=["\']?([^"\'\s>]+)', html, re.I)
+            or re.search(r'value=["\']?([^"\'\s>]+)["\']?\s+name=["\']?k["\']?', html, re.I)
+        )
+        cycle = re.search(
+            r'<select[^>]*name=["\']?dbid["\']?[^>]*>\s*<option[^>]*value=["\']?(\d{4})',
+            html, re.I,
+        )
+        if not token or not token.group(1):
+            raise RuntimeError("token do Route Finder indisponível")
+        fl = "FL" + str(level).zfill(3)
+        response = client.post(_ROUTEFINDER_ACTION, data={
+            "id1": dep, "id2": arr,
+            "minalt": fl, "maxalt": fl, "lvl": "B",
+            "dbid": cycle.group(1) if cycle else "",
+            "usesid": "Y", "usestar": "Y", "easet": "Y",
+            "rnav": "Y", "tacan": "Y", "nats": "R",
+            "k": token.group(1),
+        })
+        response.raise_for_status()
+        # O Route Finder devolve dois blocos <tt>: o primeiro é a tabela
+        # detalhada (com "Cruise altitude between...") e o último é a rota ATC
+        # limpa, ex.: "SBGO SID ESBOD UZ31 UTLOT STAR SBSP".
+        blocks = re.findall(r"<tt>(.*?)</tt>", response.text, re.I | re.S)
+        compact = blocks[-1] if blocks else None
+        route = re.sub(r"<[^>]+>", " ", compact) if compact else ""
+        route = re.sub(r"\s+", " ", route).strip()
+        if not route or dep not in route or arr not in route:
+            raise RuntimeError("o Route Finder não devolveu uma rota")
+        result = (route, cycle.group(1) if cycle else "")
+        _ROUTEFINDER_CACHE[key] = (now, result)
+        return result
 
 
 def build_router(state):
@@ -638,9 +730,218 @@ def build_router(state):
             )
         return result
 
+    @router.post("/api/route/autoroute")
+    def route_autoroute(body: AutoRouteRequest):
+        """Rota IFR otimizada (Route Finder) com fallback DCT do AIRAC."""
+
+        def airport_coords(code):
+            icao = (code or "").strip().upper()
+            if not icao:
+                return None
+            found = airports.get(icao)
+            if found and found.get("lat") is not None and found.get("lon") is not None:
+                return {"ident": found.get("ident") or icao, "lat": found["lat"], "lon": found["lon"]}
+            entry = getattr(navdb, "airports_by_icao", {}).get(icao)
+            if entry is not None:
+                lat = getattr(entry, "lat", None)
+                lon = getattr(entry, "lon", None)
+                if lat is not None and lon is not None:
+                    return {"ident": getattr(entry, "ident", icao), "lat": lat, "lon": lon}
+            return None
+
+        def fix_list_from_route(text):
+            """Converte a rota textual em fixes com coordenadas, expandindo aerovias."""
+            out = []
+            prev = None
+            pending_airway = None
+            airway_start = None
+            for token in str(text or "").split():
+                upper = token.strip().upper()
+                if not upper or upper in ("SID", "STAR"):
+                    continue
+                if upper == "DCT":
+                    pending_airway = "DCT"
+                    airway_start = out[-1]["ident"] if out else None
+                    continue
+                if AIRWAY_RE.match(upper):
+                    pending_airway = upper
+                    airway_start = out[-1]["ident"] if out else None
+                    continue
+                entry = resolve_point(upper, navdb, airports, near=prev)
+                if not entry or entry.get("lat") is None or entry.get("lon") is None:
+                    continue
+                lat, lon = float(entry["lat"]), float(entry["lon"])
+                if pending_airway and pending_airway != "DCT" and airway_start:
+                    path = expand_airway(
+                        navdb.airway_segments, pending_airway, airway_start, entry.get("ident")
+                    ) or []
+                    for fix in path:
+                        ident = str(fix.get("ident") or "").upper()
+                        if ident in (dep["ident"], arr["ident"]) or ident in {f["ident"] for f in out}:
+                            continue
+                        if fix.get("lat") is None or fix.get("lon") is None:
+                            continue
+                        out.append({
+                            "ident": ident, "lat": float(fix["lat"]), "lon": float(fix["lon"]),
+                            "xtk": 0, "along": 0,
+                        })
+                pending_airway = None
+                airway_start = None
+                ident = str(entry.get("ident") or upper).upper()
+                if ident not in (dep["ident"], arr["ident"]) and ident not in {f["ident"] for f in out}:
+                    out.append({"ident": ident, "lat": lat, "lon": lon, "xtk": 0, "along": 0})
+                prev = (lat, lon)
+            return out
+
+        dep = airport_coords(body.dep)
+        arr = airport_coords(body.arr)
+        if not dep or not arr:
+            raise HTTPException(status_code=400, detail="Informe origem e destino válidos (ICAO).")
+        route = ""
+        fixes = []
+        source = "local"
+        warning = ""
+        cycle = getattr(navdb, "cycle", "")
+        if str(body.provider or "").lower() in ("routefinder", "rf", "asalias", "asalas"):
+            try:
+                route, rf_cycle = routefinder_route(dep["ident"], arr["ident"], body.cruise_fl)
+                fixes = fix_list_from_route(route)
+                source = "routefinder"
+                if rf_cycle:
+                    cycle = rf_cycle
+            except Exception as exc:
+                warning = f"Route Finder indisponível ({exc}); usando o gerador local."
+        if not route:
+            points = list(getattr(navdb, "fixes", []) or []) + list(getattr(navdb, "navaids", []) or [])
+            route, fixes = build_autoroute(
+                dep, arr, points,
+                dep_ident=dep["ident"], arr_ident=arr["ident"],
+                spacing_nm=120.0, corridor_nm=55.0,
+            )
+        alt = airport_coords(body.alt) if body.alt else None
+        result = {
+            "ok": True,
+            "route": route,
+            "fixes": fixes,
+            "dep": dep,
+            "arr": arr,
+            "alt": alt,
+            "rules": "IFR",
+            "cycle": cycle,
+            "source": source,
+        }
+        if warning:
+            result["warning"] = warning
+        return result
+
+    @router.get("/api/routefinder/token")
+    async def routefinder_token():
+        """Token/ciclo do formulário ASALaS, para abrir o site já preenchido."""
+        url = "https://rfinder.asalink.net/free/"
+        try:
+            async with httpx.AsyncClient(timeout=10.0, follow_redirects=True, headers={
+                "User-Agent": "SimNav/0.1 (flight deck)",
+            }) as client:
+                response = await client.get(url)
+                response.raise_for_status()
+                html = response.text
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Não foi possível consultar o Route Finder: {exc}")
+        token_match = (
+            re.search(r'name=["\']?k["\']?\s+value=["\']?([^"\'\s>]+)', html, re.I)
+            or re.search(r'value=["\']?([^"\'\s>]+)["\']?\s+name=["\']?k["\']?', html, re.I)
+        )
+        cycle_match = re.search(
+            r'<select[^>]*name=["\']?dbid["\']?[^>]*>\s*<option[^>]*value=["\']?(\d{4})',
+            html, re.I,
+        )
+        return {
+            "ok": True,
+            "token": token_match.group(1) if token_match else "",
+            "dbid": cycle_match.group(1) if cycle_match else "",
+            "action": url + "autoroute_rtx.php",
+        }
+
     @router.get("/api/charts/catalog")
     def charts_catalog():
         return chart_service.catalog_summary()
+
+    @router.get("/api/charts/py_dinac")
+    def py_dinac_chart(icao: str = "", file: str = "", page: int = 1):
+        """Serve a page of a cached DINAC Paraguay AD 2 PDF.
+
+        Chart URLs emitted by the provider already carry ``page``; the UI opens
+        local URLs directly, so the exact sheet is extracted here instead of
+        relying on the remote proxy.
+        """
+        icao = (icao or "").strip().upper()
+        if not re.fullmatch(r"[A-Z]{4}", icao):
+            raise HTTPException(status_code=400, detail="ICAO inválido")
+        provider = chart_service.provider("py_dinac")
+        if provider is None:
+            raise HTTPException(status_code=404, detail="Provider indisponível")
+        path = provider.pdf_path(icao, file)
+        if path is None:
+            raise HTTPException(status_code=404, detail="Carta não encontrada")
+        try:
+            body = path.read_bytes()
+        except OSError:
+            raise HTTPException(status_code=404, detail="Carta não encontrada")
+        if page > 1:
+            extracted = pdfutil.extract_page(body, page)
+            if extracted is None:
+                raise HTTPException(status_code=502, detail="Página indisponível")
+            body = extracted
+        name = path.stem or "chart.pdf"
+        return Response(
+            body,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'inline; filename="{name}.pdf"',
+                "Cache-Control": "public, max-age=3600",
+            },
+        )
+
+    @router.get("/api/charts/uy_dinacia")
+    def uy_dinacia_chart(
+        icao: str = "", page: int = 1, end: int = 0
+    ):
+        """Serve the indexed AD 2 sheet(s) of a cached DINACIA Uruguay PDF."""
+        icao = (icao or "").strip().upper()
+        if not re.fullmatch(r"[A-Z]{4}", icao):
+            raise HTTPException(status_code=400, detail="ICAO inválido")
+        provider = chart_service.provider("uy_dinacia")
+        if provider is None:
+            raise HTTPException(status_code=404, detail="Provider indisponível")
+        path = provider.pdf_path(icao)
+        if path is None:
+            raise HTTPException(status_code=404, detail="Carta não encontrada")
+        try:
+            body = path.read_bytes()
+        except OSError:
+            raise HTTPException(status_code=404, detail="Carta não encontrada")
+        pages = [int(page)]
+        last = int(end) if end > 0 else pages[0]
+        for number in range(pages[0] + 1, last + 1):
+            pages.append(number)
+        if len(pages) > 1:
+            extracted = pdfutil.extract_pages(body, pages)
+            if extracted is None:
+                raise HTTPException(status_code=502, detail="Páginas indisponíveis")
+            body = extracted
+        elif pages[0] > 1:
+            extracted = pdfutil.extract_page(body, pages[0])
+            if extracted is None:
+                raise HTTPException(status_code=502, detail="Página indisponível")
+            body = extracted
+        return Response(
+            body,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'inline; filename="{icao}-AD2-{pages[0]}.pdf"',
+                "Cache-Control": "public, max-age=3600",
+            },
+        )
 
     @router.get("/api/charts")
     async def charts(icao: str = ""):
@@ -885,6 +1186,24 @@ def build_router(state):
             "results": airports.search(q, limit=max(1, min(limit, 50))),
         }
 
+    @router.post("/api/ferry/plan")
+    def ferry_plan(body: FerryPlanRequest):
+        """Sequência de escalas para traslado — não gera OFP nem rotas de fixos."""
+        return plan_ferry(
+            airports,
+            body.dep,
+            body.arr,
+            body.autonomy_nm,
+            margin_pct=body.margin_pct,
+            paved_only=body.paved_only,
+            min_runway_ft=body.min_runway_ft,
+            international_only=body.international_only,
+            avoid_countries=body.avoid_countries,
+            tas_kt=body.tas_kt,
+            surfaces=body.surfaces,
+            fuel_type=body.fuel_type,
+        )
+
     @router.get("/api/airports/{ident}")
     async def airport_detail(ident: str, weather_q: bool = True):
         found = airports.get(ident)
@@ -898,6 +1217,8 @@ def build_router(state):
         }
         if found:
             payload.update(found)
+        # Contadores de solo do apt.dat (quando o aeroporto existe no navdata).
+        payload["ground"] = (local_dict or {}).get("ground") or {}
         if weather_q:
             icao = payload.get("icao") or ident
             payload["weather"] = await weather.fetch(icao)
@@ -911,7 +1232,35 @@ def build_router(state):
 
     @router.get("/api/weather/{icao}")
     async def weather_for(icao: str):
-        return await weather.fetch(icao)
+        ident = (icao or "").strip().upper()
+        data = await weather.fetch(ident)
+        try:
+            from ..airports.database import AirportDatabase
+            db = AirportDatabase.get()
+            await db.ensure_loaded()
+            ap = db.get(ident)
+            if ap:
+                metar = data.get("metar") or {}
+                roles = (config.get("runways", {}).get("by_icao", {}) or {}).get(ident)
+                data["airport"] = {
+                    "ident": ap.get("ident"),
+                    "name": ap.get("name"),
+                    "city": ap.get("municipality") or ap.get("city"),
+                    "region": (ap.get("iso_region") or "").split("-")[-1],
+                    "country": ap.get("iso_country"),
+                    "lat": ap.get("lat"),
+                    "lon": ap.get("lon"),
+                    "runways": ap.get("runways") or [],
+                }
+                data["suggested_runway"] = suggest_runway(
+                    metar.get("wind_dir"), metar.get("wind_kt"), ap.get("runways") or [],
+                    roles=roles,
+                )
+        except Exception:
+            pass
+        if not data.get("metar") and not data.get("taf"):
+            data["error"] = data.get("error") or "Sem METAR/TAF para este aeroporto."
+        return data
 
     @router.get("/api/simbrief/import")
     async def simbrief_import(username: str = "", userid: str = ""):

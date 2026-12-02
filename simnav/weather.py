@@ -96,24 +96,49 @@ def _is_closed(value) -> bool:
     return str(value).strip().lower() in ("1", "true", "yes")
 
 
-def suggest_runway(wind_dir, wind_kt, runways: List[dict], roles: Optional[dict] = None) -> List[dict]:
-    """Return every active runway end for the current wind.
+def _runway_true_heading(ident: str, runway: dict) -> Optional[float]:
+    """Best true heading for a runway end."""
+    if not ident:
+        return None
+    ident = str(ident).upper()
+    le = str(runway.get("le_ident") or "").upper()
+    he = str(runway.get("he_ident") or "").upper()
+    if ident == le:
+        for k in ("le_heading_degT", "le_heading_deg", "heading_true"):
+            v = runway.get(k)
+            if v is not None:
+                try: return float(v) % 360.0
+                except Exception: pass
+    if ident == he:
+        for k in ("he_heading_degT", "he_heading_deg", "heading_true"):
+            v = runway.get(k)
+            if v is not None:
+                try: return float(v) % 360.0
+                except Exception: pass
+    # fallback to ident
+    h = runway_heading(ident)
+    return h
 
-    Parallel runways (for example 10L and 10R) share a heading, so the whole
-    active group is returned instead of only the single best-aligned end.
-    ``roles`` optionally maps a runway end (or its reciprocal) to ``"departure"``
-    or ``"arrival"`` so the caller can label the pair.
+
+def suggest_runway(wind_dir, wind_kt, runways: List[dict], roles: Optional[dict] = None) -> List[dict]:
+    """Return runway ends with wind components for the current wind.
+
+    Backward compatible: keeps runway/heading/headwind_kt/crosswind_kt/align_deg/role/active.
+    Adds detailed fields for UI: ident, heading_true, theta_deg, cross_side, arrow_deg, status,
+    in_use, length_ft, suggested.
     """
-    if wind_dir is None or not runways:
+    if not runways:
         return []
     try:
-        wind = float(wind_dir)
+        wind = float(wind_dir) if wind_dir is not None else None
     except (TypeError, ValueError):
-        return []
+        wind = None
     try:
         speed = float(wind_kt) if wind_kt is not None else 0.0
     except (TypeError, ValueError):
         speed = 0.0
+    vrb = wind_dir is not None and str(wind_dir).upper() == "VRB"
+    calm = (not vrb) and (speed < 0.5 or (speed < 3 and wind is None))
 
     role_map = {str(k).upper(): str(v).lower() for k, v in (roles or {}).items()}
 
@@ -123,43 +148,91 @@ def suggest_runway(wind_dir, wind_kt, runways: List[dict], roles: Optional[dict]
             continue
         le_ident = runway.get("le_ident")
         he_ident = runway.get("he_ident")
+        length_ft = runway.get("length_ft") or runway.get("le_length_ft") or runway.get("he_length_ft")
         for ident in (le_ident, he_ident):
-            heading = runway_heading(ident)
+            if not ident:
+                continue
+            heading = _runway_true_heading(ident, runway)
             if heading is None:
                 continue
-            diff = _angular_diff(heading, wind)
             role = None
             for candidate in (ident, le_ident, he_ident):
                 if candidate and str(candidate).upper() in role_map:
                     role = role_map[str(candidate).upper()]
                     break
-            ends.append({
+            row = {
                 "runway": ident,
+                "ident": ident,
                 "heading": round(heading, 0),
-                "headwind_kt": round(speed * math.cos(math.radians(diff)), 1),
-                "crosswind_kt": round(abs(speed * math.sin(math.radians(diff))), 1),
-                "align_deg": round(diff, 1),
+                "heading_true": round(heading, 1),
                 "role": role,
-            })
+                "length_ft": length_ft,
+            }
+            if vrb or calm or wind is None:
+                row.update({
+                    "headwind_kt": 0.0,
+                    "crosswind_kt": 0.0,
+                    "align_deg": 0.0,
+                    "theta_deg": None,
+                    "cross_side": None,
+                    "arrow_deg": None,
+                    "status": "calm" if (vrb or calm) else "invalid",
+                })
+            else:
+                theta = ((wind - heading + 540.0) % 360.0) - 180.0
+                head = speed * math.cos(math.radians(theta))
+                cross = speed * math.sin(math.radians(theta))
+                row.update({
+                    "headwind_kt": round(head, 1),
+                    "crosswind_kt": round(abs(cross), 1),
+                    "align_deg": round(abs(theta), 1),
+                    "theta_deg": round(theta, 1),
+                    "cross_side": "direita" if cross >= 0 else "esquerda",
+                    "arrow_deg": round(theta % 360.0, 1),  # points in aircraft/use direction relative to runway
+                    "status": "ok",
+                })
+            ends.append(row)
 
     if not ends:
         return []
 
-    if speed < 3:                       # calm: no favoured direction, show all ends
-        active = ends
+    # Determine suggested/active group - return ALL active ends, mark suggested/in_use
+    valid = [e for e in ends if e.get("status") == "ok"]
+    suggested_idents = set()
+    if calm or vrb or not valid:
+        for e in ends:
+            suggested_idents.add(str(e.get("ident")))
     else:
-        direction = min(ends, key=lambda row: row["align_deg"])["heading"]
-        active = [row for row in ends if _angular_diff(row["heading"], direction) <= 50]
+        direction = min(valid, key=lambda r: r["align_deg"])["heading_true"]
+        for r in ends:
+            if r.get("status") == "ok" and _angular_diff(r["heading_true"], direction) <= 50:
+                suggested_idents.add(str(r.get("ident")))
 
-    active.sort(key=lambda row: row["align_deg"])
+    for e in ends:
+        ident = str(e.get("ident"))
+        is_sug = ident in suggested_idents
+        e["suggested"] = is_sug
+        e["active"] = is_sug
+        e["in_use"] = False
+
+    ends.sort(key=lambda r: (
+        0 if r.get("suggested") else 1,
+        -float(r.get("headwind_kt", -9999)) if r.get("status") == "ok" else 9999,
+        -(1 if r.get("role") else 0),
+        -(float(r.get("length_ft") or 0)),
+        str(r.get("ident")),
+    ))
     seen = set()
     result = []
-    for row in active:
-        if row["runway"] in seen:
+    for row in ends:
+        ident = str(row.get("ident"))
+        if ident in seen:
             continue
-        seen.add(row["runway"])
-        row["active"] = True
+        seen.add(ident)
         result.append(row)
+    best = next((r for r in result if r.get("suggested") and r.get("status") == "ok"), None)
+    if best:
+        best["in_use"] = True
     return result
 
 

@@ -1,0 +1,50 @@
+{
+  "vor": {
+    "epsilon_px": 0.7,
+    "contours": 3,
+    "points": 78,
+    "depths": {
+      "0": 1,
+      "1": 1,
+      "2": 1
+    },
+    "mask_pixels": 4435,
+    "alpha_mae_0_255": 5.53
+  },
+  "vor-dme": {
+    "epsilon_px": 0.7,
+    "contours": 7,
+    "points": 101,
+    "depths": {
+      "0": 1,
+      "1": 5,
+      "2": 1
+    },
+    "mask_pixels": 6361,
+    "alpha_mae_0_255": 8.94
+  },
+  "vortac": {
+    "epsilon_px": 0.7,
+    "contours": 3,
+    "points": 116,
+    "depths": {
+      "0": 1,
+      "1": 1,
+      "2": 1
+    },
+    "mask_pixels": 17030,
+    "alpha_mae_0_255": 3.34
+  },
+  "ndb": {
+    "epsilon_px": 0.7,
+    "contours": 94,
+    "points": 1745,
+    "depths": {
+      "0": 92,
+      "1": 1,
+      "2": 1
+    },
+    "mask_pixels": 176943,
+    "alpha_mae_0_255": 2.05
+  }
+}

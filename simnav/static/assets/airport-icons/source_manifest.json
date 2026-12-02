@@ -1,0 +1,122 @@
+[
+  {
+    "id": "principal",
+    "source": "Aeroporto Principal.png",
+    "source_size": [
+      137,
+      137
+    ],
+    "symbol_bbox": [
+      0,
+      1,
+      136,
+      136
+    ],
+    "tight_size": [
+      137,
+      136
+    ],
+    "margin": 4,
+    "canvas_size": [
+      145,
+      144
+    ],
+    "alpha_partial": 531
+  },
+  {
+    "id": "secundario",
+    "source": "Aeroporto Secundario.png",
+    "source_size": [
+      137,
+      137
+    ],
+    "symbol_bbox": [
+      0,
+      1,
+      135,
+      134
+    ],
+    "tight_size": [
+      136,
+      134
+    ],
+    "margin": 4,
+    "canvas_size": [
+      144,
+      142
+    ],
+    "alpha_partial": 1036
+  },
+  {
+    "id": "terciario",
+    "source": "Aeroporto Terciario.png",
+    "source_size": [
+      137,
+      137
+    ],
+    "symbol_bbox": [
+      1,
+      2,
+      135,
+      134
+    ],
+    "tight_size": [
+      135,
+      133
+    ],
+    "margin": 4,
+    "canvas_size": [
+      143,
+      141
+    ],
+    "alpha_partial": 861
+  },
+  {
+    "id": "fazenda",
+    "source": "Aeroporto Privado.png",
+    "source_size": [
+      137,
+      137
+    ],
+    "symbol_bbox": [
+      9,
+      10,
+      126,
+      125
+    ],
+    "tight_size": [
+      118,
+      116
+    ],
+    "margin": 4,
+    "canvas_size": [
+      126,
+      124
+    ],
+    "alpha_partial": 810
+  },
+  {
+    "id": "heliporto",
+    "source": "Heliporto.png",
+    "source_size": [
+      137,
+      137
+    ],
+    "symbol_bbox": [
+      9,
+      10,
+      126,
+      125
+    ],
+    "tight_size": [
+      118,
+      116
+    ],
+    "margin": 4,
+    "canvas_size": [
+      126,
+      124
+    ],
+    "alpha_partial": 1115
+  }
+]

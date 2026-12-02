@@ -114,10 +114,22 @@ class SourceCatalog:
                 return entry
         best_prefix = ""
         best_entry = None
+        matches = []
         for entry in self.countries():
             for prefix in entry.get("icao_prefixes") or []:
                 prefix = str(prefix).upper()
-                if prefix and icao.startswith(prefix) and len(prefix) > len(best_prefix):
-                    best_prefix = prefix
-                    best_entry = entry
-        return best_entry
+                if prefix and icao.startswith(prefix):
+                    matches.append((len(prefix), entry))
+        if not matches:
+            return None
+        longest = max(length for length, _entry in matches)
+        candidates = [entry for length, entry in matches if length == longest]
+        # When two states share the longest prefix, prefer the catch-all entry
+        # (no exact ``icao_airports`` list) so the smaller state's explicit
+        # idents do not steal the neighbour's aerodromes. Example: FMCH/FMCI/
+        # FMCV belong to Comoros, while the remaining FM* idents are Madagascar;
+        # HS* follows the same rule for Sudan/South Sudan.
+        for entry in candidates:
+            if not (entry.get("icao_airports") or []):
+                return entry
+        return candidates[0]

@@ -1,0 +1,359 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="iconSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+          <defs>
+            <!-- 1. Borda externa metálica escura e fundo preto do App Icon (Squircle) -->
+            <linearGradient id="squircleBorderGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#4A4E54"/>
+              <stop offset="50%" stop-color="#232629"/>
+              <stop offset="100%" stop-color="#383C42"/>
+            </linearGradient>
+
+            <linearGradient id="squircleBgGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#0A0B0D"/>
+              <stop offset="100%" stop-color="#000000"/>
+            </linearGradient>
+
+            <!-- 2. Sol superior esquerdo: amarelo claro (#FFF176) -> dourado (#FFD000) -> laranja (#FF8F00) -->
+            <radialGradient id="sunCoreGrad" cx="42%" cy="38%" r="62%">
+              <stop offset="0%" stop-color="#FFF176"/>
+              <stop offset="52%" stop-color="#FFD000"/>
+              <stop offset="100%" stop-color="#FF8F00"/>
+            </radialGradient>
+
+            <linearGradient id="sunRayGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFF176"/>
+              <stop offset="48%" stop-color="#FFD000"/>
+              <stop offset="100%" stop-color="#FF8F00"/>
+            </linearGradient>
+
+            <filter id="sunGlowFilter" x="-25%" y="-25%" width="150%" height="150%">
+              <feDropShadow dx="0" dy="0" stdDeviation="7" flood-color="#FFB300" flood-opacity="0.45"/>
+            </filter>
+
+            <!-- 3. Nuvem frontal branca/azul-gelo (#FFFFFF -> #DCEEFF -> #8BC4F4) -->
+            <linearGradient id="frontCloudGrad" x1="18%" y1="6%" x2="32%" y2="96%">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="54%" stop-color="#DCEEFF"/>
+              <stop offset="100%" stop-color="#8BC4F4"/>
+            </linearGradient>
+
+            <filter id="frontCloudShadow" x="-20%" y="-20%" width="145%" height="150%">
+              <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#000000" flood-opacity="0.72"/>
+            </filter>
+
+            <!-- 4. Nuvem de chuva superior direita (#9AA8B5 -> #687785 -> #3E4A56) -->
+            <linearGradient id="rainCloudGrad" x1="25%" y1="5%" x2="45%" y2="98%">
+              <stop offset="0%" stop-color="#9AA8B5"/>
+              <stop offset="52%" stop-color="#687785"/>
+              <stop offset="100%" stop-color="#3E4A56"/>
+            </linearGradient>
+
+            <filter id="rainCloudShadow" x="-20%" y="-20%" width="145%" height="145%">
+              <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000000" flood-opacity="0.65"/>
+            </filter>
+
+            <!-- Gotas de chuva azul-ciano (#38E8FF -> #0099E6) -->
+            <linearGradient id="rainDropGrad" x1="25%" y1="8%" x2="75%" y2="95%">
+              <stop offset="0%" stop-color="#38E8FF"/>
+              <stop offset="55%" stop-color="#00C2FF"/>
+              <stop offset="100%" stop-color="#0099E6"/>
+            </linearGradient>
+
+            <filter id="rainDropGlow" x="-30%" y="-25%" width="160%" height="160%">
+              <feDropShadow dx="0" dy="2" stdDeviation="3.5" flood-color="#00B8FF" flood-opacity="0.45"/>
+            </filter>
+
+            <!-- 5. Nuvem inferior esquerda de neve com textura gelada/ciano -->
+            <linearGradient id="snowCloudBodyGrad" x1="20%" y1="5%" x2="35%" y2="95%">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="48%" stop-color="#A8ECFF"/>
+              <stop offset="100%" stop-color="#24B8F0"/>
+            </linearGradient>
+
+            <radialGradient id="frostSpot1" cx="45%" cy="40%" r="55%">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+              <stop offset="70%" stop-color="#D4F6FF" stop-opacity="0.45"/>
+              <stop offset="100%" stop-color="#7CE0FF" stop-opacity="0"/>
+            </radialGradient>
+
+            <radialGradient id="frostSpot2" cx="40%" cy="40%" r="55%">
+              <stop offset="0%" stop-color="#E6FAFF" stop-opacity="0.88"/>
+              <stop offset="100%" stop-color="#4AC8F5" stop-opacity="0"/>
+            </radialGradient>
+
+            <filter id="snowFlakeGlow" x="-30%" y="-30%" width="160%" height="160%">
+              <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#7CE8FF" flood-opacity="0.55"/>
+            </filter>
+
+            <!-- 6. Termômetro vertical: tubo de vidro e coluna vermelha (#FF5252 -> #D50000) -->
+            <linearGradient id="thermoGlassGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#88B5D4"/>
+              <stop offset="28%" stop-color="#F2FAFF"/>
+              <stop offset="68%" stop-color="#CBE4F5"/>
+              <stop offset="100%" stop-color="#6B98B8"/>
+            </linearGradient>
+
+            <linearGradient id="thermoMercuryGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#FF5252"/>
+              <stop offset="42%" stop-color="#FF1744"/>
+              <stop offset="100%" stop-color="#D50000"/>
+            </linearGradient>
+
+            <radialGradient id="thermoBulbGrad" cx="35%" cy="32%" r="65%">
+              <stop offset="0%" stop-color="#FF7878"/>
+              <stop offset="45%" stop-color="#F41212"/>
+              <stop offset="100%" stop-color="#B80000"/>
+            </radialGradient>
+
+            <filter id="thermoRedGlow" x="-30%" y="-20%" width="160%" height="150%">
+              <feDropShadow dx="0" dy="0" stdDeviation="5" flood-color="#FF1744" flood-opacity="0.4"/>
+            </filter>
+
+            <!-- 7. Biruta aeronáutica: mastro dourado (#FFD54F -> #D98200) e faixas coral/ciano -->
+            <linearGradient id="poleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#FFF099"/>
+              <stop offset="35%" stop-color="#FFD54F"/>
+              <stop offset="75%" stop-color="#F59E0B"/>
+              <stop offset="100%" stop-color="#D98200"/>
+            </linearGradient>
+
+            <linearGradient id="sockCoralGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#FF8A65"/>
+              <stop offset="45%" stop-color="#FF5232"/>
+              <stop offset="100%" stop-color="#B82510"/>
+            </linearGradient>
+
+            <linearGradient id="sockCyanGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#70EEFF"/>
+              <stop offset="48%" stop-color="#1EC2DF"/>
+              <stop offset="100%" stop-color="#0B7A94"/>
+            </linearGradient>
+
+            <clipPath id="windsockClip">
+              <path d="M 332 292&#10;                       C 340 288, 352 290, 362 293&#10;                       L 432 308&#10;                       C 437 309, 439 313, 439 317.5&#10;                       C 439 322, 437 326, 432 327&#10;                       L 362 342&#10;                       C 352 345, 340 347, 332 343&#10;                       C 326 334, 326 301, 332 292 Z"/>
+            </clipPath>
+          </defs>
+
+          <!-- 1. Base do Ícone (Squircle 512x512) -->
+          <rect x="16" y="16" width="480" height="480" rx="112" ry="112" fill="url(#squircleBorderGrad)"/>
+          <rect x="28" y="28" width="456" height="456" rx="100" ry="100" fill="url(#squircleBgGrad)"/>
+          <!-- Realce sutil interno no topo do squircle -->
+          <path d="M 128 30 L 384 30 C 436 30, 482 74, 482 128 L 482 138 C 482 82, 436 36, 384 36 L 128 36 C 76 36, 30 82, 30 138 L 30 128 C 30 74, 76 30, 128 30 Z" fill="#FFFFFF" opacity="0.06"/>
+
+          <!-- 2. Sol Superior Esquerdo (parcialmente atrás da nuvem branca frontal) -->
+          <g id="sun-group" filter="url(#sunGlowFilter)">
+            <!-- 11 raios triangulares distribuídos ao redor do núcleo solar (centro x=156, y=142) -->
+            <g fill="url(#sunRayGrad)" stroke="#D96B00" stroke-width="1.2" stroke-linejoin="round">
+              <!-- Raio 0° (topo) -->
+              <polygon points="156,64 142,96 170,96"/>
+              <!-- Raio ~32° (superior direito) -->
+              <polygon points="198,76 177,100 201,113"/>
+              <!-- Raio ~64° -->
+              <polygon points="227,108 197,118 212,140"/>
+              <!-- Raio ~96° -->
+              <polygon points="235,151 203,146 207,172"/>
+              <!-- Raio ~128° -->
+              <polygon points="220,192 195,172 187,196"/>
+              <!-- Raio ~160° -->
+              <polygon points="187,218 175,188 156,204"/>
+              <!-- Raio ~192° -->
+              <polygon points="145,221 151,189 128,194"/>
+              <!-- Raio ~224° -->
+              <polygon points="107,202 128,178 110,164"/>
+              <!-- Raio ~256° -->
+              <polygon points="84,165 115,158 106,134"/>
+              <!-- Raio ~288° -->
+              <polygon points="83,122 114,131 119,105"/>
+              <!-- Raio ~320° -->
+              <polygon points="105,86 125,112 142,93"/>
+            </g>
+
+            <!-- Núcleo circular do sol -->
+            <circle cx="156" cy="142" r="46" fill="url(#sunCoreGrad)" stroke="#F59E0B" stroke-width="2"/>
+            <!-- Brilho especular suave no topo do sol -->
+            <ellipse cx="145" cy="122" rx="22" ry="12" transform="rotate(-22 145 122)" fill="#FFFDE7" opacity="0.55"/>
+          </g>
+
+          <!-- 3. Nuvem Frontal Branca / Azul-Gelo (centro-superior) -->
+          <g id="front-cloud-group" filter="url(#frontCloudShadow)">
+            <!-- Sombra base externa -->
+            <path d="M 134 252&#10;                     C 106 252, 96 232, 102 212&#10;                     C 107 195, 125 186, 144 190&#10;                     C 150 162, 176 146, 204 148&#10;                     C 224 150, 240 161, 249 176&#10;                     C 260 153, 286 140, 314 144&#10;                     C 344 148, 364 170, 366 198&#10;                     C 386 198, 404 212, 404 232&#10;                     C 404 246, 392 254, 374 254 Z" fill="#6AAEE3"/>
+
+            <!-- Corpo principal branco/azul-gelo -->
+            <path d="M 135 247&#10;                     C 110 247, 101 230, 106 213&#10;                     C 111 198, 127 190, 146 194&#10;                     C 152 167, 177 151, 203 153&#10;                     C 223 155, 238 166, 247 182&#10;                     C 258 158, 284 145, 312 149&#10;                     C 340 153, 359 174, 361 201&#10;                     C 380 201, 398 214, 398 232&#10;                     C 398 242, 388 247, 372 247 Z" fill="url(#frontCloudGrad)"/>
+
+            <!-- Brilho especular superior nos lóbulos da nuvem frontal -->
+            <path d="M 152 192 C 158 168, 180 155, 202 157 C 216 158, 228 165, 236 175 C 222 168, 204 166, 188 170 C 170 175, 158 184, 152 192 Z" fill="#FFFFFF" opacity="0.9"/>
+            <path d="M 254 178 C 265 159, 287 149, 310 153 C 332 156, 348 172, 353 192 C 338 174, 315 164, 292 165 C 274 166, 261 171, 254 178 Z" fill="#FFFFFF" opacity="0.88"/>
+          </g>
+
+          <!-- 4. Nuvem de Chuva Superior Direita + 3 Gotas Azul-Ciano -->
+          <g id="rain-cloud-group">
+            <g filter="url(#rainCloudShadow)">
+              <!-- Contorno/sombra inferior da nuvem cinza -->
+              <path d="M 304 206&#10;                       C 282 206, 274 191, 279 176&#10;                       C 283 163, 296 156, 311 159&#10;                       C 317 137, 338 124, 360 126&#10;                       C 386 128, 405 148, 406 172&#10;                       C 422 173, 436 184, 436 200&#10;                       C 436 210, 427 215, 412 215 L 304 215 Z" fill="#2B343D"/>
+
+              <!-- Corpo 3D da nuvem cinza-ardósia -->
+              <path d="M 304 202&#10;                       C 285 202, 278 189, 282 176&#10;                       C 286 165, 298 159, 312 162&#10;                       C 318 141, 338 129, 359 131&#10;                       C 383 133, 401 151, 402 174&#10;                       C 417 175, 430 185, 430 199&#10;                       C 430 206, 422 210, 409 210 L 304 210 Z" fill="url(#rainCloudGrad)"/>
+
+              <!-- Realce superior na nuvem cinza -->
+              <path d="M 322 160 C 328 142, 344 134, 360 136 C 378 138, 392 151, 395 168 C 382 153, 364 146, 346 148 C 335 150, 327 154, 322 160 Z" fill="#CBD5DF" opacity="0.65"/>
+            </g>
+
+            <!-- 3 gotas de chuva ciano caindo abaixo da nuvem direita -->
+            <g filter="url(#rainDropGlow)">
+              <!-- Gota 1 (esquerda) -->
+              <path d="M 318 225 C 318 225, 304 243, 304 252 C 304 260, 310.5 266, 318 266 C 325.5 266, 332 260, 332 252 C 332 243, 318 225, 318 225 Z" fill="url(#rainDropGrad)"/>
+              <ellipse cx="313.5" cy="249" rx="3.2" ry="6" transform="rotate(-14 313.5 249)" fill="#D8FAFF" opacity="0.85"/>
+
+              <!-- Gota 2 (centro, ligeiramente mais baixa) -->
+              <path d="M 358 238 C 358 238, 344 256, 344 265 C 344 273, 350.5 279, 358 279 C 365.5 279, 372 273, 372 265 C 372 256, 358 238, 358 238 Z" fill="url(#rainDropGrad)"/>
+              <ellipse cx="353.5" cy="262" rx="3.2" ry="6" transform="rotate(-14 353.5 262)" fill="#D8FAFF" opacity="0.85"/>
+
+              <!-- Gota 3 (direita) -->
+              <path d="M 398 224 C 398 224, 384 242, 384 251 C 384 259, 390.5 265, 398 265 C 405.5 265, 412 259, 412 251 C 412 242, 398 224, 398 224 Z" fill="url(#rainDropGrad)"/>
+              <ellipse cx="393.5" cy="248" rx="3.2" ry="6" transform="rotate(-14 393.5 248)" fill="#D8FAFF" opacity="0.85"/>
+            </g>
+          </g>
+
+          <!-- 5. Nuvem Inferior Esquerda de Neve (com textura de geada) + 3 Flocos de Neve -->
+          <g id="snow-group">
+            <!-- Nuvem gelada -->
+            <g>
+              <!-- Base ciano-azulada -->
+              <path d="M 102 356&#10;                       C 82 356, 74 343, 78 329&#10;                       C 81 317, 93 311, 106 314&#10;                       C 113 294, 134 282, 156 285&#10;                       C 176 288, 190 302, 193 318&#10;                       C 206 318, 217 327, 217 340&#10;                       C 217 350, 208 356, 195 356 Z" fill="#148AC2"/>
+
+              <path d="M 103 352&#10;                       C 85 352, 78 340, 82 328&#10;                       C 85 318, 96 313, 108 316&#10;                       C 114 297, 134 286, 155 289&#10;                       C 173 292, 186 305, 189 320&#10;                       C 201 320, 211 328, 211 340&#10;                       C 211 348, 203 352, 191 352 Z" fill="url(#snowCloudBodyGrad)"/>
+
+              <!-- Manchas suaves de geada / cristais de neve na nuvem -->
+              <circle cx="118" cy="334" r="14" fill="url(#frostSpot1)"/>
+              <circle cx="145" cy="312" r="18" fill="url(#frostSpot1)"/>
+              <circle cx="168" cy="336" r="15" fill="url(#frostSpot2)"/>
+              <circle cx="136" cy="342" r="11" fill="url(#frostSpot1)"/>
+              <circle cx="192" cy="338" r="10" fill="url(#frostSpot2)"/>
+              <circle cx="96" cy="338" r="9" fill="url(#frostSpot1)"/>
+
+              <!-- Pequenos pontos cristalinos de gelo -->
+              <g fill="#FFFFFF" opacity="0.82">
+                <circle cx="126" cy="322" r="2.2"/>
+                <circle cx="154" cy="304" r="2.5"/>
+                <circle cx="176" cy="328" r="2"/>
+                <circle cx="148" cy="338" r="2.4"/>
+                <circle cx="104" cy="328" r="1.8"/>
+                <circle cx="188" cy="344" r="1.8"/>
+              </g>
+            </g>
+
+            <!-- 3 Flocos de neve de 6 pontas abaixo da nuvem esquerda -->
+            <g fill="none" stroke="#B8F2FF" stroke-linecap="round" stroke-linejoin="round" filter="url(#snowFlakeGlow)">
+              <!-- Floco 1 (superior esquerdo, menor) -->
+              <g transform="translate(106, 381) scale(0.68)">
+                <line x1="0" y1="-18" x2="0" y2="18" stroke-width="4"/>
+                <line x1="-15.6" y1="-9" x2="15.6" y2="9" stroke-width="4"/>
+                <line x1="-15.6" y1="9" x2="15.6" y2="-9" stroke-width="4"/>
+                <!-- Pontas em V nos 6 braços -->
+                <polyline points="-5,-13 0,-18 5,-13" stroke-width="3.2"/>
+                <polyline points="-5,13 0,18 5,13" stroke-width="3.2"/>
+                <polyline points="-14,-3 -15.6,-9 -10,-10.5" stroke-width="3.2"/>
+                <polyline points="10,10.5 15.6,9 14,3" stroke-width="3.2"/>
+                <polyline points="-10,10.5 -15.6,9 -14,3" stroke-width="3.2"/>
+                <polyline points="14,-3 15.6,-9 10,-10.5" stroke-width="3.2"/>
+                <circle cx="0" cy="0" r="3.2" fill="#FFFFFF" stroke="none"/>
+              </g>
+
+              <!-- Floco 2 (central inferior, maior) -->
+              <g transform="translate(148, 398) scale(0.95)">
+                <line x1="0" y1="-20" x2="0" y2="20" stroke-width="4.2"/>
+                <line x1="-17.3" y1="-10" x2="17.3" y2="10" stroke-width="4.2"/>
+                <line x1="-17.3" y1="10" x2="17.3" y2="-10" stroke-width="4.2"/>
+                <polyline points="-5.5,-14.5 0,-20 5.5,-14.5" stroke-width="3.4"/>
+                <polyline points="-5.5,14.5 0,20 5.5,14.5" stroke-width="3.4"/>
+                <polyline points="-15.5,-3.5 -17.3,-10 -11,-11.8" stroke-width="3.4"/>
+                <polyline points="11,11.8 17.3,10 15.5,3.5" stroke-width="3.4"/>
+                <polyline points="-11,11.8 -17.3,10 -15.5,3.5" stroke-width="3.4"/>
+                <polyline points="15.5,-3.5 17.3,-10 11,-11.8" stroke-width="3.4"/>
+                <circle cx="0" cy="0" r="3.6" fill="#FFFFFF" stroke="none"/>
+              </g>
+
+              <!-- Floco 3 (inferior direito, médio) -->
+              <g transform="translate(188, 381) scale(0.72)">
+                <line x1="0" y1="-18" x2="0" y2="18" stroke-width="4"/>
+                <line x1="-15.6" y1="-9" x2="15.6" y2="9" stroke-width="4"/>
+                <line x1="-15.6" y1="9" x2="15.6" y2="-9" stroke-width="4"/>
+                <polyline points="-5,-13 0,-18 5,-13" stroke-width="3.2"/>
+                <polyline points="-5,13 0,18 5,13" stroke-width="3.2"/>
+                <polyline points="-14,-3 -15.6,-9 -10,-10.5" stroke-width="3.2"/>
+                <polyline points="10,10.5 15.6,9 14,3" stroke-width="3.2"/>
+                <polyline points="-10,10.5 -15.6,9 -14,3" stroke-width="3.2"/>
+                <polyline points="14,-3 15.6,-9 10,-10.5" stroke-width="3.2"/>
+                <circle cx="0" cy="0" r="3.2" fill="#FFFFFF" stroke="none"/>
+              </g>
+            </g>
+          </g>
+
+          <!-- 6. Termômetro Vertical ao Centro Inferior + 4 Marcas Horizontais à Direita -->
+          <g id="thermometer-group" filter="url(#thermoRedGlow)">
+            <!-- Sombra base do termômetro -->
+            <ellipse cx="250" cy="422" rx="34" ry="8" fill="#000000" opacity="0.65"/>
+
+            <!-- Tubo de vidro externo (haste + bulbo inferior) -->
+            <path d="M 228 296&#10;                     C 228 283, 238 273, 250 273&#10;                     C 262 273, 272 283, 272 296&#10;                     L 272 374&#10;                     C 281 381, 286 392, 286 404&#10;                     C 286 424, 270 440, 250 440&#10;                     C 230 440, 214 424, 214 404&#10;                     C 214 392, 219 381, 228 374 Z" fill="url(#thermoGlassGrad)" stroke="#9CC5E0" stroke-width="2"/>
+
+            <!-- Cavidade interna escura/translúcida do tubo -->
+            <path d="M 236 297&#10;                     C 236 289, 242 283, 250 283&#10;                     C 258 283, 264 289, 264 297&#10;                     L 264 378&#10;                     C 272 384, 277 393, 277 404&#10;                     C 277 419, 265 431, 250 431&#10;                     C 235 431, 223 419, 223 404&#10;                     C 223 393, 228 384, 236 378 Z" fill="#1C2C3B"/>
+
+            <!-- Coluna vermelha de mercúrio (do nível médio até o bulbo) -->
+            <path d="M 241 324&#10;                     L 259 324&#10;                     L 259 381&#10;                     C 267 386, 272 394, 272 404&#10;                     C 272 416, 262 426, 250 426&#10;                     C 238 426, 228 416, 228 404&#10;                     C 228 394, 233 386, 241 381 Z" fill="url(#thermoMercuryGrad)"/>
+
+            <!-- Bulbo redondo vermelho brilhante -->
+            <circle cx="250" cy="404" r="21" fill="url(#thermoBulbGrad)"/>
+            <!-- Reflexo especular no bulbo vermelho -->
+            <ellipse cx="242" cy="396" rx="6" ry="4" transform="rotate(-28 242 396)" fill="#FFD1D1" opacity="0.78"/>
+            <!-- Brilho vertical na haste do tubo de vidro -->
+            <line x1="234" y1="296" x2="234" y2="372" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.7"/>
+
+            <!-- 4 marcas horizontais de escala à direita do termômetro -->
+            <g fill="#E2ECF5" stroke="#94A3B8" stroke-width="0.8">
+              <rect x="294" y="302" width="22" height="7" rx="3" ry="3"/>
+              <rect x="294" y="324" width="22" height="7" rx="3" ry="3"/>
+              <rect x="294" y="346" width="22" height="7" rx="3" ry="3"/>
+              <rect x="294" y="368" width="22" height="7" rx="3" ry="3"/>
+            </g>
+          </g>
+
+          <!-- 7. Biruta Aeronáutica no Canto Inferior Direito -->
+          <g id="windsock-group">
+            <!-- Base/sombra do mastro -->
+            <ellipse cx="326" cy="422" rx="14" ry="5" fill="#000000" opacity="0.7"/>
+
+            <!-- Mastro vertical dourado -->
+            <rect x="321" y="283" width="10" height="139" rx="4.5" ry="4.5" fill="url(#poleGrad)" stroke="#9A5B00" stroke-width="1.2"/>
+            <!-- Topo arredondado brilhante do mastro -->
+            <circle cx="326" cy="288" r="5" fill="#FFF3B0" opacity="0.85"/>
+
+            <!-- Anel de fixação da biruta no mastro -->
+            <rect x="320" y="294" width="12" height="6" rx="2" fill="#B45309"/>
+            <rect x="320" y="336" width="12" height="6" rx="2" fill="#B45309"/>
+
+            <!-- Biruta cônica listrada alternando coral/vermelho-alaranjado e ciano -->
+            <g clip-path="url(#windsockClip)">
+              <!-- Faixa 1 (próxima ao mastro): coral/laranja-avermelhado -->
+              <rect x="324" y="284" width="24" height="68" fill="url(#sockCoralGrad)"/>
+              <!-- Faixa 2: ciano -->
+              <rect x="348" y="284" width="22" height="68" fill="url(#sockCyanGrad)"/>
+              <!-- Faixa 3: coral/laranja-avermelhado -->
+              <rect x="370" y="284" width="22" height="68" fill="url(#sockCoralGrad)"/>
+              <!-- Faixa 4: ciano -->
+              <rect x="392" y="284" width="22" height="68" fill="url(#sockCyanGrad)"/>
+              <!-- Faixa 5 (ponta estreita): coral/laranja-avermelhado -->
+              <rect x="414" y="284" width="28" height="68" fill="url(#sockCoralGrad)"/>
+
+              <!-- Dobras/sombras longitudinais para dar volume cilíndrico -->
+              <path d="M 326 304 C 355 308, 395 313, 440 315" fill="none" stroke="#FFFFFF" stroke-width="3.5" opacity="0.42"/>
+              <path d="M 326 328 C 355 326, 395 322, 440 320" fill="none" stroke="#1A0805" stroke-width="4" opacity="0.38"/>
+            </g>
+
+            <!-- Contorno externo nítido da biruta -->
+            <path d="M 332 292&#10;                     C 340 288, 352 290, 362 293&#10;                     L 432 308&#10;                     C 437 309, 439 313, 439 317.5&#10;                     C 439 322, 437 326, 432 327&#10;                     L 362 342&#10;                     C 352 345, 340 347, 332 343&#10;                     C 326 334, 326 301, 332 292 Z" fill="none" stroke="#5C1D10" stroke-width="1.8" stroke-linejoin="round"/>
+          </g>
+        </svg>

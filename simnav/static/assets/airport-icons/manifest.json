@@ -1,0 +1,200 @@
+{
+  "schema": 1,
+  "style": "outline-silhouette",
+  "source": "C:\\Users\\maiqu\\Desktop\\SimNav\\Indentificar Aeroporto",
+  "legend": [
+    "principal",
+    "secundario",
+    "terciario",
+    "fazenda",
+    "heliporto"
+  ],
+  "color": "#68358C",
+  "icons": [
+    {
+      "id": "principal",
+      "name": "Aeroporto principal",
+      "svg": "principal.svg",
+      "svgColor": "principal-color.svg",
+      "webp": "principal.webp",
+      "color": "#68358C",
+      "legend": true,
+      "viewBox": [
+        145,
+        144
+      ],
+      "pivotX": 0.5,
+      "pivotY": 0.5,
+      "sourceStats": {
+        "source_size": [
+          137,
+          137
+        ],
+        "symbol_bbox": [
+          0,
+          1,
+          136,
+          136
+        ],
+        "tight_size": [
+          137,
+          136
+        ],
+        "margin": 4,
+        "canvas_size": [
+          145,
+          144
+        ],
+        "alpha_partial": 531
+      }
+    },
+    {
+      "id": "secundario",
+      "name": "Aeroporto com pista",
+      "svg": "secundario.svg",
+      "svgColor": "secundario-color.svg",
+      "webp": "secundario.webp",
+      "color": "#68358C",
+      "legend": true,
+      "viewBox": [
+        144,
+        142
+      ],
+      "pivotX": 0.5,
+      "pivotY": 0.5,
+      "sourceStats": {
+        "source_size": [
+          137,
+          137
+        ],
+        "symbol_bbox": [
+          0,
+          1,
+          135,
+          134
+        ],
+        "tight_size": [
+          136,
+          134
+        ],
+        "margin": 4,
+        "canvas_size": [
+          144,
+          142
+        ],
+        "alpha_partial": 1036
+      }
+    },
+    {
+      "id": "terciario",
+      "name": "Aeroporto secundário",
+      "svg": "terciario.svg",
+      "svgColor": "terciario-color.svg",
+      "webp": "terciario.webp",
+      "color": "#68358C",
+      "legend": true,
+      "viewBox": [
+        143,
+        141
+      ],
+      "pivotX": 0.5,
+      "pivotY": 0.5,
+      "sourceStats": {
+        "source_size": [
+          137,
+          137
+        ],
+        "symbol_bbox": [
+          1,
+          2,
+          135,
+          134
+        ],
+        "tight_size": [
+          135,
+          133
+        ],
+        "margin": 4,
+        "canvas_size": [
+          143,
+          141
+        ],
+        "alpha_partial": 861
+      }
+    },
+    {
+      "id": "fazenda",
+      "name": "Aeródromo privado (AD PRIV)",
+      "svg": "fazenda.svg",
+      "svgColor": "fazenda-color.svg",
+      "webp": "fazenda.webp",
+      "color": "#68358C",
+      "legend": true,
+      "viewBox": [
+        126,
+        124
+      ],
+      "pivotX": 0.5,
+      "pivotY": 0.5,
+      "sourceStats": {
+        "source_size": [
+          137,
+          137
+        ],
+        "symbol_bbox": [
+          9,
+          10,
+          126,
+          125
+        ],
+        "tight_size": [
+          118,
+          116
+        ],
+        "margin": 4,
+        "canvas_size": [
+          126,
+          124
+        ],
+        "alpha_partial": 810
+      }
+    },
+    {
+      "id": "heliporto",
+      "name": "Heliporto",
+      "svg": "heliporto.svg",
+      "svgColor": "heliporto-color.svg",
+      "webp": "heliporto.webp",
+      "color": "#68358C",
+      "legend": true,
+      "viewBox": [
+        126,
+        124
+      ],
+      "pivotX": 0.5,
+      "pivotY": 0.5,
+      "sourceStats": {
+        "source_size": [
+          137,
+          137
+        ],
+        "symbol_bbox": [
+          9,
+          10,
+          126,
+          125
+        ],
+        "tight_size": [
+          118,
+          116
+        ],
+        "margin": 4,
+        "canvas_size": [
+          126,
+          124
+        ],
+        "alpha_partial": 1115
+      }
+    }
+  ]
+}

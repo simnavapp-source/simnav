@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 from simnav.navdata import NavDatabase
 from simnav.navdata.parser import parse_awy_file
@@ -84,6 +85,24 @@ class NavdataTest(unittest.TestCase):
         idents = [r["ident"] for r in results]
         self.assertIn("SEA", idents)
         self.assertIn("KSEA", idents)
+
+
+class DuplicateIdentResolutionTest(unittest.TestCase):
+    """IDs repetidos precisam ser desempatados por distância real (NM)."""
+
+    def test_near_uses_haversine_not_squared_degrees(self):
+        db = NavDatabase(cache_dir=tempfile.mkdtemp())
+        def navaid(lat, lon):
+            return SimpleNamespace(ident="RG", lat=lat, lon=lon, name="RG", type="VOR",
+                                   elevation_ft=None, airport=None, frequency_display="")
+        rg_far = navaid(41.619583333, 60.601527778)
+        rg_near = navaid(54.5395, 55.886944444)
+        db.navaids_by_ident = {"RG": [rg_far, rg_near]}
+        # ADODA (52.54N 75.09E): em graus quadrados o NDB de Urgench parece
+        # mais perto; em NM o VOR de Ufa é o correto.
+        found = db.resolve("RG", near=(52.541666667, 75.098333333))
+        self.assertAlmostEqual(found["lat"], rg_near.lat, places=6)
+        self.assertAlmostEqual(found["lon"], rg_near.lon, places=6)
 
 
 class RunwayJunkRegressionTest(unittest.TestCase):

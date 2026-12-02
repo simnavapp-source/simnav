@@ -103,6 +103,9 @@ class AirportsTest(unittest.TestCase):
     def test_closed_runway_filtered(self):
         detail = self.db.get("SBSP")
         self.assertEqual(len(detail["runways"]), 0)
+        self.assertEqual(len(detail["closed_runways"]), 1)
+        self.assertEqual(detail["closed_runways"][0]["le_ident"], "17R")
+        self.assertEqual(self.db.stats()["closed_runways"], 1)
 
     def test_get_unknown(self):
         self.assertIsNone(self.db.get("ZZZZ"))

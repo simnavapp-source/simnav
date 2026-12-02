@@ -10,6 +10,7 @@ const app = fs.readFileSync(path.join(root, "simnav", "static", "app.js"), "utf8
 const html = fs.readFileSync(path.join(root, "simnav", "static", "index.html"), "utf8");
 const css = fs.readFileSync(path.join(root, "simnav", "static", "style.css"), "utf8");
 const cfg = fs.readFileSync(path.join(root, "simnav", "config.py"), "utf8");
+const sw = fs.readFileSync(path.join(root, "simnav", "static", "sw-wms.js"), "utf8");
 
 let checks = 0;
 function ok(condition, message) {
@@ -23,25 +24,138 @@ const end = app.indexOf("function normalizeAircraftModel(id)");
 ok(start > 0 && end > start, "registro de mapas base não encontrado");
 const context = {};
 vm.runInNewContext(
-  app.slice(start, end) + "\n;globalThis.__basemaps = { BASEMAPS, DEFAULT_BASEMAP, normalizeBasemap };",
+  app.slice(start, end) + "\n;globalThis.__basemaps = { BASEMAPS, DEFAULT_BASEMAP, normalizeBasemap, AISWEB_WMS, " +
+    "AISWEB_WAC_LAYERS, AISWEB_ARC_LAYERS, AISWEB_ENRC_L_LAYERS, AISWEB_ENRC_H_LAYERS, " +
+    "AISWEB_CCV_REA_LAYERS, AISWEB_CCV_REH_LAYERS, aiswebCorredorLayers, " +
+    "AISWEB_LAYER_BBOXES, aiswebFilterLayers };",
   context
 );
-const { BASEMAPS, DEFAULT_BASEMAP, normalizeBasemap } = context.__basemaps;
+const {
+  BASEMAPS, DEFAULT_BASEMAP, normalizeBasemap, AISWEB_WMS,
+  AISWEB_WAC_LAYERS, AISWEB_ARC_LAYERS, AISWEB_ENRC_L_LAYERS, AISWEB_ENRC_H_LAYERS,
+  AISWEB_CCV_REA_LAYERS, AISWEB_CCV_REH_LAYERS, aiswebCorredorLayers,
+  AISWEB_LAYER_BBOXES, aiswebFilterLayers,
+} = context.__basemaps;
 
-const expected = ["osm", "osm_dark", "topo", "satellite", "satellite_labels"];
+const expected = [
+  "osm", "osm_dark", "topo", "satellite", "satellite_labels",
+  "chart_wac", "chart_arc", "chart_enrc_l", "chart_enrc_h", "chart_corredores",
+];
 ok(DEFAULT_BASEMAP === "osm", "padrão deve ser uma fonte sem chave");
 ok(Object.keys(BASEMAPS).join(",") === expected.join(","), "lista de mapas base inesperada");
 expected.forEach((id) => {
   const def = BASEMAPS[id];
   ok(def && def.name && def.detail && def.url && def.attribution && def.thumb,
     `metadados incompletos em ${id}`);
-  ok(def.maxZoom >= 14 && def.maxNativeZoom >= 14 && def.maxNativeZoom <= def.maxZoom,
+  // Fontes WMS são renderizadas sob demanda: não têm zoom nativo fixo.
+  // A WAC usa cache local próprio e para no z11 (sem upscale com artefatos).
+  const minMaxZoom = id === "chart_wac" ? 11 : 14;
+  ok(def.maxZoom >= minMaxZoom && (def.maxNativeZoom == null ||
+    (def.maxNativeZoom >= 14 && def.maxNativeZoom <= def.maxZoom)),
     `maxZoom/maxNativeZoom inválidos em ${id}`);
   ok(def.attribution.length > 12, `atribuição ausente em ${id}`);
 });
-ok(["", null, undefined, "inexistente", "esri", "carto"].every((v) => normalizeBasemap(v) === "osm"),
-  "id desconhecido deve cair no padrão");
+ok(["", null, undefined, "inexistente", "esri", "carto", "aisweb_corredor"]
+  .every((v) => normalizeBasemap(v) === "osm"),
+  "id desconhecido (inclusive o legado do config.json) deve cair no padrão");
 ok(expected.every((id) => normalizeBasemap(id) === id), "id válido não pode ser alterado");
+
+// Cartas AISWEB: WMS oficial, sem PDF convertido e sem credenciais.
+const aiswebIds = ["chart_wac", "chart_arc", "chart_enrc_l", "chart_enrc_h", "chart_corredores"];
+context.activeAircraftTypeForBasemap = () => "asa-fixa";
+aiswebIds.forEach((id) => {
+  const def = BASEMAPS[id];
+  const thumbSrc = typeof def.thumb === "function" ? def.thumb() : def.thumb;
+  ok(def.wms === true && def.url === "https://geoaisweb.decea.mil.br/geoserver/ows",
+    `${id} deve usar o WMS público do GeoAISWEB`);
+  ok(def.attribution.includes("AISWEB") && thumbSrc.includes("service=WMS&version=1.1.1"),
+    `atribuição/miniatura WMS ausente em ${id}`);
+  const esperadoMaxZoom = id === "chart_wac" ? 11 : 18;
+  ok(def.maxZoom === esperadoMaxZoom && def.maxNativeZoom == null,
+    `WMS não pode fixar zoom nativo (upscale duplo) em ${id}`);
+});
+ok(app.includes('navigator.serviceWorker.register("./sw-wms.js?v=20261125painel30", { scope: "./" })') &&
+  app.includes("function registerAiswebWmsCache()"),
+  "o cache de tiles precisa ser registrado no service worker do navegador");
+ok(!app.includes("/api/wms/") && !app.includes("AISWEB_WMS_PROXY"),
+  "o cache não pode virar backend novo: o WMS oficial continua sendo a fonte");
+ok(sw.includes('const CACHE = "simnav-wms-painel30"') &&
+  sw.includes('WMS_HOST = "geoaisweb.decea.mil.br"') &&
+  sw.includes('response.type === "opaque"') && sw.includes("cache.put(request, response.clone())") &&
+  sw.includes("event.respondWith(pending)") && sw.includes("event.waitUntil(pending)"),
+  "service worker precisa cachear respostas opacas do GetMap sob a mesma origem");
+const wmsDefSrc = app.slice(
+  app.indexOf("function aiswebWmsDef("), app.indexOf("function aiswebCorredorLayers()")
+);
+ok(wmsDefSrc.length > 0 && !wmsDefSrc.includes("maxNativeZoom:"),
+  "definição WMS não pode fixar maxNativeZoom: o Leaflet esticaria o tile de z14 até z18");
+ok(AISWEB_WAC_LAYERS.length === 46 && AISWEB_WAC_LAYERS.every((n) => /^ICA:WAC_/.test(n)),
+  "as 46 folhas WAC precisam estar registradas");
+ok(AISWEB_ARC_LAYERS.length === 18 && AISWEB_ARC_LAYERS.every((n) => /^ICA:ARC_/.test(n)),
+  "as 18 folhas ARC precisam estar registradas");
+ok(AISWEB_ENRC_L_LAYERS.length === 9 && AISWEB_ENRC_L_LAYERS.join(",") ===
+  Array.from({ length: 9 }, (_, i) => `ICA:ENRC_L${i + 1}`).join(","), "ENRC L1–L9 incompletas");
+ok(AISWEB_ENRC_H_LAYERS.length === 9 && AISWEB_ENRC_H_LAYERS.join(",") ===
+  Array.from({ length: 9 }, (_, i) => `ICA:ENRC_H${i + 1}`).join(","), "ENRC H1–H9 incompletas");
+ok(BASEMAPS.chart_enrc_l.wmsLayers === AISWEB_ENRC_L_LAYERS &&
+  BASEMAPS.chart_enrc_h.wmsLayers === AISWEB_ENRC_H_LAYERS &&
+  BASEMAPS.chart_wac.wmsLayers === AISWEB_WAC_LAYERS &&
+  BASEMAPS.chart_arc.wmsLayers === AISWEB_ARC_LAYERS &&
+  !app.includes("wmsAutoZoom") && !app.includes("entry.zoomHandler"),
+  "ENRC L/H, WAC e ARC precisam ser opções separadas com suas próprias folhas");
+ok(AISWEB_CCV_REA_LAYERS.length === 23 && AISWEB_CCV_REA_LAYERS.every((n) => /^ICA:CCV_REA_/.test(n)),
+  "corredores visuais REA incompletos");
+ok(AISWEB_CCV_REH_LAYERS.length === 9 && AISWEB_CCV_REH_LAYERS.every((n) => /^ICA:CCV_REH_/.test(n)),
+  "corredores visuais REH incompletos");
+context.activeAircraftTypeForBasemap = () => "asa-fixa";
+ok(aiswebCorredorLayers() === AISWEB_CCV_REA_LAYERS, "asa fixa deve usar corredores REA");
+context.activeAircraftTypeForBasemap = () => "asa-rotativa";
+ok(aiswebCorredorLayers() === AISWEB_CCV_REH_LAYERS, "asa rotativa deve usar corredores REH");
+ok(app.includes("function activeAircraftTypeForBasemap()") &&
+  app.includes("activeProfileForPlan(plan)") && app.includes("cfgState.perfis"),
+  "o filtro de corredores precisa consultar o perfil ativo");
+ok(app.includes("function refreshAiswebCorridorBasemap()") && app.includes("planStore.subscribe") &&
+  app.includes("refreshAiswebCorridorBasemap();"),
+  "trocar o perfil precisa atualizar a camada de corredores e o seletor");
+
+// Desempenho: tile de 1024 px mantém a resolução por pixel de 256 px com 1/4
+// das requisições; prévia progressiva + fila centrípeta evitam espera longa.
+ok(app.includes("const AISWEB_TILE_SIZE = 1024;") &&
+  app.includes("const AISWEB_PREVIEW_MAX = 512;") &&
+  app.includes("const AISWEB_PREVIEW_PANE = \"simnavAiswebPreview\";"),
+  "tile AISWEB de 1024 px com prévia limitada ausente");
+ok(app.includes("function installAiswebTileScheduler(") &&
+  app.includes("const LIMIT = layer._simnavTileLimit || 4;") &&
+  app.includes("queue.sort((a, b) => a.order - b.order)") &&
+  app.includes("Promise.resolve().then(pump)"),
+  "fila centrípeta de tiles WMS ausente");
+ok(app.includes("function aiswebPreviewUrl(") && app.includes("function showAiswebPreview(") &&
+  app.includes("function hideAiswebPreview(") && app.includes("L.imageOverlay(url"),
+  "prévia progressiva da carta ausente");
+
+// Filtro por extensão aplicado à prévia: a imagem da viewport inteira com as 9
+// folhas ENRC demorava o mesmo que os tiles e competia com eles no servidor.
+ok(Object.keys(AISWEB_LAYER_BBOXES).length === 114, "as 114 extensões de folhas precisam estar registradas");
+ok(AISWEB_ARC_LAYERS.every((name) => Array.isArray(AISWEB_LAYER_BBOXES[name]) &&
+  AISWEB_LAYER_BBOXES[name].length === 4), "toda folha ARC precisa ter extensão CRS:84 registrada");
+ok([...AISWEB_WAC_LAYERS, ...AISWEB_ENRC_L_LAYERS, ...AISWEB_ENRC_H_LAYERS,
+  ...AISWEB_CCV_REA_LAYERS, ...AISWEB_CCV_REH_LAYERS]
+  .every((name) => Array.isArray(AISWEB_LAYER_BBOXES[name]) && AISWEB_LAYER_BBOXES[name].length === 4),
+  "toda camada WMS usada precisa ter extensão CRS:84 conhecida");
+ok(AISWEB_LAYER_BBOXES["ICA:ENRC_H5"].join(",") === "-61.802436,-25.147654,-45.244863,-14.690158",
+  "extensão da ENRC H5 divergente do GetCapabilities");
+ok(aiswebFilterLayers(AISWEB_ENRC_H_LAYERS, -48.1641, -15.2842, -47.8125, -14.9448).join(",") ===
+  "ICA:ENRC_H5,ICA:ENRC_H6", "viewport no encontro de SP/RJ deve pedir H5 e H6");
+ok(aiswebFilterLayers(AISWEB_WAC_LAYERS, -47.5, -23.5, -46.5, -22.5).join(",") ===
+  "ICA:WAC_3262_SAO_PAULO", "viewport sobre SP deve pedir só a WAC de São Paulo");
+ok(aiswebFilterLayers(AISWEB_WAC_LAYERS, 10, 40, 11, 41).length === AISWEB_WAC_LAYERS.length,
+  "fora da cobertura o filtro precisa manter a lista (nunca layers vazio)");
+ok(aiswebFilterLayers(["ICA:FOLHA_NOVA"], -47, -23, -46, -22).join(",") === "ICA:FOLHA_NOVA",
+  "folha ainda não registrada não pode ser descartada");
+ok(app.includes("aiswebFilterLayers(layers, b.getWest()"),
+  "a prévia precisa pedir só as folhas que cruzam a viewport");
+ok(app.includes("if (map.getZoom() < 14) { hideAiswebPreview(map); return; }"),
+  "prévia precisa ser suprimida em zoom baixo para não disputar servidor com os tiles");
 
 // Licenças/termos: nenhuma fonte com chave, cartão ou uso proibido.
 const allUrls = expected.map((id) => BASEMAPS[id].url + (BASEMAPS[id].labels ? BASEMAPS[id].labels.url : "")).join(" ");
@@ -64,7 +178,8 @@ ok(cfg.includes('"basemap": "osm"'), "default de mapa base ausente no config.py"
 
 // Troca isolada da camada de tiles: overlays, rota e aeronave permanecem.
 const apply = app.slice(app.indexOf("function applyBasemap(map, id)"), app.indexOf("function setBasemap(id"));
-ok(apply.includes("map.removeLayer(prev.layer)") && apply.includes("map.removeLayer(prev.labelLayer)"),
+ok(apply.includes("map.removeLayer(prev.layer)") && apply.includes("map.removeLayer(prev.baseLayer)") &&
+  apply.includes("map.removeLayer(prev.labelLayer)"),
   "a troca precisa remover apenas as camadas do mapa base anterior");
 ok(!apply.includes("map.remove()") && !apply.includes("map.eachLayer"),
   "a troca não pode desmontar o mapa nem os overlays");
@@ -76,6 +191,88 @@ ok(apply.includes('container.querySelector(".leaflet-tile-pane")') &&
 ok(apply.includes("map.setMaxZoom(def.maxZoom)"), "maxZoom do mapa não acompanha a fonte");
 ok(apply.includes("layer.on(\"tileerror\"") && apply.includes("errors >= 3") &&
   apply.includes("setBasemap(DEFAULT_BASEMAP, false)"), "fallback ao padrão ausente");
+ok(apply.includes("L.tileLayer.wms(def.url") && apply.includes("layers: wmsLayers") &&
+  apply.includes('srs: "EPSG:4326"') && apply.includes("transparent: true"),
+  "o WMS da AISWEB precisa virar camada de tiles com bbox em graus (EPSG:4326)");
+ok(apply.includes("tileSize: AISWEB_TILE_SIZE") &&
+  apply.includes("updateWhenZooming: false") && apply.includes("updateWhenIdle: true"),
+  "WMS precisa pedir menos tiles e não requisitar durante a animação de zoom");
+ok(apply.includes("baseLayer = L.tileLayer(BASEMAPS.osm.url") &&
+  apply.includes("baseLayer.addTo(map)") &&
+  apply.includes("maxNativeZoom: BASEMAPS.osm.maxNativeZoom"),
+  "cartas AISWEB precisam de fundo OSM para continuar onde a folha REA/REH termina");
+ok(apply.includes("aiswebWmsTileUrl(coords, wmsLayers, px)") &&
+  apply.includes("AISWEB_TILE_SIZE * 2") && apply.includes("coords.z >= 15"),
+  "o dobro de pixels deve ser pedido em telas densas e em zoom alto, sem custo nas repetições");
+ok(apply.includes("installAiswebTileScheduler(layer, map)") &&
+  apply.includes('layer.on("loading"') && apply.includes('layer.on("load"') &&
+  apply.includes("showAiswebPreview(map, entry)") && apply.includes("hideAiswebPreview(map)"),
+  "fila centrípeta e prévia progressiva precisam estar ligadas à camada WMS");
+ok(apply.includes("layer._simnavTileLimit = 16") &&
+  apply.includes('if (localGroup === "arc" && layer)') &&
+  app.includes("const LIMIT = layer._simnavTileLimit || 4"),
+  "a fila da ARC precisa ser mais larga que a do GetMap ao vivo, sem alterar as outras cartas");
+ok(apply.includes("prev.previewTimer") && apply.includes("entry.previewTimer = setTimeout"),
+  "temporizador da prévia precisa ser cancelado ao trocar de mapa base");
+ok(apply.includes('typeof def.wmsLayers === "function" ? def.wmsLayers() : def.wmsLayers'),
+  "camadas dinâmicas dos corredores precisam ser resolvidas ao aplicar o mapa");
+ok(app.includes('typeof def.thumb === "function" ? def.thumb() : def.thumb'),
+  "a miniatura dos corredores precisa acompanhar o perfil ativo");
+
+// O cache local precisa escolher o centro da folha de referência como
+// miniatura; o primeiro tile do manifesto costuma ser um canto vazio.
+const localStart = app.indexOf("const AISWEB_LOCAL_ROOT = ");
+const localEnd = app.indexOf("function showAiswebPreview(");
+ok(localStart > 0 && localEnd > localStart, "helpers do cache local ausentes");
+// O fallback e a prévia precisam pedir bbox em graus: a AISWEB devolve PNG
+// transparente quando recebe bbox em metros com srs=EPSG:3857.
+ok(app.includes("const AISWEB_TILE_VERSION = ") &&
+  app.includes('const AISWEB_ARC_TILE_VERSION = "20261127arc1"') &&
+  app.includes('group === "arc" ? AISWEB_ARC_TILE_VERSION : AISWEB_TILE_VERSION') &&
+  app.includes("aiswebLocalTileUrl(localGroup, key)") &&
+  app.includes("return aiswebLocalTileUrl(group, key);"),
+  "os PNGs locais precisam de query de versão; a ARC regenerada usa versão própria");
+const localCtx = {
+  AISWEB_LAYER_BBOXES,
+  AISWEB_PREVIEW_MAX: 512,
+  AISWEB_WMS,
+  aiswebFilterLayers,
+  window: {
+    SIMNAV_CHART_TILES: {
+      groups: {
+        rea: { tiles: { "3/2/4": 1, "6/23/36": 1 } },
+        arc: { tiles: { "6/23/34": 1 } },
+      },
+    },
+  },
+};
+vm.runInNewContext(
+  app.slice(localStart, localEnd) +
+    "\n;globalThis.__local = {" +
+    "thumb: aiswebLocalThumb('rea')," +
+    "arcThumb: aiswebLocalThumb('arc')," +
+    "wms: aiswebWmsTileUrl({z:11,x:758,y:1161}, ['ICA:WAC_3262_SAO_PAULO'])," +
+    "preview: aiswebPreviewUrl(" +
+    "{getBounds:()=>({pad:()=>({getWest:()=>-47.2,getSouth:()=>-23.6," +
+    "getEast:()=>-46.5,getNorth:()=>-22.5})}),getSize:()=>({x:800,y:600})," +
+    "options:{crs:{project:(p)=>p}}}, ['ICA:WAC_3262_SAO_PAULO'])};",
+  localCtx
+);
+ok(localCtx.__local.thumb === "./chart_tiles/rea/6/23/36.png?v=20261125tiles17",
+  "miniatura REA local deve usar o centro da folha XP1/São Paulo com cache-bust");
+ok(AISWEB_LAYER_BBOXES["ICA:ARC_ANAPOLIS"] &&
+  localCtx.__local.arcThumb === "./chart_tiles/arc/6/23/34.png?v=20261127arc1",
+  "miniatura ARC local deve usar o centro da folha ANAPOLIS com cache-bust da regeneração");
+ok(localCtx.__local.wms.includes("srs=EPSG%3A4326") &&
+  localCtx.__local.wms.includes("width=256&height=256") &&
+  localCtx.__local.wms.includes("bbox=-46.") && !localCtx.__local.wms.includes("3857"),
+  "fallback WMS de tile deve usar bbox geográfico em EPSG:4326");
+ok(localCtx.__local.preview.includes("srs=EPSG%3A4326") &&
+  localCtx.__local.preview.includes("bbox=-47.200000,-23.600000,-46.500000,-22.500000") &&
+  !localCtx.__local.preview.includes("3857"),
+  "prévia WMS deve usar bbox geográfico em EPSG:4326");
+ok(html.includes("app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1"),
+  "o script do app precisa ser recarregado após a regeneração da ARC");
 ok(app.includes("state.mapRegistry.forEach((m) => applyBasemap(m, key))"),
   "a preferência precisa valer para Mapa, Plano e demais mapas montados");
 ok(app.includes("basemap: normalizeBasemap(state.basemap)") &&
@@ -123,6 +320,8 @@ ok(app.includes("L.DomEvent.disableClickPropagation(btn)") &&
 ok(!/zoom(end)?[^\n]*setFollowAircraft\(false\)/.test(app) &&
   app.includes('state.map.on("dragstart", () => setFollowAircraft(false))'),
   "zoom não pode desligar follow; drag deve desligar");
+ok(zoomBlock.includes('map.on("dragstart", () => setFollowAircraft(false))'),
+  "arrastar o mapa do Plano também precisa soltar o follow da aeronave virtual");
 ok(!html.includes('id="follow-aircraft"') && !html.includes("Seguir aeronave") &&
   !css.includes(".follow-btn"), "botão grande antigo ainda existe");
 

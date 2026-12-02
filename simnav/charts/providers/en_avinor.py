@@ -24,7 +24,7 @@ import httpx
 
 from ..base import DEFAULT_HEADERS, Chart, ChartProvider
 
-INDEX_URL = "https://aim-prod.avinor.no/no/AIP/View/Index/155/history-no-NO.html"
+INDEX_URL = "https://aim-prod.avinor.no/no/AIP/View/Index/156/history-no-NO.html"
 
 TR_RE = re.compile(r"<tr[^>]*>(.*?)</tr>", re.DOTALL | re.IGNORECASE)
 TD_RE = re.compile(r"<td[^>]*>(.*?)</td>", re.DOTALL | re.IGNORECASE)
@@ -147,18 +147,26 @@ class EnAvinorProvider(ChartProvider):
         now = time.monotonic()
         if self._root and (now - self._root_fetched) < self.root_ttl:
             return self._root
-        try:
-            response = await client.get(
-                self.index_url, headers=DEFAULT_HEADERS, timeout=45
-            )
-        except httpx.HTTPError:
-            return self._root
-        if response.status_code != 200:
-            return self._root
-        edition = EDITION_RE.search(response.text)
-        if edition:
-            self._root = urljoin(self.index_url, edition.group(1).replace("index-no-NO.html", ""))
-            self._root_fetched = now
+        # config.json keeps the approved five profiles and may still point to
+        # the retired Index/155 endpoint. Fall back to the current public index
+        # instead of losing Norway when that stale URL is 403.
+        candidates = [self.index_url]
+        if self.index_url != INDEX_URL:
+            candidates.append(INDEX_URL)
+        for url in candidates:
+            try:
+                response = await client.get(url, headers=DEFAULT_HEADERS, timeout=45)
+            except httpx.HTTPError:
+                continue
+            if response.status_code != 200:
+                continue
+            edition = EDITION_RE.search(response.text)
+            if edition:
+                self._root = urljoin(
+                    url, edition.group(1).replace("index-no-NO.html", "")
+                )
+                self._root_fetched = now
+                return self._root
         return self._root
 
     async def _page_cached(self, client: httpx.AsyncClient, url: str) -> Optional[str]:

@@ -38,6 +38,8 @@ TYPE_RANK = {
 RUNWAY_COLUMNS = (
     "length_ft", "width_ft", "surface", "lighted",
     "closed", "le_ident", "he_ident",
+    "le_heading_degT", "he_heading_degT",
+    "le_latitude_deg", "le_longitude_deg", "he_latitude_deg", "he_longitude_deg",
 )
 
 
@@ -65,6 +67,10 @@ class AirportDatabase:
         self.airports: List[dict] = []
         self.by_ident: Dict[str, dict] = {}
         self.runways: Dict[str, List[dict]] = {}
+        # Pistas marcadas como fechadas no OurAirports. Ficam separadas das
+        # ativas para a ficha do aeroporto poder exibi-las com o selo FECHADA
+        # sem que entrem em sugestão de pista, traslado ou pista mínima.
+        self.closed_runways: Dict[str, List[dict]] = {}
         self.frequencies: Dict[str, List[dict]] = {}
         self.loaded_at: Optional[float] = None
         self.error: Optional[str] = None
@@ -143,6 +149,12 @@ class AirportDatabase:
                 }
                 entry["_name"] = _norm(entry["name"])
                 entry["_city"] = _norm(entry["city"])
+                region = (entry.get("iso_region") or "").strip()
+                region_short = region.split("-", 1)[1] if "-" in region else region
+                entry["_region"] = _norm(region)
+                entry["_region_short"] = _norm(region_short)
+                entry["_country"] = _norm(entry.get("iso_country") or "")
+                entry["_hay"] = " ".join([entry["_name"], entry["_city"], _norm(ident), _norm(icao), _norm(iata), _norm(gps), entry["_region"], entry["_region_short"], entry["_country"]])
                 self.airports.append(entry)
                 self.by_ident[ident.upper()] = entry
                 if icao:
@@ -152,18 +164,24 @@ class AirportDatabase:
 
     def _parse_runways(self, path: Path):
         self.runways = {}
+        self.closed_runways = {}
         if not path.exists():
             return
         with open(path, "r", encoding="utf-8", newline="") as handle:
             for row in csv.DictReader(handle):
-                if (row.get("closed") or "0") == "1":
-                    continue
                 ident = (row.get("airport_ident") or "").strip().upper()
                 if not ident:
                     continue
                 entry = {col: (row.get(col) or "").strip() for col in RUNWAY_COLUMNS}
                 entry["length_ft"] = _to_float(row.get("length_ft"))
                 entry["width_ft"] = _to_float(row.get("width_ft"))
+                for k in ("le_heading_degT","he_heading_degT","le_latitude_deg","le_longitude_deg","he_latitude_deg","he_longitude_deg"):
+                    v = _to_float(row.get(k))
+                    if v is not None:
+                        entry[k] = v
+                if (row.get("closed") or "0") == "1":
+                    self.closed_runways.setdefault(ident, []).append(entry)
+                    continue
                 self.runways.setdefault(ident, []).append(entry)
 
     def _parse_frequencies(self, path: Path):
@@ -194,6 +212,7 @@ class AirportDatabase:
             "enabled": self.enabled,
             "airports": len(self.airports),
             "runways": sum(len(v) for v in self.runways.values()),
+            "closed_runways": sum(len(v) for v in self.closed_runways.values()),
             "frequencies": sum(len(v) for v in self.frequencies.values()),
             "loaded": self.loaded_at is not None,
             "error": self.error,
@@ -203,41 +222,79 @@ class AirportDatabase:
     def _public(entry: dict) -> dict:
         return {key: value for key, value in entry.items() if not key.startswith("_")}
 
-    def _score(self, entry: dict, query: str) -> Optional[int]:
+    def _score(self, entry: dict, query: str, tokens=None) -> Optional[int]:
         ident = entry["ident"].lower()
-        iata = entry["iata"].lower()
-        name = entry["_name"]
-        city = entry["_city"]
-        if query == ident or (iata and query == iata):
+        iata = (entry.get("iata") or "").lower()
+        gps = (entry.get("gps_code") or "").lower()
+        name = entry.get("_name", "")
+        city = entry.get("_city", "")
+        region = entry.get("_region", "")
+        region_short = entry.get("_region_short", "")
+        country = entry.get("_country", "")
+        hay = entry.get("_hay", "")
+
+        # Match direto por código
+        if query == ident or (iata and query == iata) or (gps and query == gps):
             base = 0
-        elif ident.startswith(query) or (iata and iata.startswith(query)):
+        elif ident.startswith(query) or (iata and iata.startswith(query)) or (gps and gps.startswith(query)):
             base = 1
-        elif name.startswith(query) or city.startswith(query):
-            base = 2
-        elif query in ident:
-            base = 3
-        elif query in name:
-            base = 4
-        elif query in city:
-            base = 5
         else:
-            return None
-        return base * 10 + TYPE_RANK.get(entry["type"], 5)
+            tokens = tokens or [t for t in query.replace(",", " ").split() if t]
+            if not tokens:
+                return None
+            # Todos os tokens devem aparecer em algum campo relevante
+            if not all(t in hay for t in tokens):
+                return None
+            # Penaliza match só por país/região genérica quando há outros tokens
+            if any(t == country and len(tokens) == 1 for t in tokens):
+                return None
+            if query in name or query in city:
+                base = 2
+            elif name.startswith(query) or city.startswith(query):
+                base = 2
+            elif any(t in name for t in tokens):
+                base = 4
+            elif any(t in city for t in tokens):
+                base = 5
+            elif any(t in ident or (iata and t in iata) or (gps and t in gps) for t in tokens):
+                base = 3
+            else:
+                base = 6
+
+        # Bônus: cidade exata aumenta relevância (ex.: "Rio Verde" vs "Rio Verde de Mato Grosso")
+        bonus = 0
+        if tokens is None:
+            tokens = [t for t in query.replace(",", " ").split() if t]
+        if len(tokens) >= 2 and city:
+            joined = " ".join(tokens)
+            if city == joined:
+                bonus -= 3
+            elif city.startswith(joined):
+                bonus -= 2
+        # Bônus quando token de região/estado bate (ex.: GO, BR-GO)
+        for t in tokens:
+            if t and (t == region_short or t == region or t == country):
+                bonus -= 2
+        return max(0, base * 10 + TYPE_RANK.get(entry.get("type"), 5) + bonus)
 
     def search(self, query: str, limit: int = 25) -> List[dict]:
-        query = _norm((query or "").strip())
+        raw = (query or "").strip()
+        query = _norm(raw)
+        query = " ".join(query.replace(",", " ").split())
         if len(query) < 2 or not self.airports:
             return []
+        limit = max(1, min(int(limit or 25), 100))
         cache_key = f"{query}|{limit}"
         if cache_key in self._search_cache:
             return self._search_cache[cache_key]
+        tokens = [t for t in query.split() if t]
         scored = []
         for entry in self.airports:
-            score = self._score(entry, query)
+            score = self._score(entry, query, tokens=tokens)
             if score is not None:
-                scored.append((score, entry["_name"], entry))
-        scored.sort(key=lambda item: (item[0], item[1]))
-        results = [self._public(entry) for _, _, entry in scored[:limit]]
+                scored.append((score, TYPE_RANK.get(entry.get("type"), 5), entry.get("_name", ""), entry))
+        scored.sort(key=lambda item: (item[0], item[1], item[2]))
+        results = [self._public(entry) for _, _, _, entry in scored[:limit]]
         self._search_cache[cache_key] = results
         return results
 
@@ -248,5 +305,6 @@ class AirportDatabase:
             return None
         detail = self._public(entry)
         detail["runways"] = self.runways.get(entry["ident"].upper(), [])
+        detail["closed_runways"] = self.closed_runways.get(entry["ident"].upper(), [])
         detail["frequencies"] = self.frequencies.get(entry["ident"].upper(), [])
         return detail

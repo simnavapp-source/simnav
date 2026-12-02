@@ -127,4 +127,12 @@ assert.strictEqual(migrated[0].combustivel.contingenciaPct, 5);
 assert.strictEqual("reservaMin" in migrated[0], false);
 assert.strictEqual(ctx.cfgState.migrationReport.reservaMinDescartados >= 1, true);
 
-console.log("toc_tod.test.js: 6 checks OK");
+// Tipo de aeronave: legado vira asa fixa; asa rotativa é preservada (inclusive aliases).
+const tipoPadrao = lib.normalizePerfis([{ nome: "Legado", icao: "LEG" }])[0];
+assert.strictEqual(tipoPadrao.tipoAeronave, "asa-fixa");
+const tipoRotativa = lib.normalizePerfis([{ nome: "Heli", icao: "HELI", tipoAeronave: "asa-rotativa" }])[0];
+assert.strictEqual(tipoRotativa.tipoAeronave, "asa-rotativa");
+const tipoAlias = lib.normalizePerfis([{ nome: "Heli", icao: "HELI", tipoAeronave: "rotativa" }])[0];
+assert.strictEqual(tipoAlias.tipoAeronave, "asa-rotativa");
+
+console.log("toc_tod.test.js: 9 checks OK");

@@ -264,27 +264,27 @@
         "asa rotativa",
         "asa_rotativa"
       ],
-      "pivotX": 0.5015,
-      "pivotY": 0.5025,
+      "pivotX": 0.5006,
+      "pivotY": 0.2381,
       "sourceStats": {
         "source_size": [
           1672,
           941
         ],
         "source_bbox": [
-          425,
-          13,
-          1246,
-          928
+          499,
+          109,
+          1173,
+          899
         ],
-        "canvas_side": 990,
+        "canvas_side": 855,
         "offset": [
-          84,
-          37
+          90,
+          32
         ],
         "components": 1,
-        "largest_component": 85528,
-        "alpha_partial": 4727
+        "largest_component": 114785,
+        "alpha_partial": 5880
       }
     }
   ]

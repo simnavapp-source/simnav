@@ -22,6 +22,7 @@ The chart type is read from the ``_<TYPE>_`` file-name token (``_ADC``,
 
 import re
 import time
+from datetime import date
 from typing import Dict, List, Optional
 from urllib.parse import urljoin
 
@@ -37,26 +38,64 @@ AD_HREF_RE = re.compile(r"AD 2 (S[A-Z]{3}) ")
 CO_TYPE_RE = re.compile(
     r"_(GMC|APDC|PDC|ADC|SID|STAR|IAC|VAC|AOC|PATC|MIN|AGMC)(?![A-Z])", re.IGNORECASE
 )
-CO_TYPE_MAP = {"GMC": "AGMC", "APDC": "PDC"}
+CO_TYPE_MAP = {"GMC": "AGMC", "APDC": "PDC", "PATC": "OTHER"}
+# Some aerodromes use descriptive names instead of the ``_SID_`` filename token:
+#   "SID - ICAO - TOBK4R OSUS4R ...", "IAC - ICAO - ...", "STAR - ICAO - ..."
+CO_DESC_RE = re.compile(
+    r"^\s*(GMC|APDC|PDC|ADC|SID|STAR|IAC|VAC|AOC|PATC|MIN|AGMC)\s*[-\u2013]\s*ICAO\b",
+    re.IGNORECASE,
+)
+EFFECTIVE_MARK_RE = re.compile(
+    r"Currently\s+Effective\s+Issue|Publicaci[oó]n\s+en\s+vigor", re.IGNORECASE
+)
+NEXT_MARK_RE = re.compile(r"Next\s+Issues|Proximas\s+Publicationes", re.IGNORECASE)
 
 
-def _root_from_index(index_html: str, index_url: str) -> Optional[str]:
-    """Return the newest AIRAC package root (…/A 73-26_2026_10_01/) or None."""
-    best = None
-    for _, href in HREF_RE.findall(index_html):
+def _package_root(href: str, index_url: str) -> str:
+    rel = href.replace("\\", "/").replace(" ", "%20")
+    full = urljoin(index_url, rel)
+    return full.rsplit("/", 1)[0] + "/"
+
+
+def _root_from_index(
+    index_html: str, index_url: str, today: Optional[date] = None
+) -> Optional[str]:
+    """Return the *effective* AIRAC package root, not a future edition.
+
+    The Colombia portal lists the current issue, the next issue and archived
+    issues on the same page.  Choosing the newest folder would select a
+    partially populated future AIRAC (A74 links 404 while A73 works).  We
+    prefer the link inside the "Currently Effective Issue" section and fall
+    back to the latest package that has already taken effect.
+    """
+    candidates = []
+    for _, href in HREF_RE.findall(index_html or ""):
         if "index.html" not in href.lower():
             continue
         match = PKG_DATE_RE.search(href)
         if not match:
             continue
-        key = tuple(int(part) for part in match.groups())
-        if best is None or key > best[0]:
-            best = (key, href)
-    if not best:
+        try:
+            package_date = date(*(int(part) for part in match.groups()))
+        except ValueError:
+            continue
+        candidates.append((package_date, href))
+    if not candidates:
         return None
-    rel = best[1].replace("\\", "/").replace(" ", "%20")
-    full = urljoin(index_url, rel)
-    return full.rsplit("/", 1)[0] + "/"
+
+    start = EFFECTIVE_MARK_RE.search(index_html or "")
+    if start:
+        following = NEXT_MARK_RE.search(index_html, start.end())
+        section = index_html[start.end():following.start() if following else len(index_html)]
+        for package_date, href in candidates:
+            if href in section:
+                return _package_root(href, index_url)
+
+    current = today or date.today()
+    effective = [item for item in candidates if item[0] <= current]
+    if not effective:
+        effective = candidates
+    return _package_root(max(effective, key=lambda item: item[0])[1], index_url)
 
 
 def parse_menu(menu_html: str) -> Dict[str, str]:
@@ -87,6 +126,10 @@ def _fallback_name(filename: str, icao: str) -> str:
 
 def classify_chart(description: str, filename: str) -> Optional[str]:
     match = CO_TYPE_RE.search(filename)
+    if match:
+        token = match.group(1).upper()
+        return CO_TYPE_MAP.get(token, token)
+    match = CO_DESC_RE.match(description or "")
     if match:
         token = match.group(1).upper()
         return CO_TYPE_MAP.get(token, token)

@@ -36,7 +36,21 @@ function assertSourceGuards() {
   const app = fs.readFileSync(path.join(__dirname, "..", "simnav", "static", "app.js"), "utf8");
   assert(app.includes("downloadOfpHtml"), "função de download do OFP ausente");
   assert(app.includes('data-foot="ofp-download"'), "ação de download no rodapé ausente");
+  assert(app.includes('data-foot="generate-ofp"'), "geração local do OFP ausente no rodapé");
+  assert(app.includes("generator: \"simnav-local\"") && app.includes("p.ofp.plan_html = buildLocalOfpHtml(p);"),
+    "o OFP gerado localmente não ficou disponível para download");
   assert(app.includes('data-action="download-ofp"'), "ação de download na prévia ausente");
+  assert(app.includes("function regeneratePlanOfp(btn)") &&
+    app.includes('data-action="preview-regenerate"'),
+  "regeneração do OFP sem editar a rota ausente");
+  assert(app.includes('id="plan-generated-preview"') &&
+    app.includes('data-ofp-action="print"') && app.includes('data-ofp-action="edit"') &&
+    app.includes('openOfpModal(generated.ofp.plan_html, { generated: true })'),
+    "a prévia em tela cheia do plano gerado não existe");
+  assert(app.includes("function ofpPreviewHtml(html)") &&
+    app.includes("html,body{background:#fff!important}") &&
+    app.includes("frame.srcdoc = generated ? ofpPreviewHtml(html)"),
+    "o preview do OFP precisa ter papel branco e tipografia própria");
   assert(!/\.parse_ofp\b|def _parse_ofp/.test(app) || !app.includes("downloadOfpHtml"),
     "sanidade: alteração deve ser frontend");
   const py = fs.readFileSync(path.join(__dirname, "..", "simnav", "simbrief.py"), "utf8");
@@ -64,12 +78,13 @@ async function seedPlan(page, opts) {
       id: "ofp_test_" + Date.now(),
       origem: opts.origem || "simbrief",
       criado: new Date().toISOString(),
-      dep: "SBGR", arr: "SBSP", route: "SBGR DCT SBSP",
-      cruise_alt: 35000, cruise_fl: 350, rules: "IFR",
+      dep: "SBGR", arr: "SBSP", route: opts.route || "SBGR DCT SBSP",
+      cruise_alt: opts.cruise_alt || 35000, cruise_fl: opts.cruise_fl || 350,
+      rules: opts.rules || "IFR",
       origin_lat: -23.4356, origin_lon: -46.4731,
       destination_lat: -23.6267, destination_lon: -46.6553,
       endpointsFromAirports: true,
-      waypoints: [
+      waypoints: opts.waypoints || [
         { ident: "SBGR", lat: -23.4356, lon: -46.4731, via: "DCT" },
         { ident: "SBSP", lat: -23.6267, lon: -46.6553, via: "DCT" },
       ],
@@ -81,7 +96,10 @@ async function seedPlan(page, opts) {
   }, opts);
   await page.waitForFunction(() => !document.getElementById("route-state-c").classList.contains("hidden"),
     null, { timeout: 10000 });
-  await page.waitForSelector('#plan-footer [data-foot="monitor"]', { timeout: 10000 });
+  await page.waitForFunction(() => {
+    const foot = document.getElementById("plan-footer");
+    return !!(foot && foot.children.length > 0);
+  }, null, { timeout: 10000 });
 }
 
 async function openOfpSheet(page) {
@@ -212,6 +230,139 @@ async function runChannel(channel) {
       const sheetText = await page.locator("#ofp-sheet-body").innerText();
       assert(sheetText.includes("Texto bruto do OFP indisponível"), "fallback ausente com pdf sem html");
       await closeOfpSheet(page);
+    });
+
+    await step(channel, "Geração local preserva impressão, exportação e SimBrief", async () => {
+      await seedPlan(page, { origem: "manual" });
+      await page.click('[data-foot="generate-ofp"]');
+      await page.waitForFunction(() => {
+        const p = planStore.get();
+        return !!(p && p.ofp && p.ofp.generator === "simnav-local" &&
+          p.ofp.plan_html && p.ofp.navlog.length);
+      }, null, { timeout: 20000 });
+      await page.waitForSelector("#plan-ofp-modal:not(.hidden)", { timeout: 5000 });
+      await page.click("#plan-ofp-modal [data-close]");
+      for (const sel of [
+        '[data-foot="generate-ofp"]', '[data-foot="ofp-download"]',
+        '[data-foot="print-ofp"]', '[data-foot="export"]',
+        '[data-foot="simbrief-export"]',
+      ]) {
+        assert.strictEqual(await page.locator(sel).count(), 1, `ação ausente após gerar: ${sel}`);
+      }
+
+      const [printPage] = await Promise.all([
+        page.waitForEvent("popup", { timeout: 10000 }),
+        page.click('[data-foot="print-ofp"]'),
+      ]);
+      await printPage.waitForLoadState("domcontentloaded").catch(() => {});
+      assert((await printPage.title()).includes("OFP"), "a impressão não abriu o OFP");
+      await printPage.close();
+
+      await page.click('[data-foot="export"]');
+      await page.waitForSelector("#simnav-export-modal", { timeout: 5000 });
+      assert(await page.locator('#simnav-export-modal [data-act="export"]').isVisible(),
+        "a exportação não abriu as opções de arquivo");
+      await page.click('#simnav-export-modal [data-act="cancel"]');
+
+      await page.evaluate(() => {
+        window.__simbriefOpened = [];
+        window.open = (url) => { window.__simbriefOpened.push(String(url || "")); return null; };
+      });
+      await page.evaluate(() => document.querySelector('[data-foot="simbrief-export"]').click());
+      const simbriefUrl = await page.evaluate(() => (window.__simbriefOpened || []).pop() || "");
+      assert(simbriefUrl.includes("dispatch.simbrief.com/options/custom"),
+        `SimBrief não recebeu o plano: ${simbriefUrl}`);
+      assert(simbriefUrl.includes("orig=SBGR") && simbriefUrl.includes("dest=SBSP"),
+        `SimBrief recebeu origem/destino errados: ${simbriefUrl}`);
+    });
+
+    await step(channel, "Regeneração direta sem editar a rota", async () => {
+      await seedPlan(page, { origem: "manual" });
+      await page.click('[data-foot="generate-ofp"]');
+      await page.waitForFunction(() => {
+        const p = planStore.get();
+        return !!(p && p.ofp && p.ofp.generated_at);
+      }, null, { timeout: 20000 });
+      const firstAt = await page.evaluate(() => planStore.get().ofp.generated_at);
+      await page.waitForSelector("#plan-ofp-modal:not(.hidden)", { timeout: 5000 });
+      await page.click("#plan-ofp-modal [data-close]");
+      assert.strictEqual(await page.locator('[data-foot="generate-ofp"]').innerText(),
+        "Gerar novamente");
+      assert.strictEqual(await page.locator(
+        '#plan-generated-preview [data-action="preview-regenerate"]').count(), 1);
+      await page.click('#plan-generated-preview [data-action="preview-regenerate"]');
+      await page.waitForFunction((prev) => {
+        const p = planStore.get();
+        return !!(p && p.ofp && p.ofp.generated_at && p.ofp.generated_at !== prev);
+      }, firstAt, { timeout: 20000 });
+      assert.strictEqual(await page.locator('[data-foot="generate-ofp"]').count(), 1);
+      assert.strictEqual(await page.locator(
+        '#plan-generated-preview [data-action="preview-regenerate"]').count(), 1);
+      await page.waitForSelector("#plan-ofp-modal:not(.hidden)", { timeout: 5000 });
+      await page.click("#plan-ofp-modal [data-close]");
+    });
+
+    await step(channel, "Prévia em tela cheia após gerar o plano", async () => {
+      await seedPlan(page, { origem: "manual" });
+      await page.click('[data-foot="generate-ofp"]');
+      await page.waitForSelector("#plan-ofp-modal:not(.hidden)", { timeout: 20000 });
+      assert.strictEqual(await page.locator("#plan-ofp-modal .plan-modal__title").innerText(),
+        "Prévia do OFP gerado");
+      const frameText = await page.locator("#plan-ofp-modal iframe").getAttribute("srcdoc");
+      assert(frameText.includes("SIMNAV · OPERATIONAL FLIGHT PLAN") &&
+        frameText.includes("SBGR") && frameText.includes("SBSP"),
+        "a prévia não mostrou o OFP impresso");
+      const visual = await page.frameLocator("#plan-ofp-modal iframe").locator("body").evaluate((b) => ({
+        bg: getComputedStyle(b).backgroundColor,
+        title: (b.querySelector("h1") || {}).textContent,
+        titleSize: b.querySelector("h1") ? getComputedStyle(b.querySelector("h1")).fontSize : "",
+      }));
+      assert.strictEqual(visual.bg, "rgb(255, 255, 255)", `preview com fundo escuro: ${visual.bg}`);
+      assert(visual.title === "SIMNAV · OPERATIONAL FLIGHT PLAN" && visual.titleSize === "20px",
+        `preview sem tipografia ampliada: ${JSON.stringify(visual)}`);
+      for (const sel of [
+        '#plan-ofp-modal [data-ofp-action="print"]',
+        '#plan-ofp-modal [data-ofp-action="edit"]',
+        '#plan-ofp-modal [data-ofp-action="export"]',
+      ]) {
+        assert(await page.locator(sel).isVisible(), `ação ausente na prévia: ${sel}`);
+      }
+      await page.click('#plan-ofp-modal [data-ofp-action="export"]');
+      await page.waitForSelector("#simnav-export-modal", { timeout: 5000 });
+      await page.click('#simnav-export-modal [data-act="cancel"]');
+      await page.waitForSelector("#plan-generated-preview", { timeout: 5000 });
+    });
+
+    await step(channel, "VFR: ponto local vira coordenada na rota, OFP e SimBrief", async () => {
+      await seedPlan(page, {
+        origem: "manual", rules: "VFR", cruise_alt: 3500, cruise_fl: 35,
+        route: "SBGR DCT SBSP",
+        waypoints: [
+          { ident: "SBGR", lat: -23.4356, lon: -46.4731, via: "DCT" },
+          { ident: "SBSP", lat: -23.6267, lon: -46.6553, via: "DCT" },
+        ],
+      });
+      await page.evaluate(() => insertWaypointFromSearch("MEUPO", -23.5, -46.6, "user"));
+      await page.waitForFunction(() =>
+        (document.getElementById("route-input") || {}).value?.includes("2330.000S04636.000W"),
+      null, { timeout: 10000 });
+
+      const outputs = await page.evaluate(() => {
+        const p = planStore.get();
+        const u = new URL(simbriefExportUrl(p));
+        return {
+          input: document.getElementById("route-input").value,
+          storedRoute: p.route,
+          simbrief: u.searchParams.get("route"),
+          ofp: buildLocalOfpHtml(p).includes("2330.000S04636.000W"),
+          fpl: buildFplText(p).includes("2330.000S04636.000W"),
+        };
+      });
+      assert(!outputs.input.includes("MEUPO"), `apelido local no campo de rota: ${outputs.input}`);
+      assert(!outputs.storedRoute.includes("MEUPO"), `apelido local na rota salva: ${outputs.storedRoute}`);
+      assert(outputs.simbrief.includes("2330.000S04636.000W"), `SimBrief sem coordenada: ${outputs.simbrief}`);
+      assert(!outputs.simbrief.includes("MEUPO"), `SimBrief recebeu apelido local: ${outputs.simbrief}`);
+      assert(outputs.ofp && outputs.fpl, "OFP/FPL não receberam a coordenada do ponto local");
     });
 
     const benign = consoleErrors.filter((m) => !/favicon/i.test(m));

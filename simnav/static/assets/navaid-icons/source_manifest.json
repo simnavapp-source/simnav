@@ -1,0 +1,98 @@
+[
+  {
+    "id": "vor",
+    "source": "VOR/VOR.png",
+    "source_size": [
+      662,
+      233
+    ],
+    "symbol_bbox": [
+      92,
+      31,
+      285,
+      201
+    ],
+    "tight_size": [
+      194,
+      171
+    ],
+    "margin": 6,
+    "canvas_size": [
+      206,
+      183
+    ],
+    "alpha_partial": 1534
+  },
+  {
+    "id": "vor-dme",
+    "source": "VOR/VOR DME.png",
+    "source_size": [
+      662,
+      233
+    ],
+    "symbol_bbox": [
+      0,
+      31,
+      197,
+      200
+    ],
+    "tight_size": [
+      198,
+      170
+    ],
+    "margin": 6,
+    "canvas_size": [
+      210,
+      182
+    ],
+    "alpha_partial": 2366
+  },
+  {
+    "id": "vortac",
+    "source": "VOR/VORTAC.png",
+    "source_size": [
+      662,
+      233
+    ],
+    "symbol_bbox": [
+      0,
+      0,
+      272,
+      232
+    ],
+    "tight_size": [
+      273,
+      233
+    ],
+    "margin": 8,
+    "canvas_size": [
+      289,
+      249
+    ],
+    "alpha_partial": 1864
+  },
+  {
+    "id": "ndb",
+    "source": "NDB/NDB.png",
+    "source_size": [
+      1231,
+      1278
+    ],
+    "symbol_bbox": [
+      181,
+      323,
+      1051,
+      1204
+    ],
+    "tight_size": [
+      871,
+      882
+    ],
+    "margin": 26,
+    "canvas_size": [
+      923,
+      934
+    ],
+    "alpha_partial": 182233
+  }
+]

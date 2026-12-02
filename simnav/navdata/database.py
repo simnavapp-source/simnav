@@ -5,6 +5,7 @@ import re
 import time
 from pathlib import Path
 
+from ..flight.geo import haversine_nm
 from . import cifp, parser
 from .models import Airport, Fix, Navaid
 
@@ -47,7 +48,8 @@ class NavDatabase:
         except OSError:
             return None
         key = hashlib.md5(str(path.resolve()).encode("utf-8")).hexdigest()[:10]
-        return self.cache_dir / f"apt_v2_{key}_{stamp}.pkl"
+        # v5 inclui os contadores de solo e normaliza a capacidade em 1300.
+        return self.cache_dir / f"apt_v5_{key}_{stamp}.pkl"
 
     def _read_apt(self, path):
         cache = self._cache_file(path)
@@ -418,6 +420,18 @@ class NavDatabase:
         self._procedures_cache[icao] = result
         return result
 
+    @staticmethod
+    def _nearest(points, near):
+        """Desempata IDs repetidos por distância real, não por graus quadrados.
+
+        Usar (dlat² + dlon²) em alta latitude escolhe um ponto muito mais
+        distante: 1° de longitude vale bem menos que 1° de latitude. Isso já
+        jogou a rota UASP→UWLL no NDB RG de Urgench (41N) em vez do VOR RG de
+        Ufa (54N), criando um desvio de ~800 NM no meio da estepe.
+        """
+        lat, lon = near
+        return min(points, key=lambda p: haversine_nm(lat, lon, p.lat, p.lon))
+
     def resolve(self, ident, near=None):
         ident = (ident or "").strip()
         if not ident:
@@ -438,7 +452,7 @@ class NavDatabase:
             navaids = self.navaids_by_ident[upper]
             navaid = navaids[0]
             if near is not None and len(navaids) > 1:
-                navaid = min(navaids, key=lambda n: (n.lat - near[0])**2 + (n.lon - near[1])**2)
+                navaid = self._nearest(navaids, near)
             return {
                 "ident": navaid.ident,
                 "name": navaid.name,
@@ -453,7 +467,7 @@ class NavDatabase:
             fixes = self.fixes_by_ident[upper]
             fix = fixes[0]
             if near is not None and len(fixes) > 1:
-                fix = min(fixes, key=lambda f: (f.lat - near[0])**2 + (f.lon - near[1])**2)
+                fix = self._nearest(fixes, near)
             return {
                 "ident": fix.ident,
                 "name": fix.name,
@@ -472,18 +486,23 @@ class NavDatabase:
         seen = set()
 
         def add(entry, score):
-            key = (entry["ident"], entry["type"], round(entry["lat"], 4), round(entry["lon"], 4))
+            lat = entry.get("lat")
+            lon = entry.get("lon")
+            latk = round(float(lat), 4) if isinstance(lat, (int, float)) else None
+            lonk = round(float(lon), 4) if isinstance(lon, (int, float)) else None
+            key = (entry.get("ident"), entry.get("type"), latk, lonk)
             if key in seen:
                 return
             seen.add(key)
             results.append((score, entry))
 
         for icao, airport in self.airports_by_icao.items():
+            name_u = (airport.name or "").upper()
             if icao == term:
                 add(_airport_entry(airport), 0)
             elif icao.startswith(term):
                 add(_airport_entry(airport), 10)
-            elif term in airport.name.upper():
+            elif term in name_u:
                 add(_airport_entry(airport), 40)
 
         for ident, items in self.fixes_by_ident.items():
@@ -493,14 +512,43 @@ class NavDatabase:
                 add(_fix_entry(items[0]), 20)
 
         for ident, items in self.navaids_by_ident.items():
+            name_u = (items[0].name or "").upper()
             if ident == term:
                 add(_navaid_entry(items[0]), 6)
             elif ident.startswith(term):
                 add(_navaid_entry(items[0]), 22)
-            elif term in items[0].name.upper():
+            elif term in name_u:
                 add(_navaid_entry(items[0]), 45)
 
-        results.sort(key=lambda item: (item[0], item[1]["ident"]))
+        # Aerovias: retorna nomes únicos de airway que batem com o termo.
+        awy_seen = {}
+        for seg in self.airway_segments:
+            awy = str(getattr(seg, "airway", "") or "").upper()
+            if not awy:
+                continue
+            score = None
+            if awy == term:
+                score = 4
+            elif awy.startswith(term):
+                score = 18
+            elif term in awy:
+                score = 50
+            if score is None:
+                continue
+            prev = awy_seen.get(awy)
+            if prev is None or score < prev["score"]:
+                awy_seen[awy] = {"score": score, "count": prev["count"] if prev else 0}
+            awy_seen[awy]["count"] = awy_seen[awy].get("count", 0) + 1
+        for awy, meta in awy_seen.items():
+            add({
+                "ident": awy,
+                "name": f"Aerovia {awy} ({meta['count']} segmentos)",
+                "type": "AIRWAY",
+                "lat": None,
+                "lon": None,
+            }, meta["score"])
+
+        results.sort(key=lambda item: (item[0], str(item[1].get("ident") or "")))
         return [entry for _, entry in results[:limit]]
 
 

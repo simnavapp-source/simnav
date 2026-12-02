@@ -76,8 +76,9 @@ class AirwaySegment:
             "min_fl": self.min_fl,
             "max_fl": self.max_fl,
             "high": self.high,
-            # "one-way" quando o AIRAC marca F (forward); "two-way" para N.
-            "direction": self.direction,
+            # N/F/B conforme earth_awy.dat; compat: one-way/two-way.
+            "direction": "one-way" if self.direction == "F" else ("two-way" if self.direction in ("N","B","two-way") else self.direction),
+            "dir": self.direction,
             "lat1": self.lat1,
             "lon1": self.lon1,
             "lat2": self.lat2,
@@ -95,6 +96,9 @@ class Airport:
     type: str = "airport"
     runways: List[Runway] = field(default_factory=list)
     helipads: List[Runway] = field(default_factory=list)
+    # Contadores de solo extraídos do apt.dat (estacionamento, taxiways, luzes).
+    # Mantido como dict simples para serializar direto na API.
+    ground: dict = field(default_factory=dict)
 
     def to_dict(self):
         data = asdict(self)

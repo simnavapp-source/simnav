@@ -107,7 +107,13 @@ class BdCaabProvider(ChartProvider):
         index = await self._index_cached(client)
         url = index.get(icao)
         if not url:
-            return []
+            # The directory listing is incomplete; CAAB publishes one
+            # <icao>.pdf per aerodrome at the same path.
+            candidate = urljoin(self.index_url, f"{icao.lower()}.pdf")
+            pages = await self._page_count(client, candidate)
+            if pages < 1:
+                return []
+            url = candidate
         pages = await self._page_count(client, url)
         if pages < 1:
             return []

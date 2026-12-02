@@ -1,0 +1,42 @@
+"""Wrapper pytest para as guardas textuais das regras de combustível IFR."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = (ROOT / "simnav" / "static" / "app.js").read_text(encoding="utf-8")
+HTML = (ROOT / "simnav" / "static" / "index.html").read_text(encoding="utf-8")
+
+
+def test_ifr_rule_selector_and_sources():
+    assert 'id="route-ifr-rule"' in HTML
+    assert 'id="route-ifr-engine"' in HTML
+    assert '<option value="anac">' in HTML
+    assert '<option value="faa">' in HTML
+    assert '<option value="easa">' in HTML
+    assert "RBAC91EMD08.pdf" in APP
+    assert "section-91.167" in APP
+    assert "CAT.OP.MPA.181(c)" in APP
+
+
+def test_abc_and_pilot_priority():
+    assert "plan.fuelAbc = {" in APP
+    assert "pilotOfpKeysByPlan" in APP
+    assert "syncPlanOfpDerived(plan);" in APP
+    assert ">Reserva final</label>" in HTML
+    assert "A = táxi + trip" in HTML
+    assert 'vfr: plan.rules === "VFR"' in APP
+    assert "VFR: reserva informada no perfil/piloto" in APP
+
+
+def test_day_night_is_information_only():
+    assert "function ifrDayNightInfo(" in APP
+    assert "sem efeito na reserva IFR" in APP
+    assert "§91.167 (IFR) não distingue dia/noite" in APP
+    assert "plan.etd já é instante UTC" in APP
+    assert "origin_tz_offset * 3600000" not in APP.split("function ifrDayNightInfo(")[1].split("function renderIfrRuleHint(")[0]
+
+
+def test_ferry_payload_is_local():
+    assert 'id="ferry-pax"' in HTML
+    assert 'id="ferry-cargo"' in HTML
+    assert "function ferryPayloadForPlan(" in APP
+    assert "clearAutoOfpFieldsForFerry()" in APP
