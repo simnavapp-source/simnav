@@ -23,7 +23,7 @@
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;windplan1">
+  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;windplan1&amp;metar2&amp;cartas8&amp;icones3">
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -36,27 +36,27 @@
   <aside class="rail" aria-label="Navegação">
     <div class="rail-nav">
       <button class="rail-btn" data-route="#/pesquisar" data-view="charts" onclick="navigate('#/pesquisar')" aria-label="Pesquisar">
-        <img src="assets/icons/pesquisar.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="P">
+        <img src="assets/icons/pesquisar.svg?v=icones3" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="P">
         <span class="rail-label">Pesquisar</span>
       </button>
       <button class="rail-btn" data-route="#/plano-voo" data-view="route" onclick="navigate('#/plano-voo')" aria-label="Plano de Voo">
-        <img src="assets/icons/plano-de-voo.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="V">
+        <img src="assets/icons/plano-de-voo.svg?v=icones3" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="V">
         <span class="rail-label">Plano de Voo</span>
       </button>
       <button class="rail-btn" data-route="#/mapa" data-view="map" onclick="navigate('#/mapa')" aria-label="Mapa">
-        <img src="assets/icons/mapa.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="M">
+        <img src="assets/icons/mapa.svg?v=icones3" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="M">
         <span class="rail-label">Mapa</span>
       </button>
       <button class="rail-btn" data-route="#/painel-voo" data-view="instr" onclick="navigate('#/painel-voo')" aria-label="Painel de Voo">
-        <img src="assets/icons/painel-de-voo.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="P">
+        <img src="assets/icons/painel-de-voo.svg?v=icones3" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="P">
         <span class="rail-label">Painel de Voo</span>
       </button>
       <button class="rail-btn active" data-route="#/" data-view="launcher" onclick="navigate('#/')" aria-label="Início" aria-current="page">
-        <img src="assets/icons/inicio.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="I">
+        <img src="assets/icons/inicio.svg?v=icones3" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="I">
         <span class="rail-label">Início</span>
       </button>
       <button class="rail-btn" data-route="#/config" data-view="settings" onclick="navigate('#/config')" aria-label="Configurações">
-        <img src="assets/icons/configuracoes.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="C">
+        <img src="assets/icons/configuracoes.svg?v=icones3" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="C">
         <span class="rail-label">Configurações</span>
       </button>
     </div>
@@ -77,27 +77,27 @@
       <div class="launcher">
         <div class="launcher-row">
           <button class="app-icon" data-route="#/pesquisar" onclick="navigate('#/pesquisar')" aria-label="Pesquisar">
-            <img src="assets/icons/pesquisar.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="P">
+            <img src="assets/icons/pesquisar.svg?v=icones3" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="P">
             <span class="app-label">Pesquisar</span>
           </button>
           <button class="app-icon" data-route="#/plano-voo" onclick="navigate('#/plano-voo')" aria-label="Plano de Voo">
-            <img src="assets/icons/plano-de-voo.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="V">
+            <img src="assets/icons/plano-de-voo.svg?v=icones3" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="V">
             <span class="app-label">Plano de Voo</span>
           </button>
           <button class="app-icon" data-route="#/mapa" onclick="navigate('#/mapa')" aria-label="Mapa">
-            <img src="assets/icons/mapa.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="M">
+            <img src="assets/icons/mapa.svg?v=icones3" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="M">
             <span class="app-label">Mapa</span>
           </button>
           <button class="app-icon" data-route="#/painel-voo" onclick="navigate('#/painel-voo')" aria-label="Painel de Voo">
-            <img src="assets/icons/painel-de-voo.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="P">
+            <img src="assets/icons/painel-de-voo.svg?v=icones3" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="P">
             <span class="app-label">Painel de Voo</span>
           </button>
           <button class="app-icon" data-route="#/" onclick="navigate('#/')" aria-label="Início">
-            <img src="assets/icons/inicio.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="I">
+            <img src="assets/icons/inicio.svg?v=icones3" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="I">
             <span class="app-label">Início</span>
           </button>
           <button class="app-icon" data-route="#/config" onclick="navigate('#/config')" aria-label="Configurações">
-            <img src="assets/icons/configuracoes.svg?v=icones2" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="C">
+            <img src="assets/icons/configuracoes.svg?v=icones3" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="C">
             <span class="app-label">Configurações</span>
           </button>
         </div>
@@ -1352,6 +1352,6 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;windplan1"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;windplan1&amp;metar2&amp;cartas8&amp;icones3"></script>
 </body>
 </html>

@@ -62,6 +62,10 @@ async function stubWeather(page) {
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(airportPayload) }));
   await page.route("**/api/weather/SBGR*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(weatherPayload) }));
+  await page.route("**/api/taf/SBGR*", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      icao: "SBGR", available: true, taf: airportPayload.weather.taf, error: null,
+    }) }));
   await page.route("**/api/charts?icao=SBGR*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ charts: [], links: [] }) }));
 }

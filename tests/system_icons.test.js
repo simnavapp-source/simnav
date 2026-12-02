@@ -57,11 +57,12 @@ function assertSourceGuards() {
   assert(!html.includes("&amp;ficha10") && !html.includes("&amp;ficha11") &&
     !html.includes("&amp;ficha12") && !html.includes("&amp;ficha13") && html.includes("&amp;ficha14"),
   "o cache-bust precisa considerar app.js/index.html alterados");
-  assert(!html.includes("?v=icones1") && html.includes("?v=icones2"),
-    "as URLs dos ícones precisam de cache-bust novo");
+  assert(!html.includes("?v=icones1") && !html.includes("?v=icones2") &&
+    html.includes("?v=icones3"),
+  "as URLs dos ícones precisam de cache-bust novo");
 
   for (const [label, file] of ALL_ICONS) {
-    const src = `assets/icons/${file}?v=icones2`;
+    const src = `assets/icons/${file}?v=icones3`;
     assert.strictEqual(html.split(src).length - 1, 2,
       `${label}: esperado rail + launcher usando ${src}`);
     assert(fs.existsSync(path.join(iconDir, file)), `arquivo ausente: ${file}`);
@@ -99,7 +100,7 @@ function assertSourceGuards() {
     "dados_de_voo.png", "icone-clima.png", "icone-gravador.png", "config.png"]) {
     assert(!html.includes(old), `referência antiga ainda em uso: ${old}`);
   }
-  console.log("OK  Código-fonte: 6 SVG na rail/launcher, clima na Pesquisar, ponte Windy -> Plano, introdução em vídeo e cache ficha14/icones2.");
+  console.log("OK  Código-fonte: 6 SVG na rail/launcher, clima na Pesquisar, ponte Windy -> Plano, introdução em vídeo e cache ficha14/icones3.");
 }
 
 async function runChannel(channel) {
@@ -140,7 +141,7 @@ async function runChannel(channel) {
       for (const icon of icons) {
         assert(icon.loaded, `SVG não carregou: ${icon.src}`);
         assert(!icon.fallback, `fallback textual apareceu: ${icon.src}`);
-        assert(icon.src.includes("?v=icones2"), `cache-bust ausente: ${icon.src}`);
+        assert(icon.src.includes("?v=icones3"), `cache-bust ausente: ${icon.src}`);
       }
     });
 

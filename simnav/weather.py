@@ -7,13 +7,19 @@ cached for a few minutes because the METAR cycle updates hourly.
 
 import asyncio
 import math
+import re
 import time
+from datetime import datetime, timezone
 from typing import List, Optional
 
 import httpx
 
 METAR_URL = "https://aviationweather.gov/api/data/metar"
 TAF_URL = "https://aviationweather.gov/api/data/taf"
+# NOAA's station file is updated as soon as the observation is received and is
+# often ahead of the aviationweather.gov JSON feed. It carries the raw METAR (or
+# the latest SPECI) plus a header with the observation date/time.
+NOAA_METAR_URL = "https://tgftp.nws.noaa.gov/data/observations/metar/stations/{icao}.TXT"
 
 USER_AGENT = "SimNav/0.1 (flight deck)"
 HEADERS = {"User-Agent": USER_AGENT, "Accept": "application/json"}
@@ -25,6 +31,257 @@ def _first(payload):
     if isinstance(payload, dict):
         return payload
     return None
+
+
+_TIME_RE = re.compile(r"^(\d{2})(\d{2})(\d{2})Z$")
+_WIND_RE = re.compile(
+    r"^(?P<dir>\d{3}|VRB)(?P<spd>\d{2,3})(?:G(?P<gust>\d{2,3}))?(?P<unit>KT|MPS)$"
+)
+_VAR_WIND_RE = re.compile(r"^\d{3}V\d{3}$")
+_CLOUD_RE = re.compile(r"^(FEW|SCT|BKN|OVC|VV)(\d{3})(CB|TCU|///)?$")
+_TEMP_RE = re.compile(r"^(M?\d{2})/(M?\d{2}|//)$")
+_QNH_RE = re.compile(r"^(Q|A)(\d{4})$")
+_SM_RE = re.compile(r"\b(M)?(?:(\d+)\s+)?(?:(\d+)/(\d+))?(\d+)?SM\b")
+
+
+def _signed_temp(token: str) -> Optional[int]:
+    if not token or token == "//":
+        return None
+    negative = token.startswith("M")
+    try:
+        value = int(token[1:] if negative else token)
+    except ValueError:
+        return None
+    return -value if negative else value
+
+
+def _parse_obs_time(raw: str, reference: Optional[datetime] = None) -> Optional[str]:
+    match = re.search(r"\b(\d{2})(\d{2})(\d{2})Z\b", raw or "")
+    if not match:
+        return None
+    day, hour, minute = (int(part) for part in match.groups())
+    if not (1 <= day <= 31 and hour < 24 and minute < 60):
+        return None
+    ref = reference or datetime.now(timezone.utc)
+    if ref.tzinfo is None:
+        ref = ref.replace(tzinfo=timezone.utc)
+    # Day-of-month rolls over at the end of the month; pick the month offset
+    # that puts the observation closest to the reference time.
+    best = None
+    for offset in (-1, 0, 1):
+        month_index = ref.year * 12 + (ref.month - 1) + offset
+        year, month0 = divmod(month_index, 12)
+        try:
+            candidate = ref.replace(
+                year=year, month=month0 + 1, day=day,
+                hour=hour, minute=minute, second=0, microsecond=0,
+            )
+        except ValueError:
+            continue
+        distance = abs((candidate - ref).total_seconds())
+        if best is None or distance < best[0]:
+            best = (distance, candidate)
+    if best is None:
+        return None
+    return best[1].isoformat().replace("+00:00", "Z")
+
+
+def _flight_category(ceiling_ft, visibility_m, cavok=False) -> str:
+    if cavok:
+        return "VFR"
+    if (ceiling_ft is not None and ceiling_ft < 500) or (
+        visibility_m is not None and visibility_m < 1609
+    ):
+        return "LIFR"
+    if (ceiling_ft is not None and ceiling_ft < 1000) or (
+        visibility_m is not None and visibility_m < 4827
+    ):
+        return "IFR"
+    if (ceiling_ft is not None and ceiling_ft <= 3000) or (
+        visibility_m is not None and visibility_m <= 8047
+    ):
+        return "MVFR"
+    return "VFR"
+
+
+def parse_metar_raw(raw: str, reference: Optional[datetime] = None) -> Optional[dict]:
+    """Decode the fields the UI needs from a raw METAR/SPECI string.
+
+    The NOAA station file only publishes the raw text, so the same decoded
+    fields exposed by aviationweather.gov (wind, visibility, clouds, QNH and
+    flight category) are rebuilt here. Clouds use feet, matching the AWC JSON.
+    """
+    text = " ".join(str(raw or "").split())
+    if not text:
+        return None
+    ref = reference or datetime.now(timezone.utc)
+    if ref.tzinfo is None:
+        ref = ref.replace(tzinfo=timezone.utc)
+
+    wind_dir = None
+    wind_kt = None
+    gust_kt = None
+    temp_c = None
+    dewpoint_c = None
+    qnh_hpa = None
+    clouds = []
+    cavok = False
+    visibility = None
+
+    for token in text.split():
+        if token == "RMK":
+            break
+        if token in ("METAR", "SPECI", "AUTO", "COR", "NIL"):
+            continue
+        if _TIME_RE.match(token):
+            continue
+        if _VAR_WIND_RE.match(token):
+            continue
+        wind = _WIND_RE.match(token)
+        if wind:
+            direction = wind.group("dir")
+            wind_dir = direction if direction == "VRB" else int(direction)
+            speed = float(wind.group("spd"))
+            gust = float(wind.group("gust")) if wind.group("gust") else None
+            if wind.group("unit") == "MPS":
+                speed *= 1.94384
+                if gust is not None:
+                    gust *= 1.94384
+            wind_kt = int(round(speed))
+            gust_kt = int(round(gust)) if gust is not None else None
+            continue
+        if token == "CAVOK":
+            cavok = True
+            visibility = 9999.0
+            continue
+        if token in ("NSC", "NCD", "CLR", "SKC"):
+            clouds.append({"cover": token, "base": None})
+            continue
+        cloud = _CLOUD_RE.match(token)
+        if cloud:
+            clouds.append({
+                "cover": cloud.group(1),
+                "base": int(cloud.group(2)) * 100,
+            })
+            continue
+        temp = _TEMP_RE.match(token)
+        if temp:
+            temp_c = _signed_temp(temp.group(1))
+            dewpoint_c = _signed_temp(temp.group(2))
+            continue
+        qnh = _QNH_RE.match(token)
+        if qnh:
+            value = int(qnh.group(2))
+            qnh_hpa = (
+                round((value / 100.0) * 33.8639, 1)
+                if qnh.group(1) == "A" else float(value)
+            )
+            continue
+        if re.fullmatch(r"\d{4}", token):
+            value = int(token)
+            if 0 <= value <= 9999:
+                visibility = float(value) if visibility is None else min(visibility, float(value))
+
+    # Statute-mile visibility (North America): "10SM", "1/2SM", "1 1/2SM".
+    sm_values = []
+    for match in _SM_RE.finditer(text):
+        value = 0.0
+        if match.group(2):
+            value += float(match.group(2))
+        if match.group(3) and match.group(4):
+            value += float(match.group(3)) / float(match.group(4))
+        if match.group(5) and not match.group(3):
+            value += float(match.group(5))
+        if match.group(1) == "M":
+            value = max(0.0, value - 0.01)
+        sm_values.append(value * 1609.344)
+    if sm_values:
+        meters = min(sm_values)
+        visibility = meters if visibility is None else min(visibility, meters)
+
+    ceiling = None
+    for layer in clouds:
+        if layer["cover"] in ("BKN", "OVC", "VV") and layer["base"] is not None:
+            if ceiling is None or layer["base"] < ceiling:
+                ceiling = layer["base"]
+
+    return {
+        "raw": text,
+        "obs_time": _parse_obs_time(text, ref),
+        "wind_dir": wind_dir,
+        "wind_kt": wind_kt,
+        "gust_kt": gust_kt,
+        "visibility": None if visibility is None else round(visibility, 1),
+        "temp_c": temp_c,
+        "dewpoint_c": dewpoint_c,
+        "qnh_hpa": qnh_hpa,
+        "flight_category": _flight_category(ceiling, visibility, cavok),
+        "clouds": clouds,
+        "name": None,
+        "source": "noaa",
+    }
+
+
+def _noaa_metar(text: str, icao: str) -> Optional[dict]:
+    """Parse the NOAA station file, keeping only the observation for ``icao``."""
+    lines = [line.strip() for line in str(text or "").splitlines() if line.strip()]
+    if not lines:
+        return None
+    reference = None
+    header = re.match(r"^(\d{4})/(\d{2})/(\d{2})\s+(\d{2}):(\d{2})", lines[0])
+    if header:
+        try:
+            reference = datetime(
+                int(header.group(1)), int(header.group(2)), int(header.group(3)),
+                int(header.group(4)), int(header.group(5)), tzinfo=timezone.utc,
+            )
+        except ValueError:
+            reference = None
+    raw = None
+    for line in lines:
+        if not re.search(r"\b\d{6}Z\b", line):
+            continue
+        match = re.match(r"^(?:METAR|SPECI)?\s*([A-Z0-9]{4})\s+", line)
+        if match and icao and match.group(1) != icao.upper():
+            continue
+        raw = line
+        break
+    return parse_metar_raw(raw, reference=reference) if raw else None
+
+
+def _obs_epoch(metar: Optional[dict]) -> float:
+    value = (metar or {}).get("obs_time")
+    if not value:
+        return 0.0
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def _latest_metar(payload) -> Optional[dict]:
+    items = payload if isinstance(payload, list) else ([payload] if isinstance(payload, dict) else [])
+    best = None
+    best_time = -1.0
+    for item in items:
+        metar = _metar_dict(item)
+        when = _obs_epoch(metar)
+        if metar is not None and (best is None or when > best_time):
+            best, best_time = metar, when
+    return best
+
+
+def _newest_metar(*metars: Optional[dict]) -> Optional[dict]:
+    """Return the newest observation; ties keep the earlier (decoded) source."""
+    best = None
+    best_time = -1.0
+    for metar in metars:
+        if not metar:
+            continue
+        when = _obs_epoch(metar)
+        if best is None or when > best_time:
+            best, best_time = metar, when
+    return best
 
 
 def _qnh(altim):
@@ -55,6 +312,7 @@ def _metar_dict(item) -> Optional[dict]:
         "flight_category": item.get("fltCat"),
         "clouds": item.get("clouds") or [],
         "name": item.get("name"),
+        "source": "aviationweather",
     }
 
 
@@ -241,48 +499,139 @@ class WeatherClient:
         config = config or {}
         self.enabled = bool(config.get("enabled", True))
         self.cache_seconds = float(config.get("cache_seconds", 300))
+        # METAR is hourly and SPECI can arrive at any time, so the observation
+        # cache is deliberately short. TAF is a forecast and changes less often.
+        self.metar_cache_seconds = float(
+            config.get("metar_cache_seconds", min(self.cache_seconds, 120))
+        )
+        self.taf_cache_seconds = float(
+            config.get("taf_cache_seconds", max(self.cache_seconds, 600))
+        )
         self.timeout = float(config.get("timeout_s", 12))
-        self._cache: dict = {}
+        self._metar_cache: dict = {}
+        self._taf_cache: dict = {}
 
-    def _cached(self, icao: str):
-        entry = self._cache.get(icao)
-        if entry and (time.time() - entry[0]) < self.cache_seconds:
+    @staticmethod
+    def _cached_entry(cache: dict, icao: str, ttl: float):
+        entry = cache.get(icao)
+        if entry and (time.time() - entry[0]) < ttl:
             return entry[1]
         return None
 
-    async def fetch(self, icao: str) -> dict:
+    @staticmethod
+    def _store(cache: dict, icao: str, result: dict) -> dict:
+        cache[icao] = (time.time(), result)
+        return result
+
+    async def fetch_metar(self, icao: str, force: bool = False) -> dict:
         icao = (icao or "").strip().upper()
-        result = {"icao": icao, "available": False, "metar": None, "taf": None, "error": None}
+        result = {"icao": icao, "available": False, "metar": None, "error": None}
         if not self.enabled:
             result["error"] = "disabled"
             return result
         if len(icao) < 3:
             result["error"] = "invalid-icao"
             return result
-        cached = self._cached(icao)
+        cached = None if force else self._cached_entry(
+            self._metar_cache, icao, self.metar_cache_seconds
+        )
         if cached is not None:
             return cached
+        previous = self._metar_cache.get(icao)
         try:
             async with httpx.AsyncClient(timeout=self.timeout, headers=HEADERS) as client:
-                metar_resp, taf_resp = await asyncio.gather(
+                metar_resp, noaa_resp = await asyncio.gather(
                     client.get(METAR_URL, params={"ids": icao, "format": "json", "hours": 6}),
-                    client.get(TAF_URL, params={"ids": icao, "format": "json"}),
+                    client.get(
+                        NOAA_METAR_URL.format(icao=icao),
+                        headers={**HEADERS, "Accept": "text/plain, */*"},
+                    ),
                     return_exceptions=True,
                 )
         except httpx.HTTPError as exc:
             result["error"] = str(exc)
+            if previous:
+                return previous[1]
             return result
 
-        metar = _metar_dict(_first(metar_resp.json())) if _ok(metar_resp) else None
-        taf = _taf_dict(_first(taf_resp.json())) if _ok(taf_resp) else None
+        # aviationweather.gov is decoded but can lag for international stations;
+        # NOAA publishes the same raw observation sooner. Keep whichever is newer.
+        awc_metar = _latest_metar(_json(metar_resp)) if _ok(metar_resp) else None
+        noaa_metar = _noaa_metar(noaa_resp.text, icao) if _ok(noaa_resp) else None
+        metar = _newest_metar(awc_metar, noaa_metar)
+        if metar and not metar.get("name") and awc_metar:
+            metar["name"] = awc_metar.get("name")
         result["metar"] = metar
-        result["taf"] = taf
-        result["available"] = bool(metar or taf)
-        if not result["available"]:
+        result["available"] = bool(metar)
+        if not metar:
             result["error"] = "no-observation"
-        self._cache[icao] = (time.time(), result)
+            if previous:
+                return previous[1]
+        return self._store(self._metar_cache, icao, result)
+
+    async def fetch_taf(self, icao: str, force: bool = False) -> dict:
+        icao = (icao or "").strip().upper()
+        result = {"icao": icao, "available": False, "taf": None, "error": None}
+        if not self.enabled:
+            result["error"] = "disabled"
+            return result
+        if len(icao) < 3:
+            result["error"] = "invalid-icao"
+            return result
+        cached = None if force else self._cached_entry(
+            self._taf_cache, icao, self.taf_cache_seconds
+        )
+        if cached is not None:
+            return cached
+        previous = self._taf_cache.get(icao)
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout, headers=HEADERS) as client:
+                taf_resp = await client.get(
+                    TAF_URL, params={"ids": icao, "format": "json"}
+                )
+        except httpx.HTTPError as exc:
+            result["error"] = str(exc)
+            if previous:
+                return previous[1]
+            return result
+
+        taf = _taf_dict(_first(_json(taf_resp))) if _ok(taf_resp) else None
+        result["taf"] = taf
+        result["available"] = bool(taf)
+        if not taf:
+            result["error"] = "no-forecast"
+            if previous:
+                return previous[1]
+        return self._store(self._taf_cache, icao, result)
+
+    async def fetch(self, icao: str, force: bool = False, include_taf: bool = True) -> dict:
+        icao = (icao or "").strip().upper()
+        jobs = [self.fetch_metar(icao, force=force)]
+        if include_taf:
+            jobs.append(self.fetch_taf(icao, force=force))
+        fetched = await asyncio.gather(*jobs)
+        metar_data = fetched[0]
+        taf_data = fetched[1] if include_taf else {"taf": None, "error": None}
+        result = {
+            "icao": metar_data.get("icao") or icao,
+            "available": bool(metar_data.get("metar") or taf_data.get("taf")),
+            "metar": metar_data.get("metar"),
+            "taf": taf_data.get("taf"),
+            "error": None,
+        }
+        if not result["available"]:
+            result["error"] = (
+                metar_data.get("error") or taf_data.get("error") or "no-observation"
+            )
         return result
 
 
 def _ok(response) -> bool:
     return getattr(response, "status_code", None) == 200
+
+
+def _json(response):
+    try:
+        return response.json()
+    except Exception:
+        return None

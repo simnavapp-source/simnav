@@ -7401,36 +7401,86 @@ const TYPE_LABELS = {
 };
 const TYPE_ORDER = ["ADC", "VAC", "SID", "STAR", "IAC", "AOC", "AGMC", "PDC", "APDC", "MIN", "OTHER"];
 
+let chartLoadSeq = 0;
+
 async function loadCharts(icaoArg) {
   const icao = String(icaoArg || $("chart-icao").value || "").trim().toUpperCase();
   if ($("chart-icao") && icao) $("chart-icao").value = icao;
   if (!icao) return;
+  const seq = ++chartLoadSeq;
+  const isCurrent = () => seq === chartLoadSeq &&
+    String(($("chart-icao") || {}).value || "").trim().toUpperCase() === icao;
   $("chart-results").innerHTML = "";
   state.chartType = null;
   state.chartRunway = null;
   state.charts = [];
   setChartContentVisible(true);
   $("airport-card").classList.add("hidden");
-  $("chart-info").innerHTML = "Carregando...";
+  $("chart-info").innerHTML = "Carregando cartas...";
   $("chart-cats").innerHTML = "";
   $("chart-list").innerHTML = "";
-  try {
-    const [info, data] = await Promise.all([
-      api(`/api/airports/${encodeURIComponent(icao)}`).catch(() => ({ found: false, ident: icao })),
-      api(`/api/charts?icao=${encodeURIComponent(icao)}`),
-    ]);
-    state.charts = (data && data.charts) || [];
-    renderAirportCard(icao, info, state.charts);
-    renderChartHeader(icao, data);
-    renderChartCats();
-    renderChartList();
-    $("chart-links").innerHTML = ((data && data.links) || [])
-      .map((l) => `<a href="${l.url}" target="_blank" rel="noopener">${l.label} ${uiIcon("external")}</a>`)
-      .join("");
-  } catch (e) {
-    console.error("loadCharts", e);
-    $("chart-info").innerHTML = "<b>Erro ao consultar as cartas.</b>";
-  }
+  $("chart-links").innerHTML = "";
+
+  // A ficha do aeródromo não depende das cartas nem do clima: o metadata local
+  // responde em milissegundos. Cartas e METAR chegam em paralelo e atualizam o
+  // card assim que cada fonte responde, sem segurar a primeira consulta.
+  const info = await api(`/api/airports/${encodeURIComponent(icao)}?weather_q=false`)
+    .catch(() => ({ found: false, ident: icao }));
+  if (!isCurrent()) return;
+
+  let charts = [];
+  let weather = null;
+  let taf = null;
+  const paintCard = () => {
+    if (!isCurrent()) return;
+    const merged = Object.assign({}, info);
+    if (weather) {
+      merged.weather = Object.assign({}, weather, { taf: weather.taf || taf });
+      if (Array.isArray(weather.suggested_runway)) merged.suggested_runway = weather.suggested_runway;
+    }
+    renderAirportCard(icao, merged, charts);
+  };
+  paintCard();
+
+  // O METAR sai primeiro: a consulta de cartas dispara vários provedores
+  // externos e não pode competir com a observação no primeiro paint.
+  const weatherTask = api(`/api/weather/${encodeURIComponent(icao)}?refresh=1&metar_only=1`, { cache: "no-store" })
+    .then((data) => {
+      if (!isCurrent()) return;
+      weather = data || null;
+      paintCard();
+    })
+    .catch((e) => console.error("loadCharts weather", e));
+
+  // O TAF é um complemento: chega em segundo plano e atualiza o card sem
+  // atrasar a observação (a AWC às vezes demora bem mais que o METAR).
+  const tafTask = api(`/api/taf/${encodeURIComponent(icao)}?refresh=1`, { cache: "no-store" })
+    .then((data) => {
+      if (!isCurrent() || !data || !data.taf) return;
+      taf = data.taf;
+      paintCard();
+    })
+    .catch((e) => console.error("loadCharts taf", e));
+
+  const chartsTask = api(`/api/charts?icao=${encodeURIComponent(icao)}`)
+    .then((data) => {
+      if (!isCurrent()) return;
+      charts = (data && data.charts) || [];
+      state.charts = charts;
+      renderChartHeader(icao, data);
+      renderChartCats();
+      renderChartList();
+      $("chart-links").innerHTML = ((data && data.links) || [])
+        .map((l) => `<a href="${l.url}" target="_blank" rel="noopener">${l.label} ${uiIcon("external")}</a>`)
+        .join("");
+      paintCard();
+    })
+    .catch((e) => {
+      console.error("loadCharts", e);
+      if (isCurrent()) $("chart-info").innerHTML = "<b>Erro ao consultar as cartas.</b>";
+    });
+
+  await Promise.all([weatherTask, tafTask, chartsTask]);
 }
 
 function setChartContentVisible(visible) {
@@ -30626,7 +30676,10 @@ async function meteoLoad(icao, opts={}){
   const inp=document.getElementById("meteo-icao"); if(inp) inp.value=icao;
   const result=document.getElementById("meteo-result"); if(result){ result.classList.remove("hidden"); result.innerHTML=`<div class="meteo-empty">Carregando METAR ${escHtml(icao)}...</div>`; }
   try {
-    const data = await meteoFetchJson(`/api/weather/${encodeURIComponent(icao)}`, {signal:ctrl.signal});
+    const data = await meteoFetchJson(
+      `/api/weather/${encodeURIComponent(icao)}?metar_only=1${opts.force ? "&refresh=1" : ""}`,
+      {signal:ctrl.signal, cache:"no-store"}
+    );
     if(ctrl.signal.aborted) return;
     // Fallback: reuse Pesquisar/airport endpoint for runways + suggested_runway
     if(!data?.airport?.runways?.length || !data?.suggested_runway?.length){
@@ -30648,6 +30701,18 @@ async function meteoLoad(icao, opts={}){
     const lat=Number(data?.airport?.lat), lon=Number(data?.airport?.lon);
     if(isFinite(lat)&&isFinite(lon)){ meteoState.windy.lat=lat; meteoState.windy.lon=lon; if(meteoState.view==="windy") meteoWindyLoad(); }
     meteoRenderResult(data);
+    // O TAF pode demorar bem mais que o METAR; busca em segundo plano para a
+    // observação atual aparecer imediatamente.
+    meteoFetchJson(
+      `/api/taf/${encodeURIComponent(icao)}${opts.force ? "?refresh=1" : ""}`,
+      {signal:ctrl.signal, cache:"no-store"}
+    ).then((tafData)=>{
+      if(ctrl.signal.aborted || meteoState.icao!==icao || !tafData?.taf) return;
+      data.taf = tafData.taf;
+      meteoState.data = data;
+      meteoState.cache.set(icao,{at:Date.now(),data});
+      meteoRenderResult(data);
+    }).catch(()=>{});
   } catch(e){
     if(e?.name==="AbortError") return;
     if(result){ result.classList.remove("hidden"); result.innerHTML=`<div class="meteo-empty">Sem METAR para ${escHtml(icao)}</div>`; }

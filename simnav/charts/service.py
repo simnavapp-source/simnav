@@ -2,6 +2,7 @@
 
 import asyncio
 import re
+import time
 from typing import List
 from urllib.parse import urlparse
 
@@ -242,6 +243,8 @@ class ChartService:
     def __init__(self, config):
         self.config = config
         self.timeout = float(config.get("charts", {}).get("timeout_s", 15))
+        self.cache_seconds = float(config.get("charts", {}).get("cache_seconds", 600))
+        self._cache: dict = {}
         self.providers: List[ChartProvider] = []
         self._build_providers()
         self.catalog = SourceCatalog(
@@ -299,6 +302,8 @@ class ChartService:
             self.catalog = SourceCatalog(
                 config.get("charts", {}).get("catalog_path", DEFAULT_PATH)
             )
+            self.cache_seconds = float(config.get("charts", {}).get("cache_seconds", 600))
+        self._cache.clear()
         self._build_providers()
 
     def catalog_summary(self) -> dict:
@@ -326,6 +331,9 @@ class ChartService:
         icao = (icao or "").strip().upper()
         if len(icao) < 3:
             return []
+        cached = self._cache.get(icao)
+        if cached and (time.time() - cached[0]) < self.cache_seconds:
+            return list(cached[1])
         active = [p for p in self.providers if p.available()]
         if not active:
             return []
@@ -366,6 +374,7 @@ class ChartService:
                 c.page,
             )
         )
+        self._cache[icao] = (time.time(), charts)
         return charts
 
     def url_allowed(self, url: str) -> bool:

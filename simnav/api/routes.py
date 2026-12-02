@@ -1205,7 +1205,13 @@ def build_router(state):
         )
 
     @router.get("/api/airports/{ident}")
-    async def airport_detail(ident: str, weather_q: bool = True):
+    async def airport_detail(
+        ident: str,
+        response: Response,
+        weather_q: bool = True,
+        refresh_weather: bool = False,
+    ):
+        response.headers["Cache-Control"] = "no-store"
         found = airports.get(ident)
         local = navdb.find_airport(ident)
         local_dict = local.to_dict() if local else None
@@ -1221,7 +1227,7 @@ def build_router(state):
         payload["ground"] = (local_dict or {}).get("ground") or {}
         if weather_q:
             icao = payload.get("icao") or ident
-            payload["weather"] = await weather.fetch(icao)
+            payload["weather"] = await weather.fetch(icao, force=refresh_weather)
             metar = payload["weather"].get("metar") or {}
             roles = (config.get("runways", {}).get("by_icao", {}) or {}).get(icao.upper())
             payload["suggested_runway"] = suggest_runway(
@@ -1231,14 +1237,24 @@ def build_router(state):
         return payload
 
     @router.get("/api/weather/{icao}")
-    async def weather_for(icao: str):
+    async def weather_for(
+        icao: str,
+        response: Response,
+        refresh: bool = False,
+        metar_only: bool = False,
+    ):
+        response.headers["Cache-Control"] = "no-store"
         ident = (icao or "").strip().upper()
-        data = await weather.fetch(ident)
+        if metar_only:
+            data = await weather.fetch_metar(ident, force=refresh)
+            data["taf"] = None
+        else:
+            data = await weather.fetch(ident, force=refresh)
         try:
-            from ..airports.database import AirportDatabase
-            db = AirportDatabase.get()
-            await db.ensure_loaded()
-            ap = db.get(ident)
+            # Reaproveita o índice OurAirports já carregado no estado da API.
+            # A versão anterior tentava instanciar outro banco e falhava em
+            # silêncio, deixando o METAR decodificado sem pistas sugeridas.
+            ap = airports.get(ident)
             if ap:
                 metar = data.get("metar") or {}
                 roles = (config.get("runways", {}).get("by_icao", {}) or {}).get(ident)
@@ -1261,6 +1277,12 @@ def build_router(state):
         if not data.get("metar") and not data.get("taf"):
             data["error"] = data.get("error") or "Sem METAR/TAF para este aeroporto."
         return data
+
+    @router.get("/api/taf/{icao}")
+    async def taf_for(icao: str, response: Response, refresh: bool = False):
+        response.headers["Cache-Control"] = "no-store"
+        ident = (icao or "").strip().upper()
+        return await weather.fetch_taf(ident, force=refresh)
 
     @router.get("/api/simbrief/import")
     async def simbrief_import(username: str = "", userid: str = ""):
