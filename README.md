@@ -132,6 +132,9 @@ gera um voo fictício para você ver o mapa e os instrumentos funcionando.
 - **Rota**: busque aeroportos/waypoints/VORs, monte a lista e clique em *Calcular rota*.
   Mostra distância, proa, ETE e **plano de combustível** (táxi + subida + cruzeiro +
   contingência + reserva).
+- **Plano de Voo**: no mapa do planejamento, as linhas de **SID/STAR** só aparecem
+  quando o procedimento é escolhido no painel. Sem seleção, o mapa não inventa uma
+  saída ou chegada a partir do primeiro item da lista do aeroporto.
 - **Cartas**: informe um ICAO (ou busque por cidade/nome) para ver as **cartas na própria
   tela** (visualizador PDF embutido, com zoom e troca de página), agrupadas por tipo
   (ADC, SID, STAR, IAC, VAC, ...). Também lista links externos (SkyVector, DECEA/AISWEB, AirNav).

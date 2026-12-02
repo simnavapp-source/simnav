@@ -27283,13 +27283,20 @@ const planRouteExtras = {
     if (!plan || !this.map) return;
     const seq = ++this.seq;
     const jobs = [];
+    // O mapa só desenha o procedimento que o piloto escolheu. Sem SID/STAR
+    // selecionada não há linha: cair no primeiro item da lista inventava uma
+    // saída verde e uma chegada âmbar tracejada na origem e no destino.
     if (/^[A-Z0-9]{3,4}$/.test(String(plan.dep || ""))) {
       const saida = plan.saida || {};
-      jobs.push({ icao: plan.dep, kind: "sid", ident: saida.sidIdent, rwy: saida.pista });
+      if (saida.sidIdent) {
+        jobs.push({ icao: plan.dep, kind: "sid", ident: saida.sidIdent, rwy: saida.pista });
+      }
     }
     if (/^[A-Z0-9]{3,4}$/.test(String(plan.arr || ""))) {
       const chegada = plan.chegada || {};
-      jobs.push({ icao: plan.arr, kind: "star", ident: chegada.starIdent, rwy: chegada.pista });
+      if (chegada.starIdent) {
+        jobs.push({ icao: plan.arr, kind: "star", ident: chegada.starIdent, rwy: chegada.pista });
+      }
     }
     if (!jobs.length) return;
     const results = await Promise.all(jobs.map(async (job) => {
@@ -27306,14 +27313,10 @@ const planRouteExtras = {
     if (seq !== this.seq || !this.attached) return;
     safeFeature("planProcedures", undefined, () => {
       results.forEach((result) => {
-        if (!result || !result.data || !result.data.found) return;
+        if (!result || !result.data || !result.data.found || !result.ident) return;
         const list = result.kind === "sid" ? (result.data.sids || []) : (result.data.stars || []);
-        const byIdent = result.ident
-          ? list.find((p) => normIdent(p.ident) === normIdent(result.ident)) : null;
-        const chosen = (byIdent && result.rwy && byIdent.runway === result.rwy ? byIdent : null) ||
-          byIdent ||
-          list.find((p) => !result.rwy || p.runway === result.rwy) ||
-          list[0];
+        const matches = list.filter((p) => normIdent(p.ident) === normIdent(result.ident));
+        const chosen = (result.rwy && matches.find((p) => p.runway === result.rwy)) || matches[0];
         if (!chosen) return;
         const coords = (chosen.fixes || [])
           .filter((f) => isFiniteCoord(f.lat, f.lon))
