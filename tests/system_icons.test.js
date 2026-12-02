@@ -75,9 +75,8 @@ function assertSourceGuards() {
     "o atalho METAR decodificado com o ícone do clima não está na Pesquisar");
   assert(app.includes('assets/icons/wind.svg?v=wind2') && app.includes('data-ap-weather="wind"'),
     "o atalho de vento com ícone próprio não está na Pesquisar");
-  assert(app.includes("meteoOpenPlanFromWindy") && app.includes("meteoApplyPlanHandoff") &&
-    app.includes("WINDY_PLAN_WEATHER") && app.includes("showWeatherPanel(true)"),
-  "a ponte Windy -> Plano de Voo não está implementada");
+  assert(!app.includes("Centralizar na rota") && app.includes('data-goto-metar="1"'),
+    "o Windy deve manter apenas os atalhos de ICAO e o METAR, sem o botão de centralizar na rota");
   assert(!html.includes('data-route="#/clima"'),
     "o clima não deve mais ocupar um ícone próprio na navegação");
   assert.deepStrictEqual(LAUNCHER_ICONS.map(([label]) => label), RAIL_ICONS.map(([label]) => label),
@@ -100,7 +99,7 @@ function assertSourceGuards() {
     "dados_de_voo.png", "icone-clima.png", "icone-gravador.png", "config.png"]) {
     assert(!html.includes(old), `referência antiga ainda em uso: ${old}`);
   }
-  console.log("OK  Código-fonte: 6 SVG na rail/launcher, clima na Pesquisar, ponte Windy -> Plano, introdução em vídeo e cache ficha14/icones4.");
+  console.log("OK  Código-fonte: 6 SVG na rail/launcher, clima na Pesquisar, atalhos do Windy, introdução em vídeo e cache ficha14/icones4.");
 }
 
 async function runChannel(channel) {

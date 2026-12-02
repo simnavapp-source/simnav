@@ -119,10 +119,8 @@ A tela inicial e a navegação vertical usam a mesma sequência de uso:
 O clima fica dentro da **Pesquisar**: no card do aeródromo, o botão
 **METAR decodificado** abre a tela de METAR já carregada com o ICAO consultado, e
 o botão **Vento** abre o Windy centrado no aeródromo. O botão *Voltar* dessa tela
-retorna à Pesquisar. No Windy, o botão **Centralizar na rota** abre o **Plano de
-Voo** enquadrado na rota, liga as camadas equivalentes à camada e ao nível
-escolhidos no Windy e deixa o painel de **Camadas Meteorológicas** aberto para
-ajuste.
+retorna à Pesquisar. No Windy, os atalhos do plano centralizam o mapa no
+aeródromo correspondente, e **Abrir METAR** leva ao METAR decodificado.
 
 - **Mapa**: posição da aeronave em tempo real, com rota traçada. Botão *Seguir*
   volta a centralizar na aeronave. A fita de telemetria começa **oculta**; o botão

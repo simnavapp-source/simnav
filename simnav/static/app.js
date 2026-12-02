@@ -2969,10 +2969,6 @@ function setTab(name) {
           if (ferryState.result) renderFerryMap(true);
         }
       }
-      // O Windy pode ter deixado uma camada/nível para o mapa do plano. A
-      // aplicação espera o mapa existir; se ainda não estiver pronto, a próxima
-      // chamada (rAF ou timeout) tenta de novo.
-      if (typeof meteoApplyPlanHandoff === "function") meteoApplyPlanHandoff();
     };
     requestAnimationFrame(showRouteMap);
     // Fallback: some embedded browsers do not fire rAF immediately after a hash change.
@@ -29928,129 +29924,12 @@ const METEO_LEVELS = [
   {id:"surface", label:"Superf\u00edcie"}, {id:"850h", label:"FL050"}, {id:"700h", label:"FL100"},
   {id:"500h", label:"FL180"}, {id:"300h", label:"FL300"}, {id:"250h", label:"FL340"}
 ];
-// Ponte Windy -> Plano de Voo. O Windy usa camadas e níveis próprios; cada
-// combinação é traduzida para a camada gratuita mais próxima do mapa do plano.
-// O painel de camadas do plano abre junto para o usuário completar o ajuste.
-const WINDY_PLAN_WEATHER = {
-  wind: { layers: ["windbarbs"], upper: ["jetstream"], upperOnly: true, value: "windbarbs" },
-  gust: { layers: ["windbarbs"], upper: ["jetstream"], upperOnly: true, value: "windbarbs" },
-  clouds: { levels: true, value: "cloudcover" },
-  rain: { layers: ["rainviewer", "reflectivity"], value: "reflectivity" },
-  thunder: { layers: ["significant", "sigmet", "convective", "turbulence"], value: "convective" },
-  snowcover: { layers: ["cloudcover"], value: "cloudcover" },
-  temp: { layers: ["isa"], upper: ["tropopause"], value: "isa" },
-  rh: { layers: ["cloudcover"], value: "cloudcover" },
-  pressure: { layers: ["mslp"], value: "mslp" },
-};
-const WINDY_PLAN_CLOUD_LEVEL = {
-  surface: "lowcloud", "850h": "lowcloud", "700h": "midcloud",
-  "500h": "highcloud", "300h": "highcloud", "250h": "highcloud",
-};
-const WINDY_PLAN_JET_LEVEL = { "300h": "300", "250h": "250" };
-
-function windyPlanWeatherIds(overlay, level) {
-  const spec = WINDY_PLAN_WEATHER[overlay] || WINDY_PLAN_WEATHER.wind;
-  if (spec.levels) return [WINDY_PLAN_CLOUD_LEVEL[level] || "midcloud"];
-  const upper = ["500h", "300h", "250h"].includes(level);
-  const base = (spec.layers || []).slice();
-  const ids = upper && spec.upper
-    ? (spec.upperOnly ? spec.upper.slice() : base.concat(spec.upper))
-    : base;
-  return [...new Set(ids)];
-}
-
-function windyPlanHandoffFromState() {
-  const w = meteoState.windy || {};
-  const overlay = METEO_OVERLAYS.some((o) => o.id === w.overlay) ? w.overlay : "wind";
-  const level = METEO_LEVELS.some((o) => o.id === w.level) ? w.level : "surface";
-  return { overlay, level, detail: !!w.detail };
-}
-
-function meteoWindyCenterOnRoute() {
-  const planObj = window.state?.plan || (typeof planStore !== "undefined" ? planStore.get() : null);
-  const pts = [];
-  const pushPt = (lat, lon) => {
-    lat = Number(lat); lon = Number(lon);
-    if (isFinite(lat) && isFinite(lon)) pts.push([lat, lon]);
-  };
-  if (planObj) {
-    pushPt(planObj.origin_lat, planObj.origin_lon);
-    pushPt(planObj.destination_lat, planObj.destination_lon);
-    pushPt(planObj.alternate_lat, planObj.alternate_lon);
-    (planObj.airports || []).forEach((a) => pushPt(a?.lat, a?.lon));
-    (planObj.route || []).forEach((r) => pushPt(r?.lat, r?.lon));
-  }
-  if (pts.length) {
-    const lat = pts.reduce((a, p) => a + p[0], 0) / pts.length;
-    const lon = pts.reduce((a, p) => a + p[1], 0) / pts.length;
-    meteoState.windy.lat = lat;
-    meteoState.windy.lon = lon;
-    if (pts.length > 1) {
-      let maxD = 0;
-      for (const p1 of pts) for (const p2 of pts) {
-        const d = Math.abs(p1[0] - p2[0]) + Math.abs(p1[1] - p2[1]);
-        if (d > maxD) maxD = d;
-      }
-      meteoState.windy.zoom = maxD > 40 ? 3 : maxD > 20 ? 4 : maxD > 10 ? 5 : maxD > 4 ? 6 : 7;
-    }
-  }
-  return pts.length > 0;
-}
-
-function meteoOpenPlanFromWindy() {
-  meteoWindyCenterOnRoute();
-  meteoState.planHandoff = windyPlanHandoffFromState();
-  if (typeof meteoClose === "function") meteoClose();
-  navigate("#/plano-voo");
-  return meteoState.planHandoff;
-}
-
-function meteoApplyPlanHandoff() {
-  // setTab("route") roda no bootstrap, antes do bloco de meteo ser avaliado.
-  // Sem a flag, acessar meteoState aqui cairia na TDZ do const.
-  if (!window.__simnavMeteoReady) return false;
-  const handoff = meteoState.planHandoff;
-  if (!handoff) return false;
-  if (typeof routeMap === "undefined" || !routeMap ||
-      typeof planLayerManager === "undefined" || !planLayerManager.mounted) return false;
-  meteoState.planHandoff = null;
-  const ids = windyPlanWeatherIds(handoff.overlay, handoff.level);
-  const cloudId = ids.find((id) => CLOUD_LEVEL_IDS.includes(id));
-  // A rota é conteúdo permanente do plano; as demais camadas meteorológicas
-  // são alinhadas ao que estava visível no Windy.
-  planLayerManager.setEnabled("route", true);
-  PLAN_WEATHER_DEFS.filter((def) => def.available).forEach((def) => {
-    if (!ids.includes(def.id) && planLayerManager.isEnabled(def.id)) {
-      planLayerManager.setEnabled(def.id, false);
-    }
-  });
-  if (cloudId) planLayerManager.setCloudLevel(cloudId);
-  if (ids.includes("jetstream")) {
-    planLayerManager.setJetLevel(WINDY_PLAN_JET_LEVEL[handoff.level] || "250");
-  }
-  const spec = WINDY_PLAN_WEATHER[handoff.overlay];
-  if (spec && spec.value && WX_VALUE_LAYERS.includes(spec.value)) {
-    planLayerManager.setValueLayer(spec.value);
-  }
-  ids.forEach((id) => {
-    if (planLayerDef(id) && !planLayerManager.isEnabled(id)) planLayerManager.setEnabled(id, true);
-  });
-  planLayerManager.showWeatherPanel(true);
-  planLayerManager.persist();
-  // O Windy já estava centrado na rota; força o mesmo enquadramento no plano,
-  // inclusive quando o mapa do plano já estava aberto e sem mudança de plano.
-  lastRoutePlanSignature = "";
-  drawRouteOnRouteMap(planStore.get());
-  return true;
-}
-
 const meteoState = {
   open:false, view:"home", icao:"", data:null, loading:false, abort:null,
   lastFetchAt:0, cache:new Map(), recent:[], timer:null, sugAbort:null, sugTimer:null,
-  pending:null, origin:null, planHandoff:null,
+  pending:null, origin:null,
   windy:{overlay:"wind", level:"surface", lat:-15.78, lon:-47.93, zoom:5, detail:false}
 };
-window.__simnavMeteoReady = true;
 
 function meteoNormIcao(v){ return String(v||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,4); }
 function meteoPtNum(n, dec){ if(n==null||!isFinite(Number(n))) return "--"; const x=Number(n); return x.toLocaleString("pt-BR",{minimumFractionDigits:dec,maximumFractionDigits:dec}); }
@@ -30898,13 +30777,10 @@ function meteoWindyRenderControls(){
   if(chips) chips.innerHTML=`<span class="meteo-windy-label">Camada</span>` + METEO_OVERLAYS.map(o=>`<button type="button" class="meteo-wchip ${meteoState.windy.overlay===o.id?"on":""}" data-ov="${o.id}">${o.label}</button>`).join("");
   if(levels) levels.innerHTML=`<span class="meteo-windy-label">N\u00edvel</span>` + METEO_LEVELS.map(o=>`<button type="button" class="meteo-wchip ${meteoState.windy.level===o.id?"on":""}" data-lv="${o.id}">${o.label}</button>`).join("") + `<span class="meteo-windy-sep"></span><button type="button" class="meteo-wchip ${meteoState.windy.detail?"on":""}" data-detail="1">${meteoState.windy.detail?"Ocultar previs\u00e3o":"Mostrar previs\u00e3o"}</button>`;
   const icaos=meteoCurrentPlanIcaos();
-  if(plan) plan.innerHTML=`<span class="meteo-windy-label">Plano</span><button type="button" class="meteo-wchip" data-center="route" title="Abre o Plano de Voo enquadrado na rota, com as camadas equivalentes do Windy">Centralizar na rota</button>` + icaos.map(i=>`<button type="button" class="meteo-wchip" data-icao="${i}">${i}</button>`).join("") + `<span class="meteo-windy-sep"></span><button type="button" class="meteo-wchip" data-goto-metar="1">Abrir METAR</button>`;
+  if(plan) plan.innerHTML=`<span class="meteo-windy-label">Plano</span>` + icaos.map(i=>`<button type="button" class="meteo-wchip" data-icao="${i}">${i}</button>`).join("") + `<span class="meteo-windy-sep"></span><button type="button" class="meteo-wchip" data-goto-metar="1">Abrir METAR</button>`;
   chips?.querySelectorAll("[data-ov]").forEach(b=>b.addEventListener("click",()=>{ meteoState.windy.overlay=b.getAttribute("data-ov"); meteoWindyRenderControls(); meteoWindyLoad(); }));
   levels?.querySelectorAll("[data-lv]").forEach(b=>b.addEventListener("click",()=>{ meteoState.windy.level=b.getAttribute("data-lv"); meteoWindyRenderControls(); meteoWindyLoad(); }));
   levels?.querySelectorAll("[data-detail]").forEach(b=>b.addEventListener("click",()=>{ meteoState.windy.detail=!meteoState.windy.detail; meteoWindyRenderControls(); meteoWindyLoad(); }));
-  plan?.querySelectorAll("[data-center]").forEach(b=>b.addEventListener("click",()=>{
-    meteoOpenPlanFromWindy();
-  }));
   plan?.querySelectorAll("[data-icao]").forEach(b=>b.addEventListener("click", async ()=>{ const icao=b.getAttribute("data-icao"); try{ const d=await meteoFetchJson(`/api/airports/${encodeURIComponent(icao)}`); const a=d?.airport||d; if(isFinite(Number(a?.lat))&&isFinite(Number(a?.lon))){ meteoState.windy.lat=Number(a.lat); meteoState.windy.lon=Number(a.lon); meteoWindyLoad(); } }catch(e){} }));
   plan?.querySelectorAll("[data-goto-metar]").forEach(b=>b.addEventListener("click", ()=>{ meteoResetTransient(); meteoShowView("metar"); meteoStartTimer(); }));
 }
