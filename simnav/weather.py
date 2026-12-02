@@ -284,6 +284,55 @@ def _newest_metar(*metars: Optional[dict]) -> Optional[dict]:
     return best
 
 
+def _task_response(task):
+    try:
+        value = task.result()
+    except Exception:
+        return None
+    return value if isinstance(value, httpx.Response) else None
+
+
+async def _metar_sources(client, icao: str, grace: float = 0.35):
+    """Fetch AWC and NOAA in parallel, waiting only briefly for the slower one.
+
+    NOAA normally answers first and is the fresher feed; AWC adds decoded fields
+    and covers stations the NOAA file does not have. A short grace period keeps
+    the newest-of-two comparison without paying the full latency of both.
+    """
+    awc_task = asyncio.create_task(
+        client.get(METAR_URL, params={"ids": icao, "format": "json", "hours": 6})
+    )
+    noaa_task = asyncio.create_task(
+        client.get(
+            NOAA_METAR_URL.format(icao=icao),
+            headers={**HEADERS, "Accept": "text/plain, */*"},
+        )
+    )
+    names = {awc_task: "awc", noaa_task: "noaa"}
+    responses = {}
+    pending = set(names)
+    try:
+        while pending:
+            done, pending = await asyncio.wait(
+                pending, return_when=asyncio.FIRST_COMPLETED
+            )
+            for task in done:
+                responses[names[task]] = _task_response(task)
+            if any(
+                response is not None and _ok(response)
+                for response in responses.values()
+            ):
+                if pending:
+                    done, pending = await asyncio.wait(pending, timeout=grace)
+                    for task in done:
+                        responses[names[task]] = _task_response(task)
+                break
+    finally:
+        for task in pending:
+            task.cancel()
+    return responses.get("awc"), responses.get("noaa")
+
+
 def _qnh(altim):
     if altim is None:
         return None
@@ -510,6 +559,27 @@ class WeatherClient:
         self.timeout = float(config.get("timeout_s", 12))
         self._metar_cache: dict = {}
         self._taf_cache: dict = {}
+        self._client: Optional[httpx.AsyncClient] = None
+
+    def _http(self) -> httpx.AsyncClient:
+        # Reaproveita conexões TLS entre buscas. Sem isso, cada consulta paga
+        # handshake com AWC/NOAA e o primeiro preenchimento do card demora.
+        if self._client is None or self._client.is_closed:
+            self._client = httpx.AsyncClient(
+                timeout=self.timeout,
+                headers=HEADERS,
+                limits=httpx.Limits(
+                    max_connections=20,
+                    max_keepalive_connections=10,
+                    keepalive_expiry=60,
+                ),
+            )
+        return self._client
+
+    async def aclose(self):
+        if self._client is not None:
+            await self._client.aclose()
+            self._client = None
 
     @staticmethod
     def _cached_entry(cache: dict, icao: str, ttl: float):
@@ -539,16 +609,8 @@ class WeatherClient:
             return cached
         previous = self._metar_cache.get(icao)
         try:
-            async with httpx.AsyncClient(timeout=self.timeout, headers=HEADERS) as client:
-                metar_resp, noaa_resp = await asyncio.gather(
-                    client.get(METAR_URL, params={"ids": icao, "format": "json", "hours": 6}),
-                    client.get(
-                        NOAA_METAR_URL.format(icao=icao),
-                        headers={**HEADERS, "Accept": "text/plain, */*"},
-                    ),
-                    return_exceptions=True,
-                )
-        except httpx.HTTPError as exc:
+            metar_resp, noaa_resp = await _metar_sources(self._http(), icao)
+        except Exception as exc:
             result["error"] = str(exc)
             if previous:
                 return previous[1]
@@ -585,10 +647,9 @@ class WeatherClient:
             return cached
         previous = self._taf_cache.get(icao)
         try:
-            async with httpx.AsyncClient(timeout=self.timeout, headers=HEADERS) as client:
-                taf_resp = await client.get(
-                    TAF_URL, params={"ids": icao, "format": "json"}
-                )
+            taf_resp = await self._http().get(
+                TAF_URL, params={"ids": icao, "format": "json"}
+            )
         except httpx.HTTPError as exc:
             result["error"] = str(exc)
             if previous:

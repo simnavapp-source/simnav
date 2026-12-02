@@ -56,6 +56,7 @@ def create_app(config):
             yield
         finally:
             telemetry.stop()
+            await weather.aclose()
 
     app = FastAPI(title="SimNav", version=__version__, lifespan=lifespan)
 

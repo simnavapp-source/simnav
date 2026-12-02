@@ -2945,7 +2945,9 @@ function setTab(name) {
         meteoShowView("windy");
       } else if (pending && pending.icao) {
         meteoShowView("metar", { noFocus: true });
-        meteoLoad(pending.icao, { force: true });
+        // Aberto pela Pesquisar, reaproveita o METAR que o card acabou de
+        // buscar; o botão Atualizar e a digitação continuam forçando refresh.
+        meteoLoad(pending.icao);
         meteoStartTimer();
       } else {
         meteoShowView("home");
@@ -7403,6 +7405,50 @@ const TYPE_ORDER = ["ADC", "VAC", "SID", "STAR", "IAC", "AOC", "AGMC", "PDC", "A
 
 let chartLoadSeq = 0;
 
+// Prefetch disparado já na digitação do ICAO. A busca aproveita a mesma
+// promessa, então quando o card é aberto o METAR/TAF normalmente já chegaram.
+const airportWeatherPrefetch = new Map();
+const airportTafPrefetch = new Map();
+const AIRPORT_PREFETCH_TTL = 60000;
+
+function prefetchAirportWeather(icao) {
+  const code = String(icao || "").trim().toUpperCase();
+  if (!/^[A-Z0-9]{4}$/.test(code)) return Promise.resolve(null);
+  const now = Date.now();
+  const hit = airportWeatherPrefetch.get(code);
+  if (hit && (now - hit.at) < AIRPORT_PREFETCH_TTL) return hit.promise;
+  const entry = { at: now, data: null, promise: null };
+  entry.promise = api(`/api/weather/${encodeURIComponent(code)}?metar_only=1`, { cache: "no-store" })
+    .then((data) => { entry.data = data || null; return entry.data; })
+    .catch(() => null);
+  airportWeatherPrefetch.set(code, entry);
+  if (airportWeatherPrefetch.size > 16) {
+    for (const [key, value] of airportWeatherPrefetch) {
+      if (now - value.at >= AIRPORT_PREFETCH_TTL) airportWeatherPrefetch.delete(key);
+    }
+  }
+  return entry.promise;
+}
+
+function prefetchAirportTaf(icao) {
+  const code = String(icao || "").trim().toUpperCase();
+  if (!/^[A-Z0-9]{4}$/.test(code)) return Promise.resolve(null);
+  const now = Date.now();
+  const hit = airportTafPrefetch.get(code);
+  if (hit && (now - hit.at) < AIRPORT_PREFETCH_TTL) return hit.promise;
+  const entry = { at: now, data: null, promise: null };
+  entry.promise = api(`/api/taf/${encodeURIComponent(code)}`, { cache: "no-store" })
+    .then((data) => { entry.data = data || null; return entry.data; })
+    .catch(() => null);
+  airportTafPrefetch.set(code, entry);
+  if (airportTafPrefetch.size > 16) {
+    for (const [key, value] of airportTafPrefetch) {
+      if (now - value.at >= AIRPORT_PREFETCH_TTL) airportTafPrefetch.delete(key);
+    }
+  }
+  return entry.promise;
+}
+
 async function loadCharts(icaoArg) {
   const icao = String(icaoArg || $("chart-icao").value || "").trim().toUpperCase();
   if ($("chart-icao") && icao) $("chart-icao").value = icao;
@@ -7421,40 +7467,38 @@ async function loadCharts(icaoArg) {
   $("chart-list").innerHTML = "";
   $("chart-links").innerHTML = "";
 
-  // A ficha do aeródromo não depende das cartas nem do clima: o metadata local
-  // responde em milissegundos. Cartas e METAR chegam em paralelo e atualizam o
-  // card assim que cada fonte responde, sem segurar a primeira consulta.
-  const info = await api(`/api/airports/${encodeURIComponent(icao)}?weather_q=false`)
+  // Dispara metadata, METAR, TAF e cartas juntos. O card só é pintado quando o
+  // metadata e o METAR chegaram, para nunca mostrar campos vazios que depois se
+  // preenchem. TAF e cartas continuam em segundo plano.
+  const infoPromise = api(`/api/airports/${encodeURIComponent(icao)}?weather_q=false`)
     .catch(() => ({ found: false, ident: icao }));
+  const weatherPromise = prefetchAirportWeather(icao);
+  const tafPromise = prefetchAirportTaf(icao);
+  const chartsPromise = api(`/api/charts?icao=${encodeURIComponent(icao)}`);
+
+  const [info, weatherData] = await Promise.all([infoPromise, weatherPromise]);
   if (!isCurrent()) return;
 
   let charts = [];
-  let weather = null;
+  let weather = weatherData || null;
   let taf = null;
+  // Se o TAF já estava no cache/prefetch, entra no primeiro paint.
+  const tafEntry = airportTafPrefetch.get(icao);
+  if (tafEntry && tafEntry.data && tafEntry.data.taf) taf = tafEntry.data.taf;
+
   const paintCard = () => {
     if (!isCurrent()) return;
     const merged = Object.assign({}, info);
     if (weather) {
-      merged.weather = Object.assign({}, weather, { taf: weather.taf || taf });
+      const hasTaf = weather.taf || taf;
+      merged.weather = Object.assign({}, weather, { taf: hasTaf || null, taf_pending: !hasTaf });
       if (Array.isArray(weather.suggested_runway)) merged.suggested_runway = weather.suggested_runway;
     }
     renderAirportCard(icao, merged, charts);
   };
   paintCard();
 
-  // O METAR sai primeiro: a consulta de cartas dispara vários provedores
-  // externos e não pode competir com a observação no primeiro paint.
-  const weatherTask = api(`/api/weather/${encodeURIComponent(icao)}?refresh=1&metar_only=1`, { cache: "no-store" })
-    .then((data) => {
-      if (!isCurrent()) return;
-      weather = data || null;
-      paintCard();
-    })
-    .catch((e) => console.error("loadCharts weather", e));
-
-  // O TAF é um complemento: chega em segundo plano e atualiza o card sem
-  // atrasar a observação (a AWC às vezes demora bem mais que o METAR).
-  const tafTask = api(`/api/taf/${encodeURIComponent(icao)}?refresh=1`, { cache: "no-store" })
+  const tafTask = tafPromise
     .then((data) => {
       if (!isCurrent() || !data || !data.taf) return;
       taf = data.taf;
@@ -7462,7 +7506,7 @@ async function loadCharts(icaoArg) {
     })
     .catch((e) => console.error("loadCharts taf", e));
 
-  const chartsTask = api(`/api/charts?icao=${encodeURIComponent(icao)}`)
+  const chartsTask = chartsPromise
     .then((data) => {
       if (!isCurrent()) return;
       charts = (data && data.charts) || [];
@@ -7480,7 +7524,7 @@ async function loadCharts(icaoArg) {
       if (isCurrent()) $("chart-info").innerHTML = "<b>Erro ao consultar as cartas.</b>";
     });
 
-  await Promise.all([weatherTask, tafTask, chartsTask]);
+  await Promise.all([tafTask, chartsTask]);
 }
 
 function setChartContentVisible(visible) {
@@ -7948,7 +7992,7 @@ function AirportInfoCard(info, opts) {
     ? `<div class="ap-rwy-note">FECHADA: consta como desativada no OurAirports; não entra na pista sugerida nem no planejamento.</div>`
     : "";
   const metarRaw = metar.raw || (weather.error ? `sem observacao (${weather.error})` : "--");
-  const tafRaw = taf.raw || "--";
+  const tafRaw = taf.raw || (weather.taf_pending ? "Carregando TAF..." : "--");
   const sun = airportSunTimes(lat, lon);
   const largest = airportLargestRunway(openRunways);
   const sunLabel = sun ? `${sun.sunrise} / ${sun.sunset} UTC` : "--";
@@ -8230,6 +8274,15 @@ function initChartSearch() {
       const ident = String(item && (item.ident || item.icao) || "").toUpperCase();
       if (ident) { input.value = ident; loadCharts(ident); }
     },
+  });
+  // Antecipa o clima assim que o ICAO fica completo; o loadCharts reutiliza a
+  // mesma promessa e o card abre já preenchido.
+  input.addEventListener("input", () => {
+    const code = String(input.value || "").trim().toUpperCase();
+    if (/^[A-Z0-9]{4}$/.test(code)) {
+      prefetchAirportWeather(code);
+      prefetchAirportTaf(code);
+    }
   });
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadCharts(); } });
 }
