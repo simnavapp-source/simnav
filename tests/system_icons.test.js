@@ -22,15 +22,15 @@ const channels = (process.env.SIMNAV_CHANNELS || "chrome")
   .split(",").map((s) => s.trim()).filter(Boolean);
 const results = [];
 
+// Launcher e rail usam a mesma sequência de uso; o clima é aberto pela Pesquisar.
 const LAUNCHER_ICONS = [
-  ["Início", "inicio.svg"],
-  ["Mapa", "mapa.svg"],
   ["Pesquisar", "pesquisar.svg"],
   ["Plano de Voo", "plano-de-voo.svg"],
+  ["Mapa", "mapa.svg"],
   ["Painel de Voo", "painel-de-voo.svg"],
+  ["Início", "inicio.svg"],
   ["Configurações", "configuracoes.svg"],
 ];
-// A rail vertical segue a ordem de uso; o clima agora é aberto pela Pesquisar.
 const RAIL_ICONS = [
   ["Pesquisar", "pesquisar.svg"],
   ["Plano de Voo", "plano-de-voo.svg"],
@@ -72,10 +72,15 @@ function assertSourceGuards() {
     "o ícone do clima precisa continuar disponível para a Pesquisar");
   assert(app.includes('assets/icons/clima.svg?v=icones2') && app.includes('data-ap-weather="metar"'),
     "o atalho METAR decodificado com o ícone do clima não está na Pesquisar");
-  assert(app.includes('assets/icons/wind.svg?v=wind1') && app.includes('data-ap-weather="wind"'),
+  assert(app.includes('assets/icons/wind.svg?v=wind2') && app.includes('data-ap-weather="wind"'),
     "o atalho de vento com ícone próprio não está na Pesquisar");
+  assert(app.includes("meteoOpenPlanFromWindy") && app.includes("meteoApplyPlanHandoff") &&
+    app.includes("WINDY_PLAN_WEATHER") && app.includes("showWeatherPanel(true)"),
+  "a ponte Windy -> Plano de Voo não está implementada");
   assert(!html.includes('data-route="#/clima"'),
     "o clima não deve mais ocupar um ícone próprio na navegação");
+  assert.deepStrictEqual(LAUNCHER_ICONS.map(([label]) => label), RAIL_ICONS.map(([label]) => label),
+    "launcher e rail precisam usar a mesma sequência");
 
   assert(html.includes('id="intro-overlay"') && html.includes('id="intro-video"') &&
     html.includes("assets/intro/intro.mp4"),
@@ -94,7 +99,7 @@ function assertSourceGuards() {
     "dados_de_voo.png", "icone-clima.png", "icone-gravador.png", "config.png"]) {
     assert(!html.includes(old), `referência antiga ainda em uso: ${old}`);
   }
-  console.log("OK  Código-fonte: 6 SVG na rail/launcher, clima na Pesquisar, introdução em vídeo e cache ficha14/icones2.");
+  console.log("OK  Código-fonte: 6 SVG na rail/launcher, clima na Pesquisar, ponte Windy -> Plano, introdução em vídeo e cache ficha14/icones2.");
 }
 
 async function runChannel(channel) {

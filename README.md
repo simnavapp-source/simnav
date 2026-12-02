@@ -108,17 +108,21 @@ gera um voo fictício para você ver o mapa e os instrumentos funcionando.
 
 Ao abrir o app, um vídeo curto de introdução cobre a tela enquanto a configuração,
 os planos e a tela de **Plano de Voo** carregam em segundo plano. Quando o vídeo
-termina, a tela atual aparece; o botão **Pular introdução** revela o app na hora.
-A introdução só roda no carregamento completo da página, nunca ao trocar de tela
-por hash.
+termina, a **tela inicial** aparece; o botão **Pular introdução** revela o app na
+hora. A introdução só roda no carregamento completo da página, nunca ao trocar de
+tela por hash.
 
-A navegação vertical segue a ordem de uso: **Pesquisar**, **Plano de Voo**,
-**Mapa**, **Painel de Voo**, **Início** e **Configurações**.
+A tela inicial e a navegação vertical usam a mesma sequência de uso:
+**Pesquisar**, **Plano de Voo**, **Mapa**, **Painel de Voo**, **Início** e
+**Configurações**.
 
 O clima fica dentro da **Pesquisar**: no card do aeródromo, o botão
 **METAR decodificado** abre a tela de METAR já carregada com o ICAO consultado, e
 o botão **Vento** abre o Windy centrado no aeródromo. O botão *Voltar* dessa tela
-retorna à Pesquisar.
+retorna à Pesquisar. No Windy, o botão **Centralizar na rota** abre o **Plano de
+Voo** enquadrado na rota, liga as camadas equivalentes à camada e ao nível
+escolhidos no Windy e deixa o painel de **Camadas Meteorológicas** aberto para
+ajuste.
 
 - **Mapa**: posição da aeronave em tempo real, com rota traçada. Botão *Seguir*
   volta a centralizar na aeronave. A fita de telemetria começa **oculta**; o botão

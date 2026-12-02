@@ -921,10 +921,11 @@ textarea { resize: vertical; font-family: inherit; }
   object-fit: cover;
 }
 #airport-card .ap-weather-btn--wind img {
-  padding: 5px;
+  padding: 2px;
   box-sizing: border-box;
   object-fit: contain;
-  background: rgba(255, 255, 255, .06);
+  border-radius: 50%;
+  background: transparent;
 }
 #airport-card .ap-weather-btn span { line-height: 1.15; }
 #airport-card .ap-weather-btn:hover,

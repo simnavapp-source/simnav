@@ -228,7 +228,7 @@ ok(app.includes('data-ap-weather="metar"') && app.includes("METAR decodificado")
    app.includes("assets/icons/clima.svg?v=icones2") && app.includes("openMeteoFromSearch"),
   "o card da Pesquisar precisa abrir o METAR decodificado com o ICAO consultado");
 ok(app.includes('data-ap-weather="wind"') && app.includes("openWindyFromSearch") &&
-   app.includes("assets/icons/wind.svg?v=wind1"),
+   app.includes("assets/icons/wind.svg?v=wind2"),
   "o card da Pesquisar precisa abrir o Windy no aeródromo");
 ok(app.includes("meteoState.pending") && app.includes('meteoState.origin === "pesquisar"'),
   "o METAR/Windy deve abrir direto e voltar para a Pesquisar");

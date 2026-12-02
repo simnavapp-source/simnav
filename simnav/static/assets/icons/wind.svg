@@ -1,8 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 162" role="img" aria-label="vento neutro">
-  <defs>
-    <linearGradient id="base" x1="0" y1="0" x2="1" y2="0"><stop offset="0.00" stop-color="#94a3b8" stop-opacity="1"/><stop offset="1.00" stop-color="#94a3b8" stop-opacity="1"/></linearGradient>
-    <linearGradient id="brilho" x1="0" y1="0" x2="0" y2="1"><stop offset="0.00" stop-color="#ffffff" stop-opacity="0.38"/><stop offset="0.30" stop-color="#ffffff" stop-opacity="0.3"/><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.05"/><stop offset="0.55" stop-color="#000000" stop-opacity="0.05"/><stop offset="0.70" stop-color="#000000" stop-opacity="0.18"/><stop offset="1.00" stop-color="#000000" stop-opacity="0.28"/></linearGradient>
-  </defs>
-  <path d="M 779,81 L 585,0 L 606,45 L 605,47 L 377,53 L 189,60 L 10,64 L 0,65 L 0,98 L 183,102 L 303,107 L 605,116 L 606,118 L 585,161 L 701,112 Z" fill="url(#base)"/>
-  <path d="M 779,81 L 585,0 L 606,45 L 605,47 L 377,53 L 189,60 L 10,64 L 0,65 L 0,98 L 183,102 L 303,107 L 605,116 L 606,118 L 585,161 L 701,112 Z" fill="url(#brilho)"/>
+<svg viewBox="0 0 512 512" width="512" height="512" xmlns="http://www.w3.org/2000/svg">
+  <!-- Fundo circular vermelho carmesim oficial da Wind -->
+  <circle cx="256" cy="256" r="244" fill="#A51D22" />
+
+  <!-- Haste esquerda do 'W' estilizado (topo arredondado, curva inferior e ponta afiada superior direita) -->
+  <path fill="#FFFFFF" d="M 114 156 C 114 140 127 128 142 128 C 157 128 168 140 169 156 C 176 266 196 364 244 364 C 292 364 345 278 394 170 C 352 292 296 392 232 392 C 166 392 134 294 114 156 Z" />
+
+  <!-- Haste direita do 'W' estilizado (sobreposta, topo arredondado e ponta afiada superior direita) -->
+  <path fill="#FFFFFF" d="M 204 156 C 204 140 217 128 232 128 C 247 128 259 140 258 156 C 250 264 256 363 292 363 C 330 363 375 282 418 170 C 384 294 342 391 286 391 C 228 391 206 292 204 156 Z" />
 </svg>
