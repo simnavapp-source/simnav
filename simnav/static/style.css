@@ -1722,6 +1722,17 @@ body.launcher-active .rail { display: none; }
 .mw-body { width: 100%; height: 100%; position: relative; }
 .mw-body > img, .mw-body > canvas, .mw-body > svg { max-width: 100%; max-height: 100%; object-fit: contain; }
 .mw-map { width: 100%; height: 100%; }
+.mw-map-center {
+  position: absolute; top: 44px; right: 10px; z-index: 1010;
+  width: 36px; height: 36px; display: grid; place-items: center;
+  padding: 0; border: 1px solid rgba(125, 211, 252, .5); border-radius: 10px;
+  background: rgba(7, 13, 23, .86); color: #7dd3fc; cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .45); backdrop-filter: blur(8px);
+}
+.mw-map-center:hover, .mw-map-center:focus-visible {
+  border-color: #7dd3fc; background: rgba(14, 165, 233, .3); color: #e0f2fe; outline: none;
+}
+.mw-map-center[hidden] { display: none; }
 .mw-placeholder { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); color: var(--muted); font-size: 14px; text-align: center; }
 .mw-value { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); color: #2dd4bf; font-size: 24px; font-weight: 700; font-family: var(--mono); }
 
@@ -1789,12 +1800,45 @@ body.launcher-active .rail { display: none; }
 .mw-ph-val { font-size: 28px; font-family: var(--mono); color: #2dd4bf; font-weight: 700; }
 .mw-ph-msg { font-size: 12px; color: rgba(255,255,255,.45); }
 
-.mw-rows { position: absolute; top: 34px; left: 10px; right: 10px; bottom: 8px; overflow: auto; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
-.mw-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
-.mw-row__label { color: rgba(255,255,255,.55); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
-.mw-row__value { color: #e8eef7; font-family: var(--mono); font-weight: 600; text-align: right; }
+/* Widgets de dados: leitura rápida, com o rótulo e o valor na mesma linha
+   curta e a categoria indicada pela cor da borda esquerda. Informações do
+   mesmo assunto ficam próximas, sem separadores que aumentem o vazio. */
+.mw-rows {
+  --mw-accent: #94a3b8;
+  --mw-tint: rgba(148, 163, 184, .10);
+  position: absolute; top: 38px; left: 10px; right: 10px; bottom: 8px;
+  overflow: auto; display: flex; flex-direction: column; gap: 3px;
+  padding: 2px 2px 6px; font-size: 14px; scrollbar-width: thin;
+}
+.mw-rows--nav { --mw-accent: #7dd3fc; --mw-tint: rgba(14, 165, 233, .16); }
+.mw-rows--engine { --mw-accent: #fbbf24; --mw-tint: rgba(217, 119, 6, .18); }
+.mw-rows--fuel { --mw-accent: #86efac; --mw-tint: rgba(22, 163, 74, .16); }
+.mw-rows--env { --mw-accent: #c4b5fd; --mw-tint: rgba(124, 58, 237, .17); }
+.mw-rows--time { --mw-accent: #fda4af; --mw-tint: rgba(225, 29, 72, .15); }
+.mw-rows--weather { --mw-accent: #67e8f9; --mw-tint: rgba(8, 145, 178, .16); }
+.mw-rows--system { --mw-accent: #cbd5e1; --mw-tint: rgba(148, 163, 184, .14); }
+.mw-rows--neutral { --mw-accent: #94a3b8; --mw-tint: rgba(148, 163, 184, .10); }
+.mw-row {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  padding: 6px 9px; border-radius: 7px;
+  border-left: 3px solid var(--mw-accent);
+  background: linear-gradient(90deg, var(--mw-tint), rgba(255, 255, 255, .015) 68%, transparent);
+}
+.mw-row__label {
+  color: var(--mw-accent); font-size: clamp(11px, .8vw, 13px);
+  font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+  opacity: .95; white-space: nowrap;
+}
+.mw-row__value {
+  color: #f8fafc; font-family: var(--mono);
+  font-size: clamp(15px, 1.15vw, 20px); line-height: 1.15;
+  font-weight: 700; font-variant-numeric: tabular-nums;
+  text-align: right; white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+}
 .mw-row--block { flex-direction: column; align-items: stretch; gap: 4px; }
-.mw-pre { margin: 0; white-space: pre-wrap; word-break: break-word; color: #e8eef7; font: 12px/1.35 var(--mono); }
+.mw-row--block .mw-row__label { white-space: normal; }
+.mw-pre { margin: 0; white-space: pre-wrap; word-break: break-word; color: #e8eef7; font: 12px/1.4 var(--mono); }
 .mw-clock { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
 .mw-clock__utc { font: 700 34px/1 var(--mono); color: #2dd4bf; }
 .mw-clock__local { font: 600 14px/1 var(--mono); color: rgba(255,255,255,.55); }

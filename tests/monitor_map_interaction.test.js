@@ -41,6 +41,10 @@ function assertSourceGuards() {
   assert(app.includes("function monitorFitWidgetWhenReady"), "encaixe adiado do mapa recém-adicionado ausente");
   assert(app.includes("monitorDrawRoute(mounted.map, mounted.layer, { fit: false })"),
     "mapa recém-criado ainda faz fit com o contêiner sem tamanho");
+  assert(app.includes("function monitorAircraftMaps") && app.includes("_simnavAircraftMarker"),
+    "mapa do Painel sem marcador próprio da aeronave");
+  assert(app.includes("mw-map-center") && app.includes("function monitorCenterMap"),
+    "mapa do Painel sem botão de centralizar na rota");
 }
 
 async function boot(page, slots) {
@@ -207,6 +211,28 @@ async function runChannel(channel) {
       }
     });
 
+    await step(channel, "Pacote de telemetria posiciona a aeronave sem abrir a tela Mapa", async () => {
+      await page.evaluate(() => {
+        const pg = document.querySelector('#monitor .page[data-widget="mapa"]');
+        const map = pg && pg._inst && pg._inst.map;
+        const ll = (map && map._simnavRouteLatLngs) || [];
+        const p = ll[Math.floor(ll.length / 2)];
+        state.simTrack.enabled = false;
+        updateAircraft(p[0], p[1], 90, 90, 90, 120);
+      });
+      await page.waitForFunction(() => {
+        const pages = Array.from(document.querySelectorAll('#monitor .page[data-widget="mapa"]'));
+        return pages.length > 0 && pages.every((pg) => {
+          const map = pg._inst && pg._inst.map;
+          const marker = map && map._simnavAircraftMarker;
+          const el = marker && marker.getElement && marker.getElement();
+          const pos = marker && marker.getLatLng && marker.getLatLng();
+          return !!(el && !el.classList.contains("is-hidden") &&
+            pos && Number.isFinite(pos.lat) && Number.isFinite(pos.lng));
+        });
+      }, null, { timeout: 8000 });
+    });
+
     await step(channel, "Expandir outro painel não desliga o mapa do painel 3", async () => {
       const slot2 = page.locator("#monitor .monitor-slot").nth(1);
       await slot2.locator(".slot-expand").click();
@@ -230,6 +256,47 @@ async function runChannel(channel) {
       assert(st && st.fit, `segundo mapa perdeu o enquadramento: ${JSON.stringify(st)}`);
       assert(st.pointerEvents === "auto", "segundo mapa ficou com pointer-events:none");
       await clickMapAndDrag(page, 1);
+    });
+
+    await step(channel, "Aeronave aparece no mapa do painel e o botão reenquadra a rota", async () => {
+      await page.evaluate(() => {
+        const pg = document.querySelector('#monitor .page[data-widget="mapa"]');
+        const map = pg && pg._inst && pg._inst.map;
+        const ll = (map && map._simnavRouteLatLngs) || [];
+        const p = ll[Math.floor(ll.length / 2)] || ll[0];
+        state.aircraftDisplay = { lat: p[0], lon: p[1], heading: 90 };
+        ensureAircraftMarkers();
+        applyAircraftDisplay();
+      });
+      await page.waitForFunction(() => {
+        const pages = Array.from(document.querySelectorAll('#monitor .page[data-widget="mapa"]'));
+        return pages.length > 0 && pages.every((pg) => {
+          const map = pg._inst && pg._inst.map;
+          const marker = map && map._simnavAircraftMarker;
+          const el = marker && marker.getElement && marker.getElement();
+          return !!(el && !el.classList.contains("is-hidden") && el.querySelector(".aircraft-marker"));
+        });
+      }, null, { timeout: 8000 });
+
+      const mapPage = page.locator("#monitor .monitor-slot").nth(1)
+        .locator('.page[data-widget="mapa"]').first();
+      const centerBtn = mapPage.locator(".mw-map-center");
+      await centerBtn.waitFor({ state: "visible", timeout: 5000 });
+
+      // Afasta a rota da tela e recupera com o botão, sem gesto de mapa.
+      await page.evaluate((idx) => {
+        const slot = document.querySelectorAll("#monitor .monitor-slot")[idx];
+        const map = slot.querySelector('.page[data-widget="mapa"]')._inst.map;
+        map.setView([0, 0], 4, { animate: false });
+      }, 1);
+      const moved = await mapState(page, 1);
+      assert(moved && !moved.fit, `mapa não saiu da rota para testar o botão: ${JSON.stringify(moved)}`);
+
+      await centerBtn.click();
+      await waitFit(page, 1);
+      const restored = await mapState(page, 1);
+      assert(restored && restored.fit,
+        `botão de centralizar não reenquadrou a rota: ${JSON.stringify(restored)}`);
     });
 
     await step(channel, "Mapa adicionado depois da rota abre completo nos três primeiros quadros", async () => {

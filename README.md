@@ -151,7 +151,11 @@ de orvalho e nível de congelamento.
   distância do waypoint GPS do simulador.
 - **Painel de Voo**: cada quadro pode receber, entre outros, **Telemetria**,
   **Motor**, **Combustível**, **Sistemas**, METAR/TAF, mapas e perfil vertical.
-  O widget **Motor** mostra os mesmos campos do HUD: RPM, MAP, óleo, CHT, EGT e N1.
+  Nos widgets de dados, rótulo e valor ficam na mesma linha curta, com cor por
+  categoria e leitura em fonte maior. O widget **Motor** mostra os mesmos campos
+  do HUD: RPM, MAP, óleo, CHT, EGT e N1. No mapa do painel, a aeronave aparece
+  sobre a rota ativa e o botão de mira reenquadra a rota inteira (ou centraliza
+  na aeronave quando ainda não há rota) depois de um arraste ou zoom.
 - **TOC/TOD**: marcadores no mapa principal (2D e 3D) e no mapa do plano,
   calculados pelo perfil de desempenho da aeronave. O TOC (verde) usa a FPM de
   subida e o TOD (âmbar) usa a **FPM de descida** cadastrada no perfil. Cada ponto

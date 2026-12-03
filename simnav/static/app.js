@@ -2205,6 +2205,38 @@ function aircraftDivIcon() {
   });
 }
 
+// Mapas auxiliares (Painel de Voo) ficam no mesmo registro do mapa principal e
+// do Plano. Cada um recebe seu próprio marcador porque um L.marker pertence a
+// um único mapa — sem isto a aeronave só aparecia nas telas Mapa/Plano.
+function monitorAircraftMaps() {
+  const out = [];
+  if (typeof state === "undefined" || !state.mapRegistry) return out;
+  const mainMap = state.map;
+  const planMap = typeof routeMap !== "undefined" ? routeMap : null;
+  state.mapRegistry.forEach((map) => {
+    if (!map || map === mainMap || map === planMap) return;
+    out.push(map);
+  });
+  return out;
+}
+
+function ensureAircraftMarkerOnMap(map) {
+  if (!map || typeof L === "undefined") return null;
+  if (map._simnavAircraftMarker) return map._simnavAircraftMarker;
+  ensureAircraftPane(map);
+  const marker = L.marker([0, 0], {
+    icon: aircraftDivIcon(), interactive: false, keyboard: false, pane: "simnavAircraftPane",
+  }).addTo(map);
+  map._simnavAircraftMarker = marker;
+  return marker;
+}
+
+function hasAircraftMapTarget() {
+  if (state.map) return true;
+  if (typeof routeMap !== "undefined" && routeMap) return true;
+  return monitorAircraftMaps().length > 0;
+}
+
 function ensureAircraftMarkers() {
   if (typeof L === "undefined") return;
   if (state.map && !state.aircraft) {
@@ -2215,6 +2247,7 @@ function ensureAircraftMarkers() {
     ensureAircraftPane(routeMap);
     state.planAircraft = L.marker([0, 0], { icon: aircraftDivIcon(), interactive: false, keyboard: false, pane: "simnavAircraftPane" }).addTo(routeMap);
   }
+  monitorAircraftMaps().forEach((map) => ensureAircraftMarkerOnMap(map));
   applyAircraftIcon();
   // Um mapa aberto depois que a telemetria já chegou cria o marcador em [0,0].
   // Posicione imediatamente para não depender da próxima amostra.
@@ -2242,23 +2275,37 @@ function updateAircraftIconRotation() {
   const heading = crab === null ? fallback : crab;
   setMarkerRotation(state.aircraft, heading);
   setMarkerRotation(state.planAircraft, heading);
+  monitorAircraftMaps().forEach((map) => {
+    if (map._simnavAircraftMarker) setMarkerRotation(map._simnavAircraftMarker, heading);
+  });
 }
 
 function applyAircraftIcon() {
-  const icon = typeof L !== "undefined" ? aircraftDivIcon() : null;
+  const hasLeaflet = typeof L !== "undefined";
+  const icon = hasLeaflet ? aircraftDivIcon() : null;
+  const visible = !!state.aircraftDisplay || state.simTrack.enabled;
+  const extraMaps = monitorAircraftMaps();
   if (icon) {
     if (state.aircraft) state.aircraft.setIcon(icon);
-    if (state.planAircraft) state.planAircraft.setIcon(L.divIcon({
+    const planIcon = L.divIcon({
       className: icon.options.className, html: icon.options.html,
       iconSize: icon.options.iconSize, iconAnchor: icon.options.iconAnchor,
       pane: "simnavAircraftPane",
-    }));
+    });
+    if (state.planAircraft) state.planAircraft.setIcon(planIcon);
+    extraMaps.forEach((map) => {
+      const marker = ensureAircraftMarkerOnMap(map);
+      if (marker) marker.setIcon(planIcon);
+    });
   }
-  const visible = !!state.aircraftDisplay || state.simTrack.enabled;
   if (state.aircraft) setAircraftMarkerState(state.aircraft, visible);
   if (state.planAircraft) setAircraftMarkerState(state.planAircraft, visible);
+  extraMaps.forEach((map) => {
+    if (map._simnavAircraftMarker) setAircraftMarkerState(map._simnavAircraftMarker, visible);
+  });
   updateAircraftIconRotation();
   updateFollowButton();
+  monitorAircraftMaps().forEach((map) => monitorUpdateMapCenterButton(map));
   if (typeof renderAircraftPicker === "function") renderAircraftPicker();
 }
 
@@ -2574,6 +2621,13 @@ function positionAircraftMarkers(shownMain) {
   if (state.planAircraft && state.planAircraft._map) {
     state.planAircraft.setLatLng(aircraftMarkerLatLng(state.planAircraft._map, d));
   }
+  // Cada mapa do Painel de Voo tem seu marcador; o snap usa a polyline daquele
+  // mapa, então o ícone continua exatamente sobre a magenta em qualquer quadro.
+  monitorAircraftMaps().forEach((map) => {
+    const marker = map._simnavAircraftMarker;
+    if (!marker || !marker._map) return;
+    marker.setLatLng(aircraftMarkerLatLng(marker._map, d));
+  });
   return shown;
 }
 
@@ -2581,6 +2635,14 @@ function applyAircraftDisplay() {
   const d = state.aircraftDisplay;
   if (!d) return;
   const shown = positionAircraftMarkers();
+  // O marcador nasce oculto enquanto não há posição válida. A primeira amostra
+  // (inclusive a que chega com o Painel de Voo aberto e o mapa principal nunca
+  // visitado) precisa torná-lo visível em todos os mapas.
+  if (state.aircraft) setAircraftMarkerState(state.aircraft, true);
+  if (state.planAircraft) setAircraftMarkerState(state.planAircraft, true);
+  monitorAircraftMaps().forEach((map) => {
+    if (map._simnavAircraftMarker) setAircraftMarkerState(map._simnavAircraftMarker, true);
+  });
   updateAircraftIconRotation();
   updateFollowButton();
   // Centraliza no ponto exibido: quando o snap ancora o ícone na magenta, o
@@ -2682,6 +2744,9 @@ function setAircraftSample(lat, lon, heading, durationMs, gsKt, trackDeg) {
     state.aircraftPrevMeas = { lat: la, lon: lo, t: now };
     state.aircraftMeasAt = now;
     state.aircraftFrameAt = now;
+    // Primeira posição: atualiza ícone/visibilidade e o botão de centralizar
+    // dos mapas do Painel antes de aplicar o ponto.
+    applyAircraftIcon();
     applyAircraftDisplay();
     // A primeira amostra também inicia a integração: sem isto o ícone ficava
     // parado até o segundo pacote (2–3 s em conexões lentas).
@@ -2768,8 +2833,12 @@ function setAircraftSample(lat, lon, heading, durationMs, gsKt, trackDeg) {
 
 function setAircraftStale(stale) {
   state.aircraftStale = !!stale;
-  if (state.aircraft) setAircraftMarkerState(state.aircraft, !!state.aircraftDisplay || state.simTrack.enabled);
-  if (state.planAircraft) setAircraftMarkerState(state.planAircraft, !!state.aircraftDisplay || state.simTrack.enabled);
+  const visible = !!state.aircraftDisplay || state.simTrack.enabled;
+  if (state.aircraft) setAircraftMarkerState(state.aircraft, visible);
+  if (state.planAircraft) setAircraftMarkerState(state.planAircraft, visible);
+  monitorAircraftMaps().forEach((map) => {
+    if (map._simnavAircraftMarker) setAircraftMarkerState(map._simnavAircraftMarker, visible);
+  });
 }
 
 // ---------------- Modo de teste: aeronave virtual sobre o plano de voo -------
@@ -4243,7 +4312,7 @@ function renderAwyFeaturesOnLayer(features, group, map) {
 function updateAircraft(lat, lon, heading, track, iconHeading, groundSpeed) {
   // No modo de teste a aeronave virtual tem prioridade: um pacote de
   // telemetria n�o pode reposicionar o �cone sobre a rota simulada.
-  if (!state.map || state.simTrack.enabled || lat === null || lon === null) return;
+  if (!hasAircraftMapTarget() || state.simTrack.enabled || lat === null || lon === null) return;
   if (!validTelemetryPosition({ latitude: lat, longitude: lon })) return;
   if (
     state.lastPos &&
@@ -13238,14 +13307,16 @@ function monitorNoData(text) {
   return `<div class="mw-placeholder-col"><div class="mw-ph-val">--</div><div class="mw-ph-msg">${escHtml(text || "sem dados")}</div></div>`;
 }
 
-function monitorRows(rows) {
+function monitorRows(rows, tone) {
+  const kinds = ["nav", "engine", "fuel", "env", "time", "weather", "system"];
+  const kind = kinds.indexOf(tone) >= 0 ? tone : "neutral";
   const body = (rows || []).map((r) => {
     if (r && r.pre) {
       return `<div class="mw-row mw-row--block"><span class="mw-row__label">${escHtml(r.label || "")}</span><pre class="mw-pre">${escHtml(r.value || "")}</pre></div>`;
     }
     return `<div class="mw-row"><span class="mw-row__label">${escHtml(r.label || "")}</span><span class="mw-row__value">${escHtml(r.value == null || r.value === "" ? "--" : String(r.value))}</span></div>`;
   }).join("");
-  return `<div class="mw-rows">${body || monitorNoData("sem dados")}</div>`;
+  return `<div class="mw-rows mw-rows--${kind}">${body || monitorNoData("sem dados")}</div>`;
 }
 
 function monitorTelemetryAvailable() {
@@ -13279,7 +13350,7 @@ function monitorRenderTelemetryWidget(inst) {
     { label: "Rota", value: s.track_deg == null ? null : fmt(s.track_deg, 0) + "°" },
     { label: "VS", value: s.vertical_speed_fpm == null ? null : fmtVerticalSpeed(s.vertical_speed_fpm) + " ft/min" },
   ];
-  inst.body.innerHTML = monitorRows(rows);
+  inst.body.innerHTML = monitorRows(rows, "nav");
 }
 
 // Categoria NAV do HUD: campos de navegação em formato de painel.
@@ -13306,7 +13377,7 @@ function monitorRenderNavWidget(inst) {
     { label: "DIST", value: distNm == null ? null : fmt(distNm, distNm < 100 ? 1 : 0) + " nm" },
     { label: "ETE", value: eteS == null ? null : hudDuration(eteS) },
   ];
-  inst.body.innerHTML = monitorRows(rows);
+  inst.body.innerHTML = monitorRows(rows, "nav");
 }
 
 function monitorPfdNum(value) {
@@ -13611,7 +13682,7 @@ function monitorRenderCombustivelWidget(inst) {
     if (ofpFuel.enroute_burn != null) rows.push({ label: "Queima rota (OFP)", value: fmtNumber(ofpFuel.enroute_burn) });
   }
   if (!rows.length) { inst.body.innerHTML = monitorNoData("sem dados"); return; }
-  inst.body.innerHTML = monitorRows(rows);
+  inst.body.innerHTML = monitorRows(rows, "fuel");
 }
 
 // Mesmos campos do grupo MOTOR do HUD. Quando o simulador entrega RPM em
@@ -13644,7 +13715,7 @@ function monitorRenderMotorWidget(inst) {
     inst.body.innerHTML = monitorNoData("sem dados de motor");
     return;
   }
-  inst.body.innerHTML = monitorRows(rows);
+  inst.body.innerHTML = monitorRows(rows, "engine");
 }
 
 // Categoria AMBIENTE do HUD: temperatura externa, vento e QNH.
@@ -13664,7 +13735,7 @@ function monitorRenderAmbienteWidget(inst) {
     { label: "Vento", value: wind },
     { label: "QNH", value: qnh === null ? null : fmt(qnh, 0) + " hPa" },
   ];
-  inst.body.innerHTML = monitorRows(rows);
+  inst.body.innerHTML = monitorRows(rows, "env");
 }
 
 function monitorRenderSistemasWidget(inst) {
@@ -13677,7 +13748,7 @@ function monitorRenderSistemasWidget(inst) {
     { label: "QNH", value: s.qnh_hpa == null ? null : fmt(s.qnh_hpa, 0) + " hPa" },
   ];
   if (s.autopilot_master != null) rows.push({ label: "Piloto auto.", value: s.autopilot_master ? "Ativo" : "Inativo" });
-  inst.body.innerHTML = monitorRows(rows);
+  inst.body.innerHTML = monitorRows(rows, "system");
 }
 
 // Prepara o METAR do plano para o mesmo decodificador da tela de Meteorologia.
@@ -13740,7 +13811,7 @@ function monitorRenderTafWidget(inst) {
     if (raw) rows.push({ label: p.label + " " + icao, value: raw, pre: true });
   });
   if (!rows.length) { inst.body.innerHTML = monitorNoData("sem TAF"); return; }
-  inst.body.innerHTML = monitorRows(rows);
+  inst.body.innerHTML = monitorRows(rows, "weather");
 }
 
 function monitorRenderPlanoResumoWidget(inst) {
@@ -13761,7 +13832,7 @@ function monitorRenderPlanoResumoWidget(inst) {
   if (s.time_enroute) rows.push({ label: "Tempo", value: String(s.time_enroute) });
   if (s.route_distance) rows.push({ label: "Distância", value: String(s.route_distance) });
   if (fuel.plan_ramp != null) rows.push({ label: "Comb. rampa", value: fmtNumber(fuel.plan_ramp) });
-  inst.body.innerHTML = monitorRows(rows);
+  inst.body.innerHTML = monitorRows(rows, "time");
 }
 
 // Cartões de monitoramento do voo: só mostram dado que existe no plano/telemetria.
@@ -13787,7 +13858,7 @@ function monitorRenderVooTemposWidget(inst) {
   navlog.filter((x) => x && x.time_leg).slice(0, 3).forEach((x) => {
     rows.push({ label: "Trecho " + (x.ident || "—"), value: String(x.time_leg) });
   });
-  inst.body.innerHTML = monitorRows(rows);
+  inst.body.innerHTML = monitorRows(rows, "time");
 }
 
 function monitorRenderClimaVentoWidget(inst) {
@@ -13808,7 +13879,7 @@ function monitorRenderClimaVentoWidget(inst) {
     const raw = info && info.weather && info.weather.metar ? String(info.weather.metar.raw || "").trim() : "";
     if (raw) rows.push({ label: label + " " + icao, value: raw, pre: true });
   });
-  inst.body.innerHTML = monitorRows(rows);
+  inst.body.innerHTML = monitorRows(rows, "weather");
 }
 
 function monitorChartChooser(inst) {
@@ -14202,7 +14273,14 @@ function monitorCreateWidget(widgetId, container, view) {
       inst.routeLayer = mounted.layer;
       inst.destroyMap = mounted.destroy;
       monitorState.maps[widgetId] = mounted.map;
+      monitorAddMapCenterButton(body, mounted.map);
+      // Se o piloto estiver arrastando/zoomando, um reenquadramento atrasado
+      // não pode puxar o mapa de volta no meio do gesto.
+      ["mousedown", "touchstart", "dragstart", "zoomstart"].forEach((evt) => {
+        mounted.map.on(evt, () => { mounted.map._simnavUserAt = Date.now(); });
+      });
       monitorDrawRoute(mounted.map, mounted.layer, { fit: false });
+      ensureAircraftMarkers();
       monitorFitWidgetWhenReady(container);
     } else {
       body.innerHTML = '<div class="mw-placeholder">Mapa indisponível</div>';
@@ -14229,6 +14307,7 @@ function monitorDrawRoute(m, rl, opts) {
   rl.clearLayers();
   if (!plan) {
     m.setView([50, 10], 5);
+    monitorUpdateMapCenterButton(m);
     return;
   }
   // O Monitor e o espelho usam o mesmo normalizador de pontos e o mesmo
@@ -14236,6 +14315,7 @@ function monitorDrawRoute(m, rl, opts) {
   const pts = RouteStyle.pointsFromPlan(plan, true);
   if (pts.length < 2) {
     m.setView([50, 10], 5);
+    monitorUpdateMapCenterButton(m);
     return;
   }
   drawRoute(pts, {
@@ -14246,6 +14326,60 @@ function monitorDrawRoute(m, rl, opts) {
     // tamanho zero (que resultaria em maxZoom e rota cortada).
     fit: (opts && opts.fit === false) ? null : RouteStyle.fitOptions.monitor,
   });
+  monitorUpdateMapCenterButton(m);
+}
+
+// Botão de recuperação no mapa do Painel: depois de arrastar/afastar a rota,
+// um clique reenquadra a magenta inteira (ou centraliza na aeronave, quando
+// ainda não há rota desenhada).
+function monitorMapCenterTarget(map) {
+  const latlngs = map && map._simnavRouteLatLngs;
+  if (latlngs && latlngs.length >= 2) return "route";
+  const d = state.aircraftDisplay;
+  if (d && isFiniteCoord(Number(d.lat), Number(d.lon))) return "aircraft";
+  return "";
+}
+
+function monitorUpdateMapCenterButton(map) {
+  const btn = map && map._simnavCenterBtn;
+  if (!btn) return;
+  const target = monitorMapCenterTarget(map);
+  btn.hidden = !target;
+  btn.disabled = !target;
+  btn.title = target === "route" ? "Centralizar na rota"
+    : (target === "aircraft" ? "Centralizar na aeronave" : "Sem rota");
+  btn.setAttribute("aria-label", btn.title);
+}
+
+function monitorCenterMap(map) {
+  if (!map) return;
+  const target = monitorMapCenterTarget(map);
+  if (!target) return;
+  try { map.invalidateSize({ pan: false }); } catch (e) {}
+  if (target === "route") {
+    try { map.fitBounds(map._simnavRouteLatLngs, RouteStyle.fitOptions.monitor); } catch (e) {}
+    return;
+  }
+  const d = state.aircraftDisplay;
+  if (d && isFiniteCoord(Number(d.lat), Number(d.lon))) {
+    map.setView([Number(d.lat), Number(d.lon)], Math.max(map.getZoom(), 9));
+  }
+}
+
+function monitorAddMapCenterButton(container, map) {
+  if (!container || !map) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "mw-map-center";
+  btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
+  btn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    monitorCenterMap(map);
+  });
+  container.appendChild(btn);
+  map._simnavCenterBtn = btn;
+  monitorUpdateMapCenterButton(map);
 }
 
 function monitorActiveProfile() {
@@ -14279,12 +14413,17 @@ function monitorInvalidateSlotMaps() {
   });
 }
 
+function monitorMapRecentlyUsed(map) {
+  return !!(map && map._simnavUserAt && Date.now() - map._simnavUserAt < 900);
+}
+
 function monitorFitSlotMaps(slotState) {
   const slots = slotState ? [slotState] : (monitorState.slots || []);
   slots.forEach((s) => {
     (s.pageEls || []).forEach((pg) => {
       const map = pg && pg._inst && pg._inst.map;
       if (!map) return;
+      if (monitorMapRecentlyUsed(map)) return;
       // Um mapa recém-criado pode ainda estar fora do DOM (ou num painel
       // oculto). Fazer fitBounds com caixa zero leva ao maxZoom e deixa a rota
       // cortada; esperar o tamanho real evitar o zoom "grande" no painel 3.
@@ -14293,13 +14432,34 @@ function monitorFitSlotMaps(slotState) {
       if (rect && (rect.width < 8 || rect.height < 8)) return;
       const size = map.getSize ? map.getSize() : null;
       if (size && (size.x < 8 || size.y < 8)) return;
-      try { map.invalidateSize(); } catch (e) {}
+      try { map.invalidateSize({ pan: false }); } catch (e) {}
       const latlngs = map._simnavRouteLatLngs;
       if (latlngs && latlngs.length >= 2) {
         try { map.fitBounds(latlngs, RouteStyle.fitOptions.monitor); } catch (e) {}
       }
     });
   });
+}
+
+// Expandir/recolher e Esc mudam o retângulo de todos os quadros. Invalidar e
+// reenquadrar em alguns instantes (e não só uma vez) evita o mapa "fora de
+// esquadro" quando o layout do painel ainda está assentando.
+function monitorScheduleSlotRefit(slotState) {
+  if (!slotState) return;
+  const expanded = !!slotState.expanded;
+  const refit = () => {
+    if (!slotState.slotEl || !!slotState.expanded !== expanded) return;
+    monitorState.slots.forEach((s) => {
+      (s.pageEls || []).forEach((pg) => {
+        const map = pg && pg._inst && pg._inst.map;
+        if (!map || monitorMapRecentlyUsed(map)) return;
+        try { map.invalidateSize({ pan: false }); } catch (e) {}
+      });
+    });
+    monitorFitSlotMaps(expanded ? slotState : null);
+  };
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(refit);
+  [80, 240, 520].forEach((ms) => setTimeout(refit, ms));
 }
 
 // Chamado quando o widget Mapa é criado em qualquer slot. O enquadramento só
@@ -14691,15 +14851,7 @@ function monitorMount() {
       }
       // Tela cheia e volta mudam o formato do retângulo; refazer o enquadramento
       // garante que a rota continue inteira sem exigir outro gesto do piloto.
-      setTimeout(() => {
-        monitorFitSlotMaps(slotState);
-        monitorState.slots.forEach((s) => {
-          if (s === slotState) return;
-          s.pageEls.forEach((pg) => {
-            if (pg._inst && pg._inst.map) try { pg._inst.map.invalidateSize(); } catch (e) {}
-          });
-        });
-      }, 260);
+      monitorScheduleSlotRefit(slotState);
     }
 
     let downX = 0, downY = 0, downT = 0, moved = false;
@@ -14750,7 +14902,7 @@ function monitorMount() {
           s.pager.style.overflowX = "auto";
           monitorRemoveNavButtons(s.slotEl);
           monitorSetInteractive(s.slotEl);
-          setTimeout(() => monitorFitSlotMaps(s), 260);
+          monitorScheduleSlotRefit(s);
         }
       });
     }
