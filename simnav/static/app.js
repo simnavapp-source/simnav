@@ -16537,6 +16537,7 @@ function openSheet(mode, title, subtitle, html) {
   ofpSheetMode = mode;
   const t = document.getElementById("ofp-sheet-title");
   if (t) t.textContent = title || "";
+  sheet.setAttribute("aria-label", title || "Painel");
   const sub = document.getElementById("ofp-sheet-sub");
   if (sub) {
     sub.innerHTML = subtitle || "";
@@ -16739,6 +16740,76 @@ async function openSearchFromMap(icao) {
   if (!/^[A-Z0-9]{3,4}$/.test(code)) return;
   if (typeof setTab === "function") setTab("charts");
   if (typeof loadCharts === "function") await loadCharts(code);
+}
+
+// Atalho "Cartas": abre a folha com as mesmas categorias e lista da tela
+// Pesquisar, sem trocar de tela e sem o card de aeroporto/METAR. A folha é o
+// mesmo DOM usado por "Detalhes do OFP" e "Frequências" (voltar/Esc inclusos).
+let chartSheetSeq = 0;
+async function openChartSheet(icaoArg) {
+  const icao = normIcao(icaoArg);
+  if (!/^[A-Z0-9]{3,4}$/.test(icao)) return;
+  const body = $("ofp-sheet-body");
+  if (!body) return;
+  const seq = ++chartSheetSeq;
+  const local = { charts: [], type: null, runway: null };
+
+  openSheet("cartas", "Cartas", `${escHtml(icao)} · carregando...`,
+    `<div class="summary">Carregando cartas...</div>`);
+
+  function visibleCharts() {
+    const charts = local.charts.filter((c) => c.type === local.type);
+    if (!local.runway) return charts;
+    return charts.filter((c) => (c.runway || "") === local.runway);
+  }
+
+  function paint() {
+    if (seq !== chartSheetSeq) return;
+    const groups = chartGroups(local.charts);
+    const types = chartTypesOrdered(groups);
+    const sub = $("ofp-sheet-sub");
+    if (sub) sub.innerHTML = `${escHtml(icao)} · ${local.charts.length} carta(s) em ${types.length} categoria(s)`;
+    if (!types.length) {
+      body.innerHTML = `<div class="summary">Nenhuma carta encontrada para <b>${escHtml(icao)}</b>.</div>`;
+      return;
+    }
+    if (local.type && !groups[local.type]) local.type = null;
+    const charts = local.charts.filter((c) => c.type === local.type);
+    body.innerHTML = `<section class="chart-section chart-section--sheet">` +
+      `<label>Cartas</label>` +
+      `<div class="summary">${local.type ? "Escolha a pista, se houver mais de uma." : "Escolha a categoria e depois a pista."}</div>` +
+      `<div class="chart-cats">${CategoryPills(groups, { types: types, active: local.type })}</div>` +
+      `<div class="charts">${ChartList(charts, { runway: local.runway })}</div>` +
+      `</section>`;
+
+    body.querySelectorAll(".chart-cats [data-cat]").forEach((btn) => {
+      btn.onclick = () => {
+        const next = btn.dataset.cat;
+        local.type = local.type === next ? null : next;
+        local.runway = null;
+        paint();
+      };
+    });
+    body.querySelectorAll(".charts [data-rwkey]").forEach((btn) => {
+      btn.onclick = () => { local.runway = btn.dataset.rwkey; paint(); };
+    });
+    const back = body.querySelector(".charts .chart-back");
+    if (back) back.onclick = () => { local.runway = null; paint(); };
+    const visible = visibleCharts();
+    body.querySelectorAll(".charts .chart-card").forEach((card, i) => {
+      card.onclick = () => { if (visible[i]) openChart(visible[i]); };
+    });
+  }
+
+  try {
+    const data = await api(`/api/charts?icao=${encodeURIComponent(icao)}`);
+    if (seq !== chartSheetSeq) return;
+    local.charts = (data && data.charts) || [];
+    paint();
+  } catch (e) {
+    if (seq !== chartSheetSeq) return;
+    body.innerHTML = `<div class="summary"><b>Erro ao consultar as cartas.</b></div>`;
+  }
 }
 
 function renderAirportCards(plan) {
@@ -18782,7 +18853,7 @@ function bindFlightChartActions() {
     if (action === "open-charts") {
       e.preventDefault();
       e.stopPropagation();
-      openSearchFromMap(el.dataset.icao || planRoleIcao(plan, role));
+      openChartSheet(el.dataset.icao || planRoleIcao(plan, role));
       return;
     }
     if (action === "frequencies") {
@@ -23353,7 +23424,7 @@ function setAirportState(key, text, kind) {
   els.state.classList.toggle("ok", kind === "ok");
   els.state.classList.toggle("error", kind === "error");
   const btn = els.state.querySelector("[data-chart-open]");
-  if (btn) btn.onclick = () => openSearchFromMap(code);
+  if (btn) btn.onclick = () => openChartSheet(code);
 }
 
 function hideAirportList(key) {

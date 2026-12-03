@@ -80,8 +80,12 @@ ok(!app.includes("const base = String(hint.textContent") &&
   app.includes("hint.innerHTML = `<div class=\"level-suggestion\">`"),
   "a dica não pode se acumular a cada renderização");
 ok(app.includes("ap-chart-btn") && app.includes("data-chart-open=") &&
-  app.includes("openSearchFromMap(code)") && css.includes(".ap-chart-btn"),
+  app.includes("openChartSheet(code)") && css.includes(".ap-chart-btn"),
   "origem, destino e alternativa precisam de atalho direto para as cartas");
+ok(app.includes("function openChartSheet(") && app.includes('openSheet("cartas"') &&
+  app.includes("chart-section--sheet") && app.includes("CategoryPills(groups") &&
+  app.includes("ChartList(charts") && css.includes(".chart-section--sheet"),
+  "o atalho precisa abrir a folha de cartas, não a tela completa de pesquisa");
 ok(app.includes('data-fc-action="open-charts"') && app.includes("ap-chart-btn--card") &&
   app.includes('action === "open-charts"') && css.includes(".ap-chart-btn--card"),
   "os cartões AEROPORTOS precisam de botão Cartas ao lado do nome");

@@ -172,7 +172,8 @@ de orvalho e nível de congelamento.
   manual, a dica de nível aparece em cartão compacto com rumo, paridade, piso de
   relevo e referência; **Aplicar sugestão** preenche o campo. O botão **Cartas**
   fica ao lado do nome nos cartões **AEROPORTOS** (origem, destino e alternativa)
-  e também sob os campos do formulário manual; abre a tela de cartas do aeródromo.
+  e também sob os campos do formulário manual; abre uma folha com as cartas do
+  aeródromo nas mesmas categorias da tela **Pesquisar**, sem trocar de tela.
 - **Cartas**: informe um ICAO (ou busque por cidade/nome) para ver as **cartas na própria
   tela** (visualizador PDF embutido, com zoom e troca de página), agrupadas por tipo
   (ADC, SID, STAR, IAC, VAC, ...). Também lista links externos (SkyVector, DECEA/AISWEB, AirNav).

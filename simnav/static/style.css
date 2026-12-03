@@ -3449,6 +3449,14 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 }
 .ofp-sheet__back:hover { color: #d7fff8; border-color: #2dd4bf; }
 .ofp-sheet__body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; }
+.chart-section--sheet { margin: 0; }
+.chart-section--sheet > label {
+  display: block; margin-bottom: 4px; font-size: 10px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 1.2px;
+}
+.chart-section--sheet .summary { margin: 4px 0; }
+.chart-section--sheet .chart-cats { flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; justify-content: flex-start; }
+.chart-section--sheet .chart-cat { padding: 6px 10px; white-space: nowrap; }
 .ofp-sheet__foot {
   flex: none; display: flex; justify-content: flex-end; gap: 8px;
   padding: 10px 12px; border-top: 1px solid #243247; background: #0b1320;
