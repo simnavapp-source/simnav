@@ -20602,11 +20602,18 @@ function isVfrPlan(plan) {
 
 // Pontos criados pelo usuário existem só naquele plano. Em VFR o campo de rota
 // precisa informar a posição, não um apelido que ninguém mais conhece.
+// Identificadores que são a própria coordenada. Aceita o formato antigo com
+// minutos decimais (planos já salvos) e o novo formato do SimBrief, em segundos.
+function isCoordinatePlanIdent(ident) {
+  const value = String(ident || "").trim().toUpperCase();
+  return /^\d{6}[NS]\d{7}[EW]$/.test(value) ||
+    /^\d{4}\.\d{3}[NS]\d{5}\.\d{3}[EW]$/.test(value);
+}
+
 function isLocalPlanWaypoint(w) {
   if (!w) return false;
   if (String(w.type || "").trim().toUpperCase() === "USER") return true;
-  const ident = String(w.ident || "").trim().toUpperCase();
-  return /^\d{4}\.\d{3}[NS]\d{5}\.\d{3}[EW]$/.test(ident);
+  return isCoordinatePlanIdent(w.ident);
 }
 
 function routeTokenForPlanRules(w, plan) {
@@ -20616,10 +20623,12 @@ function routeTokenForPlanRules(w, plan) {
   return routeTokenForWaypoint(w);
 }
 
-function localRouteCoordMap(plan) {
+function localRouteCoordMap(plan, onlyCoordinates) {
   const map = new Map();
   ((plan && plan.waypoints) || []).forEach((w) => {
-    if (!isLocalPlanWaypoint(w) || !isFiniteCoord(w.lat, w.lon)) return;
+    if (!isFiniteCoord(w.lat, w.lon)) return;
+    const isLocal = onlyCoordinates ? isCoordinatePlanIdent(w.ident) : isLocalPlanWaypoint(w);
+    if (!isLocal) return;
     const token = coordRouteToken(w.lat, w.lon);
     if (!token) return;
     [w.ident, w.name].forEach((alias) => {
@@ -20631,12 +20640,14 @@ function localRouteCoordMap(plan) {
 }
 
 // Forma canônica usada por rota exibida, OFP impresso, FPL e Dispatch Redirect.
-// Em IFR nada muda: fixos e aerovias publicados seguem com seus identificadores.
+// Fixos e aerovias publicados mantêm o identificador. Pontos de usuário viram
+// coordenada: em VFR todos; em IFR só os que já eram coordenada na rota, para
+// não inventar nomes onde havia um fixo publicado.
 function routeForFlightPlan(plan) {
   let route = String((plan && plan.route) || "").trim();
   if (!route) route = planToRouteText(plan);
-  if (isVfrPlan(plan) && route) {
-    const map = localRouteCoordMap(plan);
+  if (route) {
+    const map = localRouteCoordMap(plan, !isVfrPlan(plan));
     route = route.split(/\s+/).map((tok) => map.get(tok.toUpperCase()) || tok).join(" ");
   }
   return cleanRouteForSimbrief(route);
@@ -22214,22 +22225,23 @@ function fmtCoord(lat, lon) {
   if (!isFiniteCoord(lat, lon)) return "sem coordenada";
   return Number(lat).toFixed(4) + ", " + Number(lon).toFixed(4);
 }
-// Coordenada no formato ICAO aceito pelo plano de voo e pelo controlador:
-// DDMM.MMN/DDDMM.MMW (sem a barra, como o backend já resolve). O apelido
-// WP### fica só em `name`, para uso interno; o identificador da rota é a
-// coordenada em si. Três casas de minuto ≈ 1,85 m, mais que a precisão do clique.
+// Coordenada no formato aceito pelo Dispatch Redirect do SimBrief:
+// DDMMSSN/DDDMMSS (N/S e E/W, sem ponto decimal). O ponto era interpretado
+// como separador de fixos pelo SimBrief, quebrando a coordenada em três erros.
+// Segundo inteiro ≈ 31 m no equador; suficiente para um clique no mapa. O
+// apelido WP### fica só em `name`, para uso interno.
 function coordRouteToken(lat, lon) {
   if (!isFiniteCoord(lat, lon)) return "";
-  const latAbs = Math.abs(Number(lat));
-  const lonAbs = Math.abs(Number(lon));
-  const latDeg = Math.floor(latAbs);
-  const lonDeg = Math.floor(lonAbs);
-  const latMin = (latAbs - latDeg) * 60;
-  const lonMin = (lonAbs - lonDeg) * 60;
-  const latStr = String(latDeg).padStart(2, "0") + latMin.toFixed(3).padStart(6, "0");
-  const lonStr = String(lonDeg).padStart(3, "0") + lonMin.toFixed(3).padStart(6, "0");
-  return latStr + (Number(lat) >= 0 ? "N" : "S") +
-    lonStr + (Number(lon) >= 0 ? "E" : "W");
+  const part = (value, isLat) => {
+    const hemi = isLat ? (value >= 0 ? "N" : "S") : (value >= 0 ? "E" : "W");
+    const total = Math.round(Math.abs(Number(value)) * 3600);
+    const deg = Math.floor(total / 3600);
+    const min = Math.floor((total % 3600) / 60);
+    const sec = total % 60;
+    return String(deg).padStart(isLat ? 2 : 3, "0") +
+      String(min).padStart(2, "0") + String(sec).padStart(2, "0") + hemi;
+  };
+  return part(lat, true) + part(lon, false);
 }
 function nextCoordinateAlias(plan) {
   let max = 0;

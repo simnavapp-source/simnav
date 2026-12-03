@@ -182,7 +182,9 @@ de orvalho e nível de congelamento.
 
 Aceita identificadores da base de navegação (ex.: `SBGR`, `SEA`, waypoints) ou
 coordenadas no formato `lat,lon` (ex.: `-23.43,-46.47`). Aeroportos do índice mundial
-(OurAirports) também podem ser usados direto na rota.
+(OurAirports) também podem ser usados direto na rota. Ao enviar ao **SimBrief**,
+pontos de usuário/coordenadas viram `DDMMSSNDDDMMSSE` (segundos inteiros, sem
+ponto decimal); fixos e aerovias publicados mantêm o identificador.
 
 ## Fontes de cartas
 

@@ -96,9 +96,10 @@ ok(app.includes("L.DomEvent.preventDefault(ev.originalEvent)") &&
   "menu de contexto precisa evitar o menu do browser e respeitar o editor");
 
 ok(app.includes("function coordRouteToken(lat, lon)") &&
-  app.includes('const latStr = String(latDeg).padStart(2, "0") + latMin.toFixed(3).padStart(6, "0")') &&
-  app.includes('const lonStr = String(lonDeg).padStart(3, "0") + lonMin.toFixed(3).padStart(6, "0")'),
-  "a rota precisa usar coordenada ICAO DDMM.MMN/DDDMM.MMW, aceita pelo backend");
+  app.includes("const total = Math.round(Math.abs(Number(value)) * 3600);") &&
+  app.includes('String(deg).padStart(isLat ? 2 : 3, "0")') &&
+  app.includes('String(sec).padStart(2, "0") + hemi'),
+  "a rota precisa usar coordenada DDMMSSNDDDMMSSE do SimBrief, sem ponto decimal");
 ok(app.includes("ident: coordRouteToken(lat, lon),") &&
   app.includes("name: nextCoordinateAlias(planStore.value),"),
   "o ponto livre tem a coordenada como ident e WP### apenas como apelido local");

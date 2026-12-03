@@ -31,9 +31,9 @@ function extract(name) {
 }
 
 const names = [
-  "isFiniteCoord", "coordRouteToken", "isVfrPlan", "isLocalPlanWaypoint",
-  "routeTokenForPlanRules", "localRouteCoordMap", "routeForFlightPlan",
-  "cleanRouteForSimbrief", "planToRouteText",
+  "isFiniteCoord", "coordRouteToken", "isVfrPlan", "isCoordinatePlanIdent",
+  "isLocalPlanWaypoint", "routeTokenForPlanRules", "localRouteCoordMap",
+  "routeForFlightPlan", "cleanRouteForSimbrief", "planToRouteText",
 ];
 const ctx = {
   Map,
@@ -53,8 +53,13 @@ const vfr = {
     { ident: "SBSP", lat: -23.6267, lon: -46.6553, via: "DCT" },
   ],
 };
-const expected = "SBGR DCT 2330.000S04636.000W DCT SBSP";
+const expected = "SBGR DCT 233000S0463600W DCT SBSP";
 assert.strictEqual(ctx.routeForFlightPlan(vfr), expected);
+checks += 1;
+
+// SimBrief aceita DDMMSSNDDDMMSSE e trata o ponto decimal como separador de
+// fixos. Este é o par de coordenadas que aparecia quebrado no plano do usuário.
+assert.strictEqual(ctx.coordRouteToken(51 + 6.625 / 60, 137 + 59.297 / 60), "510638N1375918E");
 checks += 1;
 
 const ifr = JSON.parse(JSON.stringify(vfr));
@@ -88,10 +93,20 @@ assert.strictEqual(ctx.routeForFlightPlan(published), "SBGR DCT ESBOD UZ31 SBSP"
 checks += 1;
 
 // Um clique no mapa já cria o ident como coordenada; não pode duplicar.
+// O formato antigo com ponto continua sendo reconhecido e migrado.
 const mapPoint = JSON.parse(JSON.stringify(vfr));
 mapPoint.route = "SBGR DCT 2330.000S04636.000W DCT SBSP";
 mapPoint.waypoints[1].ident = "2330.000S04636.000W";
 assert.strictEqual(ctx.routeForFlightPlan(mapPoint), expected);
+checks += 1;
+
+// Em IFR, um ponto que já é coordenada também precisa ser convertido; um
+// ponto de usuário com nome (MEUPO) continua como está para não quebrar fixos.
+const ifrCoord = JSON.parse(JSON.stringify(vfr));
+ifrCoord.rules = "IFR";
+ifrCoord.route = "SBGR DCT 2330.000S04636.000W DCT SBSP STAR";
+ifrCoord.waypoints[1].ident = "2330.000S04636.000W";
+assert.strictEqual(ctx.routeForFlightPlan(ifrCoord), "SBGR DCT 233000S0463600W DCT SBSP");
 checks += 1;
 
 // Consumidores precisam usar a rota canônica.
