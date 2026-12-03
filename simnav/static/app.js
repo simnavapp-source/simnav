@@ -8594,6 +8594,7 @@ const cfgState = {
   airac: { loaded: "", disk: "", status: "unknown", checkedAt: 0, info: null, note: "" },
   lastNavPaths: "",
   migrationReport: { reservaMinDescartados: 0, perfisIncompletos: 0 },
+  profileFuelMigrated: false,
 };
 
 function cfgSetDirty(value) {
@@ -10159,11 +10160,24 @@ const VANS_PUBLIC_SPECS = {
     source: "Van's Aircraft RV-10 (folheto 10FLY-2-19)",
     topMph: 208, cruise75Mph: 197, cruise55Mph: 176, stallMph: 63,
     takeoffFt: 500, landingFt: 650, climbFpm: 1450,
-    cruiseAltFt: 8000, rangeNm: 825,
+    // A ficha publica 825 milhas terrestres (717 NM), não 825 NM. Usar o
+    // número em milhas como NM superestimava o alcance e subestimava o fluxo.
+    cruiseAltFt: 8000, rangeMi: 825, rangeNm: 717,
     emptyLb: 1600, grossLb: 2700, usefulLb: [1050, 1100],
     fuelGal: 60, baggageLb: 100,
   },
 };
+// Fluxo conservador para planejamento: o alcance publicado é medido a 75% da
+// potência, então a derivação usa a velocidade de 75%, não a de 55%. O perfil
+// mantém a velocidade de cruzeiro econômica, mas o combustível não é otimista.
+function vansDerivedFuelFlowKgH(v, fuelKg) {
+  const spec = v || VANS_PUBLIC_SPECS.RV10;
+  const cruiseKt = Number(spec && spec.cruise75Mph) * 0.8689762419;
+  const rangeNm = Number(spec && spec.rangeNm);
+  const kg = Number(fuelKg);
+  if (!(cruiseKt > 0) || !(rangeNm > 0) || !(kg > 0)) return null;
+  return kg / (rangeNm / cruiseKt);
+}
 // Tabela pública de especificações da Wikipédia, com as colunas citando os
 // folhetos oficiais ATR 72-200/210/500/600. É a cópia local usada quando a
 // rede falha e, no traslado, o limite de alcance publicado — nunca um palpite
@@ -10258,7 +10272,8 @@ const AIRCRAFT_FIELD_LABELS = {
   vans_cruise_alt_ft: "Altitude do cruzeiro publicado (ft, Van's)",
   vans_cruise_75_kt: "Cruzeiro 75% (kt, Van's)",
   vans_cruise_55_kt: "Cruzeiro 55% (kt, Van's)",
-  vans_range_nm: "Alcance 55% (NM, Van's)",
+  vans_range_nm: "Alcance publicado (NM, Van's; 825 mi)",
+  vans_range_mi: "Alcance publicado (milhas terrestres, Van's)",
   vans_fuel_flow_derived: "Fluxo derivado do alcance publicado",
   vans_climb_kt: "Velocidade de subida média (kt TAS, 70% do cruzeiro, Van's)",
   vans_climb_source: "Origem da velocidade de subida (Van's/AOPA)",
@@ -11467,6 +11482,7 @@ function mergeVansSpec(spec, icao) {
   put("vans_cruise_75_kt", kt(v.cruise75Mph));
   put("vans_cruise_55_kt", kt(v.cruise55Mph));
   put("vans_range_nm", v.rangeNm);
+  put("vans_range_mi", v.rangeMi);
 
   // A pista do perfil precisa atender ao pouso também: 650 ft no peso máximo.
   const minRunway = Math.max(v.takeoffFt, v.landingFt);
@@ -11488,21 +11504,21 @@ function mergeVansSpec(spec, icao) {
   specFill(spec, "cruiseAltFt", v.cruiseAltFt);
   specFill(spec, "baggageKg", kg(v.baggageLb));
 
-  // A Wikipédia traz 171 kt (75%); o alcance publicado de 825 NM é medido a
-  // 55%/8.000 ft. Usamos a condição do alcance para manter velocidade e fluxo
-  // coerentes; os dois valores ficam registrados na ficha.
+  // A Wikipédia registra 825 milhas terrestres (717 NM) a 75%/8.000 ft. O fluxo
+  // derivado usa a mesma condição do alcance; usar 55% aqui gerava 30 kg/h e um
+  // plano otimista demais para o RV-10 (o alcance real ficava subestimado).
   const cruise55 = kt(v.cruise55Mph);
+  const cruise75 = kt(v.cruise75Mph);
   const fuelKg = numOrNull(spec.fuelKg) > 0 ? numOrNull(spec.fuelKg)
     : kg(fuelLb);
-  const hours = v.rangeNm / cruise55;
-  const flow = hours > 0 ? fuelKg / hours : null;
+  const flow = vansDerivedFuelFlowKgH(v, fuelKg);
   if (flow > 0 && (spec.fuelFlowKgH == null || spec.fuelFlowKgH === "")) {
     spec.fuelFlowKgH = Math.round(flow);
     put("vans_fuel_flow_derived", Math.round(flow) + " kg/h = " + Math.round(fuelKg) +
-      " kg ÷ (" + v.rangeNm + " NM ÷ " + cruise55 + " kt); " +
-      "combustível de " + v.fuelGal + " US gal no perfil, 55% a 8.000 ft");
+      " kg ÷ (" + v.rangeMi + " mi = " + v.rangeNm + " NM ÷ " + cruise75 + " kt, " +
+      "75% a 8.000 ft); combustível de " + v.fuelGal + " US gal no perfil");
   }
-  // 825 NM é o alcance do folheto; a Wikipédia registra 825 milhas terrestres.
+  // 825 mi = 717 NM é o alcance do folheto.
   spec.rangeNm = v.rangeNm;
   if (cruise55 > 0) {
     spec.cruiseKt = cruise55;
@@ -11941,6 +11957,31 @@ function migratePerfilShape(p) {
     observacoes: String(p.observacoes || ""),
     iconeId: null,
   };
+  // Correção de uma derivação antiga do próprio app: o RV-10 era calculado como
+  // 825 NM a 55% (30 kg/h). O dado oficial é 825 mi = 717 NM a 75%, que resulta
+  // em ~39 kg/h. Só migra o valor auto-derivado antigo; um fluxo já editado pelo
+  // piloto é preservado.
+  const oldAutoFlow = Number(perfil.cruzeiro.consumoHora);
+  const autoDerived = String((perfil.simbrief && perfil.simbrief.vans_fuel_flow_derived) || "");
+  if (perfil.icao === "RV10" && oldAutoFlow === 30 && /\b30 kg\/h\b/.test(autoDerived)) {
+    const v = VANS_PUBLIC_SPECS.RV10;
+    const fuelKg = numOrNull(perfil.simbrief && perfil.simbrief.fuel_kg) ||
+      numOrNull(perfil.combustivel.capacidadeKg) || v.fuelGal * 6 * 0.45359237;
+    const newFlow = vansDerivedFuelFlowKgH(v, fuelKg);
+    if (newFlow > 0) {
+      perfil.cruzeiro.consumoHora = Math.round(newFlow);
+      perfil.combustivel.rangePublicadoNm = v.rangeNm;
+      perfil.simbrief.vans_range_nm = String(v.rangeNm);
+      perfil.simbrief.vans_range_mi = String(v.rangeMi);
+      perfil.simbrief.vans_fuel_flow_derived = Math.round(newFlow) + " kg/h = " +
+        Math.round(fuelKg) + " kg ÷ (" + v.rangeMi + " mi = " + v.rangeNm +
+        " NM ÷ 171 kt, 75% a 8.000 ft); combustível de " + v.fuelGal +
+        " US gal no perfil";
+      perfil.simbrief.vans_fuel_flow_correction =
+        "Fluxo auto-derivado corrigido: 825 mi = 717 NM a 75% (antes 30 kg/h a 55%).";
+      cfgState.profileFuelMigrated = true;
+    }
+  }
   return {
     perfil,
     // reservaMin era em minutos e não tem equivalente no formato novo.
@@ -24024,10 +24065,35 @@ async function buildManualPlanFromForm() {
     dep: String(((document.getElementById("route-orig") || {}).value) || "").trim().toUpperCase(),
     ...manualPlanCommonFields(),
   });
-  const result = await planRoute(null, { silent: true, perf: formPerf });
+  let result = await planRoute(null, { silent: true, perf: formPerf });
   if (!result || !result.points || !result.points.length) throw new Error("Nenhum ponto válido na rota.");
   let pts = result.points;
   let ofpResult = result;
+  // Se o campo de rota não mudou mas o resolvedor devolveu só origem→destino,
+  // preservar os pontos intermediários do plano em vez de apagá-los.
+  const currentPlan = (typeof planStore !== "undefined" && planStore.value) || null;
+  const routeFieldNow = document.getElementById("route-input");
+  const routeTextNow = String((routeFieldNow && routeFieldNow.value) || "").trim();
+  const currentRouteText = String((currentPlan && currentPlan.route) || "").trim();
+  const currentMid = currentPlan && currentPlan.origem === "manual" && Array.isArray(currentPlan.waypoints)
+    ? currentPlan.waypoints.filter((w) => w && isFiniteCoord(w.lat, w.lon))
+    : [];
+  const parsedMid = stripRouteEndpoints(pts,
+    (document.getElementById("route-orig") || {}).value,
+    (document.getElementById("route-dest") || {}).value,
+    airportFieldState.orig, airportFieldState.dest);
+  if (!parsedMid.length && currentMid.length && routeTextNow === currentRouteText && pts.length >= 2) {
+    pts = [pts[0], ...currentMid.map((w) => ({ ...w })), pts[pts.length - 1]];
+    const tasNow = document.getElementById("route-tas");
+    const profileNow = document.getElementById("route-profile");
+    result = manualOfpResultFromPoints({
+      tas: tasNow && tasNow.value !== "" ? Number(tasNow.value) : null,
+      perfilId: profileNow && profileNow.value ? profileNow.value : null,
+      perfilManual: !!(profileNow && profileNow.value),
+    }, pts);
+    ofpResult = result;
+    showActionToast("Waypoints preservados: a leitura da rota só devolveu origem e destino.", null, { duration: 6000 });
+  }
   const selectedCorridor = (document.getElementById("route-rules") || {}).value === "VFR"
     ? corridorSelection : null;
   if (selectedCorridor) {
@@ -25116,7 +25182,20 @@ function refreshPlanPerformanceAndFuel(plan) {
       }
     }
   }
+  // O nível não muda a geometria, mas o resumo e o navlog precisam mostrar o
+  // mesmo nível que o formulário. Sem isso, aplicar FL115 deixava o card
+  // exibindo o FL095 antigo.
+  const altitudeFt = manualAltitudeFt(plan);
+  if (plan.ofp) {
+    plan.ofp.summary = Object.assign({}, plan.ofp.summary || {}, {
+      initial_altitude: altitudeFt,
+    });
+    if (Array.isArray(plan.ofp.navlog)) {
+      plan.ofp.navlog.forEach((row) => { if (row) row.altitude_feet = altitudeFt; });
+    }
+  }
   applyProfileFuelToPlan(plan, { total_distance_nm: dist });
+  if (typeof renderLevelSuggestion === "function") renderLevelSuggestion(plan);
   planStore.set(plan, { persist: false });
   return plan;
 }
@@ -25320,9 +25399,9 @@ async function buildAutoPlanFromAirports() {
     }
   } else if (parsedMidPoints.length) {
     midPoints = parsedMidPoints;
-  } else if (savedMidPoints.length && routeUnchanged) {
-    // O texto da rota não mudou, mas a leitura só devolveu os aeroportos:
-    // preservar os pontos intermediários existentes.
+  } else if (savedMidPoints.length && (routeUnchanged || !routeText)) {
+    // O texto da rota não mudou (ou o campo está vazio), mas a leitura só
+    // devolveu os aeroportos: preservar os pontos intermediários existentes.
     midPoints = savedMidPoints;
   }
   if (seq !== autoRouteSeq) return null;
@@ -27041,9 +27120,10 @@ function initRouteView() {
     levelInput.addEventListener("input", () => {
       const plan = planStore.value;
       if (!plan || plan.origem !== "manual") return;
+      // Nível não muda a geometria: recalcular só tempo/combustível evita
+      // reler a rota e perder os waypoints ao aplicar a sugestão.
       Object.assign(plan, manualPlanCommonFields());
-      planStore.set(plan, { persist: false });
-      scheduleAutoRouteUpdate();
+      refreshPlanPerformanceAndFuel(plan);
     });
   }
   const tzDeviceBtn = document.getElementById("route-origin-tz-device");
@@ -27056,10 +27136,10 @@ function initRouteView() {
   // rota e, numa falha, substituir a rota do piloto por origem→destino.
   const fuelOnlySettings = new Set([
     "route-tas", "route-etd", "route-origin-tz", "route-profile",
-    "route-ifr-rule", "route-ifr-engine",
+    "route-ifr-rule", "route-ifr-engine", "route-level",
   ]);
   ["route-rules", "route-tas", "route-etd", "route-origin-tz", "route-profile",
-    "route-ifr-rule", "route-ifr-engine"].forEach((id) => {
+    "route-ifr-rule", "route-ifr-engine", "route-level"].forEach((id) => {
     const el = document.getElementById(id);
     if (!el || el.dataset.autoBound) return;
     el.dataset.autoBound = "1";
@@ -32315,8 +32395,21 @@ function warmRouteViewForIntro() {
   }
 }
 
+function refreshMigratedPlanFuel() {
+  if (!cfgState.profileFuelMigrated) return;
+  const plan = planStore && planStore.value;
+  if (!plan || plan.origem !== "manual") return;
+  refreshPlanPerformanceAndFuel(plan);
+  persistPlan(plan);
+  if (typeof renderMyPlans === "function") renderMyPlans();
+  cfgState.profileFuelMigrated = false;
+}
+
 function introBootstrapReady() {
   if (introState.started && !introState.finished) warmRouteViewForIntro();
+  // Perfis com fluxo auto-derivado corrigido precisam refletir no plano já
+  // salvo sem exigir que o piloto gere a rota de novo.
+  refreshMigratedPlanFuel();
   introMarkAppReady();
 }
 

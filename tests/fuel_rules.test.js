@@ -238,4 +238,37 @@ ok(spare && !spare.over && Math.abs(spare.marginKg - 45) < 0.01,
 ok(capacitySandbox.fuelCapacityStatus({ fuel_ramp_kg: 0 }) === null,
   "sem rampa calculada não pode inventar déficit");
 
+// RV-10: 825 mi = 717 NM a 75%, não 825 NM a 55%. O fluxo antigo (30 kg/h)
+// subestimava a rota; o derivado correto fica em ~39 kg/h.
+const flowSandbox = { console };
+vm.createContext(flowSandbox);
+vm.runInContext(extractFunction(app, "vansDerivedFuelFlowKgH"), flowSandbox);
+const rv10 = { cruise75Mph: 197, rangeMi: 825, rangeNm: 717, fuelGal: 60 };
+const derivedFlow = flowSandbox.vansDerivedFuelFlowKgH(rv10, 164);
+ok(derivedFlow > 38.5 && derivedFlow < 39.5,
+  "RV-10: 825 mi (717 NM) a 171 kt precisa derivar ~39 kg/h, não 30 kg/h");
+ok(548 / 153 * derivedFlow + derivedFlow * 45 / 60 > 165,
+  "rota de 548 NM a 153 kt com reserva de 45 min precisa estourar os 165 kg");
+ok(app.includes("rangeMi: 825") && app.includes("rangeNm: 717") &&
+   app.includes("75% a 8.000 ft") && app.includes("vans_fuel_flow_correction"),
+  "a correção do fluxo do RV-10 e a migração do perfil antigo precisam ficar registradas");
+
+// Aplicar nível não pode reler a rota (e apagar waypoints) nem deixar o OFP no
+// nível antigo.
+ok(app.includes('"route-ifr-rule", "route-ifr-engine", "route-level"') &&
+   app.includes('"route-ifr-rule", "route-ifr-engine", "route-level"].forEach'),
+  "o nível precisa estar na lista de ajustes que só recalculam desempenho");
+ok(app.includes("Nível não muda a geometria") &&
+   app.includes("initial_altitude: altitudeFt") &&
+   app.includes("row.altitude_feet = altitudeFt"),
+  "aplicar nível precisa atualizar o resumo e o navlog sem refazer a rota");
+ok(app.includes("!parsedMid.length && currentMid.length") &&
+   app.includes("(routeUnchanged || !routeText)") &&
+   app.includes("Waypoints preservados"),
+  "waypoints existentes precisam sobreviver a uma releitura que só devolve os aeroportos");
+ok(app.includes("function refreshMigratedPlanFuel(") &&
+   app.includes("cfgState.profileFuelMigrated") &&
+   app.includes("refreshMigratedPlanFuel();"),
+  "o plano já salvo precisa ser recalculado quando o fluxo do perfil é corrigido");
+
 console.log(`${checks} checks OK`);

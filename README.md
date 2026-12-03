@@ -255,9 +255,15 @@ não há base local. `source: "imported"` força o modo offline.
   contingência + reserva). Em VFR, a reserva final mínima é 30 min de dia e 45 min
   de noite (RBAC 91 §91.151); sem horário confiável, usa 45 min. Trocar motor, regra,
   perfil, TAS ou horário recalcula tempo/combustível sem refazer a rota e sem apagar
-  os waypoints já traçados. Se o combustível requerido ultrapassar a capacidade do
+  os waypoints já traçados. Aplicar **nível** também só recalcula tempo/combustível:
+  o resumo e o navlog passam a mostrar o mesmo nível do formulário e os waypoints
+  continuam no lugar. Se o combustível requerido ultrapassar a capacidade do
   tanque no perfil, o plano ainda é gerado, mas recebe um alerta vermelho com o
   déficit em kg e o aviso de que não é aprovável; a decisão é do piloto.
+  No perfil do **RV-10**, o fluxo de cruzeiro é derivado do alcance publicado
+  (825 milhas terrestres = 717 NM a 75%/8.000 ft), o que dá cerca de 39 kg/h em
+  vez dos 30 kg/h da derivação antiga; perfis já salvos com o valor automático
+  antigo são corrigidos ao carregar.
 - **Plano de Voo**: no mapa do planejamento, as linhas de **SID/STAR** só aparecem
   quando o procedimento é escolhido no painel. Sem seleção, o mapa não inventa uma
   saída ou chegada a partir do primeiro item da lista do aeroporto. No formulário

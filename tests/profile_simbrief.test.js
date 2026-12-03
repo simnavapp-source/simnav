@@ -699,8 +699,8 @@ async function runChannel(channel) {
       assert.strictEqual(out.tipo, "avgas");
       assert.strictEqual(out.pax, "4");
       assert(/Lycoming O-540/.test(out.engines), out.engines);
-      assert.strictEqual(out.crzKtas, "153", "alcance de 825 NM é medido a 55%/8.000 ft");
-      assert.strictEqual(out.crzCons, "30", "fluxo derivado de dados oficiais publicados");
+      assert.strictEqual(out.crzKtas, "153", "cruzeiro econômico de 55% fica no perfil");
+      assert.strictEqual(out.crzCons, "39", "fluxo derivado do alcance a 75% (825 mi = 717 NM)");
       assert.strictEqual(out.subKtas, "120", "70% do cruzeiro 75% publicado pela Van's");
       assert.strictEqual(out.subFpm, "1450");
       assert.strictEqual(out.desKtas, "153", "cruzeiro 55% publicado, usado no planejamento de descida");

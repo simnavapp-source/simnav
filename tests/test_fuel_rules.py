@@ -41,6 +41,24 @@ def test_capacity_deficit_warns_without_blocking():
     assert ".fuel-capacity-alert" in STYLE
 
 
+def test_rv10_flow_uses_published_range_and_level_keeps_waypoints():
+    assert "rangeMi: 825" in APP
+    assert "rangeNm: 717" in APP
+    assert "function vansDerivedFuelFlowKgH(" in APP
+    assert "75% a 8.000 ft" in APP
+    assert "vans_fuel_flow_correction" in APP
+    assert '"route-ifr-rule", "route-ifr-engine", "route-level"' in APP
+    assert "Nível não muda a geometria" in APP
+    assert "initial_altitude: altitudeFt" in APP
+    assert "row.altitude_feet = altitudeFt" in APP
+    assert "!parsedMid.length && currentMid.length" in APP
+    assert "(routeUnchanged || !routeText)" in APP
+    assert "Waypoints preservados" in APP
+    assert "function refreshMigratedPlanFuel(" in APP
+    assert "cfgState.profileFuelMigrated" in APP
+    assert "refreshMigratedPlanFuel();" in APP
+
+
 def test_day_night_is_information_only():
     assert "function ifrDayNightInfo(" in APP
     assert "sem efeito na reserva IFR" in APP
