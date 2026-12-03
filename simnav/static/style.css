@@ -3318,7 +3318,12 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
   grid-column: 2; grid-row: 1 / span 2; align-self: center;
   margin: 0; padding: 6px 10px; font-size: 10px; white-space: nowrap;
 }
-.ap-accordion__chev { grid-column: 3; grid-row: 1 / span 2; color: #8a9bb3; display: grid; place-items: center; }
+.ap-accordion__chev {
+  grid-column: 3; grid-row: 1 / span 2; padding: 0; border: 0;
+  background: transparent; color: #8a9bb3; display: grid; place-items: center;
+  font: inherit; cursor: pointer;
+}
+.ap-accordion__chev:hover { color: #d7fff8; }
 .ap-accordion__chev svg { width: 16px; height: 16px; transition: transform .15s; }
 .ap-accordion.open .ap-accordion__chev svg { transform: rotate(90deg); }
 .ap-accordion__body { padding: 10px 12px 12px; border-top: 1px solid rgba(36,50,71,.8); }
@@ -3431,7 +3436,7 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 .plan-details-ofp svg { width: 16px; height: 16px; }
 
 .ofp-sheet {
-  position: absolute; inset: 0; z-index: 620; display: flex; flex-direction: column;
+  position: absolute; inset: 0; z-index: 1500; display: flex; flex-direction: column;
   background: #0b1320; border-right: 1px solid #243247;
   transform: translateX(-100%); visibility: hidden; pointer-events: none;
   transition: transform .2s ease, visibility .2s ease;

@@ -89,6 +89,9 @@ ok(app.includes("function openChartSheet(") && app.includes('openSheet("cartas"'
 ok(app.includes('data-fc-action="open-charts"') && app.includes("ap-chart-btn--card") &&
   app.includes('action === "open-charts"') && css.includes(".ap-chart-btn--card"),
   "os cartões AEROPORTOS precisam de botão Cartas ao lado do nome");
+ok(app.includes('<button class="ap-accordion__chev" type="button" data-fc-action="airport-toggle"') &&
+  css.includes(".ap-accordion__chev:hover") && css.includes("z-index: 1500"),
+  "a seta precisa expandir/recolher o cartão e a folha precisa cobrir os controles do mapa");
 ok(app.includes("Regra semicircular ICAO") && app.includes("variação magnética"),
   "a regra e a ressalva do rumo verdadeiro precisam ser explícitas");
 ok(app.includes("+500)") && app.includes("sug.isVfr"),

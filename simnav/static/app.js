@@ -17057,7 +17057,9 @@ function airportCardHtml(plan, role, label) {
     `<span class="ap-accordion__name">${escHtml(planRoleName(plan, role))}</span></span>` +
     `<span class="ap-accordion__line ap-accordion__line--sub"><span class="ap-accordion__role">${escHtml(label)}</span>${chips}</span>` +
     `</button>` + chartBtn +
-    `<span class="ap-accordion__chev">${PLAN_ICON_CHEVRON}</span></div>` +
+    `<button class="ap-accordion__chev" type="button" data-fc-action="airport-toggle" data-role="${role}"` +
+    ` title="${open ? "Recolher" : "Expandir"} ${escHtml(label)}"` +
+    ` aria-label="${open ? "Recolher" : "Expandir"} ${escHtml(label)}">${PLAN_ICON_CHEVRON}</button></div>` +
     (open ? `<div class="ap-accordion__body">${airportCardBody(plan, role, icao)}</div>` : "") +
     `</section>`;
 }
