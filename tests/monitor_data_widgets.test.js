@@ -269,6 +269,20 @@ async function runChannel(channel) {
       const pfdText = await pageOf(page, "pfd").innerText();
       assert(/250/.test(pfdText) || /35000/.test(pfdText), `PFD sem dados de voo: ${pfdText}`);
       assert(!/sem dados/i.test(telText), `Telemetria não deveria estar sem dados: ${telText}`);
+      const pair = await page.evaluate(() => {
+        const rows = document.querySelector('#monitor .page[data-widget="telemetria"] .mw-rows');
+        const label = rows && rows.querySelector(".mw-row__label");
+        const value = rows && rows.querySelector(".mw-row__value");
+        if (!rows || !label || !value) return null;
+        const box = rows.getBoundingClientRect();
+        const lr = label.getBoundingClientRect();
+        const vr = value.getBoundingClientRect();
+        return { gap: vr.left - lr.right, valueLeft: vr.left - box.left, width: box.width };
+      });
+      assert(pair && pair.gap >= 0 && pair.gap <= 16,
+        `rótulo e valor continuam afastados: ${JSON.stringify(pair)}`);
+      assert(pair && pair.valueLeft < pair.width * 0.5,
+        `valor empurrado para a margem direita: ${JSON.stringify(pair)}`);
     });
 
     await step(channel, "Plano/OFP alimenta METAR/TAF e combustível", async () => {
