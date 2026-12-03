@@ -133,6 +133,10 @@ ok(html.includes('id="plan-measure-readout"') && html.includes('class="pm-measur
 ok(css.includes(".plan-map.is-measuring .leaflet-grab") &&
    css.includes("cursor: crosshair !important"),
   "o cursor precisa virar seletor de sinal de mais quando a ferramenta está ativa");
+ok(css.includes(".plan-map.is-measuring .leaflet-marker-icon") &&
+   css.includes(".plan-map.is-measuring .leaflet-interactive") &&
+   css.includes("pointer-events: none !important;"),
+  "marcadores e rotas não podem capturar o clique durante a medição");
 ok(css.includes(".plan-measure-label") && css.includes(".leaflet-tooltip.plan-measure-tip"),
   "o rótulo do trecho e a dica do cursor precisam ter estilo próprio");
 

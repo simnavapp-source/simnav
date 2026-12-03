@@ -266,6 +266,9 @@ não há base local. `source: "imported"` força o modo offline.
   fica ao lado do nome nos cartões **AEROPORTOS** (origem, destino e alternativa)
   e também sob os campos do formulário manual; abre uma folha com as cartas do
   aeródromo nas mesmas categorias da tela **Pesquisar**, sem trocar de tela.
+  A **fita métrica** do mapa é só uma medição temporária: com ela ativa, o clique
+  atravessa aeroportos, fixos, rotas e popups e marca o ponto exatamente sobre a
+  marcação; desligada, os marcadores voltam ao comportamento normal.
 - **Cartas**: informe um ICAO (ou busque por cidade/nome) para ver as **cartas na própria
   tela** (visualizador PDF embutido, com zoom e troca de página), agrupadas por tipo
   (ADC, SID, STAR, IAC, VAC, ...). Também lista links externos (SkyVector, DECEA/AISWEB, AirNav).

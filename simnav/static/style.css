@@ -2090,6 +2090,15 @@ body.plan-resizing, body.plan-resizing * { cursor: col-resize !important; user-s
 .plan-map.is-measuring .leaflet-container,
 .plan-map.is-measuring .leaflet-grab,
 .plan-map.is-measuring .leaflet-interactive { cursor: crosshair !important; }
+/* A fita é só uma medição: durante a medição, marcadores, rotas e popups não
+   podem capturar o clique. O clique atravessa e o ponto cai exatamente sobre o
+   aeroporto/fixo, sem precisar clicar ao lado. */
+.plan-map.is-measuring .leaflet-marker-icon,
+.plan-map.is-measuring .leaflet-interactive,
+.plan-map.is-measuring .leaflet-popup,
+.plan-map.is-measuring .leaflet-tooltip {
+  pointer-events: none !important;
+}
 .plan-measure-label {
   padding: 2px 5px; border-radius: 4px; background: rgba(69,39,4,.95);
   border: 1px solid #fbbf24; color: #fde68a; font: 800 10px/1.2 inherit;
