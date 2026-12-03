@@ -3796,6 +3796,13 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 .rec-box__kpi { padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel-2); min-width: 0; }
 .rec-box__kpi span { display: block; font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .rec-box__kpi b { display: block; margin-top: 2px; font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; }
+.rec-box__landing { padding: 10px 12px; border: 1px solid rgba(239, 68, 68, .28); border-radius: 10px; background: rgba(239, 68, 68, .06); }
+.rec-box__landing-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #fca5a5; }
+.rec-box__landing-title span { font-size: 10px; font-weight: 600; letter-spacing: normal; text-transform: none; color: var(--muted); }
+.rec-box__landing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 14px; }
+.rec-box__landing-item { min-width: 0; }
+.rec-box__landing-item span { display: block; font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.rec-box__landing-item b { display: block; margin-top: 2px; font-size: 12px; color: var(--text); font-variant-numeric: tabular-nums; }
 .rec-box__actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .rec-box__actions a, .rec-box__actions button { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 11px; font-weight: 700; text-decoration: none; cursor: pointer; }
 .rec-box__actions a:hover, .rec-box__actions button:hover { border-color: var(--accent); }

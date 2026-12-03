@@ -13,6 +13,7 @@ const css = read("simnav", "static", "style.css");
 const routes = read("simnav", "api", "routes.py");
 const main = read("simnav", "main.py");
 const config = read("simnav", "config.py");
+const recorderPy = read("simnav", "recorder.py");
 
 let checks = 0;
 function ok(condition, message) {
@@ -62,6 +63,19 @@ ok(app.includes("function recorderMetadata()") &&
 ok(app.includes("max_samples=600") && app.includes("/report") &&
   app.includes("/kml") && app.includes("/csv"),
   "folha da caixa preta não oferece detalhe, KML, CSV e relatório");
+ok(app.includes("summary.touchdown") && app.includes("rec-box__landing") &&
+  app.includes("Razão vertical no toque") && app.includes("Vento no toque") &&
+  css.includes(".rec-box__landing-grid"),
+  "detalhes do pouso (horário, VS, vento e aeroporto) ausentes na folha");
+ok(recorderPy.includes("find_touchdown") &&
+  recorderPy.includes("nearest_airport") &&
+  recorderPy.includes('"max_g"') &&
+  recorderPy.includes('"touchdown", "touchdown"'),
+  "servidor não detecta o toque no solo nem resolve o aeroporto de pouso");
+ok(main.includes("navdb=navdb, airports=airports"),
+  "gravador precisa das bases de aeroportos para identificar o pouso");
+ok(recorderPy.includes("recover_interrupted") && recorderPy.includes('"interrupted"'),
+  "gravação interrompida por reinício não é fechada ao iniciar o servidor");
 
 ok(main.includes("FlightRecorder") && main.includes("recorder.start_service()") &&
   main.includes("recorder.shutdown()"),

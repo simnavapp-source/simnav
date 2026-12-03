@@ -9921,6 +9921,30 @@ function renderRecorderFlight(data) {
   const kpiHtml = kpis.map(([label, value]) =>
     `<div class="rec-box__kpi"><span>${escHtml(label)}</span><b>${escHtml(value)}</b></div>`
   ).join("");
+  const touchdown = summary.touchdown || null;
+  const landingItems = touchdown ? [
+    ["Aeroporto", (touchdown.airport || "—") +
+      (touchdown.airport_name ? " · " + touchdown.airport_name : "")],
+    ["Razão vertical no toque", recNum(touchdown.vs_fpm, 0) + " fpm"],
+    ["Vento no toque", recNum(touchdown.wind_dir_deg, 0) + "° / " +
+      recNum(touchdown.wind_speed_kt, 0) + " kt"],
+    ["IAS / GS", recNum(touchdown.ias_kt, 0) + " / " + recNum(touchdown.gs_kt, 0) + " kt"],
+    ["Proa / arfagem / banco", recNum(touchdown.heading_deg, 0) + "° / " +
+      recNum(touchdown.pitch_deg, 1) + "° / " + recNum(touchdown.roll_deg, 1) + "°"],
+    ["Maior fator de carga", recNum(touchdown.max_g, 2) + " g"],
+    ["QNH no toque", recNum(touchdown.qnh_hpa, 0) + " hPa"],
+  ] : [];
+  const landingHtml = touchdown
+    ? `<section class="rec-box__landing">` +
+      `<div class="rec-box__landing-title">Pouso` +
+      `<span>${escHtml(touchdown.ts ? fmtRecorderClock(touchdown.ts) + " UTC · " +
+        fmtRecorderDate(touchdown.ts) : (touchdown.at || "--"))}</span></div>` +
+      `<div class="rec-box__landing-grid">` +
+      landingItems.map(([label, value]) =>
+        `<div class="rec-box__landing-item"><span>${escHtml(label)}</span>` +
+        `<b>${escHtml(value)}</b></div>`).join("") +
+      `</div></section>`
+    : "";
   const actions = recording
     ? '<p class="rec-box__note">Gravação em andamento — o KML, o CSV e o relatório são gerados ao encerrar.</p>'
     : `<div class="rec-box__actions">` +
@@ -9953,9 +9977,11 @@ function renderRecorderFlight(data) {
     `${escHtml(info.flight_number || "Voo sem número")} · ` +
     `${escHtml(info.aircraft_type || "Aeronave")}` +
     `${info.aircraft_reg ? " · " + escHtml(info.aircraft_reg) : ""}</div></div>` +
-    `<span class="rec-box__badge">${recording ? "Gravando" : "Voo gravado"}</span>` +
+    `<span class="rec-box__badge">${recording ? "Gravando"
+      : meta.status === "interrupted" ? "Interrompido" : "Voo gravado"}</span>` +
     `</div>` +
     `<div class="rec-box__kpis">${kpiHtml}</div>` +
+    landingHtml +
     actions +
     `<div class="rec-box__foot"><span>Início ${escHtml(fmtRecorderDate(meta.started_ts))}</span>` +
     `<span>Fim ${escHtml(fmtRecorderDate(meta.finished_ts))}</span></div>` +

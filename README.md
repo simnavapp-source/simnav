@@ -147,6 +147,24 @@ Earth (trajetória com horários e altitudes), um **CSV** completo e um
 fonte e AIRAC), resumo, perfis e tabela de telemetria. Os arquivos ficam em
 `recordings/` e podem ser abertos em **Configurações → Abrir caixa preta**.
 
+O relatório também registra o **toque no solo**: horário UTC, aeroporto de
+destino (ou o aeroporto mais próximo do ponto de toque), razão vertical no
+toque (FPM da última amostra em voo), vento, IAS/GS, proa, atitude e maior fator
+de carga. A transição de solo é vigiada a cada 0,2 s, então o horário do toque
+não fica limitado ao intervalo de 1 s da telemetria normal. O KML ganha um
+ponto **Pouso** com esses dados.
+
+## Base de navegação
+
+O SimNav não embute nem redistribui dados da Navigraph. Ele lê a base que o
+usuário já tem instalada no simulador (`Custom Data` do X-Plane e `apt.dat`).
+Sem uma base instalada, o planejamento IFR fica limitado; aeroportos e pistas
+podem vir do OurAirports. Para uso comercial com dados embutidos é necessário
+licenciar a base com um provedor (Navigraph, Aerosoft ou outro) ou manter uma
+base própria atualizada a cada ciclo AIRAC. No modo tablet, a alternativa sem
+licença extra é usar o servidor do PC na mesma rede: o PC continua sendo a
+única fonte dos dados licenciados do próprio usuário.
+
 - **Mapa**: posição da aeronave em tempo real, com rota traçada. Botão *Seguir*
   volta a centralizar na aeronave. A fita de telemetria começa **oculta**; o botão
   **HUD**, junto aos chips do topo (aeroportos, camadas e 3D), mostra ou esconde a

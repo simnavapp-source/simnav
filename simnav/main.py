@@ -38,7 +38,7 @@ def create_app(config):
                                config=config.get("airports", {}).get("ourairports", {}))
     weather = WeatherClient(config.get("weather", {}))
     db = Database(config.get("storage", {}).get("db_path", "simnav.db"))
-    recorder = FlightRecorder(telemetry, config)
+    recorder = FlightRecorder(telemetry, config, navdb=navdb, airports=airports)
     state = {
         "navdb": navdb,
         "telemetry": telemetry,
