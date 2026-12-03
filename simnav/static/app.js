@@ -13319,6 +13319,17 @@ function monitorRows(rows, tone) {
   return `<div class="mw-rows mw-rows--${kind}">${body || monitorNoData("sem dados")}</div>`;
 }
 
+// Distância em milhas náuticas sem casas decimais, como o piloto lê no cartão
+// de voo e tempos. Aceita "238.6 nm", "238,6" ou número puro e sempre trunca.
+function monitorWholeNm(value) {
+  const text = String(value == null ? "" : value).trim();
+  const match = text.match(/-?\d+(?:[.,]\d+)?/);
+  if (!match) return text;
+  const n = Math.trunc(Number(match[0].replace(",", ".")));
+  if (!Number.isFinite(n)) return text;
+  return n + " NM";
+}
+
 function monitorTelemetryAvailable() {
   const s = state.lastTelemetry;
   return !!(s && typeof s === "object" && state.telemetrySeenAt);
@@ -13852,7 +13863,7 @@ function monitorRenderVooTemposWidget(inst) {
   if (t.est_time_enroute || plan.block_time) rows.push({ label: "Tempo de voo", value: String(t.est_time_enroute || plan.block_time) });
   if (t.est_out) rows.push({ label: "Saída UTC", value: String(t.est_out).slice(11, 16) });
   if (t.est_in) rows.push({ label: "Chegada UTC", value: String(t.est_in).slice(11, 16) });
-  if (s.route_distance) rows.push({ label: "Distância", value: String(s.route_distance) + " NM" });
+  if (s.route_distance) rows.push({ label: "Distância", value: monitorWholeNm(s.route_distance) });
   if (monitorTelemetryAvailable() && tel.groundspeed_kt != null) rows.push({ label: "GS agora", value: fmt(tel.groundspeed_kt, 0) + " kt" });
   const navlog = (plan.ofp && Array.isArray(plan.ofp.navlog)) ? plan.ofp.navlog : [];
   navlog.filter((x) => x && x.time_leg).slice(0, 3).forEach((x) => {
@@ -14392,13 +14403,21 @@ function monitorProfileSlot(slotId) {
   return profile ? (profile.slots || []).find((s) => s.id === slotId) || null : null;
 }
 
+function monitorSlotWidgetTitle(slotState) {
+  const view = slotState && slotState.viewPages && slotState.viewPages[slotState.currentPage];
+  if (!view || !view.id) return "";
+  return monitorWidgetDef(view.id).titulo || "";
+}
+
 function monitorUpdateSlotChrome(slotState) {
   if (!slotState) return;
   const empty = !(slotState.paginas || []).length;
   slotState.slotEl.dataset.panelLabel = "PAINEL " + slotState.id;
-  // Nome da aba ativa também fica oculto: o piloto reconhece o conteúdo.
-  slotState.titlePill.textContent = "";
-  slotState.titlePill.hidden = true;
+  // Título do widget ativo: identifica o assunto das informações exibidas,
+  // sem repetir o nome interno do painel.
+  const title = monitorSlotWidgetTitle(slotState);
+  slotState.titlePill.textContent = title;
+  slotState.titlePill.hidden = !title;
   slotState.expandBtn.disabled = false;
   slotState.slotEl.classList.toggle("is-empty", empty);
 }
@@ -14812,6 +14831,7 @@ function monitorMount() {
         const idx = Math.round(pager.scrollLeft / Math.max(1, pager.clientWidth));
         if (idx !== slotState.currentPage && idx >= 0 && idx < pages.length) {
           slotState.currentPage = idx;
+          monitorUpdateSlotChrome(slotState);
           dots.querySelectorAll(".slot-dot").forEach((d, i) => d.classList.toggle("active", i === idx));
           const page = pageEls[idx];
           if (page && !page._inst) {

@@ -85,9 +85,10 @@ async function run() {
     await page.locator(".mw-slot-catalog__item").filter({ hasText: "Voo & tempos" }).click();
     await page.waitForSelector('.monitor-slot[data-slot-id="1"] .page[data-widget="voo-tempos"]');
     ok(true, "widget Voo & tempos foi adicionado ao painel");
-    ok(await first.locator(".slot-title").isHidden() &&
+    ok(await first.locator(".slot-title").isVisible() &&
+      (await first.locator(".slot-title").innerText()).trim() === "VOO & TEMPOS" &&
       (await first.locator('.page[data-widget="voo-tempos"] .mw-title').count()) === 0,
-      "nenhum rótulo da aba ativa aparece no painel");
+      "titulo do widget ativo deveria aparecer no painel");
 
     await cfg.click();
     await page.waitForSelector(".mw-slot-catalog__current");

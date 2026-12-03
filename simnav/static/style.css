@@ -1701,10 +1701,11 @@ body.launcher-active .rail { display: none; }
 .monitor-slot.expanded { position: absolute; inset: 0; margin: 0 !important; z-index: 900; }
 .monitor-slot.hidden-slot { display: none; }
 .monitor-slot.is-empty .slot-header { opacity: .6; }
-.slot-header { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; justify-content: space-between; align-items: center; z-index: 1100; pointer-events: none; }
-.slot-title { background: rgba(0,0,0,0.55); backdrop-filter: blur(8px); color: #fff; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding: 4px 8px; border-radius: 6px; pointer-events: auto; }
-.slot-actions { display: flex; gap: 6px; align-items: center; pointer-events: auto; }
+.slot-header { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; justify-content: flex-start; align-items: center; gap: 7px; z-index: 1100; pointer-events: none; }
+.slot-title { order: 2; max-width: calc(100% - 110px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: rgba(0,0,0,0.55); backdrop-filter: blur(8px); color: #fff; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 4px 8px; border-radius: 6px; pointer-events: auto; }
+.slot-actions { order: 3; margin-left: auto; display: flex; gap: 6px; align-items: center; pointer-events: auto; }
 .slot-config, .slot-expand { background: rgba(0,0,0,0.55); backdrop-filter: blur(8px); color: #fff; border: 1px solid rgba(255,255,255,.12); width: 28px; height: 28px; border-radius: 6px; cursor: pointer; pointer-events: auto; font-size: 14px; display: grid; place-items: center; }
+.slot-config { order: 1; flex: 0 0 auto; }
 .slot-config:hover, .slot-expand:hover { border-color: #2dd4bf; }
 .slot-config:disabled, .slot-expand:disabled { opacity: .35; cursor: default; }
 .pager { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; height: 100%; overscroll-behavior-x: contain; }

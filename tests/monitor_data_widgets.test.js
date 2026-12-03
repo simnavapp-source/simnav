@@ -123,7 +123,7 @@ async function seedPlan(page) {
         { ident: "SBSP", lat: -23.6267, lon: -46.6553, via: "DCT" },
       ],
       ofp: {
-        summary: { route_distance: "18 nm", time_enroute: "00:10" },
+        summary: { route_distance: "18.6 nm", time_enroute: "00:10" },
         fuel: { plan_ramp: 5000, plan_takeoff: 4800, enroute_burn: 600 },
         origin: { icao_code: "SBGR", name: "Guarulhos", metar: "SBGR 201200Z 18010KT 9999 FEW030 25/18 Q1015", taf: "TAF SBGR 201100Z 2012/2118 18010KT 9999 FEW030" },
         destination: { icao_code: "SBSP", name: "Congonhas", metar: "SBSP 201200Z 17008KT 9999 SCT030 26/17 Q1016", taf: "TAF SBSP 201100Z 2012/2118 17008KT 9999 SCT030" },
@@ -303,6 +303,19 @@ async function runChannel(channel) {
       assert(/TAF SBGR/.test(taf) && /TAF SBSP/.test(taf), `TAF ausente: ${taf}`);
       const comb = await pageOf(page, "combustivel").innerText();
       assert(/4000|4[.,]?000/.test(comb), `combustível a bordo ausente: ${comb}`);
+    });
+
+    await step(channel, "Titulo do widget e distancia inteira no Voo & tempos", async () => {
+      await addWidgetToSlot(page, 0, "voo-tempos");
+      await ensureSlotPage(page, 0, "voo-tempos");
+      await page.waitForFunction(() => {
+        const slot = document.querySelectorAll("#monitor .monitor-slot")[0];
+        const title = slot && slot.querySelector(".slot-title");
+        return !!(title && !title.hidden && /VOO & TEMPOS/i.test(title.textContent || ""));
+      }, null, { timeout: 7000 });
+      const vooText = await pageOf(page, "voo-tempos").innerText();
+      assert(/18 NM/.test(vooText), `distância deveria ser inteira: ${vooText}`);
+      assert(!/18[.,]6/.test(vooText), `casas decimais ainda aparecem na distância: ${vooText}`);
     });
 
     await step(channel, "Perfil vertical com dados de relevo", async () => {

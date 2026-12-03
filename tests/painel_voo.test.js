@@ -114,8 +114,9 @@ ok(!app.includes('"QUADRO " + slotState.id'), "o cabeçalho ainda chama o painel
 ok(!app.includes("Adicionar conteúdo ao quadro"), "acessibilidade ainda usa a palavra quadro");
 ok(app.includes('slotState.slotEl.dataset.panelLabel = "PAINEL " + slotState.id'),
   "identificação PAINEL n existe só no DOM, para uso interno");
-ok(app.includes('titlePill.hidden = true') && !app.includes("titlePill.textContent = monitorWidgetDef"),
-  "nenhum painel mostra o nome da aba ativa");
+ok(app.includes("function monitorSlotWidgetTitle") && app.includes("titlePill.textContent = title") &&
+  app.includes("titlePill.hidden = !title"),
+  "cada painel deveria mostrar o titulo do widget ativo");
 ok(app.includes('data-panel-label="PAINEL ${slotState.id}"') && app.includes("<span class=\"mw-empty-card__title\" hidden>"),
   "nome do painel fica oculto no cartão vazio");
 ok(app.includes('aria-label="Toque para adicionar painel"'),
@@ -128,8 +129,8 @@ ok(app.includes("header.appendChild(configBtn);") && !app.includes("actions.appe
   "engrenagem não foi padronizada no canto superior esquerdo");
 ok(app.includes('expandBtn.disabled = false;') && !app.includes('expandBtn.classList.toggle("hidden", empty)'),
   "painel vazio continua sem botão de expandir");
-ok(app.includes('Sem rótulo da aba ativa') && !app.includes('title.className = "mw-title"'),
-  "widget ainda mostra o rótulo da aba ativa dentro do painel");
+ok(!app.includes('title.className = "mw-title"') && app.includes("const title = monitorSlotWidgetTitle(slotState);"),
+  "widget nao deve duplicar o titulo dentro do conteudo");
 ok(app.includes('class="mw-slot-catalog__save"') && app.includes("monitorSaveNow();"),
   "catálogo não tem botão Salvar que persiste imediatamente");
 ok(app.includes('label.textContent = "Salvo"') && app.includes("setTimeout(() => menu.remove(), 450)"),
