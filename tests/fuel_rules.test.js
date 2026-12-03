@@ -127,6 +127,9 @@ ok(app.includes("plan-fuel-deficit-chip") && css.includes(".plan-fuel-deficit-ch
    app.includes("Plano gerado, mas não aprovável") &&
    app.includes("missing += fuelCapacityWarningChip(plan)"),
   "déficit de combustível precisa gerar alerta visível, sem bloquear a geração");
+ok(app.includes("plan.fuelCalculated = true;") &&
+   app.includes('"route-ifr-rule-hint", "ofp-fuel-rule-hint"'),
+  "o alerta só pode aparecer depois do cálculo e precisa sumir ao limpar o plano");
 ok(app.includes("Nível do perfil atípico:") &&
    app.includes("Não use ponto milhar.") &&
    app.includes("15000 para FL150"),
@@ -228,15 +231,22 @@ vm.runInContext([
   extractFunction(app, "fuelCapacityStatus"),
   extractFunction(app, "profileKg"),
 ].join("\n"), capacitySandbox);
-const deficit = capacitySandbox.fuelCapacityStatus({ fuel_ramp_kg: 180 });
+const deficit = capacitySandbox.fuelCapacityStatus({ fuel_ramp_kg: 180, fuelCalculated: true });
 ok(deficit && deficit.over && Math.abs(deficit.deficitKg - 15) < 0.01 &&
    Math.abs(deficit.requiredKg - 180) < 0.01 && Math.abs(deficit.capacityKg - 165) < 0.01,
   "rota acima da capacidade precisa calcular o déficit (180 kg - 165 kg = 15 kg)");
-const spare = capacitySandbox.fuelCapacityStatus({ fuel_ramp_kg: 120 });
+const spare = capacitySandbox.fuelCapacityStatus({ fuel_ramp_kg: 120, fuelCalculated: true });
 ok(spare && !spare.over && Math.abs(spare.marginKg - 45) < 0.01,
   "rota dentro da capacidade precisa calcular a folga");
-ok(capacitySandbox.fuelCapacityStatus({ fuel_ramp_kg: 0 }) === null,
+ok(capacitySandbox.fuelCapacityStatus({ fuel_ramp_kg: 0, fuelCalculated: true }) === null,
   "sem rampa calculada não pode inventar déficit");
+ok(capacitySandbox.fuelCapacityStatus({ fuel_ramp_kg: 180 }) === null,
+  "sem cálculo de combustível o alerta não pode aparecer");
+ok(capacitySandbox.fuelCapacityStatus({
+  fuel_ramp_kg: 180, fuel_trip_kg: 150, total_distance_nm: 548,
+  fuelAbc: { aKg: 150, bKg: 0, cKg: 30, extraKg: 0, rampKg: 180 },
+})?.over === true,
+  "plano antigo com A/B/C e distância continua reconhecido como calculado");
 
 // RV-10: 825 mi = 717 NM a 75%, não 825 NM a 55%. O fluxo antigo (30 kg/h)
 // subestimava a rota; o derivado correto fica em ~39 kg/h.

@@ -23022,7 +23022,8 @@ function clearPlan(ask, opts = {}) {
   if (autoSummary) { autoSummary.textContent = ""; delete autoSummary.dataset.pick; }
   manualAlternateRoute = null;
   renderAlternateRouteSummary();
-  ["route-summary", "route-airways", "route-sb-status", "legs", "choice-status"].forEach((id) => {
+  ["route-summary", "route-airways", "route-sb-status", "legs", "choice-status",
+    "route-ifr-rule-hint", "ofp-fuel-rule-hint"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.innerHTML = "";
   });
@@ -24933,6 +24934,13 @@ function ifrDayNightInfo(plan) {
 // cadastrada. Não substitui o OFP do SimBrief nem inventa consumo: apenas
 // usa os dois valores que estão no plano/perfil.
 function fuelCapacityStatus(plan) {
+  // Sem um cálculo de combustível não existe déficit: o alerta não pode
+  // aparecer só porque o perfil tem capacidade ou porque um plano antigo foi
+  // limpo. Planos já calculados antes desta marcação continuam reconhecidos
+  // pelo A/B/C + distância/trip.
+  const calculated = !!plan && (plan.fuelCalculated === true ||
+    (!!plan.fuelAbc && Number(plan.total_distance_nm) > 0 && Number(plan.fuel_trip_kg) > 0));
+  if (!calculated) return null;
   const prof = activeProfileForPlan(plan);
   const c = (prof && prof.combustivel) || {};
   const cap = profileKg(prof, Number(c.capacidade) > 0 ? c.capacidade : c.capacidadeKg);
@@ -25148,6 +25156,7 @@ function applyProfileFuelToPlan(plan, result) {
   set("ofp-zfw", plan.zfw_kg);
   set("ofp-tow", plan.tow_kg);
   set("ofp-ldw", plan.ldw_kg);
+  plan.fuelCalculated = true;
   renderIfrRuleHint(plan);
   syncPlanOfpDerived(plan);
   return plan;

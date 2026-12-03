@@ -37,6 +37,8 @@ def test_capacity_deficit_warns_without_blocking():
     assert "o piloto assume a responsabilidade" in APP
     assert "Plano gerado, mas não aprovável" in APP
     assert "missing += fuelCapacityWarningChip(plan)" in APP
+    assert "plan.fuelCalculated = true;" in APP
+    assert '"route-ifr-rule-hint", "ofp-fuel-rule-hint"' in APP
     assert ".plan-fuel-deficit-chip" in STYLE
     assert ".fuel-capacity-alert" in STYLE
 

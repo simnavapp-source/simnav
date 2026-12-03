@@ -259,7 +259,9 @@ não há base local. `source: "imported"` força o modo offline.
   o resumo e o navlog passam a mostrar o mesmo nível do formulário e os waypoints
   continuam no lugar. Se o combustível requerido ultrapassar a capacidade do
   tanque no perfil, o plano ainda é gerado, mas recebe um alerta vermelho com o
-  déficit em kg e o aviso de que não é aprovável; a decisão é do piloto.
+  déficit em kg e o aviso de que não é aprovável; a decisão é do piloto. Esse
+  alerta só aparece depois de um cálculo de combustível válido e some ao limpar
+  o plano, para não ficar preso a um resultado antigo.
   No perfil do **RV-10**, o fluxo de cruzeiro é derivado do alcance publicado
   (825 milhas terrestres = 717 NM a 75%/8.000 ft), o que dá cerca de 39 kg/h em
   vez dos 30 kg/h da derivação antiga; perfis já salvos com o valor automático
