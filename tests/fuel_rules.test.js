@@ -60,9 +60,11 @@ ok(app.includes("function ifrContingencyKg(") && app.includes("flow * 5 / 60"),
 ok(app.includes("A RBAC 91 §91.167 não prevê percentual de contingência") &&
    app.includes("A 14 CFR 91.167 não fixa percentual de contingência"),
   "as regras ANAC/FAA não podem inventar percentual de contingência");
-ok(app.includes("vfr: plan.rules === \"VFR\"") &&
-   app.includes("VFR: reserva informada no perfil/piloto; mínimos IFR não aplicados."),
-  "os mínimos IFR não podem ser aplicados a um plano VFR");
+ok(app.includes("function vfrReserveMinutesFor(") &&
+   app.includes('return dayNight === "diurno" ? 30 : 45;') &&
+   app.includes("VFR: reserva final mínima de") &&
+   app.includes("Mínimos IFR não aplicados."),
+  "VFR precisa ter reserva final de 30 min de dia / 45 min de noite, sem aplicar os mínimos IFR");
 ok(app.includes("flow * 15 / 60") && app.includes("CAT.OP.MPA.181(c)(4)(ii)"),
   "o mínimo de 15 min sem alternativa da EASA não está implementado");
 ok(app.includes("Reserva informada no perfil é maior que o mínimo oficial e foi mantida"),
@@ -126,5 +128,67 @@ ok(app.includes("pilotOfpKeysByPlan") && app.includes("function markPilotOfpFiel
 ok(app.includes("function ferryPayloadForPlan(") && app.includes("payload zero") &&
    app.includes("ferryPayloadForPlan(profile"),
   "payload do traslado precisa ser calculado à parte do perfil salvo");
+
+// Perfil incompleto só por faltar razão de subida/descida não pode descartar
+// consumo de cruzeiro, TAS e capacidade já cadastrados.
+const applyFuelBody = app.slice(app.indexOf("function applyProfileFuelToPlan("),
+  app.indexOf("function refreshPlanPerformanceAndFuel("));
+ok(applyFuelBody.includes("const hasProfile = !!prof;") &&
+   !applyFuelBody.includes("!prof.incompleto"),
+  "perfil incompleto não pode zerar o consumo de cruzeiro");
+const perfBody = app.slice(app.indexOf("function manualRoutePerf("),
+  app.indexOf("function waypointFromPoint("));
+ok(perfBody.includes("if (prof) {") && !perfBody.includes("!prof.incompleto"),
+  "manualRoutePerf precisa usar os dados de cruzeiro de qualquer perfil existente");
+
+// Trocar motor/regra/perfil/TAS/horário não pode reler a rota e apagar waypoints.
+ok(app.includes("const fuelOnlySettings = new Set(") &&
+   app.includes('"route-ifr-engine"') && app.includes('"route-profile"') &&
+   app.includes("refreshPlanPerformanceAndFuel(plan);"),
+  "campos de combustível/desempenho não podem disparar o rebuild da rota");
+ok(app.includes("if (parseFailed)") && app.includes("savedMidPoints.length") &&
+   app.includes("os pontos atuais foram mantidos"),
+  "falha ao reler a rota não pode substituir os waypoints do piloto");
+
+// Comportamento do cálculo: reserva final de verdade em IFR e VFR.
+const vm = require("vm");
+function computeFuel(plan, ctx) {
+  const start = app.indexOf("// @ifr-fuel-rules-start");
+  const end = app.indexOf("// @ifr-fuel-rules-end");
+  const sandbox = { console };
+  vm.createContext(sandbox);
+  vm.runInContext(app.slice(start, end), sandbox);
+  return sandbox.computeIfrFuelBreakdown(plan, ctx);
+}
+const fuelCtx = {
+  flowKgH: 30, tasKt: 153, tripKg: 100, taxiKg: 5, altDistanceNm: null,
+  contingencyPct: 0, profileReserveKg: 0, extraKg: 0,
+  engineKind: "pistao", profileKind: "airplane",
+};
+const ifrFuel = computeFuel({ rules: "IFR", dep: "SBSP", arr: "SBRJ", ifr_rule: "anac" }, fuelCtx);
+ok(ifrFuel.reserveMinutes === 45 && Math.abs(ifrFuel.reserveKg - 22.5) < 0.01 &&
+   Math.abs(ifrFuel.rampKg - 127.5) < 0.01,
+  "IFR ANAC precisa somar 45 min de reserva final à rampa");
+const vfrDay = computeFuel({ rules: "VFR", dep: "SBSP", arr: "SBRJ" },
+  { ...fuelCtx, vfr: true, dayNight: "diurno" });
+ok(vfrDay.reserveMinutes === 30 && Math.abs(vfrDay.reserveKg - 15) < 0.01 &&
+   Math.abs(vfrDay.rampKg - 120) < 0.01,
+  "VFR de dia precisa somar 30 min de reserva final");
+const vfrNight = computeFuel({ rules: "VFR", dep: "SBSP", arr: "SBRJ" },
+  { ...fuelCtx, vfr: true, dayNight: "noturno" });
+ok(vfrNight.reserveMinutes === 45 && Math.abs(vfrNight.reserveKg - 22.5) < 0.01,
+  "VFR de noite precisa somar 45 min de reserva final");
+const vfrUnknown = computeFuel({ rules: "VFR", dep: "SBSP", arr: "SBRJ" },
+  { ...fuelCtx, vfr: true });
+ok(vfrUnknown.reserveMinutes === 45 && Math.abs(vfrUnknown.reserveKg - 22.5) < 0.01,
+  "VFR sem horário precisa usar 45 min (conservador), nunca zero");
+const profileBigger = computeFuel({ rules: "VFR", dep: "SBSP", arr: "SBRJ" },
+  { ...fuelCtx, vfr: true, dayNight: "diurno", profileReserveKg: 40 });
+ok(Math.abs(profileBigger.reserveKg - 40) < 0.01,
+  "reserva maior informada no perfil precisa ser preservada");
+const manualReserve = computeFuel({ rules: "IFR", dep: "SBSP", arr: "SBRJ", ifr_rule: "anac" },
+  { ...fuelCtx, manual: { reserve: 10 } });
+ok(Math.abs(manualReserve.reserveKg - 10) < 0.01,
+  "reserva digitada pelo piloto continua tendo prioridade");
 
 console.log(`${checks} checks OK`);

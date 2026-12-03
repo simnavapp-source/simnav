@@ -67,7 +67,7 @@ ok(app.includes("points = tokens.length ? routePointsWithAirportEndpoints(tokens
   "planRoute não inclui os aeroportos confirmados");
 ok(app.includes("waypoints: stripRouteEndpoints(pts,"),
   "o plano não remove os endpoints dos waypoints intermediários");
-ok(app.includes("midPoints = stripRouteEndpoints(parsed.points,"),
+ok(app.includes("stripRouteEndpoints(parsed.points,") && app.includes("parsedMidPoints"),
   "a autoroute não remove os endpoints ao ler o campo Rota");
 ok(app.includes("routeDiag: routeDiagnostics(result)") && app.includes("Rota incompleta:"),
   "fixos não resolvidos precisam aparecer como aviso persistente");

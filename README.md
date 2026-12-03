@@ -252,7 +252,10 @@ não há base local. `source: "imported"` força o modo offline.
   vento, temperatura, QNH, fator G, fase do voo.
 - **Rota**: busque aeroportos/waypoints/VORs, monte a lista e clique em *Calcular rota*.
   Mostra distância, proa, ETE e **plano de combustível** (táxi + subida + cruzeiro +
-  contingência + reserva).
+  contingência + reserva). Em VFR, a reserva final mínima é 30 min de dia e 45 min
+  de noite (RBAC 91 §91.151); sem horário confiável, usa 45 min. Trocar motor, regra,
+  perfil, TAS ou horário recalcula tempo/combustível sem refazer a rota e sem apagar
+  os waypoints já traçados.
 - **Plano de Voo**: no mapa do planejamento, as linhas de **SID/STAR** só aparecem
   quando o procedimento é escolhido no painel. Sem seleção, o mapa não inventa uma
   saída ou chegada a partir do primeiro item da lista do aeroporto. No formulário

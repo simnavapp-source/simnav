@@ -144,9 +144,10 @@ ok(openLegBody.includes("const val = (id) =>") &&
 ok(app.includes('ifrRule: val("ferry-ifr-rule") || "auto"') &&
    app.includes('set("ferry-ifr-rule", dataLoaded.ifrRule || "auto")'),
   "salvar/carregar escala precisa preservar a regra IFR escolhida");
-ok(app.includes('vfr: plan.rules === "VFR"') &&
-   app.includes("Modo VFR: a regra IFR de combustível não é aplicada"),
-  "o plano VFR manual não pode receber mínimos IFR");
+ok(app.includes("function vfrReserveMinutesFor(") &&
+   app.includes('return dayNight === "diurno" ? 30 : 45;') &&
+   app.includes("A regra IFR de combustível não é aplicada"),
+  "o plano VFR manual usa 30/45 min VFR e não recebe os mínimos IFR");
 
 ok(html.includes('id="ferry-print"') && html.includes("Imprimir planejamento") &&
    html.includes('stroke-linejoin="round"') &&

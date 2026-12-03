@@ -24727,6 +24727,12 @@ function ifrReserveMinutesFor(rule, isHelicopter, engineKind) {
   return isHelicopter ? 30 : 45;
 }
 
+// ANAC RBAC 91 §91.151 (VFR): 30 min de dia e 45 min de noite. Sem horário
+// confiável, adota-se 45 min (noturno conservador) em vez de zerar a reserva.
+function vfrReserveMinutesFor(dayNight) {
+  return dayNight === "diurno" ? 30 : 45;
+}
+
 function ifrContingencyKg(rule, tripKg, flowKgH, pctRaw) {
   const trip = isFinite(Number(tripKg)) && Number(tripKg) > 0 ? Number(tripKg) : 0;
   const flow = isFinite(Number(flowKgH)) && Number(flowKgH) > 0 ? Number(flowKgH) : 0;
@@ -24748,7 +24754,10 @@ function computeIfrFuelBreakdown(plan, ctx) {
   const rule = c.rule || resolveIfrFuelRuleForPlan(plan);
   const isHeli = c.profileKind === "helicopter";
   const engine = c.engineKind === "pistao" || c.engineKind === "turbina" ? c.engineKind : null;
-  const reserveMinutes = isVfr ? null : ifrReserveMinutesFor(rule, isHeli, engine);
+  const dayNight = !isVfr ? "" : String(c.dayNight || "").trim().toLowerCase();
+  const reserveMinutes = isVfr
+    ? vfrReserveMinutesFor(dayNight)
+    : ifrReserveMinutesFor(rule, isHeli, engine);
   const flow = isFinite(Number(c.flowKgH)) && Number(c.flowKgH) > 0 ? Number(c.flowKgH) : null;
   const manual = c.manual || {};
   const num = (v) => (v != null && isFinite(Number(v)) ? Number(v) : null);
@@ -24770,16 +24779,23 @@ function computeIfrFuelBreakdown(plan, ctx) {
     }
   }
   const profileReserve = num(c.profileReserveKg);
-  const computedReserve = !isVfr && flow != null ? flow * reserveMinutes / 60 : null;
-  let reserve = isVfr ? profileReserve : computedReserve;
+  const computedReserve = flow != null && reserveMinutes != null ? flow * reserveMinutes / 60 : null;
+  let reserve = computedReserve;
   let reserveNote = "";
-  if (!isVfr && reserve != null && profileReserve != null && profileReserve > reserve) {
+  if (reserve == null) reserve = profileReserve;
+  if (computedReserve != null && profileReserve != null && profileReserve > computedReserve) {
     reserve = profileReserve;
     reserveNote = "Reserva informada no perfil é maior que o mínimo oficial e foi mantida.";
   }
   if (num(manual.reserve) != null) reserve = num(manual.reserve);
   if (isVfr) {
-    reserveNote = "VFR: reserva informada no perfil/piloto; mínimos IFR não aplicados.";
+    const basis = dayNight === "diurno" ? "30 min de dia"
+      : dayNight === "noturno" ? "45 min de noite"
+        : "45 min (horário não informado; noturno conservador)";
+    if (!reserveNote) {
+      reserveNote = "VFR: reserva final mínima de " + basis +
+        " (ANAC RBAC 91 §91.151); perfil/piloto pode aumentar. Mínimos IFR não aplicados.";
+    }
   } else if (rule.id === "easa" && !engine) {
     reserveNote = "Motor não informado: aplicados 45 min (pistão, conservador). Escolha pistão ou turbina na tela.";
   }
@@ -24866,13 +24882,20 @@ function renderIfrRuleHint(plan) {
   const el = document.getElementById("route-ifr-rule-hint");
   if (!el) return;
   if (!plan || plan.rules === "VFR") {
-    el.innerHTML = "Modo VFR: a regra IFR de combustível não é aplicada. Dia/noite é informação, não altera reserva." +
-      fuelCapacityHint(plan, true);
+    const vfrInfo = plan && plan.ifrFuel ? plan.ifrFuel : {};
+    const minutes = vfrInfo.reserveMinutes != null ? vfrInfo.reserveMinutes : null;
+    const vfrNote = vfrInfo.reserveNote
+      || "VFR: reserva final mínima de 30 min de dia / 45 min de noite (ANAC RBAC 91 §91.151).";
+    el.innerHTML = (vfrNote ? escHtml(vfrNote) + " " : "") +
+      (minutes != null ? "Reserva considerada: " + escHtml(String(minutes)) + " min. " : "") +
+      "A regra IFR de combustível não é aplicada." + fuelCapacityHint(plan, true);
     const abcElVfr = document.getElementById("ofp-fuel-rule-hint");
     if (abcElVfr && plan && plan.fuelAbc) {
       abcElVfr.textContent = "A = táxi + trip (" + Math.round(plan.fuelAbc.aKg || 0) + " kg) · B = contingência (" +
         Math.round(plan.fuelAbc.bKg || 0) + " kg) · C = alternativa + reserva final (" + Math.round(plan.fuelAbc.cKg || 0) +
-        " kg) · extra: " + Math.round(plan.fuelAbc.extraKg || 0) + " kg. " + fuelCapacityHint(plan, false);
+        " kg) · extra: " + Math.round(plan.fuelAbc.extraKg || 0) + " kg." +
+        (minutes != null ? " Reserva final considerada: " + minutes + " min." : "") +
+        " " + fuelCapacityHint(plan, false);
     }
     return;
   }
@@ -24906,7 +24929,9 @@ function renderIfrRuleHint(plan) {
 function applyProfileFuelToPlan(plan, result) {
   if (!plan) return plan;
   const prof = activeProfileForPlan(plan);
-  const hasProfile = !!(prof && !prof.incompleto);
+  // Um perfil pode estar "incompleto" só por faltar razão de subida/descida;
+  // isso não invalida consumo de cruzeiro, TAS e capacidade já cadastrados.
+  const hasProfile = !!prof;
   const tas = effectiveManualTas(plan);
   const perf = hasProfile ? manualRoutePerf(plan) : null;
   const flow = Number(perf && perf.cruise_fuel_flow_kg_h);
@@ -24914,6 +24939,8 @@ function applyProfileFuelToPlan(plan, result) {
   const manualKeys = plan.fuelManualKeys || (plan.fuelManualKeys = {});
   const manual = (key) => (manualKeys[key] && plan[key] != null && isFinite(Number(plan[key])) ? Number(plan[key]) : null);
   const rule = resolveIfrFuelRuleForPlan(plan);
+  const isVfr = plan.rules === "VFR";
+  const dn = isVfr ? ifrDayNightInfo(plan) : { departure: "" };
   const isHeli = /rotativa|helic[oó]ptero|heli/i.test(String((prof && prof.tipoAeronave) || ""));
   let engineKind = null;
   const engineSel = String(plan.ifr_engine || "auto").trim().toLowerCase();
@@ -24925,15 +24952,23 @@ function applyProfileFuelToPlan(plan, result) {
     if (/\b(lycoming|continental|rotax|tsio|tio|io-\d|o-\d)/.test(engines)) engineKind = "pistao";
     else if (/\b(turbofan|turbojet|turboprop|turboshaft|pw|cfm|leap|pt6|t56|dart|honeywell|rolls)\b/.test(engines)) engineKind = "turbina";
   }
+  const climbKg = Number(perf && perf.climb_fuel_kg);
   const tripBase = hasProfile && isFinite(dist) && dist > 0 && isFinite(flow) && flow > 0 && tas > 0
-    ? dist / tas * flow : null;
-  const taxiBase = hasProfile ? profileKg(prof, prof.combustivel && prof.combustivel.taxi) : Number(plan.fuel_taxi_kg);
-  const extraBase = hasProfile ? profileKg(prof, prof.combustivel && prof.combustivel.extra) : Number(plan.fuel_extra_kg);
-  const profileReserveKg = hasProfile ? profileKg(prof, prof.combustivel && prof.combustivel.reserva) : Number(plan.fuel_reserve_kg);
-  let pctBase = hasProfile ? Number(prof.combustivel && prof.combustivel.contingenciaPct) : Number(plan.fuel_contingency_pct);
-  if (!(pctBase >= 0)) pctBase = rule.id === "easa" ? 5 : 0;
+    ? dist / tas * flow + (isFinite(climbKg) && climbKg > 0 ? climbKg : 0) : null;
+  const fuelField = (key) => (prof && prof.combustivel && prof.combustivel[key] != null)
+    ? profileKg(prof, prof.combustivel[key]) : null;
+  const taxiBase = fuelField("taxi") != null ? fuelField("taxi") : Number(plan.fuel_taxi_kg);
+  const extraBase = fuelField("extra") != null ? fuelField("extra") : Number(plan.fuel_extra_kg);
+  const profileReserveKg = fuelField("reserva") != null ? fuelField("reserva") : Number(plan.fuel_reserve_kg);
+  let pctBase = hasProfile && prof.combustivel && prof.combustivel.contingenciaPct != null
+    ? Number(prof.combustivel.contingenciaPct)
+    : (plan.fuel_contingency_pct != null ? Number(plan.fuel_contingency_pct) : null);
+  if (pctBase == null || !isFinite(pctBase) || pctBase < 0) {
+    pctBase = rule.id === "easa" ? 5 : 0;
+  }
   const breakdown = computeIfrFuelBreakdown(plan, {
-    rule, vfr: plan.rules === "VFR", profileKind: isHeli ? "helicopter" : "airplane", engineKind,
+    rule, vfr: isVfr, profileKind: isHeli ? "helicopter" : "airplane", engineKind,
+    dayNight: dn.departure,
     taxiKg: taxiBase, tripKg: tripBase != null ? tripBase : Number(plan.fuel_trip_kg),
     flowKgH: flow, tasKt: tas, altDistanceNm: calcAlternateDistanceNm(plan),
     contingencyPct: pctBase, profileReserveKg, extraKg: extraBase,
@@ -24943,7 +24978,6 @@ function applyProfileFuelToPlan(plan, result) {
       reserve: manual("fuel_reserve_kg"), extra: manual("fuel_extra_kg"),
     },
   });
-  const ramp = manual("fuel_ramp_kg") != null ? manual("fuel_ramp_kg") : breakdown.rampKg;
   const write = (key, value, round) => {
     if (value == null || !isFinite(Number(value)) || manualKeys[key]) return;
     plan[key] = round ? Math.round(Number(value)) : Number(value);
@@ -24955,7 +24989,14 @@ function applyProfileFuelToPlan(plan, result) {
   write("fuel_alternate_kg", breakdown.alternateKg, true);
   write("fuel_reserve_kg", breakdown.reserveKg, true);
   write("fuel_extra_kg", breakdown.extraKg, true);
-  write("fuel_ramp_kg", ramp, true);
+  // A rampa exibida é a soma dos componentes já arredondados. Assim
+  // A + B + C + extra fecha exatamente com o "requerido" mostrado ao piloto.
+  const rampManual = manual("fuel_ramp_kg");
+  const componentRamp = [
+    "fuel_taxi_kg", "fuel_trip_kg", "fuel_contingency_kg",
+    "fuel_alternate_kg", "fuel_reserve_kg", "fuel_extra_kg",
+  ].reduce((sum, key) => sum + (Number(plan[key]) || 0), 0);
+  write("fuel_ramp_kg", rampManual != null ? rampManual : componentRamp, true);
   plan.ifrFuel = {
     ruleId: rule.id, ruleLabel: rule.label, region: rule.region, exact: !!rule.exact,
     detected: rule.detected || "automática", notice: rule.notice || "", source: rule.source,
@@ -25009,6 +25050,40 @@ function applyProfileFuelToPlan(plan, result) {
   set("ofp-ldw", plan.ldw_kg);
   renderIfrRuleHint(plan);
   syncPlanOfpDerived(plan);
+  return plan;
+}
+
+// Atualiza apenas desempenho/combustível do plano já traçado. Não relê o campo
+// de rota e, portanto, não pode apagar waypoints ao trocar motor, regra,
+// perfil, TAS ou horário.
+function refreshPlanPerformanceAndFuel(plan) {
+  if (!plan || plan.origem !== "manual") return plan;
+  const dist = Number(plan.total_distance_nm);
+  const tas = effectiveManualTas(plan);
+  if (isFinite(dist) && dist > 0 && isFinite(tas) && tas > 0) {
+    plan.ete_min = dist / tas * 60;
+    plan.block_time = Math.round(plan.ete_min) + " min";
+    if (plan.ofp) {
+      plan.ofp.times = Object.assign({}, plan.ofp.times || {}, {
+        est_time_enroute: plan.block_time,
+        est_block: plan.block_time,
+      });
+      if (Array.isArray(plan.ofp.navlog)) {
+        let clock = 0;
+        plan.ofp.navlog.forEach((row) => {
+          const legDist = Number(row && row.distance);
+          const legMin = Number.isFinite(legDist) && legDist > 0 ? legDist / tas * 60 : 0;
+          clock += legMin;
+          if (row) {
+            row.time_leg = manualClock(legMin);
+            row.time_total = manualClock(clock);
+          }
+        });
+      }
+    }
+  }
+  applyProfileFuelToPlan(plan, { total_distance_nm: dist });
+  planStore.set(plan, { persist: false });
   return plan;
 }
 
@@ -25098,7 +25173,9 @@ function profileKg(perfil, value) {
 function manualRoutePerf(plan) {
   const perf = Object.assign({}, (cfgState && cfgState.aircraft) || {});
   const prof = activeProfileForPlan(plan);
-  if (prof && !prof.incompleto) {
+  // Usa o que o perfil realmente tem. "incompleto" só sinaliza falta de
+  // razões de subida/descida; não pode descartar consumo de cruzeiro e TAS.
+  if (prof) {
     const tas = Number(prof.cruzeiro && prof.cruzeiro.ktas);
     if (isFinite(tas) && tas > 0) perf.cruise_tas_kt = tas;
     const flow = profileKg(prof, prof.cruzeiro && prof.cruzeiro.consumoHora);
@@ -25179,18 +25256,40 @@ async function buildAutoPlanFromAirports() {
   const common = manualPlanCommonFields();
   const candidate = { origem: "manual", dep: orig.ident, alt: alt ? alt.ident : "", ...common };
   const perf = manualRoutePerf(candidate);
-  let midPoints = [];
+  const savedMidPoints = current && current.origem === "manual" && Array.isArray(current.waypoints)
+    ? current.waypoints.filter((w) => w && isFiniteCoord(w.lat, w.lon) &&
+        normIcaoCode(w.ident) !== orig.ident && normIcaoCode(w.ident) !== dest.ident).map(waypointFromPoint)
+    : [];
+  let parsed = null;
+  let parseFailed = false;
   if (routeText) {
     try {
-      const parsed = await planRoute(null, { silent: true, noDraw: true, perf });
-      if (parsed && Array.isArray(parsed.points)) {
-        midPoints = stripRouteEndpoints(parsed.points, orig.ident, dest.ident, orig, dest)
-          .map(waypointFromPoint);
-      }
-    } catch (e) { /* mantém os pontos atuais */ }
-  } else if (current && current.origem === "manual" && Array.isArray(current.waypoints)) {
-    midPoints = current.waypoints.filter((w) => w && isFiniteCoord(w.lat, w.lon) &&
-      normIcaoCode(w.ident) !== orig.ident && normIcaoCode(w.ident) !== dest.ident).map(waypointFromPoint);
+      parsed = await planRoute(null, { silent: true, noDraw: true, perf });
+    } catch (e) {
+      parseFailed = true;
+    }
+    parseFailed = parseFailed || !parsed || !Array.isArray(parsed.points) || !parsed.points.length;
+  }
+  let midPoints = [];
+  const parsedMidPoints = parsed && Array.isArray(parsed.points)
+    ? stripRouteEndpoints(parsed.points, orig.ident, dest.ident, orig, dest).map(waypointFromPoint)
+    : [];
+  const routeUnchanged = String((current && current.route) || "").trim() === routeText;
+  if (parseFailed) {
+    // Numa falha de leitura da rota, preservar o que já estava traçado. Nunca
+    // trocar silenciosamente os waypoints do piloto por origem→destino.
+    if (savedMidPoints.length) {
+      midPoints = savedMidPoints;
+    } else {
+      if (summary) summary.textContent = "Não foi possível reler a rota; os pontos atuais foram mantidos.";
+      return current || null;
+    }
+  } else if (parsedMidPoints.length) {
+    midPoints = parsedMidPoints;
+  } else if (savedMidPoints.length && routeUnchanged) {
+    // O texto da rota não mudou, mas a leitura só devolveu os aeroportos:
+    // preservar os pontos intermediários existentes.
+    midPoints = savedMidPoints;
   }
   if (seq !== autoRouteSeq) return null;
   const tokens = [
@@ -25199,7 +25298,12 @@ async function buildAutoPlanFromAirports() {
     { ident: dest.ident, lat: dest.lat, lon: dest.lon },
   ];
   const result = await planRoute(tokens, { silent: true, noDraw: true, perf });
-  if (!result || !Array.isArray(result.points) || seq !== autoRouteSeq) return null;
+  if (!result || !Array.isArray(result.points) || seq !== autoRouteSeq) {
+    if (seq === autoRouteSeq && summary) {
+      summary.textContent = "Não foi possível recalcular a rota; os pontos atuais foram mantidos.";
+    }
+    return null;
+  }
   const resolved = result.points;
   midPoints = midPoints.map((w, i) => {
     const r = resolved[i + 1] || {};
@@ -26906,6 +27010,13 @@ function initRouteView() {
     tzDeviceBtn.dataset.bound = "1";
     tzDeviceBtn.addEventListener("click", useDeviceTimezoneForOrigin);
   }
+  // Estes campos não mudam a geometria da rota: apenas refazem tempo e
+  // combustível. Não podem disparar o rebuild automático que relê o campo de
+  // rota e, numa falha, substituir a rota do piloto por origem→destino.
+  const fuelOnlySettings = new Set([
+    "route-tas", "route-etd", "route-origin-tz", "route-profile",
+    "route-ifr-rule", "route-ifr-engine",
+  ]);
   ["route-rules", "route-tas", "route-etd", "route-origin-tz", "route-profile",
     "route-ifr-rule", "route-ifr-engine"].forEach((id) => {
     const el = document.getElementById(id);
@@ -26913,15 +27024,17 @@ function initRouteView() {
     el.dataset.autoBound = "1";
     el.addEventListener("change", () => {
       const plan = planStore.value;
-      if (plan && plan.origem === "manual") {
-        Object.assign(plan, manualPlanCommonFields());
-        planStore.set(plan, { persist: false });
-      }
+      if (plan && plan.origem === "manual") Object.assign(plan, manualPlanCommonFields());
       const hintPlan = Object.assign({}, plan || {}, manualPlanCommonFields(), {
         dep: String(((document.getElementById("route-orig") || {}).value) || "").trim().toUpperCase(),
         arr: String(((document.getElementById("route-dest") || {}).value) || "").trim().toUpperCase(),
       });
       renderIfrRuleHint(hintPlan);
+      if (fuelOnlySettings.has(id)) {
+        refreshPlanPerformanceAndFuel(plan);
+        return;
+      }
+      if (plan) planStore.set(plan, { persist: false });
       scheduleAutoRouteUpdate();
     });
   });

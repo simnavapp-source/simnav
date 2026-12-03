@@ -23,8 +23,9 @@ def test_abc_and_pilot_priority():
     assert "syncPlanOfpDerived(plan);" in APP
     assert ">Reserva final</label>" in HTML
     assert "A = táxi + trip" in HTML
-    assert 'vfr: plan.rules === "VFR"' in APP
-    assert "VFR: reserva informada no perfil/piloto" in APP
+    assert "function vfrReserveMinutesFor(" in APP
+    assert 'return dayNight === "diurno" ? 30 : 45;' in APP
+    assert "VFR: reserva final mínima de" in APP
 
 
 def test_day_night_is_information_only():
