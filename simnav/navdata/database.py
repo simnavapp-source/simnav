@@ -22,6 +22,7 @@ class NavDatabase:
         self.fixes_by_ident = {}
         self.airports_by_icao = {}
         self.cycle = ""
+        self.source_kind = "none"
         self.sources = []
         self.loaded = False
         self.load_seconds = 0.0
@@ -69,7 +70,7 @@ class NavDatabase:
                 pass
         return airports
 
-    def load(self, custom_data_path=None, apt_dat_path=None):
+    def load(self, custom_data_path=None, apt_dat_path=None, source_kind="simulator"):
         started = time.time()
         self.navaids = []
         self.fixes = []
@@ -77,6 +78,8 @@ class NavDatabase:
         self.airway_segments = []
         self.airways_resolved = 0
         self.airways_skipped = 0
+        self.cycle = ""
+        self.source_kind = "none"
         self.sources = []
         self.errors = []
         self.custom_data_path = str(custom_data_path) if custom_data_path else None
@@ -122,8 +125,19 @@ class NavDatabase:
         self._resolve_airways()
         self._index()
         self.loaded = True
+        self.source_kind = source_kind if self.sources else "none"
         self.load_seconds = round(time.time() - started, 2)
         return self.stats()
+
+    def load_imported(self, base_dir):
+        """Carrega a base que o usuário importou para este dispositivo."""
+        base = Path(base_dir)
+        apt = base / "apt.dat"
+        return self.load(
+            custom_data_path=str(base),
+            apt_dat_path=str(apt) if apt.is_file() else None,
+            source_kind="imported",
+        )
 
     def _resolve_airways(self):
         if not self.airway_segments:
@@ -179,6 +193,7 @@ class NavDatabase:
     def stats(self):
         return {
             "loaded": self.loaded,
+            "source": self.source_kind,
             "cycle": self.cycle,
             "navaids": len(self.navaids),
             "fixes": len(self.fixes),

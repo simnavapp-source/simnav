@@ -3738,6 +3738,20 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 .aircraft-preview__box.is-spinning .aircraft-marker { animation: aircraft-preview-spin 3s linear infinite; }
 @keyframes aircraft-preview-spin { to { transform: rotate(360deg); } }
 
+/* Fonte da base de navegação: LAN/servidor e fallback importado. */
+.cfg-navsrc__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.cfg-navsrc__status { margin: 3px 0 0; font-size: 12px; font-weight: 600; color: var(--text); }
+.cfg-navsrc__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; margin-top: 9px; }
+.cfg-navsrc__grid > div { min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel-2); }
+.cfg-navsrc__grid span { display: block; font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.cfg-navsrc__grid b { display: block; margin-top: 2px; font-size: 12px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfg-navsrc__warning { margin-top: 8px; padding: 7px 9px; border: 1px solid rgba(251,191,36,.42); border-radius: 9px; background: rgba(251,191,36,.08); color: #fbbf24; font-size: 11px; line-height: 1.35; }
+.cfg-navsrc__warning.hidden { display: none; }
+.cfg-navsrc.is-expired { border-color: rgba(239,68,68,.55); box-shadow: inset 0 0 0 1px rgba(239,68,68,.16); }
+.cfg-navsrc.is-expired .cfg-navsrc__warning { border-color: rgba(239,68,68,.45); background: rgba(239,68,68,.09); color: #fca5a5; }
+.cfg-navsrc.has-expired-fallback { border-color: rgba(251,191,36,.48); }
+.cfg-navsrc-legal { padding-top: 2px; border-top: 1px dashed var(--border); }
+
 .airac-head { display: flex; align-items: center; gap: 10px; }
 .airac-main { font-size: 22px; font-weight: 800; color: var(--text); }
 .airac-chip { padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; }

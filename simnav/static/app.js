@@ -9609,6 +9609,7 @@ async function loadConfig() {
     cfgSetDirty(false);
     cfgValidate(true);
     refreshAiracCard();
+    loadNavSource({ notify: false });
     // Se o usuário já abriu o editor, não troca o formulário pela lista.
     if (ofpSheetMode === "perfis") renderPerfisSheet();
     return cfg;
@@ -13007,6 +13008,175 @@ function incrCycle(cycle) {
   return String(yy).padStart(2, "0") + String(n).padStart(2, "0");
 }
 
+// ---------- Fonte da base de navegação: LAN/servidor × importada ----------
+const navSourceState = { info: null, notified: false };
+
+function navSourceDate(ts) {
+  if (!ts) return "";
+  const d = new Date(Number(ts) * 1000);
+  return isNaN(d.getTime()) ? "" : fmtDateBR(d);
+}
+
+function renderNavSource(info) {
+  const data = info || navSourceState.info || {};
+  const imported = data.imported || {};
+  const effective = String(data.effective || "none");
+  const card = $("cfg-card-navsource");
+  const status = $("cfg-navsrc-status");
+  const chip = $("cfg-navsrc-chip");
+  const origin = $("cfg-navsrc-origin");
+  const cycleEl = $("cfg-navsrc-cycle");
+  const expiry = $("cfg-navsrc-expiry");
+  const importedEl = $("cfg-navsrc-imported");
+  const warning = $("cfg-navsrc-warning");
+  const clearBtn = $("cfg-navsrc-clear");
+
+  if (card) {
+    card.classList.toggle("is-expired", !!data.expired);
+    card.classList.toggle("has-expired-fallback", !data.expired && !!imported.expired);
+  }
+  if (status) {
+    status.textContent = data.label || "Verificando a fonte de dados…";
+    if (effective === "imported" && imported.expired) {
+      status.textContent += " · requer atenção";
+    }
+  }
+  if (chip) {
+    if (effective === "none") chip.innerHTML = airacChipHtml("missing", "Sem base");
+    else if (effective === "imported" && imported.expired) {
+      chip.innerHTML = airacChipHtml("missing", "Base vencida");
+    } else if (effective === "imported") {
+      chip.innerHTML = airacChipHtml("ok", "Offline");
+    } else {
+      chip.innerHTML = airacChipHtml("ok", data.remote ? "LAN" : "Local");
+    }
+  }
+  if (origin) origin.textContent = data.label || "--";
+  if (cycleEl) cycleEl.textContent = data.cycle ? "AIRAC " + data.cycle : "--";
+  if (expiry) {
+    if (effective === "imported" && imported.expires_ts) {
+      const days = imported.days_left;
+      expiry.textContent = navSourceDate(imported.expires_ts) +
+        (days === null || days === undefined ? "" : ` · ${days} dia(s)`);
+    } else if (effective === "simulator") {
+      expiry.textContent = "Simulador / servidor";
+    } else {
+      expiry.textContent = "--";
+    }
+  }
+  if (importedEl) {
+    importedEl.textContent = imported.present
+      ? `AIRAC ${imported.cycle || "--"} · válida até ${navSourceDate(imported.expires_ts) || "--"}`
+      : "Nenhuma";
+    importedEl.title = importedEl.textContent;
+  }
+  if (clearBtn) clearBtn.hidden = !imported.present;
+  if (warning) {
+    const message = data.warning || "";
+    warning.textContent = message;
+    warning.classList.toggle("hidden", !message);
+  }
+}
+
+async function loadNavSource(options) {
+  const opts = options || {};
+  try {
+    const info = await api("/api/navdata/source");
+    navSourceState.info = info;
+    renderNavSource(info);
+    if (info && info.expired) {
+      if (opts.notify !== false && !navSourceState.notified) {
+        navSourceState.notified = true;
+        showActionToast(info.warning || "A base de navegação local está vencida.",
+          null, { duration: 7000 });
+      }
+    } else {
+      navSourceState.notified = false;
+    }
+    return info;
+  } catch (e) {
+    renderNavSource({
+      effective: "none",
+      label: "Não foi possível verificar a base de dados",
+      imported: {},
+      warning: "",
+    });
+    return null;
+  }
+}
+
+async function importNavData(files) {
+  const list = Array.from(files || []);
+  if (!list.length) return;
+  const btn = $("cfg-navsrc-import");
+  const status = $("cfg-navsrc-status");
+  if (btn) btn.disabled = true;
+  if (status) status.textContent = "Importando base de dados…";
+  try {
+    const form = new FormData();
+    list.forEach((file) => form.append("files", file));
+    const response = await api("/api/navdata/import", { method: "POST", body: form });
+    const source = response.source || null;
+    navSourceState.info = source;
+    renderNavSource(source);
+    await loadAppAirac();
+    await checkAirac(false);
+    const cycle = response.imported && response.imported.cycle
+      ? "AIRAC " + response.imported.cycle : "ciclo não identificado";
+    showActionToast(
+      source && source.imported_active
+        ? `Base importada · ${cycle}`
+        : `Base importada salva · o servidor continua usando a base local (${cycle})`,
+      null, { duration: 5000 }
+    );
+  } catch (e) {
+    showActionToast("Falha ao importar a base: " + (e.message || "erro"),
+      null, { duration: 5000 });
+    await loadNavSource({ notify: false });
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function clearNavData() {
+  const action = await openAppDialog({
+    title: "Remover base importada",
+    text: "A base de navegação importada será apagada deste dispositivo. " +
+      "O servidor na rede e a base do simulador não são afetados. " +
+      "Essa ação não pode ser desfeita.",
+    actions: [
+      { id: "remove", label: "Remover base" },
+      { id: "cancel", label: "Cancelar" },
+    ],
+  });
+  if (action !== "remove") return;
+  try {
+    const response = await api("/api/navdata/import/clear", { method: "POST" });
+    navSourceState.info = response.source || null;
+    renderNavSource(response.source);
+    await loadAppAirac();
+    await checkAirac(false);
+    showActionToast("Base importada removida", null, { duration: 2500 });
+  } catch (e) {
+    showActionToast("Não foi possível remover a base: " + (e.message || "erro"),
+      null, { duration: 3500 });
+  }
+}
+
+function initNavSourceCard() {
+  const input = $("cfg-navsrc-file");
+  if ($("cfg-navsrc-import") && input) {
+    $("cfg-navsrc-import").onclick = () => input.click();
+    input.onchange = () => {
+      const files = Array.from(input.files || []);
+      input.value = "";
+      if (files.length) importNavData(files);
+    };
+  }
+  if ($("cfg-navsrc-clear")) $("cfg-navsrc-clear").onclick = clearNavData;
+  if ($("cfg-navsrc-check")) $("cfg-navsrc-check").onclick = () => loadNavSource({ notify: true });
+}
+
 async function checkAirac(manual) {
   try {
     const info = await api("/api/airac/check");
@@ -13079,6 +13249,7 @@ async function reloadNavdata(reason, fromCycle, toCycle) {
   } finally {
     if (prog) prog.classList.add("hidden");
   }
+  loadNavSource({ notify: false });
 }
 
 async function revalidatePlanAfterAirac(cycle) {
@@ -13374,8 +13545,6 @@ function initActions() {
       showActionToast("X-Plane 12 não encontrado automaticamente", null, { duration: 3000 });
     }
   };
-  if ($("cfg-navigraph")) $("cfg-navigraph").onclick = () =>
-    window.open("https://navigraph.com", "_blank", "noopener,noreferrer");
   if ($("cfg-copy-diag")) $("cfg-copy-diag").onclick = async () => {
     try {
       const st = await api("/api/status");
@@ -13411,6 +13580,7 @@ function initActions() {
   if ($("cfg-recorder-open")) $("cfg-recorder-open").onclick = openRecorderBox;
   initAircraftPicker();
   initRecorderCard();
+  initNavSourceCard();
   bindConfigDirtyWatch();
   bindProfileSheetActions();
   bindOfpSheetActions();
@@ -31975,6 +32145,7 @@ function bootstrap() {
   loadAppAirac();
   refreshAiracCard();
   checkAirac(false);
+  loadNavSource({ notify: true });
   initConnIndicator();
   initTelemetryDebug();
   initHudTelemetry();
@@ -31983,8 +32154,14 @@ function bootstrap() {
   const rawReady = restorePlanRaw();
   Promise.allSettled([cfgReady, plansReady, rawReady]).then(introBootstrapReady);
   try { initMeteo(); } catch (e) { console.error("initMeteo failed", e); }
-  setInterval(() => checkAirac(false), 10 * 60 * 1000);
-  window.addEventListener("focus", () => checkAirac(false));
+  setInterval(() => {
+    checkAirac(false);
+    loadNavSource({ notify: false });
+  }, 10 * 60 * 1000);
+  window.addEventListener("focus", () => {
+    checkAirac(false);
+    loadNavSource({ notify: false });
+  });
   window.addEventListener("beforeunload", stopTelemetryWS);
 }
 

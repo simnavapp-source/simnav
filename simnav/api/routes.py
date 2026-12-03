@@ -7,7 +7,15 @@ from pathlib import Path
 from typing import Any, List, Optional
 
 import httpx
-from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import (
+    APIRouter,
+    File,
+    HTTPException,
+    Request,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
@@ -19,6 +27,17 @@ from ..flight.geo import haversine_nm
 from ..flight.ferry import plan_ferry
 from ..navdata.airways import expand_airway
 from ..navdata.autoroute import build_autoroute
+from ..navdata.imported import (
+    MAX_IMPORT_BYTES,
+    clear_imported,
+    import_dir_for,
+    import_navdata,
+)
+from ..navdata.source import (
+    load_effective,
+    needs_reload_after_import,
+    source_status,
+)
 from ..telemetry.common import finite_number, valid_position
 from ..telemetry.debug_geo import (
     navdata_runways,
@@ -315,9 +334,12 @@ def build_router(state):
     )
 
     @router.get("/api/status")
-    def status():
+    def status(request: Request):
         return {
             "navdata": navdb.stats(),
+            "navdata_source": source_status(
+                navdb, config, host=request.url.hostname
+            ),
             "telemetry": telemetry.status(),
             "airports": airports.stats(),
             "chart_providers": chart_service.provider_status(),
@@ -325,6 +347,7 @@ def build_router(state):
                 "xplane_root": config["navdata"].get("xplane_root"),
                 "custom_data_path": config["navdata"].get("custom_data_path"),
                 "apt_dat_path": config["navdata"].get("apt_dat_path"),
+                "import_dir": str(import_dir_for(config["navdata"])),
             },
         }
 
@@ -436,18 +459,72 @@ def build_router(state):
 
     @router.post("/api/navdata/load")
     def reload_navdata():
-        stats = navdb.load(
-            custom_data_path=config["navdata"].get("custom_data_path"),
-            apt_dat_path=config["navdata"].get("apt_dat_path"),
-        )
+        stats = load_effective(navdb, config)
         return {"ok": True, "navdata": stats}
+
+    @router.get("/api/navdata/source")
+    def navdata_source(request: Request):
+        """Fonte efetiva: LAN/servidor, base importada ou indisponível."""
+        return source_status(navdb, config, host=request.url.hostname)
+
+    @router.post("/api/navdata/import")
+    async def navdata_import(
+        request: Request, files: List[UploadFile] = File(...)
+    ):
+        """Importa arquivos que o próprio usuário selecionou (nada é baixado)."""
+        uploads = []
+        total = 0
+        for upload in files:
+            data = await upload.read()
+            total += len(data)
+            if total > MAX_IMPORT_BYTES:
+                raise HTTPException(
+                    status_code=413,
+                    detail="A base de navegação é grande demais para importar.",
+                )
+            uploads.append((upload.filename or "", data))
+        try:
+            info = await asyncio.to_thread(
+                import_navdata, import_dir_for(config["navdata"]), uploads
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if needs_reload_after_import(navdb, config):
+            stats = await asyncio.to_thread(load_effective, navdb, config)
+        else:
+            stats = navdb.stats()
+        return {
+            "ok": True,
+            "imported": info,
+            "navdata": stats,
+            "source": source_status(navdb, config, host=request.url.hostname),
+        }
+
+    @router.post("/api/navdata/import/clear")
+    def navdata_import_clear(request: Request):
+        info = clear_imported(import_dir_for(config["navdata"]))
+        if needs_reload_after_import(navdb, config):
+            stats = load_effective(navdb, config)
+        else:
+            stats = navdb.stats()
+        return {
+            "ok": True,
+            "imported": info,
+            "navdata": stats,
+            "source": source_status(navdb, config, host=request.url.hostname),
+        }
 
     @router.get("/api/airac/check")
     def airac_check():
         """Reads only the first 4 KB of each Custom Data header (no network)."""
         import os
         from pathlib import Path
-        custom = config["navdata"].get("custom_data_path") or config["navdata"].get("xplane_root")
+        # navdb.custom_data_path aponta para a fonte efetiva (simulador ou
+        # base importada), então o AIRAC exibido é o que está realmente em uso.
+        custom = getattr(navdb, "custom_data_path", None) or (
+            config["navdata"].get("custom_data_path")
+            or config["navdata"].get("xplane_root")
+        )
         loaded = str(getattr(navdb, "cycle", "") or "")
         names = {"fix": "earth_fix.dat", "nav": "earth_nav.dat", "awy": "earth_awy.dat"}
         files = {}
@@ -1400,6 +1477,8 @@ def build_router(state):
                 section.get("xplane_root"),
                 section.get("custom_data_path"),
                 section.get("apt_dat_path"),
+                section.get("source"),
+                section.get("import_dir"),
             )
             section.update(body.navdata)
             resolve_paths(config)
@@ -1407,15 +1486,14 @@ def build_router(state):
                 section.get("xplane_root"),
                 section.get("custom_data_path"),
                 section.get("apt_dat_path"),
+                section.get("source"),
+                section.get("import_dir"),
             )
             # Recarregar a base inteira custa alguns segundos. Só faz sentido
-            # quando os caminhos mudaram; salvar outras preferências não pode
-            # segurar o botão Salvar.
+            # quando os caminhos ou a fonte mudaram; salvar outras preferências
+            # não pode segurar o botão Salvar.
             if after_paths != before_paths:
-                navdb.load(
-                    custom_data_path=section.get("custom_data_path"),
-                    apt_dat_path=section.get("apt_dat_path"),
-                )
+                load_effective(navdb, config)
         if body.terrain:
             section = config.setdefault("terrain", {})
             section.update(body.terrain)

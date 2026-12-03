@@ -11,5 +11,8 @@ simnav.db-journal
 simnav.db-wal
 simnav.db-shm
 recordings/
+# Base de navegação importada pelo usuário (pasta da raiz): fica só no
+# dispositivo dele. O pacote Python simnav/navdata/ não é ignorado.
+/navdata/
 tests/*.results.json
 tests/*_results.json

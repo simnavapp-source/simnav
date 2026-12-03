@@ -156,14 +156,45 @@ ponto **Pouso** com esses dados.
 
 ## Base de navegação
 
-O SimNav não embute nem redistribui dados da Navigraph. Ele lê a base que o
-usuário já tem instalada no simulador (`Custom Data` do X-Plane e `apt.dat`).
-Sem uma base instalada, o planejamento IFR fica limitado; aeroportos e pistas
-podem vir do OurAirports. Para uso comercial com dados embutidos é necessário
-licenciar a base com um provedor (Navigraph, Aerosoft ou outro) ou manter uma
-base própria atualizada a cada ciclo AIRAC. No modo tablet, a alternativa sem
-licença extra é usar o servidor do PC na mesma rede: o PC continua sendo a
-única fonte dos dados licenciados do próprio usuário.
+O SimNav não embute, não baixa e não redistribui dados licenciados. Ele lê a
+base que o usuário já tem instalada no simulador (`Custom Data` do X-Plane e
+`apt.dat`). Sem uma base instalada, o planejamento IFR fica limitado; aeroportos
+e pistas podem vir do OurAirports.
+
+A fonte padrão é o **servidor na rede**: no tablet, abra o endereço do PC na
+mesma rede e o app usa a base do simulador que está no PC. O PC continua sendo a
+única fonte dos dados licenciados do próprio usuário. Se o servidor for outro
+computador da rede, o processo é o mesmo: o tablet lê via LAN.
+
+Para usar o tablet longe do PC, o cartão **Configurações → Base de navegação**
+permite importar manualmente os arquivos que o usuário já possui e licencia:
+`earth_nav.dat`, `earth_fix.dat`, `earth_awy.dat`, `apt.dat`, a pasta `CIFP` ou
+um `.zip` com eles. A base fica em `navdata/imported/`, no dispositivo onde o
+servidor está rodando, e **não entra no Git**. O app não envia esses arquivos
+para nenhum servidor do SimNav.
+
+A base importada vale por um ciclo AIRAC de 28 dias. Quando vence, o app mostra
+**“Base local vencida”** e pede para conectar ao servidor da rede ou importar
+uma base atualizada. O fallback offline nunca é usado escondido: o cartão mostra
+a fonte em uso, o ciclo, a validade e a base importada.
+
+O usuário é responsável por possuir a licença de uso da base importada. O SimNav
+não é afiliado, patrocinado ou endossado por provedores de dados de navegação.
+Para uso comercial com dados embutidos é necessário licenciar a base com um
+provedor (Navigraph, Aerosoft ou outro) ou manter uma base própria atualizada a
+cada ciclo AIRAC.
+
+Configuração relacionada em `config.json`:
+
+```json
+"navdata": {
+  "source": "auto",
+  "import_dir": "navdata/imported"
+}
+```
+
+`source: "auto"` prefere a base do simulador/servidor e usa a importada quando
+não há base local. `source: "imported"` força o modo offline.
 
 - **Mapa**: posição da aeronave em tempo real, com rota traçada. Botão *Seguir*
   volta a centralizar na aeronave. A fita de telemetria começa **oculta**; o botão

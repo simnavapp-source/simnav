@@ -23,6 +23,37 @@ redistribuídos por este projeto**. O SimNav apenas lê os arquivos da instalaç
 do usuário. Versões históricas geradas pela comunidade eram GPL; mesmo assim, o
 cabeçalho original deve ser preservado e não há cópia dos `.dat` neste repositório.
 
+### LAN e base importada (modo offline)
+
+A fonte padrão é o servidor na rede: o tablet abre o endereço do PC e usa a base
+do simulador instalada nele. O PC continua sendo a única fonte dos dados
+licenciados do usuário. Se o servidor for outro computador da rede, a leitura é
+a mesma, via LAN.
+
+Quando o dispositivo fica sem o servidor (por exemplo, o tablet na rua), o
+usuário pode importar manualmente os arquivos que já possui:
+
+* `earth_nav.dat`, `earth_fix.dat`, `earth_awy.dat` e `apt.dat`;
+* a pasta `CIFP/<ICAO>.dat`;
+* ou um `.zip` com esses arquivos.
+
+A importação grava em `navdata/imported/`, no dispositivo onde o servidor está
+rodando, e não é enviada para nenhum servidor do SimNav. O diretório está no
+`.gitignore`. O ciclo é lido do cabeçalho dos `.dat`; sem ciclo identificável, a
+validade é contada em 28 dias a partir da importação. O app avisa quando a base
+local vence e volta a usar a LAN automaticamente quando o servidor está
+disponível.
+
+Resolução da fonte (`config.json → navdata.source`):
+
+| Valor | Comportamento |
+| --- | --- |
+| `auto` (padrão) | Base do simulador/servidor; sem ela, base importada. |
+| `imported` | Força a base importada (modo offline/teste). |
+
+O usuário é responsável por possuir a licença da base importada. O SimNav não
+fornece, não vende, não baixa e não redistribui dados licenciados.
+
 ## Complementos locais
 
 - **OurAirports** (`cache/ourairports/*.csv`): aeroportos para busca/detalhes;

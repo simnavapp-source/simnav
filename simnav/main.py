@@ -10,6 +10,7 @@ from .airports import AirportDatabase
 from .api.routes import build_router
 from .charts import ChartService
 from .navdata import NavDatabase
+from .navdata.source import load_effective
 from .recorder import FlightRecorder
 from .storage import Database
 from .telemetry import TelemetryManager
@@ -19,11 +20,9 @@ STATIC_DIR = Path(__file__).parent / "static"
 
 
 def _load_navdata(navdb, config):
-    nav = config.get("navdata", {})
-    return navdb.load(
-        custom_data_path=nav.get("custom_data_path"),
-        apt_dat_path=nav.get("apt_dat_path"),
-    )
+    # LAN/servidor é o padrão; a base importada é o fallback offline. A
+    # resolução e o aviso de ciclo vencido ficam em navdata.source.
+    return load_effective(navdb, config)
 
 
 def _load_airports(airports):

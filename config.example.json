@@ -20,7 +20,9 @@
   "navdata": {
     "xplane_root": "C:\\X-Plane 12",
     "custom_data_path": null,
-    "apt_dat_path": null
+    "apt_dat_path": null,
+    "source": "auto",
+    "import_dir": "navdata/imported"
   },
   "terrain": {
     "enabled": true,

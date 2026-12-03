@@ -21,6 +21,10 @@ DEFAULT_CONFIG = {
         "xplane_root": None,
         "custom_data_path": None,
         "apt_dat_path": None,
+        # auto: base do simulador/servidor (LAN) e, sem ela, a base importada.
+        # imported: força a base local (modo offline/teste).
+        "source": "auto",
+        "import_dir": "navdata/imported",
     },
     "terrain": {
         "enabled": True,

@@ -23,7 +23,7 @@
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;caixapreta2">
+  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2">
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -1138,6 +1138,33 @@
           <p class="cfg-help">Estimativa para simulação. Não substitui MORA/MEA oficiais. Falha de rede ou de tile não altera o plano.</p>
         </section>
 
+        <section class="cfg-card cfg-card--full cfg-navsrc" id="cfg-card-navsource">
+          <div class="cfg-navsrc__head">
+            <div>
+              <h2 class="cfg-card__title">Base de navegação</h2>
+              <p class="cfg-navsrc__status" id="cfg-navsrc-status">Verificando a fonte de dados…</p>
+            </div>
+            <span class="airac-chip" id="cfg-navsrc-chip">—</span>
+          </div>
+          <div class="cfg-navsrc__grid">
+            <div><span>Fonte em uso</span><b id="cfg-navsrc-origin">--</b></div>
+            <div><span>Ciclo</span><b id="cfg-navsrc-cycle">--</b></div>
+            <div><span>Validade</span><b id="cfg-navsrc-expiry">--</b></div>
+            <div><span>Base importada</span><b id="cfg-navsrc-imported">Nenhuma</b></div>
+          </div>
+          <div class="cfg-navsrc__warning hidden" id="cfg-navsrc-warning" role="status"></div>
+          <div class="cfg-row">
+            <input id="cfg-navsrc-file" type="file" multiple accept=".dat,.zip" hidden>
+            <button id="cfg-navsrc-import" class="btn small" type="button">Importar base de dados</button>
+            <button id="cfg-navsrc-clear" class="btn small" type="button" hidden>Remover base importada</button>
+            <button id="cfg-navsrc-check" class="btn small" type="button">Verificar agora</button>
+          </div>
+          <p class="cfg-help">O app usa a base do servidor na rede (PC) quando disponível. Se o servidor não estiver acessível, usa a base importada no dispositivo onde o servidor está rodando. A importação é manual: você seleciona os arquivos que já possui e licencia. Nada é enviado para servidores do SimNav.</p>
+          <p class="cfg-help">A base importada vale por um ciclo AIRAC (28 dias). Quando ela vence, o app avisa: conecte-se ao servidor da rede ou importe uma base atualizada. Arquivos aceitos: <b>earth_nav.dat</b>, <b>earth_fix.dat</b>, <b>earth_awy.dat</b>, <b>apt.dat</b>, a pasta <b>CIFP</b> ou um <b>.zip</b> com eles.</p>
+          <p class="cfg-help cfg-navsrc-legal">O SimNav não fornece, não vende, não baixa e não redistribui bases de navegação. O usuário é responsável por possuir a licença de uso da base importada. O SimNav não é afiliado, patrocinado ou endossado por provedores de dados de navegação.</p>
+          <div class="cfg-error" data-error="navsource"></div>
+        </section>
+
         <section class="cfg-card" id="cfg-card-airac">
           <h2 class="cfg-card__title">AIRAC</h2>
           <div class="airac-head"><span class="airac-main" id="cfg-airac-main">AIRAC --</span><span class="airac-chip" id="cfg-airac-chip">—</span></div>
@@ -1150,7 +1177,7 @@
             <button id="cfg-airac-reload" class="btn small" type="button">Recarregar</button>
           </div>
           <div id="cfg-airac-progress" class="cfg-progress hidden">Recarregando navdata…</div>
-          <p class="cfg-help">Atualize pelo Navigraph Navdata Center; o app detecta e recarrega sozinho. <button id="cfg-navigraph" class="cfg-linkbtn" type="button">Abrir Navigraph <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></button></p>
+          <p class="cfg-help">Atualize a base no simulador (ou importe no cartão acima); o app detecta e recarrega sozinho. A base importada é de responsabilidade do usuário.</p>
         </section>
 
         <h2 class="cfg-cat">Aeronave e gravação</h2>
@@ -1415,6 +1442,6 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;caixapreta2"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2"></script>
 </body>
 </html>
