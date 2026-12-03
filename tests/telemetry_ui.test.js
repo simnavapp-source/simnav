@@ -22,6 +22,10 @@ ok(html.includes("Procurando simulador…") && !html.includes('id="follow-aircra
   app.includes("data-follow-crosshair") && app.includes("Aeronave não conectada") &&
   app.includes("Centralizar na aeronave"), "botão grande de seguir não foi substituído pela mira");
 ok(html.includes('value="xplane_web"'), "fonte Web API não aparece nas Configurações");
+ok(html.includes('id="cfg-card-simulador"') && html.includes(">Simulador de voo</h2>") &&
+  html.includes('for="source-select">Conexão</label>') &&
+  /#source-select\s*\{[^}]*max-width:\s*260px/.test(css),
+  "bloco Simulador de voo ausente ou seletor ainda ocupa a largura do cartão");
 ok(html.includes('data-route="#/mapa"') && html.includes('aria-label="Mapa"') &&
   html.includes('assets/icons/mapa.svg'),
   "botão Mapa não existe na tela inicial/barra lateral");

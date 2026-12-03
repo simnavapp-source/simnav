@@ -2746,7 +2746,7 @@ function setAircraftSample(lat, lon, heading, durationMs, gsKt, trackDeg) {
     state.aircraftFrameAt = now;
     // Primeira posição: atualiza ícone/visibilidade e o botão de centralizar
     // dos mapas do Painel antes de aplicar o ponto.
-    applyAircraftIcon();
+    if (typeof applyAircraftIcon === "function") applyAircraftIcon();
     applyAircraftDisplay();
     // A primeira amostra também inicia a integração: sem isto o ícone ficava
     // parado até o segundo pacote (2–3 s em conexões lentas).

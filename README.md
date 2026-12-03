@@ -95,12 +95,13 @@ sem precisar ativar "Data Output" no simulador.
 
 1. Instale o pacote: `python -m pip install SimConnect`.
 2. Mantenha o MSFS aberto. A fonte é detectada automaticamente (ou selecione
-   *MSFS (SimConnect)* na aba Config).
+   *MSFS (SimConnect)* em Configurações → **Simulador de voo**).
 
 ## Testar sem simulador
 
-Na aba **Config**, selecione a fonte **"Simulador interno (teste)"**. O SimNav
-gera um voo fictício para você ver o mapa e os instrumentos funcionando.
+Na aba **Config**, em **Simulador de voo**, selecione a fonte
+**"Simulador interno (teste)"**. O SimNav gera um voo fictício para você ver o
+mapa e os instrumentos funcionando.
 
 ## Como usar
 

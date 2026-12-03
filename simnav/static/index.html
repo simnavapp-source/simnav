@@ -23,7 +23,7 @@
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;painelvoo3">
+  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;configblocos1">
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -1060,17 +1060,27 @@
         <h1>Configurações</h1>
       </header>
       <div class="cfg-body" id="cfg-body">
-        <section class="cfg-card" id="cfg-card-telemetria">
-          <h2 class="cfg-card__title">Telemetria</h2>
-          <label class="cfg-field" for="source-select">Fonte de telemetria</label>
-          <select id="source-select">
-            <option value="auto">Automática</option>
-            <option value="xplane_web">X-Plane (Web API)</option>
-            <option value="xplane">X-Plane (UDP)</option>
-            <option value="msfs">MSFS (SimConnect)</option>
-            <option value="mock">Simulador interno (teste)</option>
-          </select>
-          <div class="cfg-error" data-error="telemetria"></div>
+        <section class="cfg-card cfg-block" id="cfg-card-simulador">
+          <div class="cfg-block__head">
+            <div>
+              <h2 class="cfg-block__title">Simulador de voo</h2>
+              <p class="cfg-block__desc">Conexão usada para receber posição e telemetria do simulador.</p>
+            </div>
+          </div>
+          <div class="cfg-block__row">
+            <div class="cfg-block__field">
+              <label class="cfg-field" for="source-select">Conexão</label>
+              <select id="source-select">
+                <option value="auto">Automática</option>
+                <option value="xplane_web">X-Plane (Web API)</option>
+                <option value="xplane">X-Plane (UDP)</option>
+                <option value="msfs">MSFS (SimConnect)</option>
+                <option value="mock">Simulador interno (teste)</option>
+              </select>
+              <div class="cfg-error" data-error="telemetria"></div>
+            </div>
+            <p class="cfg-block__help">Automática reconhece X-Plane (Web API/UDP) e MSFS (SimConnect). Escolha uma opção específica se a detecção não conectar.</p>
+          </div>
         </section>
 
         <section class="cfg-card" id="cfg-card-aeronaves">
@@ -1354,6 +1364,6 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;painelvoo3"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;configblocos1"></script>
 </body>
 </html>
