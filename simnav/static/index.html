@@ -23,7 +23,7 @@
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;configblocos1">
+  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;configblocos2">
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -1060,11 +1060,12 @@
         <h1>Configurações</h1>
       </header>
       <div class="cfg-body" id="cfg-body">
+        <h2 class="cfg-cat">Geral</h2>
         <section class="cfg-card cfg-block" id="cfg-card-simulador">
           <div class="cfg-block__head">
             <div>
               <h2 class="cfg-block__title">Simulador de voo</h2>
-              <p class="cfg-block__desc">Conexão usada para receber posição e telemetria do simulador.</p>
+              <p class="cfg-block__desc">Conexão usada para receber posição e telemetria.</p>
             </div>
           </div>
           <div class="cfg-block__row">
@@ -1079,8 +1080,20 @@
               </select>
               <div class="cfg-error" data-error="telemetria"></div>
             </div>
-            <p class="cfg-block__help">Automática reconhece X-Plane (Web API/UDP) e MSFS (SimConnect). Escolha uma opção específica se a detecção não conectar.</p>
+            <p class="cfg-block__help">Automática reconhece X-Plane (Web API/UDP) e MSFS (SimConnect).</p>
           </div>
+        </section>
+
+        <section class="cfg-card" id="cfg-card-simbrief">
+          <h2 class="cfg-card__title">SimBrief</h2>
+          <button class="cfg-link cfg-simbrief-link" id="cfg-simbrief-id-btn" type="button">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span id="cfg-simbrief-id-label">Definir Pilot ID</span>
+            <span class="cfg-count" id="cfg-simbrief-id-state">Não definido</span>
+          </button>
+          <input id="sb-id" type="hidden">
+          <p class="cfg-help">O ID importa o seu último OFP. Depois de salvo ele não fica visível na tela.</p>
+          <div class="cfg-error" data-error="simbrief"></div>
         </section>
 
         <section class="cfg-card" id="cfg-card-aeronaves">
@@ -1090,7 +1103,41 @@
           <p class="cfg-help">Estimativa simples: velocidade e razão médias, sem degraus de subida nem efeito de peso/ISA.</p>
         </section>
 
-        <section class="cfg-card cfg-card--wide" id="cfg-card-airac">
+        <section class="cfg-card" id="cfg-card-interface">
+          <h2 class="cfg-card__title">Interface</h2>
+          <label class="cfg-inline"><input type="checkbox" id="rail-labels" checked> Rótulos no trilho</label>
+          <p class="cfg-help">Mostra o nome das seções ao lado dos ícones no menu lateral.</p>
+        </section>
+
+        <h2 class="cfg-cat">Mapa e dados</h2>
+        <section class="cfg-card" id="cfg-card-regua">
+          <h2 class="cfg-card__title">Régua de zoom</h2>
+          <label class="cfg-switch"><input type="checkbox" id="cfg-zoom-readout" checked> Mostrar régua no mapa</label>
+          <p class="cfg-help">Exibe ZOOM, escala em m/px e tamanho do ícone no topo do mapa principal e do Plano de Voo. Desligue para liberar a área do mapa; a preferência fica salva.</p>
+        </section>
+
+        <section class="cfg-card" id="cfg-card-monitor">
+          <h2 class="cfg-card__title">Painel de Voo</h2>
+          <label class="cfg-field" for="cfg-monitor-profile">Perfil ativo</label>
+          <select id="cfg-monitor-profile"></select>
+          <div class="cfg-row">
+            <button id="cfg-edit-monitor" class="btn small" type="button">Editar painel</button>
+            <button id="cfg-open-mirror" class="btn small" type="button">Abrir espelho</button>
+          </div>
+        </section>
+
+        <section class="cfg-card" id="cfg-card-terrain">
+          <h2 class="cfg-card__title">Análise de relevo</h2>
+          <label class="cfg-switch"><input type="checkbox" id="cfg-terrain-enabled" checked> Calcular altitudes mínimas estimadas no plano de voo</label>
+          <div class="cfg-terrain-grid">
+            <div><label class="cfg-field" for="cfg-terrain-corridor">Faixa lateral</label><select id="cfg-terrain-corridor"><option value="5">±5 NM</option><option value="10" selected>±10 NM</option><option value="20">±20 NM</option></select></div>
+            <div><label class="cfg-field" for="cfg-terrain-clearance">Folga padrão (ft)</label><input id="cfg-terrain-clearance" type="number" min="500" step="500" value="1000"></div>
+            <div><label class="cfg-field" for="cfg-terrain-high-clearance">Acima de 5.000 ft (ft)</label><input id="cfg-terrain-high-clearance" type="number" min="1000" step="500" value="2000"></div>
+          </div>
+          <p class="cfg-help">Estimativa para simulação. Não substitui MORA/MEA oficiais. Falha de rede ou de tile não altera o plano.</p>
+        </section>
+
+        <section class="cfg-card" id="cfg-card-airac">
           <h2 class="cfg-card__title">AIRAC</h2>
           <div class="airac-head"><span class="airac-main" id="cfg-airac-main">AIRAC --</span><span class="airac-chip" id="cfg-airac-chip">—</span></div>
           <div class="airac-dates" id="cfg-airac-dates"></div>
@@ -1102,59 +1149,39 @@
             <button id="cfg-airac-reload" class="btn small" type="button">Recarregar</button>
           </div>
           <div id="cfg-airac-progress" class="cfg-progress hidden">Recarregando navdata…</div>
-          <p class="cfg-help">Para obter um ciclo novo, atualize pelo Navigraph Navdata Center. O app detecta e recarrega sozinho. <button id="cfg-navigraph" class="cfg-linkbtn" type="button">Abrir Navigraph <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></button></p>
+          <p class="cfg-help">Atualize pelo Navigraph Navdata Center; o app detecta e recarrega sozinho. <button id="cfg-navigraph" class="cfg-linkbtn" type="button">Abrir Navigraph <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></button></p>
         </section>
 
-        <section class="cfg-card cfg-card--wide" id="cfg-card-terrain">
-          <h2 class="cfg-card__title">Análise de relevo</h2>
-          <label class="cfg-switch"><input type="checkbox" id="cfg-terrain-enabled" checked> Calcular altitudes mínimas estimadas no plano de voo</label>
-          <div class="cfg-grid2">
-            <div><label class="cfg-field" for="cfg-terrain-corridor">Faixa lateral analisada</label><select id="cfg-terrain-corridor"><option value="5">±5 NM</option><option value="10" selected>±10 NM</option><option value="20">±20 NM</option></select></div>
-            <div><label class="cfg-field" for="cfg-terrain-clearance">Folga padrão (ft)</label><input id="cfg-terrain-clearance" type="number" min="500" step="500" value="1000"></div>
-            <div><label class="cfg-field" for="cfg-terrain-high-clearance">Folga acima de 5.000 ft (ft)</label><input id="cfg-terrain-high-clearance" type="number" min="1000" step="500" value="2000"></div>
-          </div>
-          <p class="cfg-help">Estimativa para simulação. Não substitui MORA/MEA oficiais. Falha de rede ou de tile não altera o plano.</p>
-        </section>
-
-        <section class="cfg-card" id="cfg-card-simbrief">
-          <h2 class="cfg-card__title">SimBrief</h2>
-          <div class="cfg-grid2">
-            <div><label class="cfg-field" for="sb-id">Pilot ID</label><input id="sb-id" type="text" placeholder="ex.: 123456"></div>
-          </div>
-          <div class="cfg-error" data-error="simbrief"></div>
-        </section>
-
-        <section class="cfg-card" id="cfg-card-interface">
-          <h2 class="cfg-card__title">Interface</h2>
-          <label class="cfg-inline"><input type="checkbox" id="rail-labels" checked> Rótulos no trilho</label>
-          <div class="cfg-subtitle">Mapa (ícone da aeronave)</div>
-          <div class="cfg-field">Modelo</div>
-          <div class="aircraft-model-grid" id="aircraft-model-grid" role="group" aria-label="Modelo do ícone da aeronave"></div>
-          <div class="cfg-field">Cor</div>
-          <div class="aircraft-palette" id="aircraft-palette" role="group" aria-label="Cor do ícone da aeronave"></div>
-          <div class="aircraft-color-hint">A cor vale somente para o modelo selecionado; cada modelo mantém a sua.</div>
-          <div class="aircraft-size-row">
-            <label class="cfg-field" for="m-size">Tamanho</label>
-            <input id="m-size" type="range" min="24" max="96" step="2" value="48">
-            <output id="m-size-value" for="m-size">48 px</output>
-          </div>
-          <div class="cfg-field">Pré-visualização</div>
-          <div class="aircraft-preview">
-            <div class="aircraft-preview__box aircraft-preview__box--light" id="aircraft-preview-light" aria-label="Prévia sobre fundo claro"></div>
-            <div class="aircraft-preview__box aircraft-preview__box--dark" id="aircraft-preview-dark" aria-label="Prévia sobre fundo escuro"></div>
-          </div>
-          <button class="btn small" id="aircraft-spin" type="button">Girar prévia</button>
-          <label class="cfg-inline"><input type="checkbox" id="cfg-zoom-readout" checked> Régua de zoom: mostrar ZOOM, escala e tamanho do ícone no mapa</label>
-          <p class="cfg-help">Quando ligada, o cartão aparece no topo do mapa principal e do mapa do Plano de Voo com o zoom atual, a escala em m/px e o tamanho do ícone. Desligue para liberar a área do mapa; a preferência fica salva.</p>
-        </section>
-
-        <section class="cfg-card" id="cfg-card-monitor">
-          <h2 class="cfg-card__title">Painel de Voo</h2>
-          <label class="cfg-field" for="cfg-monitor-profile">Perfil ativo</label>
-          <select id="cfg-monitor-profile"></select>
-          <div class="cfg-row">
-            <button id="cfg-edit-monitor" class="btn small" type="button">Editar painel</button>
-            <button id="cfg-open-mirror" class="btn small" type="button">Abrir espelho</button>
+        <h2 class="cfg-cat">Aeronave no mapa</h2>
+        <section class="cfg-card cfg-card--full" id="cfg-card-aeronave">
+          <h2 class="cfg-card__title">Ícone da aeronave</h2>
+          <div class="aircraft-layout">
+            <div class="aircraft-col">
+              <div class="aircraft-picker">
+                <button class="aircraft-model-current" id="aircraft-model-toggle" type="button" aria-expanded="false" aria-controls="aircraft-model-grid">
+                  <span class="aircraft-model-current__thumb" id="aircraft-model-current-thumb"></span>
+                  <span class="aircraft-model-current__text"><b id="aircraft-model-current-name">—</b><small>Clique para trocar o modelo</small></span>
+                  <svg class="aircraft-model-current__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                </button>
+                <div class="aircraft-model-grid" id="aircraft-model-grid" role="group" aria-label="Modelo do ícone da aeronave" hidden></div>
+              </div>
+              <div class="cfg-field">Cor</div>
+              <div class="aircraft-palette" id="aircraft-palette" role="group" aria-label="Cor do ícone da aeronave"></div>
+              <div class="aircraft-color-hint">A cor vale somente para o modelo selecionado; cada modelo mantém a sua.</div>
+              <div class="aircraft-size-row">
+                <label class="cfg-field" for="m-size">Tamanho</label>
+                <input id="m-size" type="range" min="24" max="96" step="2" value="48">
+                <output id="m-size-value" for="m-size">48 px</output>
+              </div>
+              <button class="btn small" id="aircraft-spin" type="button">Girar prévia</button>
+            </div>
+            <div class="aircraft-col aircraft-col--preview">
+              <div class="cfg-field">Pré-visualização</div>
+              <div class="aircraft-preview">
+                <div class="aircraft-preview__box aircraft-preview__box--light" id="aircraft-preview-light" aria-label="Prévia sobre fundo claro"></div>
+                <div class="aircraft-preview__box aircraft-preview__box--dark" id="aircraft-preview-dark" aria-label="Prévia sobre fundo escuro"></div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -1364,6 +1391,6 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;configblocos1"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;configblocos2"></script>
 </body>
 </html>

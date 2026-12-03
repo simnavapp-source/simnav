@@ -170,6 +170,11 @@ ok(html.includes('id="aircraft-model-grid"') && html.includes('id="aircraft-pale
   html.includes('id="m-size"') && html.includes('id="aircraft-preview-light"') &&
   html.includes('id="aircraft-preview-dark"') && html.includes('id="aircraft-spin"'),
   "controles do seletor visual ausentes no HTML");
+ok(html.includes('id="aircraft-model-toggle"') && html.includes('id="aircraft-model-current-name"') &&
+  /id="aircraft-model-grid"[^>]*\shidden/.test(html) &&
+  css.includes(".aircraft-model-current") && css.includes(".aircraft-model-grid[hidden] { display: none; }") &&
+  app.includes('grid.hidden = true;') && app.includes('const open = grid.hidden;'),
+  "seletor de aeronave deve começar recolhido e expandir a lista ao clicar");
 ok(html.includes('id="cfg-sim-track"') && html.includes("Modo de teste"),
   "modo de teste não está em Configurações → Avançado");
 ok(html.includes('id="cfg-sim-speed"') && html.includes('id="cfg-sim-speed-out"') &&

@@ -126,6 +126,14 @@ aeródromo correspondente, e **Abrir METAR** leva ao METAR decodificado. O botã
 tipo de precipitação, CAPE, visibilidade, base/topo das nuvens, neblina, ponto
 de orvalho e nível de congelamento.
 
+Em **Configurações**, os ajustes ficam em cartões compactos agrupados por
+**Geral**, **Mapa e dados** e **Aeronave no mapa**.
+O Pilot ID do SimBrief fica oculto: o cartão mostra apenas se há um ID salvo e
+abre uma janela para editar. O seletor do ícone da aeronave começa recolhido e
+expande a lista completa de modelos; ao escolher, ele recolhe e mantém somente
+o modelo ativo. A **Régua de zoom** tem um cartão próprio. Salvar preferências
+que não mudam os caminhos do navdata é imediato, sem recarregar a base.
+
 - **Mapa**: posição da aeronave em tempo real, com rota traçada. Botão *Seguir*
   volta a centralizar na aeronave. A fita de telemetria começa **oculta**; o botão
   **HUD**, junto aos chips do topo (aeroportos, camadas e 3D), mostra ou esconde a

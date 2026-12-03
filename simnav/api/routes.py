@@ -1390,12 +1390,27 @@ def build_router(state):
                     else:
                         merged.pop(str(key).upper(), None)
         if body.navdata:
-            config["navdata"].update(body.navdata)
-            resolve_paths(config)
-            navdb.load(
-                custom_data_path=config["navdata"].get("custom_data_path"),
-                apt_dat_path=config["navdata"].get("apt_dat_path"),
+            section = config["navdata"]
+            before_paths = (
+                section.get("xplane_root"),
+                section.get("custom_data_path"),
+                section.get("apt_dat_path"),
             )
+            section.update(body.navdata)
+            resolve_paths(config)
+            after_paths = (
+                section.get("xplane_root"),
+                section.get("custom_data_path"),
+                section.get("apt_dat_path"),
+            )
+            # Recarregar a base inteira custa alguns segundos. Só faz sentido
+            # quando os caminhos mudaram; salvar outras preferências não pode
+            # segurar o botão Salvar.
+            if after_paths != before_paths:
+                navdb.load(
+                    custom_data_path=section.get("custom_data_path"),
+                    apt_dat_path=section.get("apt_dat_path"),
+                )
         if body.terrain:
             section = config.setdefault("terrain", {})
             section.update(body.terrain)

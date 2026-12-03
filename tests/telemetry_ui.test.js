@@ -24,8 +24,20 @@ ok(html.includes("Procurando simulador…") && !html.includes('id="follow-aircra
 ok(html.includes('value="xplane_web"'), "fonte Web API não aparece nas Configurações");
 ok(html.includes('id="cfg-card-simulador"') && html.includes(">Simulador de voo</h2>") &&
   html.includes('for="source-select">Conexão</label>') &&
-  /#source-select\s*\{[^}]*max-width:\s*260px/.test(css),
+  /#source-select\s*\{[^}]*max-width:\s*220px/.test(css),
   "bloco Simulador de voo ausente ou seletor ainda ocupa a largura do cartão");
+const reguaCard = html.slice(html.indexOf('id="cfg-card-regua"'), html.indexOf('id="cfg-card-monitor"'));
+const interfaceCard = html.slice(html.indexOf('id="cfg-card-interface"'), html.indexOf('id="cfg-card-regua"'));
+ok(html.includes('class="cfg-cat">Geral') && html.includes('class="cfg-cat">Mapa e dados') &&
+  html.includes('class="cfg-cat">Aeronave no mapa') &&
+  css.includes("repeat(auto-fill, minmax(240px, 1fr))"),
+  "configurações não estão agrupadas em cartões compactos por categoria");
+ok(reguaCard.includes('id="cfg-zoom-readout"') && !interfaceCard.includes('id="cfg-zoom-readout"'),
+  "a régua de zoom precisa de um cartão próprio");
+ok(html.includes('id="sb-id" type="hidden"') && html.includes('id="cfg-simbrief-id-btn"') &&
+  app.includes("async function openSimbriefIdDialog()") &&
+  app.includes('state.textContent = id ? "Configurado" : "Não definido"'),
+  "Pilot ID exposto ou janela de edição ausente");
 ok(html.includes('data-route="#/mapa"') && html.includes('aria-label="Mapa"') &&
   html.includes('assets/icons/mapa.svg'),
   "botão Mapa não existe na tela inicial/barra lateral");

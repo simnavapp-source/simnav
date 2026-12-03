@@ -8653,6 +8653,17 @@ function initAircraftPicker() {
       if (!btn) return;
       setAircraftPref({ icon: btn.dataset.aircraftModel });
       ensureAircraftSvg(btn.dataset.aircraftModel);
+      grid.hidden = true;
+      const toggle = $("aircraft-model-toggle");
+      if (toggle) toggle.setAttribute("aria-expanded", "false");
+    };
+  }
+  const modelToggle = $("aircraft-model-toggle");
+  if (modelToggle && grid) {
+    modelToggle.onclick = () => {
+      const open = grid.hidden;
+      grid.hidden = !open;
+      modelToggle.setAttribute("aria-expanded", String(open));
     };
   }
   const palette = $("aircraft-palette");
@@ -8707,6 +8718,17 @@ function renderAircraftPicker() {
   if ($("m-color")) $("m-color").value = activeColor;
   if ($("m-size")) $("m-size").value = normalizeAircraftSize(state.aircraftSize);
   if ($("m-size-value")) $("m-size-value").textContent = `${normalizeAircraftSize(state.aircraftSize)} px`;
+  const model = AIRCRAFT_MODELS.find((m) => m.id === state.aircraftIcon) || AIRCRAFT_MODELS[0];
+  const currentThumb = $("aircraft-model-current-thumb");
+  if (currentThumb && model) {
+    currentThumb.replaceChildren();
+    const img = document.createElement("img");
+    img.src = aircraftBaseUrl(model.id);
+    img.alt = "";
+    img.draggable = false;
+    currentThumb.appendChild(img);
+  }
+  if ($("aircraft-model-current-name")) $("aircraft-model-current-name").textContent = model ? model.name : "—";
   const spin = $("aircraft-spin");
   if (spin) spin.textContent = state.aircraftPreviewSpin ? "Parar giro" : "Girar prévia";
   ["aircraft-preview-light", "aircraft-preview-dark"].forEach((id) => {
@@ -9525,6 +9547,7 @@ async function loadConfig() {
     state.terrain.highThresholdFt = Number(terrain.high_threshold_ft ?? 5000);
     const sb = cfg.simbrief || {};
     if ($("sb-id")) $("sb-id").value = sb.userid || "";
+    if (typeof updateSimbriefIdUi === "function") updateSimbriefIdUi();
     if (typeof updateSimbriefHint === "function") updateSimbriefHint();
     const mp = cfg.map || {};
     state.basemap = normalizeBasemap(mp.basemap);
@@ -9662,6 +9685,7 @@ async function saveConfig() {
     cfgState.airacCfg.auto = v.airacAuto;
     cfgState.lastNavPaths = navPathsKey(v);
     cfgState.original = v;
+    updateSimbriefIdUi();
     cfgSetDirty(false);
     showActionToast("Configurações salvas", null, { duration: 1800 });
     if (pathsChanged) {
@@ -12610,6 +12634,7 @@ function refreshAiracCard(info) {
     d.textContent = dates
       ? `Vigente de ${fmtDateBR(dates.start)} a ${fmtDateBR(dates.end)} · próximo ciclo ${incrCycle(dates.cycle)} em ${fmtDateBR(dates.next)}`
       : "";
+    d.title = d.textContent;
   }
   if (src) {
     const st = a.info && a.info.files ? a.info.files : null;
@@ -12619,6 +12644,7 @@ function refreshAiracCard(info) {
     const ago = a.checkedAt ? Math.max(0, Math.round((Date.now() - a.checkedAt) / 60000)) : 0;
     const load = "";
     src.textContent = `Lido de: ${label}${root ? " (" + root + ")" : ""} · verificado há ${ago} min${load}`;
+    src.title = src.textContent;
   }
   if (note) {
     const f = (a.info && a.info.files) || {};
@@ -12991,6 +13017,7 @@ function initActions() {
   if ($("cfg-save")) $("cfg-save").onclick = saveConfig;
   if ($("cfg-discard")) $("cfg-discard").onclick = discardConfig;
   if ($("cfg-perfis-link")) $("cfg-perfis-link").onclick = renderPerfisSheet;
+  if ($("cfg-simbrief-id-btn")) $("cfg-simbrief-id-btn").onclick = openSimbriefIdDialog;
   if ($("cfg-airac-check")) $("cfg-airac-check").onclick = () => checkAirac(true);
   if ($("cfg-airac-reload")) $("cfg-airac-reload").onclick = () => reloadNavdata("manual");
   if ($("cfg-detect")) $("cfg-detect").onclick = async () => {
@@ -22257,6 +22284,61 @@ function showRouteState(name) {
 function updateSimbriefHint() {
   const hint = document.getElementById("choice-sb-hint");
   if (hint) hint.textContent = "Traz o seu último OFP";
+}
+
+// O Pilot ID fica no campo oculto (#sb-id) e nunca é escrito na tela. O cartão
+// mostra apenas se há um ID configurado; a edição acontece em uma janela.
+function updateSimbriefIdUi() {
+  const id = $("sb-id") ? $("sb-id").value.trim() : "";
+  const state = $("cfg-simbrief-id-state");
+  if (state) {
+    state.textContent = id ? "Configurado" : "Não definido";
+    state.classList.toggle("dirty", !id);
+  }
+  const label = $("cfg-simbrief-id-label");
+  if (label) label.textContent = id ? "Alterar Pilot ID" : "Definir Pilot ID";
+}
+
+async function openSimbriefIdDialog() {
+  let current = $("sb-id") ? $("sb-id").value.trim() : "";
+  while (true) {
+    const value = await openAppDialog({
+      title: "Pilot ID do SimBrief",
+      html: `<div class="cfg-dialog-field">` +
+        `<label class="cfg-field" for="sbd-id-input">Pilot ID</label>` +
+        `<input id="sbd-id-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="16" ` +
+        `autocomplete="off" placeholder="ex.: 123456" value="${escHtml(current)}">` +
+        `<p class="cfg-help">Usado para importar o seu último OFP. O ID não fica visível depois de salvo.</p>` +
+        `</div>`,
+      actions: [{ id: "cancel", label: "Cancelar" }, { id: "save", label: "Salvar" }],
+      collect: (action) => action === "save"
+        ? ($("sbd-id-input") ? $("sbd-id-input").value.trim() : "")
+        : null,
+      onShown: (dlg) => {
+        const input = dlg.querySelector("#sbd-id-input");
+        if (!input) return;
+        input.focus();
+        input.select();
+        input.addEventListener("keydown", (e) => {
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          const save = dlg.querySelector('[data-dialog="save"]');
+          if (save) save.click();
+        });
+      },
+    });
+    if (value === null) return;
+    if (value && !/^\d+$/.test(value)) {
+      showActionToast("Pilot ID deve conter apenas números.", null, { duration: 3000 });
+      current = value;
+      continue;
+    }
+    if ($("sb-id")) $("sb-id").value = value;
+    updateSimbriefIdUi();
+    cfgValidate(true);
+    cfgSetDirty(cfgCurrentDiffers());
+    return;
+  }
 }
 
 async function refreshFromSimbrief() {
