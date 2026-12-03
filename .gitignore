@@ -10,5 +10,6 @@ simnav.db
 simnav.db-journal
 simnav.db-wal
 simnav.db-shm
+recordings/
 tests/*.results.json
 tests/*_results.json

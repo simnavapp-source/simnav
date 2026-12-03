@@ -88,12 +88,12 @@ function assertSourceGuards() {
   assert(fs.existsSync(path.join(ROOT, "simnav", "static", "assets", "intro", "intro.mp4")),
     "o vídeo da introdução precisa existir em assets/intro/intro.mp4");
 
-  assert(!html.includes("#/gravador") && !html.includes("Gravador de Dados") &&
-    !html.includes("cone_gravador_de_voo_hd.svg"),
-  "o Gravador de Dados ainda está na navegação");
+  assert(!html.includes("#/gravador") && !html.includes("Gravador de Dados"),
+    "o Gravador de Dados ainda está na navegação");
   assert(!app.includes('"#/gravador"'), "a rota #/gravador precisa sair do ROUTE_MAP");
-  assert(fs.existsSync(path.join(iconDir, "cone_gravador_de_voo_hd.svg")),
-    "o SVG do gravador deve ficar guardado para uso nas Configurações");
+  assert(html.includes("cone_gravador_de_voo_hd.svg") &&
+    fs.existsSync(path.join(iconDir, "cone_gravador_de_voo_hd.svg")),
+    "o SVG do gravador deve ser usado pela caixa preta nas Configurações");
 
   for (const old of ["inicio.png", "icone-mapa.png", "pesquisar.png", "icone-plano-voo.png",
     "dados_de_voo.png", "icone-clima.png", "icone-gravador.png", "config.png"]) {

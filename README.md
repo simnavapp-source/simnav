@@ -127,7 +127,7 @@ tipo de precipitação, CAPE, visibilidade, base/topo das nuvens, neblina, ponto
 de orvalho e nível de congelamento.
 
 Em **Configurações**, os ajustes ficam em cartões compactos agrupados por
-**Geral**, **Mapa e dados** e **Aeronave no mapa**.
+**Geral**, **Mapa e dados** e **Aeronave e gravação**.
 O Pilot ID do SimBrief fica oculto: o cartão mostra apenas se há um ID salvo e
 abre uma janela para editar. O seletor do ícone da aeronave começa recolhido e
 expande a lista completa de modelos; ao escolher, ele recolhe e mantém somente
@@ -136,6 +136,16 @@ escolhe o perfil de layout ativo e oferece atalhos para o editor de widgets e
 para a tela cheia (espelho). A **Régua de zoom** tem um cartão próprio. Salvar
 preferências que não mudam os caminhos do navdata é imediato, sem recarregar a
 base.
+
+A **caixa preta** fica ao lado do ícone da aeronave e também como botão no mapa,
+abaixo da mira de centralizar. A gravação é opt-in: o botão inicia e encerra a
+coleta no servidor, que continua gravando mesmo se a tela for fechada. A cada
+segundo são registrados posição, altitude, velocidades, atitude, combustível,
+motor, temperatura, vento e QNH. Ao encerrar, o voo gera um **KML** para o Google
+Earth (trajetória com horários e altitudes), um **CSV** completo e um
+**relatório HTML** com cabeçalho (origem, destino, horário, aeronave, matrícula,
+fonte e AIRAC), resumo, perfis e tabela de telemetria. Os arquivos ficam em
+`recordings/` e podem ser abertos em **Configurações → Abrir caixa preta**.
 
 - **Mapa**: posição da aeronave em tempo real, com rota traçada. Botão *Seguir*
   volta a centralizar na aeronave. A fita de telemetria começa **oculta**; o botão

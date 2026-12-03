@@ -3753,6 +3753,70 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 .cfg-progress.hidden { display: none; }
 .cfg-card.highlight { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* Caixa preta: cartão compacto ao lado do ícone da aeronave. */
+.cfg-recorder { display: flex; flex-direction: column; gap: 8px; }
+.cfg-recorder__head { display: flex; align-items: center; gap: 10px; }
+.cfg-recorder__icon { width: 42px; height: 42px; flex: none; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .35)); }
+.cfg-recorder__titles { flex: 1 1 auto; min-width: 0; }
+.cfg-recorder__titles .cfg-card__title { margin: 0; }
+.cfg-recorder__state { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 11px; font-weight: 600; color: var(--muted); }
+.cfg-recorder__dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: #64748b; }
+.cfg-recorder.is-recording .cfg-recorder__dot { background: #ef4444; animation: recorder-pulse 1.4s infinite; }
+.cfg-recorder.is-recording .cfg-recorder__state { color: #fca5a5; }
+.cfg-recorder__badge { flex: none; padding: 3px 8px; border-radius: 999px; background: rgba(138, 155, 179, .14); color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.cfg-recorder__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.cfg-recorder__stats > div { min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel-2); }
+.cfg-recorder__stats span { display: block; font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.cfg-recorder__stats b { display: block; margin-top: 2px; font-size: 15px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cfg-recorder__toggle.is-recording { border-color: rgba(239, 68, 68, .65); background: rgba(239, 68, 68, .14); color: #fecaca; }
+.cfg-recorder__recent { display: flex; flex-direction: column; gap: 4px; }
+.cfg-recorder__recent:empty { display: none; }
+.cfg-recorder__recent-title { margin: 1px 0 1px; font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.cfg-recorder__flight { width: 100%; display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 10.5px; text-align: left; cursor: pointer; }
+.cfg-recorder__flight:hover { border-color: var(--accent); }
+.cfg-recorder__flight b { font-size: 11px; }
+.cfg-recorder__flight small { margin-left: auto; color: var(--muted); font-size: 9.5px; white-space: nowrap; }
+@keyframes recorder-pulse { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .55); } 70% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+
+/* Botão da caixa preta no mapa, abaixo da mira da aeronave. */
+.pm-recorder-btn { position: relative; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 1px solid var(--pm-border, #46617f); border-radius: 5px; background: var(--pm-bg, rgba(18, 27, 42, .94)); cursor: pointer; box-shadow: var(--pm-shadow, 0 4px 14px rgba(0, 0, 0, .35)); }
+.pm-recorder-btn img { width: 19px; height: 19px; display: block; pointer-events: none; }
+.pm-recorder-btn:hover { border-color: #ff9d66; }
+.pm-recorder-btn.is-recording { border-color: #ef4444; box-shadow: 0 0 0 2px rgba(239, 68, 68, .28); }
+.pm-recorder-btn.is-recording::after { content: ""; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: #ef4444; animation: recorder-pulse 1.4s infinite; }
+
+/* Folha "Caixa preta": lista de voos e detalhe do voo gravado. */
+.rec-box { display: flex; flex-direction: column; gap: 12px; }
+.rec-box__hero { display: flex; align-items: center; gap: 12px; }
+.rec-box__icon { width: 46px; height: 46px; flex: none; }
+.rec-box__route { font-size: 20px; font-weight: 800; letter-spacing: -.02em; color: var(--text); }
+.rec-box__meta { margin-top: 2px; font-size: 11px; color: var(--muted); }
+.rec-box__badge { margin-left: auto; padding: 4px 9px; border-radius: 999px; background: rgba(45, 212, 191, .12); color: var(--accent); font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.rec-box__kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 7px; }
+.rec-box__kpi { padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel-2); min-width: 0; }
+.rec-box__kpi span { display: block; font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.rec-box__kpi b { display: block; margin-top: 2px; font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; }
+.rec-box__actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.rec-box__actions a, .rec-box__actions button { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 11px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.rec-box__actions a:hover, .rec-box__actions button:hover { border-color: var(--accent); }
+.rec-box__actions .danger { color: #fca5a5; border-color: rgba(239, 68, 68, .35); }
+.rec-box__list { display: flex; flex-direction: column; gap: 6px; }
+.rec-box__flight { width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.rec-box__flight:hover { border-color: var(--accent); }
+.rec-box__flight-route { font-size: 13px; font-weight: 800; }
+.rec-box__flight-sub { font-size: 10px; color: var(--muted); }
+.rec-box__flight-side { text-align: right; font-size: 10px; color: var(--muted); white-space: nowrap; }
+.rec-box__flight-side b { display: block; color: var(--text); font-size: 12px; }
+.rec-box__tablewrap { max-height: 340px; overflow: auto; border: 1px solid var(--border); border-radius: 9px; }
+.rec-box__table { width: 100%; border-collapse: collapse; font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.rec-box__table th { position: sticky; top: 0; z-index: 1; padding: 5px 7px; background: #1a2433; color: var(--muted); text-align: right; font-size: 9px; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.rec-box__table th:first-child, .rec-box__table td:first-child { text-align: left; }
+.rec-box__table td { padding: 4px 7px; border-top: 1px solid rgba(255, 255, 255, .05); text-align: right; color: var(--text); }
+.rec-box__table tr:nth-child(even) td { background: rgba(255, 255, 255, .02); }
+.rec-box__empty { padding: 18px; border: 1px dashed var(--border); border-radius: 10px; color: var(--muted); font-size: 12px; text-align: center; }
+.rec-box__note { margin: 0; font-size: 10px; line-height: 1.4; color: var(--muted); }
+.rec-box__foot { display: flex; justify-content: space-between; gap: 10px; font-size: 10px; color: var(--muted); }
+
 /* Análise de relevo (estimativa para simulação) */
 .terrain-hint { margin: 8px 0 4px; font-size: 10px; line-height: 1.4; color: var(--muted); }
 .route-level-hint { margin-top: 5px; font-size: 10px; line-height: 1.4; color: var(--muted); }

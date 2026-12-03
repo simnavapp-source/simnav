@@ -10,6 +10,7 @@ from .airports import AirportDatabase
 from .api.routes import build_router
 from .charts import ChartService
 from .navdata import NavDatabase
+from .recorder import FlightRecorder
 from .storage import Database
 from .telemetry import TelemetryManager
 from .weather import WeatherClient
@@ -37,6 +38,7 @@ def create_app(config):
                                config=config.get("airports", {}).get("ourairports", {}))
     weather = WeatherClient(config.get("weather", {}))
     db = Database(config.get("storage", {}).get("db_path", "simnav.db"))
+    recorder = FlightRecorder(telemetry, config)
     state = {
         "navdb": navdb,
         "telemetry": telemetry,
@@ -45,6 +47,7 @@ def create_app(config):
         "airports": airports,
         "weather": weather,
         "db": db,
+        "recorder": recorder,
     }
 
     @asynccontextmanager
@@ -52,9 +55,11 @@ def create_app(config):
         await asyncio.to_thread(_load_navdata, navdb, config)
         await asyncio.to_thread(_load_airports, airports)
         telemetry.start()
+        recorder.start_service()
         try:
             yield
         finally:
+            recorder.shutdown()
             telemetry.stop()
             await weather.aclose()
 

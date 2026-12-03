@@ -1,0 +1,78 @@
+// Caixa preta (gravador de voo): cartão nas Configurações, botão no mapa,
+// gravação no servidor e artefatos KML/CSV/relatório.
+//   node tests/flight_recorder.test.js
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+
+const root = path.join(__dirname, "..");
+const read = (...parts) => fs.readFileSync(path.join(root, ...parts), "utf8");
+const app = read("simnav", "static", "app.js");
+const html = read("simnav", "static", "index.html");
+const css = read("simnav", "static", "style.css");
+const routes = read("simnav", "api", "routes.py");
+const main = read("simnav", "main.py");
+const config = read("simnav", "config.py");
+
+let checks = 0;
+function ok(condition, message) {
+  assert.ok(condition, message);
+  checks += 1;
+}
+
+ok(fs.existsSync(path.join(root, "simnav", "recorder.py")),
+  "módulo simnav/recorder.py não existe");
+ok(html.includes('id="cfg-card-recorder"') && html.includes('id="cfg-recorder-toggle"') &&
+  html.includes('id="cfg-recorder-open"') && html.includes('id="cfg-recorder-recent"'),
+  "cartão da caixa preta ausente nas Configurações");
+ok(html.includes('id="cfg-card-recorder"') &&
+  html.indexOf('id="cfg-card-recorder"') > html.indexOf('id="cfg-card-aeronave"') &&
+  html.indexOf('id="cfg-card-recorder"') < html.indexOf('id="cfg-advanced"'),
+  "caixa preta deve ficar ao lado do ícone da aeronave, antes do Avançado");
+ok(html.includes('class="cfg-cat">Aeronave e gravação') &&
+  html.includes("cone_gravador_de_voo_hd.svg"),
+  "categoria/cartão não usam o ícone guardado do gravador");
+ok(html.includes('src="assets/icons/cone_gravador_de_voo_hd.svg"') &&
+  fs.existsSync(path.join(root, "simnav", "static", "assets", "icons",
+    "cone_gravador_de_voo_hd.svg")),
+  "ícone do gravador não está sendo usado");
+
+ok(css.includes(".cfg-recorder__icon") && css.includes(".cfg-recorder.is-recording") &&
+  css.includes(".pm-recorder-btn.is-recording") && css.includes(".rec-box__table") &&
+  css.includes("@keyframes recorder-pulse"),
+  "estilos do cartão/botão/folha da caixa preta ausentes");
+
+ok(app.includes("async function toggleFlightRecorder()") &&
+  app.includes('api("/api/recorder/start"') &&
+  app.includes('api("/api/recorder/stop"') &&
+  app.includes("async function openRecorderBox()") &&
+  app.includes("async function openRecorderFlight("),
+  "ações de iniciar/encerrar/abrir a caixa preta ausentes");
+ok(app.includes('"pm-recorder-btn"') &&
+  app.includes("if (opts.recorder !== false)") &&
+  app.includes("updateRecorderButtons(recorderUi.status)"),
+  "botão da caixa preta não foi adicionado ao mapa");
+ok(app.includes('action === "recorder-view"') &&
+  app.includes('action === "recorder-delete"') &&
+  app.includes('ofpSheetMode === "recorder-detail"'),
+  "navegação/exclusão da caixa preta na folha ausente");
+ok(app.includes("function recorderMetadata()") &&
+  app.includes("flight_number:") && app.includes("airac: String(appAirac"),
+  "cabeçalho do voo (origem, destino, aeronave, matrícula, AIRAC) não é coletado");
+ok(app.includes("max_samples=600") && app.includes("/report") &&
+  app.includes("/kml") && app.includes("/csv"),
+  "folha da caixa preta não oferece detalhe, KML, CSV e relatório");
+
+ok(main.includes("FlightRecorder") && main.includes("recorder.start_service()") &&
+  main.includes("recorder.shutdown()"),
+  "gravador não está ligado ao ciclo de vida do servidor");
+ok(routes.includes('@router.post("/api/recorder/start")') &&
+  routes.includes('@router.post("/api/recorder/stop")') &&
+  routes.includes('"/api/recorder/flights/{flight_id}/kml"') &&
+  routes.includes('"/api/recorder/flights/{flight_id}/csv"') &&
+  routes.includes('"/api/recorder/flights/{flight_id}/report"'),
+  "endpoints da caixa preta ausentes");
+ok(config.includes('"recorder": {"dir": "recordings", "sample_hz": 1.0}'),
+  "configuração padrão do gravador ausente");
+
+console.log(`${checks} checks OK · caixa preta`);

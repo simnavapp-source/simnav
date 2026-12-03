@@ -29,7 +29,7 @@ ok(html.includes('id="cfg-card-simulador"') && html.includes(">Simulador de voo<
 const reguaCard = html.slice(html.indexOf('id="cfg-card-regua"'), html.indexOf('id="cfg-card-monitor"'));
 const interfaceCard = html.slice(html.indexOf('id="cfg-card-interface"'), html.indexOf('id="cfg-card-regua"'));
 ok(html.includes('class="cfg-cat">Geral') && html.includes('class="cfg-cat">Mapa e dados') &&
-  html.includes('class="cfg-cat">Aeronave no mapa') &&
+  html.includes('class="cfg-cat">Aeronave e gravação') &&
   css.includes(".cfg-body") && css.includes("grid-template-columns: repeat(4, minmax(0, 1fr))"),
   "configurações não estão agrupadas em cartões compactos por categoria");
 ok(reguaCard.includes('id="cfg-zoom-readout"') && !interfaceCard.includes('id="cfg-zoom-readout"'),

@@ -23,7 +23,7 @@
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;configblocos3">
+  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;caixapreta1">
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -1153,7 +1153,7 @@
           <p class="cfg-help">Atualize pelo Navigraph Navdata Center; o app detecta e recarrega sozinho. <button id="cfg-navigraph" class="cfg-linkbtn" type="button">Abrir Navigraph <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></button></p>
         </section>
 
-        <h2 class="cfg-cat">Aeronave no mapa</h2>
+        <h2 class="cfg-cat">Aeronave e gravação</h2>
         <section class="cfg-card cfg-card--half" id="cfg-card-aeronave">
           <h2 class="cfg-card__title">Ícone da aeronave</h2>
           <div class="aircraft-layout">
@@ -1184,6 +1184,29 @@
               </div>
             </div>
           </div>
+        </section>
+
+        <section class="cfg-card cfg-card--half cfg-recorder" id="cfg-card-recorder">
+          <div class="cfg-recorder__head">
+            <img class="cfg-recorder__icon" src="assets/icons/cone_gravador_de_voo_hd.svg" alt="" draggable="false">
+            <div class="cfg-recorder__titles">
+              <h2 class="cfg-card__title">Gravador de voo</h2>
+              <p class="cfg-recorder__state" id="cfg-recorder-state"><span class="cfg-recorder__dot" aria-hidden="true"></span><span id="cfg-recorder-state-text">Parado</span></p>
+            </div>
+            <span class="cfg-recorder__badge">Caixa preta</span>
+          </div>
+          <div class="cfg-recorder__stats">
+            <div><span>Duração</span><b id="cfg-recorder-time">00:00</b></div>
+            <div><span>Amostras</span><b id="cfg-recorder-samples">0</b></div>
+            <div><span>Tamanho</span><b id="cfg-recorder-size">0 B</b></div>
+          </div>
+          <div class="cfg-row">
+            <button id="cfg-recorder-toggle" class="btn small cfg-recorder__toggle" type="button">Iniciar gravação</button>
+            <button id="cfg-recorder-open" class="btn small" type="button">Abrir caixa preta</button>
+          </div>
+          <p class="cfg-help">Grava posição, altitude, velocidades, atitude, combustível, motor e vento a cada segundo. Ao encerrar, gera o KML para Google Earth, o CSV e o relatório do voo. Nada é gravado sem você iniciar.</p>
+          <div class="cfg-recorder__recent" id="cfg-recorder-recent"></div>
+          <div class="cfg-error" data-error="recorder"></div>
         </section>
 
         <details class="cfg-card cfg-card--full" id="cfg-advanced">
@@ -1392,6 +1415,6 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;configblocos3"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;caixapreta1"></script>
 </body>
 </html>

@@ -97,6 +97,10 @@ class SourceRequest(BaseModel):
     source: str
 
 
+class RecorderStartRequest(BaseModel):
+    metadata: Optional[dict] = None
+
+
 class ConfigUpdate(BaseModel):
     aircraft: Optional[dict] = None
     telemetry: Optional[dict] = None
@@ -300,6 +304,7 @@ def build_router(state):
     airports = state["airports"]
     weather = state["weather"]
     db = state["db"]
+    recorder = state.get("recorder")
     terrain_cfg = config.get("terrain", {})
     terrain = TerrariumCache(
         cache_dir=terrain_cfg.get("cache_dir", "cache/terrain"),
@@ -1471,6 +1476,95 @@ def build_router(state):
     @router.get("/api/plan-weather/wind")
     async def plan_weather_wind(lat: str = "", lon: str = ""):
         return await plan_weather.wind(parse_coords(lat), parse_coords(lon))
+
+    # ------------------------- Caixa preta (gravador de voo) -----------------
+    def recorder_or_503():
+        if recorder is None:
+            raise HTTPException(status_code=503, detail="Gravador de voo indisponível")
+        return recorder
+
+    def recorder_filename(meta, ext):
+        meta = meta or {}
+        dep = str(meta.get("dep") or "XXXX").upper()
+        arr = str(meta.get("arr") or "XXXX").upper()
+        started = str(meta.get("started_at") or "")
+        base = f"SimNav-{dep}-{arr}-{started or meta.get('id') or 'voo'}"
+        base = re.sub(r"[^A-Za-z0-9_-]+", "-", base).strip("-") or "SimNav-voo"
+        return f"{base}.{ext}"
+
+    def recorder_file(flight_id, name, ext, media_type, inline=False):
+        service = recorder_or_503()
+        try:
+            meta = service.get_meta(flight_id)
+            body = service.artifact(flight_id, name)
+        except KeyError:
+            raise HTTPException(status_code=404, detail="Gravação não encontrada")
+        disposition = "inline" if inline else "attachment"
+        return Response(
+            body,
+            media_type=media_type,
+            headers={
+                "Content-Disposition":
+                    f'{disposition}; filename="{recorder_filename(meta, ext)}"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+    @router.get("/api/recorder/status")
+    def recorder_status():
+        return recorder_or_503().status()
+
+    @router.get("/api/recorder/flights")
+    def recorder_flights():
+        service = recorder_or_503()
+        return {"flights": service.summaries(limit=200)}
+
+    @router.get("/api/recorder/flights/{flight_id}")
+    def recorder_flight(flight_id: str, max_samples: int = 600):
+        service = recorder_or_503()
+        try:
+            return service.flight_detail(
+                flight_id, max_samples=max(1, min(5000, int(max_samples)))
+            )
+        except KeyError:
+            raise HTTPException(status_code=404, detail="Gravação não encontrada")
+
+    @router.post("/api/recorder/start")
+    def recorder_start(body: Optional[RecorderStartRequest] = None):
+        service = recorder_or_503()
+        return service.start((body.metadata if body else None) or {})
+
+    @router.post("/api/recorder/stop")
+    def recorder_stop():
+        return recorder_or_503().stop()
+
+    @router.delete("/api/recorder/flights/{flight_id}")
+    def recorder_delete(flight_id: str):
+        service = recorder_or_503()
+        try:
+            service.delete(flight_id)
+        except KeyError:
+            raise HTTPException(status_code=404, detail="Gravação não encontrada")
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+        return {"ok": True}
+
+    @router.get("/api/recorder/flights/{flight_id}/kml")
+    def recorder_kml(flight_id: str):
+        return recorder_file(
+            flight_id, "track.kml", "kml",
+            "application/vnd.google-earth.kml+xml",
+        )
+
+    @router.get("/api/recorder/flights/{flight_id}/csv")
+    def recorder_csv(flight_id: str):
+        return recorder_file(flight_id, "track.csv", "csv", "text/csv")
+
+    @router.get("/api/recorder/flights/{flight_id}/report")
+    def recorder_report(flight_id: str):
+        return recorder_file(
+            flight_id, "report.html", "html", "text/html; charset=utf-8", inline=True
+        )
 
     @router.websocket("/ws/telemetry")
     async def ws_telemetry(websocket: WebSocket):

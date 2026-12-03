@@ -732,6 +732,9 @@ DEFAULT_CONFIG = {
     "weather": {"enabled": True, "cache_seconds": 300, "timeout_s": 12},
     "simbrief": {"enabled": True, "username": "", "userid": ""},
     "storage": {"db_path": "simnav.db"},
+    # Caixa preta: pasta dos voos gravados e taxa de amostragem. A gravação em
+    # si é opt-in pelo botão na tela; nada é coletado automaticamente.
+    "recorder": {"dir": "recordings", "sample_hz": 1.0},
     "map": {
         "orientation": "north",
         "basemap": "osm",

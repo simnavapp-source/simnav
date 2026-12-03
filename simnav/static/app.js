@@ -9714,6 +9714,321 @@ async function discardConfig() {
   refreshActivePlanTocTod();
 }
 
+// ---------- Caixa preta (gravador de voo) ----------
+const recorderUi = { status: null, poll: null };
+
+function fmtRecorderDuration(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const mm = String(m).padStart(2, "0");
+  const ss = String(s).padStart(2, "0");
+  return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+function fmtRecorderBytes(bytes) {
+  const size = Math.max(0, Number(bytes) || 0);
+  if (size < 1024) return `${Math.round(size)} B`;
+  if (size < 1048576) return `${(size / 1024).toFixed(1)} kB`;
+  return `${(size / 1048576).toFixed(1)} MB`;
+}
+
+function fmtRecorderDate(ts) {
+  const value = Number(ts);
+  if (!Number.isFinite(value) || value <= 0) return "--";
+  return new Date(value * 1000).toLocaleString("pt-BR", {
+    day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+  });
+}
+
+function fmtRecorderClock(ts) {
+  const value = Number(ts);
+  if (!Number.isFinite(value) || value <= 0) return "--:--:--";
+  return new Date(value * 1000).toISOString().slice(11, 19);
+}
+
+function recNum(value, digits = 0) {
+  const number = Number(value);
+  if (value === null || value === undefined || value === "" || !Number.isFinite(number)) return "--";
+  return number.toLocaleString("pt-BR", {
+    minimumFractionDigits: digits, maximumFractionDigits: digits,
+  });
+}
+
+function recorderMetadata() {
+  const plan = (planStore && planStore.value) || state.currentPlan || {};
+  const ofp = plan.ofp || {};
+  const aircraft = ofp.aircraft_info || {};
+  const tel = state.lastTelemetry || {};
+  const pick = (...values) => {
+    for (const value of values) {
+      if (value !== null && value !== undefined && String(value).trim()) return String(value).trim();
+    }
+    return "";
+  };
+  return {
+    dep: pick(plan.dep, ofp.origin, ofp.dep),
+    arr: pick(plan.arr, ofp.destination, ofp.arr),
+    flight_number: pick(plan.flight_number, ofp.flight_number, ofp.callsign),
+    aircraft_type: pick(plan.aircraft_type, aircraft.name, ofp.aircraft_type),
+    aircraft_reg: pick(plan.aircraft_reg, aircraft.reg, ofp.aircraft_reg),
+    operator: pick(plan.operator, ofp.operator),
+    aircraft_name: pick(state.aircraftIcon, ""),
+    airac: String(appAirac || ""),
+    source: pick(tel.source, tel.active_source),
+    plan_id: pick(plan.id),
+  };
+}
+
+function updateRecorderButtons(status) {
+  const recording = !!(status && status.recording);
+  document.querySelectorAll(".pm-recorder-btn").forEach((btn) => {
+    btn.classList.toggle("is-recording", recording);
+    btn.setAttribute("aria-pressed", recording ? "true" : "false");
+    btn.title = recording
+      ? "Caixa preta gravando — clique para encerrar"
+      : "Iniciar gravação da caixa preta";
+  });
+}
+
+function renderRecorderRecent(recent) {
+  const box = $("cfg-recorder-recent");
+  if (!box) return;
+  const flights = (recent || []).slice(0, 3);
+  box.innerHTML = flights.length
+    ? '<div class="cfg-recorder__recent-title">Últimos voos</div>' +
+      flights.map((flight) =>
+        `<button type="button" class="cfg-recorder__flight" data-recorder-flight="${escHtml(flight.id)}">` +
+        `<b>${escHtml(flight.dep || "????")} → ${escHtml(flight.arr || "????")}</b>` +
+        `<span>${escHtml(fmtRecorderDate(flight.started_ts))}</span>` +
+        `<small>${escHtml(fmtRecorderDuration(flight.duration_s))}</small></button>`
+      ).join("")
+    : "";
+}
+
+function renderRecorderCard(status) {
+  const card = $("cfg-card-recorder");
+  if (!card) return;
+  const recording = !!(status && status.recording);
+  card.classList.toggle("is-recording", recording);
+  if ($("cfg-recorder-state-text")) {
+    $("cfg-recorder-state-text").textContent = recording ? "Gravando" : "Parado";
+  }
+  if ($("cfg-recorder-time")) {
+    $("cfg-recorder-time").textContent = fmtRecorderDuration(status && status.duration_s);
+  }
+  if ($("cfg-recorder-samples")) {
+    $("cfg-recorder-samples").textContent = recNum((status && status.samples) || 0);
+  }
+  if ($("cfg-recorder-size")) {
+    $("cfg-recorder-size").textContent = fmtRecorderBytes((status && status.bytes) || 0);
+  }
+  const toggle = $("cfg-recorder-toggle");
+  if (toggle) {
+    toggle.textContent = recording ? "Encerrar gravação" : "Iniciar gravação";
+    toggle.classList.toggle("is-recording", recording);
+  }
+  renderRecorderRecent(status && status.recent);
+  const error = document.querySelector('[data-error="recorder"]');
+  if (error) error.textContent = (status && status.error) || "";
+}
+
+async function refreshRecorderStatus() {
+  try {
+    const status = await api("/api/recorder/status");
+    recorderUi.status = status;
+    renderRecorderCard(status);
+    updateRecorderButtons(status);
+  } catch (e) {
+    // Mantém o último estado conhecido; o próximo ciclo tenta de novo.
+  }
+}
+
+async function toggleFlightRecorder() {
+  const status = recorderUi.status;
+  const recording = !!(status && status.recording);
+  const buttons = document.querySelectorAll("#cfg-recorder-toggle, .pm-recorder-btn");
+  buttons.forEach((btn) => { btn.disabled = true; });
+  try {
+    if (recording) {
+      const result = await api("/api/recorder/stop", { method: "POST" });
+      await refreshRecorderStatus();
+      const flight = result && result.flight;
+      showActionToast("Gravação encerrada · KML, CSV e relatório gerados", null, { duration: 2600 });
+      if (flight && flight.id) openRecorderFlight(flight.id);
+    } else {
+      await api("/api/recorder/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ metadata: recorderMetadata() }),
+      });
+      await refreshRecorderStatus();
+      showActionToast("Caixa preta iniciada", null, { duration: 1800 });
+    }
+  } catch (e) {
+    showActionToast("Gravador: " + (e.message || "erro"), null, { duration: 3500 });
+    await refreshRecorderStatus();
+  } finally {
+    buttons.forEach((btn) => { btn.disabled = false; });
+  }
+}
+
+function renderRecorderList(flights) {
+  const list = flights || [];
+  const rows = list.map((flight) =>
+    `<button type="button" class="rec-box__flight" data-action="recorder-view" data-flight="${escHtml(flight.id)}">` +
+    `<span class="rec-box__flight-route">${escHtml(flight.dep || "????")} → ${escHtml(flight.arr || "????")}</span>` +
+    `<span class="rec-box__flight-sub">${escHtml(fmtRecorderDate(flight.started_ts))} · ` +
+    `${escHtml(flight.aircraft_type || "Aeronave")}` +
+    `${flight.aircraft_reg ? " · " + escHtml(flight.aircraft_reg) : ""}</span>` +
+    `<span class="rec-box__flight-side"><b>${escHtml(fmtRecorderDuration(flight.duration_s))}</b>` +
+    `${recNum(flight.distance_nm, 1)} NM</span></button>`
+  ).join("");
+  return `<div class="rec-box">` +
+    `<div class="rec-box__hero">` +
+    `<img class="rec-box__icon" src="assets/icons/cone_gravador_de_voo_hd.svg" alt="">` +
+    `<div><div class="rec-box__route">Caixa preta</div>` +
+    `<div class="rec-box__meta">${list.length ? list.length + " voo(s) gravado(s) neste computador" : "Nenhum voo gravado ainda"}</div></div>` +
+    `</div>` +
+    (list.length
+      ? `<div class="rec-box__list">${rows}</div>`
+      : '<div class="rec-box__empty">Inicie a gravação no cartão <b>Gravador de voo</b> ou pelo botão da caixa preta no mapa.</div>') +
+    `<p class="rec-box__note">Cada voo gera um KML para o Google Earth, um CSV completo e um relatório HTML com cabeçalho, resumo e telemetria.</p>` +
+    `</div>`;
+}
+
+function renderRecorderFlight(data) {
+  const meta = (data && data.meta) || {};
+  const info = meta.metadata || {};
+  const summary = (data && data.summary) || {};
+  const samples = Array.isArray(data && data.samples) ? data.samples : [];
+  const recording = meta.status === "recording";
+  const id = String(meta.id || "");
+  const dep = info.dep || "????";
+  const arr = info.arr || "????";
+  const encode = (value) => encodeURIComponent(value);
+  const kpis = [
+    ["Duração", fmtRecorderDuration(summary.duration_s)],
+    ["Distância", recNum(summary.distance_nm, 1) + " NM"],
+    ["Altitude máx.", recNum(summary.max_alt_ft, 0) + " ft"],
+    ["Altitude mín.", recNum(summary.min_alt_ft, 0) + " ft"],
+    ["GS máxima", recNum(summary.max_gs_kt, 0) + " kt"],
+    ["VS máx.", recNum(summary.max_vs_fpm, 0) + " fpm"],
+    ["Combustível usado", recNum(summary.fuel_used_kg, 0) + " kg"],
+    ["Amostras", recNum(summary.sample_count, 0)],
+  ];
+  const kpiHtml = kpis.map(([label, value]) =>
+    `<div class="rec-box__kpi"><span>${escHtml(label)}</span><b>${escHtml(value)}</b></div>`
+  ).join("");
+  const actions = recording
+    ? '<p class="rec-box__note">Gravação em andamento — o KML, o CSV e o relatório são gerados ao encerrar.</p>'
+    : `<div class="rec-box__actions">` +
+      `<a href="/api/recorder/flights/${encode(id)}/kml" download>Baixar KML</a>` +
+      `<a href="/api/recorder/flights/${encode(id)}/report" target="_blank" rel="noopener">Abrir relatório</a>` +
+      `<a href="/api/recorder/flights/${encode(id)}/csv" download>Baixar CSV</a>` +
+      `<button type="button" class="danger" data-action="recorder-delete" data-flight="${escHtml(id)}">Excluir</button>` +
+      `</div>`;
+  const rows = samples.map((sample) =>
+    `<tr><td>${escHtml(fmtRecorderClock(sample.t))}</td>` +
+    `<td>${recNum(sample.alt, 0)}</td><td>${recNum(sample.agl, 0)}</td>` +
+    `<td>${recNum(sample.ias, 0)}</td><td>${recNum(sample.gs, 0)}</td>` +
+    `<td>${recNum(sample.vs, 0)}</td><td>${recNum(sample.hdg, 0)}</td>` +
+    `<td>${recNum(sample.fuel, 0)}</td><td>${recNum(sample.ff, 0)}</td></tr>`
+  ).join("");
+  const table = samples.length
+    ? `<div class="rec-box__tablewrap"><table class="rec-box__table"><thead><tr>` +
+      `<th>UTC</th><th>Alt MSL</th><th>AGL</th><th>IAS</th><th>GS</th><th>VS</th>` +
+      `<th>Proa</th><th>Comb.</th><th>Consumo</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    : '<div class="rec-box__empty">Nenhuma amostra de posição foi gravada. Verifique a conexão com o simulador e grave novamente.</div>';
+  const total = Number(data && data.total_samples) || samples.length;
+  const shownNote = samples.length && total > samples.length
+    ? `<p class="rec-box__note">Mostrando ${samples.length} de ${total} amostras. O CSV e o KML mantêm todos os pontos.</p>`
+    : "";
+  return `<div class="rec-box">` +
+    `<div class="rec-box__hero">` +
+    `<img class="rec-box__icon" src="assets/icons/cone_gravador_de_voo_hd.svg" alt="">` +
+    `<div><div class="rec-box__route">${escHtml(dep)} → ${escHtml(arr)}</div>` +
+    `<div class="rec-box__meta">${escHtml(fmtRecorderDate(meta.started_ts))} · ` +
+    `${escHtml(info.flight_number || "Voo sem número")} · ` +
+    `${escHtml(info.aircraft_type || "Aeronave")}` +
+    `${info.aircraft_reg ? " · " + escHtml(info.aircraft_reg) : ""}</div></div>` +
+    `<span class="rec-box__badge">${recording ? "Gravando" : "Voo gravado"}</span>` +
+    `</div>` +
+    `<div class="rec-box__kpis">${kpiHtml}</div>` +
+    actions +
+    `<div class="rec-box__foot"><span>Início ${escHtml(fmtRecorderDate(meta.started_ts))}</span>` +
+    `<span>Fim ${escHtml(fmtRecorderDate(meta.finished_ts))}</span></div>` +
+    table + shownNote + `</div>`;
+}
+
+async function openRecorderBox() {
+  try {
+    const data = await api("/api/recorder/flights");
+    openSheet("recorder-list", "Caixa preta", "Voos gravados neste computador",
+      renderRecorderList((data && data.flights) || []));
+  } catch (e) {
+    showActionToast("Não foi possível abrir a caixa preta", null, { duration: 3000 });
+  }
+}
+
+async function openRecorderFlight(flightId) {
+  if (!flightId) return;
+  try {
+    const data = await api(
+      `/api/recorder/flights/${encodeURIComponent(flightId)}?max_samples=600`
+    );
+    const meta = (data && data.meta) || {};
+    const info = meta.metadata || {};
+    const subtitle = `${info.dep || "????"} → ${info.arr || "????"} · ` +
+      fmtRecorderDate(meta.started_ts);
+    openSheet("recorder-detail", "Caixa preta", subtitle, renderRecorderFlight(data));
+  } catch (e) {
+    showActionToast("Gravação não encontrada", null, { duration: 3000 });
+  }
+}
+
+async function deleteRecorderFlight(flightId) {
+  if (!flightId) return;
+  const action = await openAppDialog({
+    title: "Excluir gravação",
+    text: "O voo, o KML, o CSV e o relatório serão apagados deste computador. Essa ação não pode ser desfeita.",
+    actions: [
+      { id: "delete", label: "Excluir gravação" },
+      { id: "cancel", label: "Cancelar" },
+    ],
+  });
+  if (action !== "delete") return;
+  try {
+    await api(`/api/recorder/flights/${encodeURIComponent(flightId)}`, { method: "DELETE" });
+    await refreshRecorderStatus();
+    showActionToast("Gravação excluída", null, { duration: 2000 });
+    openRecorderBox();
+  } catch (e) {
+    showActionToast("Não foi possível excluir: " + (e.message || "erro"), null, { duration: 3500 });
+  }
+}
+
+function initRecorderCard() {
+  const recent = $("cfg-recorder-recent");
+  if (recent && !recent.dataset.bound) {
+    recent.dataset.bound = "1";
+    recent.addEventListener("click", (event) => {
+      const btn = event.target && event.target.closest
+        ? event.target.closest("[data-recorder-flight]") : null;
+      if (btn) openRecorderFlight(btn.getAttribute("data-recorder-flight"));
+    });
+  }
+  if (!recorderUi.poll) {
+    recorderUi.poll = setInterval(() => {
+      const active = !!(recorderUi.status && recorderUi.status.recording);
+      const view = $("view-settings");
+      if (active || (view && view.classList.contains("active"))) refreshRecorderStatus();
+    }, 1000);
+  }
+  refreshRecorderStatus();
+}
+
 async function changeSource() {
   const source = $("source-select").value;
   try {
@@ -13066,7 +13381,10 @@ function initActions() {
   const zr = $("cfg-zoom-readout");
   if (zr) zr.onchange = () => setScaleReadoutVisible(zr.checked);
 
+  if ($("cfg-recorder-toggle")) $("cfg-recorder-toggle").onclick = toggleFlightRecorder;
+  if ($("cfg-recorder-open")) $("cfg-recorder-open").onclick = openRecorderBox;
   initAircraftPicker();
+  initRecorderCard();
   bindConfigDirtyWatch();
   bindProfileSheetActions();
   bindOfpSheetActions();
@@ -16776,6 +17094,7 @@ function bindOfpSheetActions() {
   const back = document.getElementById("ofp-sheet-back");
   if (back) back.addEventListener("click", () => {
     if (ofpSheetMode === "perfil-edit") renderPerfisSheet();
+    else if (ofpSheetMode === "recorder-detail") openRecorderBox();
     else closeOfpSheet();
   });
   const body = document.getElementById("ofp-sheet-body");
@@ -16788,6 +17107,10 @@ function bindOfpSheetActions() {
       if (plan && plan.ofp && plan.ofp.plan_html) openOfpModal(plan.ofp.plan_html);
     } else if (action === "download-ofp") {
       downloadOfpHtml(planStore.get());
+    } else if (action === "recorder-view") {
+      openRecorderFlight(target.getAttribute("data-flight"));
+    } else if (action === "recorder-delete") {
+      deleteRecorderFlight(target.getAttribute("data-flight"));
     }
   });
   document.addEventListener("keydown", (e) => {
@@ -29836,6 +30159,24 @@ function mountRouteMap(containerEl, options = {}) {
       // Mesmo comportamento do mapa principal: arrastar solta o follow.
       // Sem isto, a aeronave virtual mantinha o mapa do Plano preso à mira.
       map.on("dragstart", () => setFollowAircraft(false));
+      // Caixa preta: fica logo abaixo da mira da aeronave. O gravador roda no
+      // servidor, então fechar a tela não interrompe a gravação.
+      if (opts.recorder !== false) {
+        const RecorderControl = L.Control.extend({
+          options: { position: controlPosition },
+          onAdd: function () {
+            const btn = L.DomUtil.create("button", "pm-recorder-btn");
+            btn.type = "button";
+            btn.setAttribute("data-recorder-toggle", "1");
+            btn.innerHTML = '<img src="assets/icons/cone_gravador_de_voo_hd.svg" alt="">';
+            L.DomEvent.disableClickPropagation(btn);
+            L.DomEvent.on(btn, "click", () => toggleFlightRecorder());
+            updateRecorderButtons(recorderUi.status);
+            return btn;
+          },
+        });
+        new RecorderControl().addTo(map);
+      }
     }
     if (opts.fullscreen) {
       const FullscreenControl = L.Control.extend({
