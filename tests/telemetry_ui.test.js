@@ -138,16 +138,31 @@ ok(html.includes('id="hud-filters"') &&
   ["all", "nav", "engine", "fuel", "env"].every((cat) =>
     html.includes(`data-hud-filter="${cat}"`)) &&
   !html.includes('data-hud-filter="time"') &&
+  html.includes('id="hud-empty"') &&
+  app.includes("const HUD_CATEGORIES =") &&
+  app.includes("function toggleHudFilter(") &&
+  app.includes("function hudSelectionValue(") &&
+  app.includes("hudSelectionValue(ids)") &&
   css.includes(".hud-toolbar") && css.includes(".hud-filter") &&
-  css.includes('.hud[data-hud-filter="engine"]') &&
+  css.includes('.hud:not([data-hud-filter~="engine"])') &&
+  css.includes(".hud-group--engine") &&
+  css.includes(".hud.is-empty-filter") &&
+  css.includes(".hud-empty") &&
   css.includes(".hud.hud-measuring") &&
   css.includes(".hud-filters") && css.includes("hud--filters-dismissed") &&
   css.includes(".hud:hover .hud-filters") &&
   /\.hud-filters\s*\{[^}]*inset:\s*0/.test(css) &&
   !css.includes("bottom: calc(100% + 8px)") &&
-  /\.hud-toolbar\s*\{[^}]*z-index:\s*3/.test(css) &&
-  css.includes(":not(.hud-group--time)"),
+  /\.hud-toolbar\s*\{[^}]*z-index:\s*3/.test(css),
   "filtro por categoria da fita ausente ou fora da fita");
+ok(app.includes('"motor": { id: "motor"') &&
+  app.includes('{id:"motor", titulo:"Motor"') &&
+  app.includes('case "motor": return monitorRenderMotorWidget(inst);') &&
+  app.includes("function monitorRenderMotorWidget(") &&
+  app.includes("engine_map_inhg") && app.includes("engine_oil_temp_c") &&
+  app.includes("engine_cht_c") && app.includes("engine_egt_c") &&
+  app.includes("engine_n1_pct"),
+  "widget Motor do Painel de Voo não usa os dados do HUD");
 ok(html.includes('id="hud-scrollbar"') && html.includes('id="hud-scrollbar-thumb"') &&
   html.includes('role="scrollbar"') && html.includes('aria-controls="hud-scroll"') &&
   app.includes("function updateHudScrollbar(") &&

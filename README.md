@@ -120,7 +120,10 @@ O clima fica dentro da **Pesquisar**: no card do aeródromo, o botão
 **METAR decodificado** abre a tela de METAR já carregada com o ICAO consultado, e
 o botão **Vento** abre o Windy centrado no aeródromo. O botão *Voltar* dessa tela
 retorna à Pesquisar. No Windy, os atalhos do plano centralizam o mapa no
-aeródromo correspondente, e **Abrir METAR** leva ao METAR decodificado.
+aeródromo correspondente, e **Abrir METAR** leva ao METAR decodificado. O botão
+**Mais camadas** abre camadas adicionais gratuitas, como **Gelo**, turbulência,
+tipo de precipitação, CAPE, visibilidade, base/topo das nuvens, neblina, ponto
+de orvalho e nível de congelamento.
 
 - **Mapa**: posição da aeronave em tempo real, com rota traçada. Botão *Seguir*
   volta a centralizar na aeronave. A fita de telemetria começa **oculta**; o botão
@@ -131,8 +134,10 @@ aeródromo correspondente, e **Abrir METAR** leva ao METAR decodificado.
   precisa rolar, usa uma barra própria que pode ser clicada ou arrastada.
   Ao passar o mouse sobre a fita, os filtros **NAV, MOTOR, COMBUSTÍVEL e
   AMBIENTE** aparecem **dentro da própria fita**, cobrindo os cartões; **TODAS** é
-  o padrão. Ao escolher uma categoria o painel se oculta (volta no próximo hover) e
-  os cartões daquela categoria são ampliados automaticamente. **TEMPO ROTA**
+  o padrão. As categorias podem ser **combinadas**: desmarque **TODAS** e marque,
+  por exemplo, **NAV** e **COMBUSTÍVEL** para ver as duas juntas. O painel de
+  filtros permanece aberto durante a escolha, e a seleção fica salva no navegador.
+  Os cartões das categorias escolhidas são ampliados automaticamente. **TEMPO ROTA**
   aparece ao final de todas as categorias. Navegação (TAS/IAS/GS, altitude, rumo
   magnético, track, rumo verdadeiro, WCA, VS, banco, distância, TOC/TOD, descida,
   ETE/ETA), motor (RPM, MAP, óleo, CHT, EGT, N1), combustível (consumo, quantidade
@@ -144,6 +149,9 @@ aeródromo correspondente, e **Abrir METAR** leva ao METAR decodificado.
   necessário. O estado da fita, do botão e do filtro fica salvo no navegador;
   distância/ETE/ETA usam o destino do plano ativo e, sem plano, recorrem à
   distância do waypoint GPS do simulador.
+- **Painel de Voo**: cada quadro pode receber, entre outros, **Telemetria**,
+  **Motor**, **Combustível**, **Sistemas**, METAR/TAF, mapas e perfil vertical.
+  O widget **Motor** mostra os mesmos campos do HUD: RPM, MAP, óleo, CHT, EGT e N1.
 - **TOC/TOD**: marcadores no mapa principal (2D e 3D) e no mapa do plano,
   calculados pelo perfil de desempenho da aeronave. O TOC (verde) usa a FPM de
   subida e o TOD (âmbar) usa a **FPM de descida** cadastrada no perfil. Cada ponto

@@ -70,7 +70,7 @@ ok(pfd.includes("monitorPfdTargetAltFt()"), "alvo de cruzeiro não é usado pelo
 ok(/\$\{targetBanner\}/.test(pfd) && pfd.includes('x="450.4" y="35" text-anchor="middle" fill="#ff00ff"') && !pfd.includes("ALVO DE CRUZEIRO"),
   "altitude selecionada deve ser texto magenta centralizado sobre a fita, sem rótulo");
 ok(app.includes("if (n <= 100) n *= 100;"), "cruise_altitude em pés não pode ser multiplicado por 100");
-ok(app.includes('monitorRefreshDataWidgets(["telemetria", "pfd", "combustivel", "sistemas", "voo-tempos", "clima-vento"])'),
+ok(app.includes('monitorRefreshDataWidgets(["telemetria", "nav", "pfd", "combustivel", "motor", "ambiente", "sistemas", "voo-tempos", "clima-vento"])'),
   "PFD e os novos cartões não estão na atualização por telemetria");
 ok(app.includes("function monitorPfdRefSpeed(s)") && app.includes("simnav.pfd.ref.v1"),
   "REF configurável do PFD ausente");
@@ -152,9 +152,13 @@ ok(app.includes('e.target.closest(".mw-map")) return') && app.includes("monitorS
   "clique no mapa ainda expande o painel ou trava após recolher");
 ok(app.includes('monitorDataInstances(["mapa"]).forEach'),
   "mapas em mais de um slot não são redesenhados");
-const catalog = slice("const MONITOR_WIDGET_CATALOG = [", "if (!MONITOR_WIDGETS");
-["voo-tempos", "clima-vento", "cartas-fixadas", "metar-alternativa"].forEach((id) =>
+const catalog = slice("const MONITOR_WIDGET_GROUPS = [", "const MONITOR_WIDGET_CATALOG = MONITOR_WIDGET_GROUPS.flatMap");
+["voo-tempos", "clima-vento", "cartas-fixadas", "metar-alternativa", "nav", "ambiente", "motor", "combustivel"].forEach((id) =>
   ok(catalog.includes(`id:"${id}"`), `widget ${id} ausente no catálogo`));
+ok(catalog.includes('label: "Navegação"') && catalog.includes('label: "Motor"') &&
+  catalog.includes('label: "Combustível"') && catalog.includes('label: "Ambiente"') &&
+  catalog.includes("hud: true"),
+  "catálogo não agrupa as 4 categorias do HUD");
 ok(!catalog.includes("carta-aproximacao") && !catalog.includes("carta-aeroporto"),
   "os widgets antigos de carta ainda estão no catálogo");
 ok(catalog.includes('id:"cartas-fixadas", titulo:"Cartas"'),
@@ -167,7 +171,7 @@ ok(app.includes("function monitorChartChooser") && app.includes("function monito
 ok(app.includes("monitorNormalizeSlotPages") && app.includes('id === "carta-aproximacao"'),
   "perfis antigos com carta de aproximação/aeroporto não são migrados");
 ok(app.includes('case "voo-tempos"') && app.includes('case "clima-vento"') && app.includes('case "cartas-fixadas"') &&
-  app.includes('case "metar-alternativa"'),
+  app.includes('case "metar-alternativa"') && app.includes('case "nav"') && app.includes('case "ambiente"') && app.includes('case "motor"'),
   "novos widgets não estão no despachante de dados");
 const metarCard = slice("// Prepara o METAR do plano para o mesmo decodificador", "function monitorRenderTafWidget(inst)");
 ok(metarCard.includes("planStore.get()") && metarCard.includes("planRoleIcao(plan, role)"),

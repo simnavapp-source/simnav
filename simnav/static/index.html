@@ -23,7 +23,7 @@
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;windplan1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1">
+  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1">
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -248,7 +248,7 @@
       <div id="map-hud" class="hud hud--hidden">
         <div class="hud-invalid hidden" id="hud-invalid" title="Telemetria inconsistente">⚠ TELEMETRIA INVÁLIDA</div>
         <div class="hud-filters" id="hud-filters" role="group" aria-label="Filtrar categorias da telemetria">
-          <button type="button" class="hud-filter is-active" data-hud-filter="all" aria-pressed="true" title="Mostrar todas as categorias">TODAS</button>
+          <button type="button" class="hud-filter is-active" data-hud-filter="all" aria-pressed="true" title="Desmarcar todas as categorias">TODAS</button>
           <button type="button" class="hud-filter hud-filter--nav" data-hud-filter="nav" aria-pressed="false" title="Navegação: velocidades, altitude, proa, track, WCA, distância, ETE/ETA">NAV</button>
           <button type="button" class="hud-filter hud-filter--engine" data-hud-filter="engine" aria-pressed="false" title="Motor: RPM, MAP, óleo, CHT, EGT, N1">MOTOR</button>
           <button type="button" class="hud-filter hud-filter--fuel" data-hud-filter="fuel" aria-pressed="false" title="Combustível: consumo, quantidade e autonomia">COMBUSTÍVEL</button>
@@ -258,6 +258,7 @@
           <button type="button" id="hud-toggle" class="hud-toggle" aria-pressed="false" aria-controls="hud-extra" title="Mostrar telemetria avançada">+</button>
         </div>
         <div class="hud-scroll" id="hud-scroll">
+          <div class="hud-empty" id="hud-empty" aria-live="polite">Selecione ao menos uma categoria</div>
           <div class="hud-group hud-group--nav" role="group" aria-label="Velocidades e navegação básica">
             <div class="hud-card" title="Velocidade verdadeira"><label>TAS <span class="hud-unit" data-hud-unit="speed">KT</span></label><span id="hud-tas">--</span></div>
             <div class="hud-card" title="Velocidade indicada"><label>IAS <span class="hud-unit" data-hud-unit="speed">KT</span></label><span id="hud-ias">--</span></div>
@@ -1042,6 +1043,7 @@
               <div id="meteo-windy-chips" class="meteo-windy-chips"></div>
               <div id="meteo-windy-levels" class="meteo-windy-chips"></div>
               <div id="meteo-windy-plan" class="meteo-windy-chips"></div>
+              <div id="meteo-windy-more" class="meteo-windy-chips meteo-windy-more hidden"></div>
             </div>
             <div class="meteo-windy-frame-wrap">
               <div id="meteo-windy-loading" class="meteo-windy-loading">Carregando Windy...</div>
@@ -1352,6 +1354,6 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1"></script>
 </body>
 </html>

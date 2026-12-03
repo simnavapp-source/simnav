@@ -4740,7 +4740,7 @@ function updateTelemetry(s) {
   updateConnectionIndicator(s);
   updateInvalidTelemetryBanner(s);
   if (typeof monitorRefreshDataWidgets === "function") {
-    monitorRefreshDataWidgets(["telemetria", "pfd", "combustivel", "sistemas", "voo-tempos", "clima-vento"]);
+    monitorRefreshDataWidgets(["telemetria", "nav", "pfd", "combustivel", "motor", "ambiente", "sistemas", "voo-tempos", "clima-vento"]);
   }
 
   setText("hud-alt", fmt(s.altitude_msl_ft, 0));
@@ -4855,7 +4855,9 @@ function updateEndurance(s) {
 const HUD_ADV_KEY = "simnav.hud.advanced.v1";
 const HUD_FILTER_KEY = "simnav.hud.filter.v1";
 const HUD_VISIBLE_KEY = "simnav.hud.visible.v1";
-const HUD_FILTERS = ["all", "nav", "engine", "fuel", "env"];
+const HUD_CATEGORIES = ["nav", "engine", "fuel", "env"];
+const HUD_FILTER_ALL = "all";
+const HUD_FILTER_NONE = "none";
 const HUD_FIT_MIN = 0.75;
 const HUD_FIT_MAX = 1.5;
 let hudFitFrame = 0;
@@ -4878,10 +4880,40 @@ function setHudCardShown(id, shown) {
   scheduleHudFit();
 }
 
-function activeHudFilter() {
+// O filtro da fita é uma seleção múltipla: NAV + MOTOR + COMBUSTÍVEL +
+// AMBIENTE. "TODAS" marca ou desmarca o conjunto inteiro; as demais chips
+// alternam uma categoria por vez. O valor persistido é "all", "none" ou a
+// lista separada por vírgulas (ex.: "nav,fuel"). Valores antigos de uma única
+// categoria continuam válidos.
+function parseHudSelection(value) {
+  if (Array.isArray(value)) {
+    const picked = value.filter((id) => HUD_CATEGORIES.includes(id));
+    return HUD_CATEGORIES.filter((id) => picked.includes(id));
+  }
+  const raw = value == null ? "" : String(value).trim().toLowerCase();
+  if (!raw || raw === HUD_FILTER_ALL) return HUD_CATEGORIES.slice();
+  if (raw === HUD_FILTER_NONE) return [];
+  const picked = raw.split(/[,\s]+/).filter((id) => HUD_CATEGORIES.includes(id));
+  return picked.length
+    ? HUD_CATEGORIES.filter((id) => picked.includes(id))
+    : HUD_CATEGORIES.slice();
+}
+
+function hudSelectionValue(ids) {
+  const set = new Set(ids || []);
+  if (HUD_CATEGORIES.every((id) => set.has(id))) return HUD_FILTER_ALL;
+  if (!set.size) return HUD_FILTER_NONE;
+  return HUD_CATEGORIES.filter((id) => set.has(id)).join(",");
+}
+
+function hudSelectedCategories() {
   const hud = $("map-hud");
-  const value = hud && hud.dataset ? hud.dataset.hudFilter : "all";
-  return HUD_FILTERS.indexOf(value) >= 0 ? value : "all";
+  const value = hud && hud.dataset ? hud.dataset.hudFilter : "";
+  return parseHudSelection(value);
+}
+
+function hudFilterIsSubset() {
+  return hudSelectedCategories().length < HUD_CATEGORIES.length;
 }
 
 // Mede a largura natural dos cartões (sem flex-grow) para o auto-fit saber
@@ -4904,8 +4936,8 @@ function measureHudNaturalWidth(scroll) {
 }
 
 // Ajusta a densidade da fita: começa no tamanho grande e reduz só o necessário
-// para caber. Com uma única categoria escolhida, amplia os cartões para ocupar
-// a faixa. Se nem no mínimo couber, a faixa rola na horizontal.
+// para caber. Com um subconjunto de categorias escolhido, amplia os cartões
+// para ocupar a faixa. Se nem no mínimo couber, a faixa rola na horizontal.
 function fitHudStrip() {
   const hud = $("map-hud");
   const scroll = $("hud-scroll");
@@ -4932,7 +4964,7 @@ function fitHudStrip() {
       natural = measureHudNaturalWidth(scroll);
       attempts += 1;
     }
-  } else if (activeHudFilter() !== "all") {
+  } else if (hudFilterIsSubset()) {
     fit = Math.min(HUD_FIT_MAX, target / natural);
     if (fit > 1.001) {
       hud.style.setProperty("--hud-fit", String(fit));
@@ -5694,50 +5726,78 @@ function setHudVisible(visible) {
   return on;
 }
 
-function normalizeHudFilter(value) {
-  return HUD_FILTERS.indexOf(value) >= 0 ? value : "all";
-}
-
-function updateHudFilterButtons(filter) {
+function updateHudFilterButtons(ids) {
+  const selected = parseHudSelection(ids);
+  const allOn = selected.length === HUD_CATEGORIES.length;
   document.querySelectorAll("#hud-filters .hud-filter").forEach((btn) => {
-    const active = btn.dataset.hudFilter === filter;
+    const category = btn.dataset.hudFilter;
+    const active = category === "all" ? allOn : selected.includes(category);
     btn.classList.toggle("is-active", active);
     btn.setAttribute("aria-pressed", active ? "true" : "false");
+    if (category === "all") {
+      const title = allOn
+        ? "Desmarcar todas as categorias"
+        : "Marcar todas as categorias";
+      btn.title = title;
+      btn.setAttribute("aria-label", title);
+    }
   });
 }
 
 function applyHudFilter(filter) {
   const hud = $("map-hud");
-  const value = normalizeHudFilter(filter);
+  const ids = parseHudSelection(filter);
+  // A ausência de categorias usa um token próprio para o CSS saber que a
+  // fita está vazia (e não confundir com o estado inicial sem atributo).
+  const value = ids.length ? ids.join(" ") : HUD_FILTER_NONE;
   if (hud) {
     hud.dataset.hudFilter = value;
-    hud.classList.toggle("hud--filtered", value !== "all");
+    hud.classList.toggle("hud--filtered", ids.length < HUD_CATEGORIES.length);
+    hud.classList.toggle("is-empty-filter", ids.length === 0);
   }
-  updateHudFilterButtons(value);
+  updateHudFilterButtons(ids);
   hudFitPending = true;
   scheduleHudFit();
-  return value;
+  return ids;
 }
 
-// Escolher uma categoria abre a telemetria avançada, pois motor/combustível/
-// ambiente ficam no grupo expansível. Depois da escolha o painel de filtros
-// some até o mouse sair da fita. "TODAS" mantém a fita aberta.
 function setHudFilter(filter, options) {
-  const value = normalizeHudFilter(filter);
-  if (value !== "all") applyHudAdvanced(true);
-  applyHudFilter(value);
+  const ids = parseHudSelection(filter);
+  // Motor/combustível/ambiente e a navegação avançada ficam no grupo
+  // expansível: qualquer subconjunto não vazio precisa dele aberto.
+  if (ids.length && ids.length < HUD_CATEGORIES.length) applyHudAdvanced(true);
+  applyHudFilter(ids);
+  // Mantém o painel aberto para a próxima escolha. No mouse, soltar o foco
+  // deixa o hover controlar; no toque, o foco mantém o painel enquanto o
+  // piloto toca em outra categoria.
   if (!options || options.dismiss !== false) {
-    const hud = $("map-hud");
-    if (hud) hud.classList.add("hud--filters-dismissed");
-    // Sem o foco no chip, o painel não reaparece pelo :focus-within quando o
-    // mouse sai da fita depois da escolha.
     const active = document.activeElement;
-    if (active && active.classList && active.classList.contains("hud-filter")) {
+    const keepFocus = !!options && (options.pointerType === "touch" ||
+      options.pointerType === "keyboard");
+    if (!keepFocus && active && active.classList &&
+        active.classList.contains("hud-filter")) {
       try { active.blur(); } catch (e) {}
     }
   }
-  try { localStorage.setItem(HUD_FILTER_KEY, value); } catch (e) {}
-  return value;
+  try { localStorage.setItem(HUD_FILTER_KEY, hudSelectionValue(ids)); } catch (e) {}
+  return ids;
+}
+
+// "TODAS" alterna entre o conjunto completo e nenhum; as demais chips somam
+// ou removem uma categoria da seleção atual.
+function toggleHudFilter(category, options) {
+  const current = hudSelectedCategories();
+  let next;
+  if (category === "all") {
+    next = current.length === HUD_CATEGORIES.length ? [] : HUD_CATEGORIES.slice();
+  } else if (!HUD_CATEGORIES.includes(category)) {
+    return current;
+  } else {
+    next = current.includes(category)
+      ? current.filter((id) => id !== category)
+      : HUD_CATEGORIES.filter((id) => id === category || current.includes(id));
+  }
+  return setHudFilter(next, options);
 }
 
 function initHudTelemetry() {
@@ -5745,18 +5805,30 @@ function initHudTelemetry() {
   const hud = $("map-hud");
   let stored = false;
   try { stored = localStorage.getItem(HUD_ADV_KEY) === "1"; } catch (e) {}
-  let storedFilter = "all";
+  let storedFilter = HUD_CATEGORIES.slice();
   try {
-    storedFilter = normalizeHudFilter(localStorage.getItem(HUD_FILTER_KEY));
+    storedFilter = parseHudSelection(localStorage.getItem(HUD_FILTER_KEY));
   } catch (e) {}
   let storedVisible = false;
   try { storedVisible = localStorage.getItem(HUD_VISIBLE_KEY) === "1"; } catch (e) {}
-  applyHudAdvanced(stored || storedFilter !== "all");
+  const partial = storedFilter.length > 0 && storedFilter.length < HUD_CATEGORIES.length;
+  applyHudAdvanced(stored || partial);
   applyHudFilter(storedFilter);
   applyHudVisibility(storedVisible);
   window.addEventListener("resize", scheduleHudFit, { passive: true });
+  const filters = $("hud-filters");
+  let chipPointer = "mouse";
+  if (filters) {
+    filters.addEventListener("pointerdown", (ev) => {
+      chipPointer = ev.pointerType || "mouse";
+    }, true);
+  }
   document.querySelectorAll("#hud-filters .hud-filter").forEach((chip) => {
-    chip.addEventListener("click", () => setHudFilter(chip.dataset.hudFilter));
+    chip.addEventListener("click", (ev) => {
+      toggleHudFilter(chip.dataset.hudFilter, {
+        pointerType: ev.detail === 0 ? "keyboard" : chipPointer,
+      });
+    });
   });
   if (hud) {
     // Ao sair da fita o painel volta a abrir no próximo hover.
@@ -12970,7 +13042,10 @@ const MONITOR_WIDGETS = {
   "mapa": { id: "mapa", titulo: "MAPA", interactive: true, fundo: "#0a111c" },
   "pfd": { id: "pfd", titulo: "PFD", interactive: false, fundo: "#000" },
   "telemetria": { id: "telemetria", titulo: "TELEMETRIA", interactive: false, fundo: "#121b2a" },
+  "nav": { id: "nav", titulo: "NAVEGAÇÃO", interactive: false, fundo: "#121b2a" },
   "combustivel": { id: "combustivel", titulo: "COMBUSTÍVEL", interactive: false, fundo: "#182335" },
+  "motor": { id: "motor", titulo: "MOTOR", interactive: false, fundo: "#182335" },
+  "ambiente": { id: "ambiente", titulo: "AMBIENTE", interactive: false, fundo: "#182335" },
   "sistemas": { id: "sistemas", titulo: "SISTEMAS", interactive: false, fundo: "#182335" },
   "perfil-vertical": { id: "perfil-vertical", titulo: "PERFIL VERTICAL", interactive: false, fundo: "#121b2a" },
   "metar-origem": { id: "metar-origem", titulo: "METAR ORIGEM", interactive: false, fundo: "#0d1b2a" },
@@ -13138,6 +13213,33 @@ function monitorRenderTelemetryWidget(inst) {
     { label: "Proa mag.", value: s.heading_mag_deg == null ? null : fmt(s.heading_mag_deg, 0) + "°" },
     { label: "Rota", value: s.track_deg == null ? null : fmt(s.track_deg, 0) + "°" },
     { label: "VS", value: s.vertical_speed_fpm == null ? null : fmtVerticalSpeed(s.vertical_speed_fpm) + " ft/min" },
+  ];
+  inst.body.innerHTML = monitorRows(rows);
+}
+
+// Categoria NAV do HUD: campos de navegação em formato de painel.
+function monitorRenderNavWidget(inst) {
+  if (!monitorTelemetryAvailable()) { inst.body.innerHTML = monitorNoData("sem dados"); return; }
+  const s = state.lastTelemetry || {};
+  const n = (v) => (v === null || v === undefined || v === "") ? null : (Number.isFinite(Number(v)) ? Number(v) : null);
+  const hdgMag = n(s.heading_mag_deg);
+  const hdgTrue = n(s.heading_true_deg);
+  const trk = n(s.track_deg);
+  const gs = n(s.groundspeed_kt);
+  const distNm = n(s.gps_distance_nm);
+  const eteS = n(s.gps_ete_s);
+  const rows = [
+    { label: "TAS", value: n(s.true_airspeed_kt) == null ? null : fmt(n(s.true_airspeed_kt), 0) + " kt" },
+    { label: "IAS", value: n(s.indicated_airspeed_kt) == null ? null : fmt(n(s.indicated_airspeed_kt), 0) + " kt" },
+    { label: "GS", value: gs == null ? null : fmt(gs, 0) + " kt" },
+    { label: "ALT", value: n(s.altitude_msl_ft) == null ? null : fmt(n(s.altitude_msl_ft), 0) + " ft" },
+    { label: "AGL", value: n(s.altitude_agl_ft) == null ? null : fmt(n(s.altitude_agl_ft), 0) + " ft" },
+    { label: "HDG MAG", value: hdgMag == null ? null : fmt(hdgMag, 0) + "°" },
+    { label: "TRK", value: trk == null ? null : fmt(trk, 0) + "°" },
+    { label: "HDG TRUE", value: hdgTrue == null ? null : fmt(hdgTrue, 0) + "°" },
+    { label: "VS", value: n(s.vertical_speed_fpm) == null ? null : fmtVerticalSpeed(n(s.vertical_speed_fpm)) + " fpm" },
+    { label: "DIST", value: distNm == null ? null : fmt(distNm, distNm < 100 ? 1 : 0) + " nm" },
+    { label: "ETE", value: eteS == null ? null : hudDuration(eteS) },
   ];
   inst.body.innerHTML = monitorRows(rows);
 }
@@ -13444,6 +13546,59 @@ function monitorRenderCombustivelWidget(inst) {
     if (ofpFuel.enroute_burn != null) rows.push({ label: "Queima rota (OFP)", value: fmtNumber(ofpFuel.enroute_burn) });
   }
   if (!rows.length) { inst.body.innerHTML = monitorNoData("sem dados"); return; }
+  inst.body.innerHTML = monitorRows(rows);
+}
+
+// Mesmos campos do grupo MOTOR do HUD. Quando o simulador entrega RPM em
+// percentual em vez de rotação, o cartão mostra o percentual, como na fita.
+function monitorRenderMotorWidget(inst) {
+  if (!monitorTelemetryAvailable()) { inst.body.innerHTML = monitorNoData("sem dados"); return; }
+  const s = state.lastTelemetry || {};
+  const value = (raw) => {
+    if (raw === null || raw === undefined || raw === "") return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  };
+  const rpm = value(s.engine_rpm);
+  const rpmPct = value(s.engine_rpm_pct);
+  const mapInHg = value(s.engine_map_inhg);
+  const oil = value(s.engine_oil_temp_c);
+  const cht = value(s.engine_cht_c);
+  const egt = value(s.engine_egt_c);
+  const n1 = value(s.engine_n1_pct);
+  const rows = [
+    { label: "RPM", value: rpm !== null ? fmt(rpm, 0)
+      : (rpmPct !== null ? fmt(rpmPct, 0) + " %" : null) },
+    { label: "MAP", value: mapInHg !== null ? fmt(mapInHg, 1) + " inHg" : null },
+    { label: "Óleo", value: oil !== null ? fmt(oil, 0) + " °C" : null },
+    { label: "CHT", value: cht !== null ? fmt(cht, 0) + " °C" : null },
+    { label: "EGT", value: egt !== null ? fmt(egt, 0) + " °C" : null },
+    { label: "N1", value: n1 !== null ? fmt(n1, 0) + " %" : null },
+  ];
+  if (rows.every((row) => row.value == null)) {
+    inst.body.innerHTML = monitorNoData("sem dados de motor");
+    return;
+  }
+  inst.body.innerHTML = monitorRows(rows);
+}
+
+// Categoria AMBIENTE do HUD: temperatura externa, vento e QNH.
+function monitorRenderAmbienteWidget(inst) {
+  if (!monitorTelemetryAvailable()) { inst.body.innerHTML = monitorNoData("sem dados"); return; }
+  const s = state.lastTelemetry || {};
+  const n = (v) => (v === null || v === undefined || v === "") ? null : (Number.isFinite(Number(v)) ? Number(v) : null);
+  const oat = n(s.outside_temp_c);
+  const windDir = n(s.wind_direction_deg);
+  const windSpd = n(s.wind_speed_kt);
+  const qnh = n(s.qnh_hpa);
+  const wind = (windDir !== null && windSpd !== null)
+    ? `${fmt(windDir, 0)}° / ${fmt(windSpd, 0)} kt`
+    : (windSpd !== null ? fmt(windSpd, 0) + " kt" : null);
+  const rows = [
+    { label: "OAT", value: oat === null ? null : fmt(oat, 0) + " °C" },
+    { label: "Vento", value: wind },
+    { label: "QNH", value: qnh === null ? null : fmt(qnh, 0) + " hPa" },
+  ];
   inst.body.innerHTML = monitorRows(rows);
 }
 
@@ -13915,8 +14070,11 @@ function monitorRenderDataWidget(inst) {
   if (!inst || !inst.body) return;
   switch (inst.id) {
     case "telemetria": return monitorRenderTelemetryWidget(inst);
+    case "nav": return monitorRenderNavWidget(inst);
     case "pfd": return monitorRenderPfdWidget(inst);
     case "combustivel": return monitorRenderCombustivelWidget(inst);
+    case "motor": return monitorRenderMotorWidget(inst);
+    case "ambiente": return monitorRenderAmbienteWidget(inst);
     case "sistemas": return monitorRenderSistemasWidget(inst);
     case "metar-origem": return monitorRenderMetarWidget(inst, "saida");
     case "metar-destino": return monitorRenderMetarWidget(inst, "chegada");
@@ -14202,24 +14360,33 @@ function monitorOpenSlotCatalog(slotState, anchor) {
   }
 
   const grid = document.createElement("div");
-  grid.className = "mw-slot-catalog__grid";
-  MONITOR_WIDGET_CATALOG.forEach((w, index) => {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = "mw-slot-catalog__item" + (index < 4 ? " is-suggested" : "");
-    item.innerHTML = `<b>${escHtml(w.titulo)}</b><small>${escHtml(w.desc)}</small>`;
-    if (w.id !== "cartas-fixadas" && monitorSlotHasWidget(current, w.id)) {
-      item.disabled = true;
-      item.classList.add("is-added");
-      item.title = "Já está neste painel";
-    }
-    item.addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (w.id !== "cartas-fixadas" && monitorSlotHasWidget(current, w.id)) return;
-      current.push(monitorSlotPageEntry(w.id));
-      monitorCommitSlotPages(prof, slotState, anchor, [w.id]);
+  grid.className = "mw-slot-catalog__groups";
+  MONITOR_WIDGET_GROUPS.forEach((group) => {
+    const section = document.createElement("section");
+    section.className = "mw-slot-catalog__group" + (group.hud ? " is-hud" : "");
+    section.innerHTML = `<div class="mw-slot-catalog__group-title">${escHtml(group.label)}${group.hud ? ' <span class="mw-slot-catalog__hud">HUD</span>' : ""}</div>`;
+    const items = document.createElement("div");
+    items.className = "mw-slot-catalog__grid";
+    group.items.forEach((w) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "mw-slot-catalog__item";
+      item.innerHTML = `<b>${escHtml(w.titulo)}</b><small>${escHtml(w.desc)}</small>`;
+      if (w.id !== "cartas-fixadas" && monitorSlotHasWidget(current, w.id)) {
+        item.disabled = true;
+        item.classList.add("is-added");
+        item.title = "Já está neste painel";
+      }
+      item.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (w.id !== "cartas-fixadas" && monitorSlotHasWidget(current, w.id)) return;
+        current.push(monitorSlotPageEntry(w.id));
+        monitorCommitSlotPages(prof, slotState, anchor, [w.id]);
+      });
+      items.appendChild(item);
     });
-    grid.appendChild(item);
+    section.appendChild(items);
+    grid.appendChild(section);
   });
   menu.appendChild(grid);
   menu.addEventListener("pointerdown", (e) => e.stopPropagation());
@@ -14573,24 +14740,39 @@ function monitorShow() {
 }
 
 // ---------- Monitor Etapa 4 ----------
-// Os quatro primeiros são as sugestões exibidas no card "+" de cada quadro.
-const MONITOR_WIDGET_CATALOG = [
-  {id:"pfd", titulo:"PFD", desc:"Horizonte, velocidade e altitude ao vivo", interactive:false},
-  {id:"mapa", titulo:"Mapa", desc:"Mapa com a rota do plano", interactive:true},
-  {id:"cartas-fixadas", titulo:"Cartas", desc:"Escolha uma carta pinada e veja aberta no painel", interactive:true},
-  {id:"metar-origem", titulo:"METAR", desc:"Meteorologia da origem", interactive:false},
-  {id:"metar-destino", titulo:"METAR destino", desc:"Meteorologia do destino", interactive:false},
-  {id:"metar-alternativa", titulo:"METAR alternativa", desc:"Meteorologia da alternativa do plano", interactive:false},
-  {id:"taf", titulo:"TAF", desc:"Previsão de aeroporto", interactive:false},
-  {id:"telemetria", titulo:"Telemetria", desc:"Altitude, velocidade, rumo, VS", interactive:false},
-  {id:"combustivel", titulo:"Combustível", desc:"Combustível e autonomia", interactive:false},
-  {id:"sistemas", titulo:"Sistemas", desc:"Status dos sistemas", interactive:false},
-  {id:"perfil-vertical", titulo:"Perfil vertical", desc:"Perfil da rota", interactive:false},
-  {id:"plano-resumo", titulo:"Resumo do plano", desc:"Resumo do plano de voo", interactive:false},
-  {id:"relogio", titulo:"Relógio", desc:"Relógio UTC e local", interactive:false},
-  {id:"voo-tempos", titulo:"Voo & tempos", desc:"Rota, tempo de voo, saída/chegada e trechos", interactive:false},
-  {id:"clima-vento", titulo:"Clima & vento", desc:"Vento e METAR de origem, destino e alternativa", interactive:false},
+// Catálogo organizado pelas 4 categorias do HUD. Widgets já existentes que
+// pertencem à mesma categoria ficam agrupados junto com o widget da categoria.
+const MONITOR_WIDGET_GROUPS = [
+  { id: "nav", label: "Navegação", hud: true, items: [
+    {id:"nav", titulo:"Navegação", desc:"TAS, IAS, GS, ALT, HDG, TRK, VS, DIST, ETE", interactive:false},
+    {id:"telemetria", titulo:"Telemetria", desc:"Altitude, velocidade, rumo, VS", interactive:false},
+    {id:"pfd", titulo:"PFD", desc:"Horizonte, velocidade e altitude ao vivo", interactive:false},
+    {id:"mapa", titulo:"Mapa", desc:"Mapa com a rota do plano", interactive:true},
+    {id:"voo-tempos", titulo:"Voo & tempos", desc:"Rota, tempo de voo, saída/chegada e trechos", interactive:false},
+    {id:"perfil-vertical", titulo:"Perfil vertical", desc:"Perfil da rota", interactive:false},
+  ]},
+  { id: "engine", label: "Motor", hud: true, items: [
+    {id:"motor", titulo:"Motor", desc:"RPM, MAP, óleo, CHT, EGT e N1", interactive:false},
+  ]},
+  { id: "fuel", label: "Combustível", hud: true, items: [
+    {id:"combustivel", titulo:"Combustível", desc:"Combustível e autonomia", interactive:false},
+  ]},
+  { id: "env", label: "Ambiente", hud: true, items: [
+    {id:"ambiente", titulo:"Ambiente", desc:"OAT, vento e QNH", interactive:false},
+    {id:"clima-vento", titulo:"Clima & vento", desc:"Vento e METAR de origem, destino e alternativa", interactive:false},
+    {id:"metar-origem", titulo:"METAR origem", desc:"Meteorologia da origem", interactive:false},
+    {id:"metar-destino", titulo:"METAR destino", desc:"Meteorologia do destino", interactive:false},
+    {id:"metar-alternativa", titulo:"METAR alternativa", desc:"Meteorologia da alternativa do plano", interactive:false},
+    {id:"taf", titulo:"TAF", desc:"Previsão de aeroporto", interactive:false},
+  ]},
+  { id: "other", label: "Plano e utilitários", hud: false, items: [
+    {id:"cartas-fixadas", titulo:"Cartas", desc:"Escolha uma carta pinada e veja aberta no painel", interactive:true},
+    {id:"plano-resumo", titulo:"Resumo do plano", desc:"Resumo do plano de voo", interactive:false},
+    {id:"sistemas", titulo:"Sistemas", desc:"Status dos sistemas", interactive:false},
+    {id:"relogio", titulo:"Relógio", desc:"Relógio UTC e local", interactive:false},
+  ]},
 ];
+const MONITOR_WIDGET_CATALOG = MONITOR_WIDGET_GROUPS.flatMap((g) => g.items);
 
 if (!MONITOR_WIDGETS["plano-resumo"]) MONITOR_WIDGETS["plano-resumo"] = {id:"plano-resumo", titulo:"RESUMO DO PLANO", interactive:false, fundo:"#121b2a"};
 if (!MONITOR_WIDGETS["relogio"]) MONITOR_WIDGETS["relogio"] = {id:"relogio", titulo:"RELÓGIO", interactive:false, fundo:"#121b2a"};
@@ -14823,21 +15005,27 @@ function monitorRenderSidePanel() {
       catalog.classList.toggle("hidden");
       if (!catalog.classList.contains("hidden")) {
         catalog.innerHTML = "";
-        MONITOR_WIDGET_CATALOG.forEach((w) => {
-          const present = w.id !== "cartas-fixadas" && monitorSlotHasWidget(slot.paginas, w.id);
-          const item = document.createElement("button");
-          item.className = "msp-catalog-item" + (present ? " disabled" : "");
-          item.disabled = present;
-          item.innerHTML = "<b>" + w.titulo + "</b><br><small>" + w.desc + "</small>";
-          item.addEventListener("click", () => {
-            if (present) return;
-            slot.paginas.push(monitorSlotPageEntry(w.id));
-            monitorRenderSidePanel();
-            monitorRebuildSlot(slot);
-            monitorSave();
-            catalog.classList.add("hidden");
+        MONITOR_WIDGET_GROUPS.forEach((group) => {
+          const head = document.createElement("div");
+          head.className = "msp-catalog-group";
+          head.textContent = group.label + (group.hud ? " · HUD" : "");
+          catalog.appendChild(head);
+          group.items.forEach((w) => {
+            const present = w.id !== "cartas-fixadas" && monitorSlotHasWidget(slot.paginas, w.id);
+            const item = document.createElement("button");
+            item.className = "msp-catalog-item" + (present ? " disabled" : "");
+            item.disabled = present;
+            item.innerHTML = "<b>" + w.titulo + "</b><br><small>" + w.desc + "</small>";
+            item.addEventListener("click", () => {
+              if (present) return;
+              slot.paginas.push(monitorSlotPageEntry(w.id));
+              monitorRenderSidePanel();
+              monitorRebuildSlot(slot);
+              monitorSave();
+              catalog.classList.add("hidden");
+            });
+            catalog.appendChild(item);
           });
-          catalog.appendChild(item);
         });
       }
     };
@@ -29920,6 +30108,21 @@ const METEO_OVERLAYS = [
   {id:"thunder", label:"Trovoada"}, {id:"snowcover", label:"Neve"}, {id:"temp", label:"Temperatura"},
   {id:"rh", label:"Umidade"}, {id:"pressure", label:"Press\u00e3o"}
 ];
+// Camadas adicionais do Windy, todas gratuitas no embed. Ficam atrás do botão
+// "Mais camadas" para não lotar a linha principal; qualquer uma pode ser
+// escolhida e vira o destaque da camada ativa.
+const METEO_OVERLAYS_MORE = [
+  {id:"icing", label:"Gelo"},
+  {id:"turbulence", label:"Turbul\u00eancia"},
+  {id:"ptype", label:"Tipo de precipita\u00e7\u00e3o"},
+  {id:"cape", label:"CAPE"},
+  {id:"visibility", label:"Visibilidade"},
+  {id:"cbase", label:"Base das nuvens"},
+  {id:"cloudtop", label:"Topo das nuvens"},
+  {id:"fog", label:"Neblina"},
+  {id:"dewpoint", label:"Ponto de orvalho"},
+  {id:"deg0", label:"N\u00edvel de congelamento"},
+];
 const METEO_LEVELS = [
   {id:"surface", label:"Superf\u00edcie"}, {id:"850h", label:"FL050"}, {id:"700h", label:"FL100"},
   {id:"500h", label:"FL180"}, {id:"300h", label:"FL300"}, {id:"250h", label:"FL340"}
@@ -29928,7 +30131,7 @@ const meteoState = {
   open:false, view:"home", icao:"", data:null, loading:false, abort:null,
   lastFetchAt:0, cache:new Map(), recent:[], timer:null, sugAbort:null, sugTimer:null,
   pending:null, origin:null,
-  windy:{overlay:"wind", level:"surface", lat:-15.78, lon:-47.93, zoom:5, detail:false}
+  windy:{overlay:"wind", level:"surface", lat:-15.78, lon:-47.93, zoom:5, detail:false, more:false}
 };
 
 function meteoNormIcao(v){ return String(v||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,4); }
@@ -30770,15 +30973,31 @@ function meteoWindyLoad(){
   frame.onload=()=>{ done=true; clearTimeout(t); loading?.classList.add("hidden"); };
   frame.src=url;
 }
+function meteoWindyOverlayChip(o){
+  const on = meteoState.windy.overlay === o.id;
+  return `<button type="button" class="meteo-wchip ${on?"on":""}" data-ov="${o.id}">${o.label}</button>`;
+}
 function meteoWindyRenderControls(){
   const chips=document.getElementById("meteo-windy-chips");
   const levels=document.getElementById("meteo-windy-levels");
   const plan=document.getElementById("meteo-windy-plan");
-  if(chips) chips.innerHTML=`<span class="meteo-windy-label">Camada</span>` + METEO_OVERLAYS.map(o=>`<button type="button" class="meteo-wchip ${meteoState.windy.overlay===o.id?"on":""}" data-ov="${o.id}">${o.label}</button>`).join("");
+  const more=document.getElementById("meteo-windy-more");
+  const moreOpen=!!meteoState.windy.more;
+  const activeMore=METEO_OVERLAYS_MORE.find(o=>o.id===meteoState.windy.overlay);
+  if(chips) chips.innerHTML=`<span class="meteo-windy-label">Camada</span>` +
+    METEO_OVERLAYS.map(meteoWindyOverlayChip).join("") +
+    (activeMore && !moreOpen ? meteoWindyOverlayChip(activeMore) : "") +
+    `<button type="button" class="meteo-wchip meteo-wchip--more ${moreOpen?"on":""}" data-more="1" title="Mostrar camadas adicionais gratuitas">${moreOpen?"Menos camadas":"Mais camadas"}</button>`;
+  if(more){
+    more.classList.toggle("hidden", !moreOpen);
+    more.innerHTML=`<span class="meteo-windy-label">Mais camadas</span>` + METEO_OVERLAYS_MORE.map(meteoWindyOverlayChip).join("");
+  }
   if(levels) levels.innerHTML=`<span class="meteo-windy-label">N\u00edvel</span>` + METEO_LEVELS.map(o=>`<button type="button" class="meteo-wchip ${meteoState.windy.level===o.id?"on":""}" data-lv="${o.id}">${o.label}</button>`).join("") + `<span class="meteo-windy-sep"></span><button type="button" class="meteo-wchip ${meteoState.windy.detail?"on":""}" data-detail="1">${meteoState.windy.detail?"Ocultar previs\u00e3o":"Mostrar previs\u00e3o"}</button>`;
   const icaos=meteoCurrentPlanIcaos();
   if(plan) plan.innerHTML=`<span class="meteo-windy-label">Plano</span>` + icaos.map(i=>`<button type="button" class="meteo-wchip" data-icao="${i}">${i}</button>`).join("") + `<span class="meteo-windy-sep"></span><button type="button" class="meteo-wchip" data-goto-metar="1">Abrir METAR</button>`;
   chips?.querySelectorAll("[data-ov]").forEach(b=>b.addEventListener("click",()=>{ meteoState.windy.overlay=b.getAttribute("data-ov"); meteoWindyRenderControls(); meteoWindyLoad(); }));
+  more?.querySelectorAll("[data-ov]").forEach(b=>b.addEventListener("click",()=>{ meteoState.windy.overlay=b.getAttribute("data-ov"); meteoWindyRenderControls(); meteoWindyLoad(); }));
+  chips?.querySelectorAll("[data-more]").forEach(b=>b.addEventListener("click",()=>{ meteoState.windy.more=!meteoState.windy.more; meteoWindyRenderControls(); }));
   levels?.querySelectorAll("[data-lv]").forEach(b=>b.addEventListener("click",()=>{ meteoState.windy.level=b.getAttribute("data-lv"); meteoWindyRenderControls(); meteoWindyLoad(); }));
   levels?.querySelectorAll("[data-detail]").forEach(b=>b.addEventListener("click",()=>{ meteoState.windy.detail=!meteoState.windy.detail; meteoWindyRenderControls(); meteoWindyLoad(); }));
   plan?.querySelectorAll("[data-icao]").forEach(b=>b.addEventListener("click", async ()=>{ const icao=b.getAttribute("data-icao"); try{ const d=await meteoFetchJson(`/api/airports/${encodeURIComponent(icao)}`); const a=d?.airport||d; if(isFinite(Number(a?.lat))&&isFinite(Number(a?.lon))){ meteoState.windy.lat=Number(a.lat); meteoState.windy.lon=Number(a.lon); meteoWindyLoad(); } }catch(e){} }));

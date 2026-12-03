@@ -230,6 +230,9 @@ ok(app.includes('data-ap-weather="metar"') && app.includes("METAR decodificado")
 ok(app.includes('data-ap-weather="wind"') && app.includes("openWindyFromSearch") &&
    app.includes("assets/icons/wind.svg?v=wind2"),
   "o card da Pesquisar precisa abrir o Windy no aeródromo");
+ok(app.includes("METEO_OVERLAYS_MORE") && app.includes('{id:"icing", label:"Gelo"}') &&
+   app.includes('data-more="1"') && html.includes('id="meteo-windy-more"'),
+  "o Windy precisa do botão Mais camadas com as camadas extras gratuitas");
 ok(app.includes("meteoState.pending") && app.includes('meteoState.origin === "pesquisar"'),
   "o METAR/Windy deve abrir direto e voltar para a Pesquisar");
 ok(css.includes(".ap-weather-actions") && css.includes(".ap-weather-btn"),

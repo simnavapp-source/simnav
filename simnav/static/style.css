@@ -400,14 +400,29 @@ main { flex: 1; position: relative; overflow: hidden; }
    cresçam/diminuam juntos conforme a largura disponível. */
 .hud.hud--expanded .hud-extra-group { display: contents; }
 
-/* Filtro por categoria: esconde os grupos fora da categoria ativa, mas o
-   TEMPO ROTA continua visível ao final de todas as categorias. */
-.hud[data-hud-filter="nav"] .hud-group:not(.hud-group--nav):not(.hud-group--time),
-.hud[data-hud-filter="engine"] .hud-group:not(.hud-group--engine):not(.hud-group--time),
-.hud[data-hud-filter="fuel"] .hud-group:not(.hud-group--fuel):not(.hud-group--time),
-.hud[data-hud-filter="env"] .hud-group:not(.hud-group--env):not(.hud-group--time) { display: none; }
-/* Com uma única categoria visível não há separadores entre grupos. */
-.hud:not([data-hud-filter="all"]) .hud-group {
+/* Filtro por categoria: cada grupo aparece conforme as chips marcadas. A
+   seleção é múltipla, então NAV + COMBUSTÍVEL, por exemplo, mantém os dois
+   grupos. TEMPO ROTA continua visível em qualquer seleção parcial. */
+.hud:not([data-hud-filter~="nav"]) .hud-group--nav,
+.hud:not([data-hud-filter~="engine"]) .hud-group--engine,
+.hud:not([data-hud-filter~="fuel"]) .hud-group--fuel,
+.hud:not([data-hud-filter~="env"]) .hud-group--env { display: none; }
+/* Nenhuma categoria marcada: esconde também o TEMPO ROTA e mostra a dica. */
+.hud.is-empty-filter .hud-group { display: none; }
+.hud.is-empty-filter .hud-empty { display: flex; }
+.hud-empty {
+  display: none;
+  flex: 0 0 100%;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+/* Com um subconjunto visível não há separadores entre grupos. */
+.hud.hud--filtered .hud-group {
   margin-left: 0;
   padding-left: 0;
   border-left: 0;
@@ -1733,7 +1748,11 @@ body.launcher-active .rail { display: none; }
 .mw-slot-catalog__save { padding: 4px 12px; border: 1px solid #2dd4bf; border-radius: 6px; background: rgba(45,212,191,.14); color: #2dd4bf; cursor: pointer; font-family: inherit; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
 .mw-slot-catalog__save:hover:not(:disabled) { background: rgba(45,212,191,.26); }
 .mw-slot-catalog__save:disabled { opacity: .55; cursor: default; }
-.mw-slot-catalog__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px; overflow-y: auto; align-content: start; }
+.mw-slot-catalog__groups { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; }
+.mw-slot-catalog__group-title { color: #8a9bb3; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 5px; }
+.mw-slot-catalog__group.is-hud .mw-slot-catalog__group-title { color: #7dd3fc; }
+.mw-slot-catalog__hud { display: inline-block; margin-left: 4px; padding: 1px 5px; border: 1px solid rgba(125,211,252,.35); border-radius: 999px; color: #7dd3fc; font-size: 9px; font-weight: 800; vertical-align: middle; }
+.mw-slot-catalog__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px; align-content: start; }
 .mw-slot-catalog__item { display: flex; flex-direction: column; gap: 3px; padding: 8px; border: 1px solid #243247; border-radius: 7px; background: #121b2a; color: #e8eef7; text-align: left; cursor: pointer; font-family: inherit; }
 .mw-slot-catalog__item.is-suggested { border-color: #2dd4bf; background: rgba(45,212,191,.08); }
 .mw-slot-catalog__item:hover { border-color: #2dd4bf; }
@@ -1810,7 +1829,9 @@ body.edit-mode .monitor { margin-right: 380px; }
 .msp-icon-btn svg { width: 14px; height: 14px; }
 .msp-icon-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 .msp-btn { background: #182335; border: 1px solid #243247; color: #e8eef7; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; margin: 4px 2px; }
-.msp-catalog { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; max-height: 240px; overflow-y: auto; }
+.msp-catalog { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; max-height: 320px; overflow-y: auto; }
+.msp-catalog-group { grid-column: 1 / -1; color: #8a9bb3; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding-top: 4px; }
+.msp-catalog-group:first-child { padding-top: 0; }
 .msp-catalog-item { background: #182335; border: 1px solid #243247; color: #e8eef7; padding: 6px 8px; border-radius: 6px; cursor: pointer; text-align: left; font-size: 11px; }
 .msp-catalog-item.disabled { opacity: 0.3; cursor: not-allowed; }
 .msp-catalog-item small { color: #8a9bb3; font-size: 10px; }
@@ -4184,6 +4205,9 @@ select.plan-field {
 .meteo-windy-sep{width:1px;height:20px;background:rgba(148,163,184,.2);display:inline-block;margin:0 2px}
 .meteo-wchip{border:1px solid rgba(148,163,184,.2);background:rgba(148,163,184,.06);color:#cbd5e1;border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
 .meteo-wchip.on{background:rgba(125,211,252,.16);border-color:rgba(125,211,252,.45);color:#e0f2fe}
+.meteo-wchip--more{border-style:dashed}
+.meteo-wchip--more.on{border-style:solid}
+.meteo-windy-more{flex:1 1 100%;padding-top:6px;border-top:1px solid rgba(148,163,184,.18)}
 .meteo-windy-frame-wrap{position:relative;flex:1 1 auto;min-height:480px;border-radius:10px;overflow:hidden;background:#0b1220;display:flex}
 #meteo-windy-frame{width:100%;height:100%;min-height:0;border:0;display:block;flex:1}
 .meteo-windy-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:13px;background:rgba(11,18,32,.7);z-index:1}

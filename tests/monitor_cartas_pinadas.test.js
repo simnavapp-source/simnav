@@ -35,8 +35,8 @@ async function step(channel, name, fn) {
 
 function assertSourceGuards() {
   const app = fs.readFileSync(path.join(__dirname, "..", "simnav", "static", "app.js"), "utf8");
-  const catalog = app.slice(app.indexOf("const MONITOR_WIDGET_CATALOG = ["),
-    app.indexOf("if (!MONITOR_WIDGETS"));
+  const catalog = app.slice(app.indexOf("const MONITOR_WIDGET_GROUPS = ["),
+    app.indexOf("const MONITOR_WIDGET_CATALOG = MONITOR_WIDGET_GROUPS.flatMap"));
   assert(!catalog.includes("carta-aproximacao") && !catalog.includes("carta-aeroporto"),
     "catálogo ainda oferece cartas individuais");
   assert.strictEqual((catalog.match(/id:"cartas-fixadas"/g) || []).length, 1,
