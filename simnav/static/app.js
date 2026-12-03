@@ -661,7 +661,10 @@ function manualLevelValue() {
 function applyCorridorLevelSuggestion() {
   const hint = document.getElementById("route-level-hint");
   const rulesEl = document.getElementById("route-rules");
-  const clearHint = () => { if (hint) { hint.textContent = ""; hint.className = "route-level-hint"; } };
+  const clearHint = () => {
+    levelCorridorHint = null;
+    if (hint) { hint.textContent = ""; hint.className = "route-level-hint"; }
+  };
   if (!rulesEl || rulesEl.value !== "VFR") { clearHint(); return null; }
   const env = corridorEnvelopeForSelection(corridorSelection);
   if (!env) { clearHint(); return null; }
@@ -673,6 +676,7 @@ function applyCorridorLevelSuggestion() {
   const value = manualLevelValue();
   const outside = value != null && isFinite(value) &&
     ((env.min != null && value < env.min) || (env.max != null && value > env.max));
+  levelCorridorHint = { faixa, fl, outside };
   if (hint) {
     hint.textContent = "Faixa do corredor: " + faixa + " · " + suggested + ".";
     hint.className = "route-level-hint " + (outside ? "warn" : "ok");
@@ -696,6 +700,7 @@ function applyCorridorLevelSuggestion() {
 // como referência, a altitude típica wirklich informada no perfil/ficha. Nada
 // é escrito no campo: o piloto aplica com o botão se quiser.
 const LEVEL_RULE_NOTE = "Regra semicircular ICAO: rumo 000–179° ímpar, 180–359° par. O rumo aqui é verdadeiro; confirme a variação magnética e a autorização ATC.";
+let levelCorridorHint = null;
 
 function routeTrueBearing(plan) {
   if (!plan) return null;
@@ -744,21 +749,50 @@ function suggestedCruiseLevel(plan) {
 
 function renderLevelSuggestion(plan) {
   const hint = document.getElementById("route-level-hint");
-  if (!hint || !plan || plan.origem !== "manual") return;
+  if (!hint) return;
+  if (!plan || plan.origem !== "manual") {
+    hint.innerHTML = "";
+    hint.className = "route-level-hint";
+    return;
+  }
   const sug = suggestedCruiseLevel(plan);
-  if (!sug) return;
-  const base = String(hint.textContent || "").trim();
-  const bits = [];
-  bits.push("Rumo " + sug.bearing + "°T → FL " + sug.parityLabel);
-  if (sug.minFl != null) bits.push("relevo mín. FL" + pad3(sug.minFl));
-  if (sug.refFt != null) bits.push("referência " + Math.round(sug.refFt) + " ft");
+  if (!sug) {
+    hint.innerHTML = "";
+    hint.className = "route-level-hint";
+    return;
+  }
   const value = sug.isVfr ? sug.altitudeFt : sug.fl * 100;
-  const label = sug.isVfr
-    ? Math.round(sug.altitudeFt) + " ft (FL" + pad3(sug.fl) + "+500)"
+  const mainValue = sug.isVfr
+    ? fmtNumber(Math.round(sug.altitudeFt)) + " ft"
     : "FL" + pad3(sug.fl);
-  const text = "Sugestão: " + label + " · " + bits.join(" · ") + ". " + LEVEL_RULE_NOTE;
-  hint.innerHTML = (base ? escHtml(base) + "<br>" : "") + escHtml(text) +
-    ` <button type="button" class="btn small" data-level-apply="${value}">Aplicar</button>`;
+  const subValue = sug.isVfr
+    ? "(" + "FL" + pad3(sug.fl) + "+500)"
+    : "(" + fmtNumber(Math.round(sug.fl * 100)) + " ft)";
+  const chips = [
+    `<span>Rumo ${pad3(sug.bearing)}°T</span>`,
+    `<span>FL ${sug.parityLabel}</span>`,
+  ];
+  if (sug.minFl != null) chips.push(`<span>Relevo mín. FL${pad3(sug.minFl)}</span>`);
+  if (sug.refFt != null) chips.push(`<span>Ref. ${fmtNumber(Math.round(sug.refFt))} ft</span>`);
+  // A faixa do corredor VFR usa o mesmo cartão, sem repetir a dica antiga.
+  const corridor = plan.rules === "VFR" ? levelCorridorHint : null;
+  if (corridor) {
+    const corridorText = "Corredor " + escHtml(corridor.faixa) +
+      (corridor.fl != null ? " · FL" + pad3(corridor.fl) : "");
+    chips.push(`<span class="${corridor.outside ? "warn" : ""}">${corridorText}</span>`);
+  }
+  const note = "Regra semicircular ICAO · confirme variação magnética e autorização ATC.";
+  hint.className = "route-level-hint" + (corridor && corridor.outside ? " warn" : "");
+  hint.innerHTML = `<div class="level-suggestion">` +
+    `<div class="level-suggestion__top">` +
+      `<span class="level-suggestion__tag">Sugestão</span>` +
+      `<strong class="level-suggestion__value">${escHtml(mainValue)}</strong>` +
+      `<span class="level-suggestion__sub">${escHtml(subValue)}</span>` +
+      `<button type="button" class="level-suggestion__apply" data-level-apply="${value}">Aplicar sugestão</button>` +
+    `</div>` +
+    `<div class="level-suggestion__meta">${chips.join("")}</div>` +
+    `<div class="level-suggestion__note" title="${escHtml(LEVEL_RULE_NOTE)}">${escHtml(note)}</div>` +
+  `</div>`;
   const btn = hint.querySelector("[data-level-apply]");
   if (btn) btn.onclick = () => {
     const input = document.getElementById("route-level");
@@ -23297,9 +23331,16 @@ function airportEls(key) {
 function setAirportState(key, text, kind) {
   const els = airportEls(key);
   if (!els || !els.state) return;
-  els.state.textContent = text || "";
+  const ap = airportFieldState[key];
+  const code = normIcaoCode(ap && ap.ident);
+  const chartBtn = kind === "ok" && code
+    ? ` <button type="button" class="ap-chart-btn" data-chart-open="${escHtml(code)}" title="Abrir cartas de ${escHtml(code)}" aria-label="Abrir cartas de ${escHtml(code)}">Cartas</button>`
+    : "";
+  els.state.innerHTML = escHtml(text || "") + chartBtn;
   els.state.classList.toggle("ok", kind === "ok");
   els.state.classList.toggle("error", kind === "error");
+  const btn = els.state.querySelector("[data-chart-open]");
+  if (btn) btn.onclick = () => openSearchFromMap(code);
 }
 
 function hideAirportList(key) {

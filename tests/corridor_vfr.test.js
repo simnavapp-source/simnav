@@ -325,7 +325,7 @@ ok(app.includes("function corridorLabelForIdent(ident)") &&
   "a rota VFR exibida deve usar 'Portão ...'; o ident VETOR_... fica só interno");
 ok(app.includes("function corridorTokensFromText(text)") &&
   app.includes("const re = new RegExp(\"(^|[^A-Za-z0-9_])(\" + corridorLabelPattern(label) + \")(?=$|[^A-Za-z0-9_])\", \"gi\")") &&
-  app.includes("points = corridorTokensFromText(raw);") &&
+  app.includes("const tokens = corridorTokensFromText(raw);") &&
   app.includes("const tokens = corridorTokensFromText(text);") &&
   app.includes("restoreWaypointMeta(restoreCorridorPointMeta(result.points)"),
   "nomes de portão com espaço e acento precisam virar pontos com coordenada antes de ir ao backend");

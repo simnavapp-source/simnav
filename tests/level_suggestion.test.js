@@ -6,6 +6,7 @@ const vm = require("vm");
 
 const root = path.join(__dirname, "..");
 const app = fs.readFileSync(path.join(root, "simnav", "static", "app.js"), "utf8");
+const css = fs.readFileSync(path.join(root, "simnav", "static", "style.css"), "utf8");
 function extract(name) {
   const start = app.indexOf("function " + name + "(");
   assert.ok(start >= 0, "função " + name + " não encontrada");
@@ -72,6 +73,15 @@ ok(app.includes("function suggestedCruiseLevel(") && app.includes("Math.floor(fl
   "paridade precisa ser por milhar (FL150 é ímpar)");
 ok(app.includes("renderLevelSuggestion(plan)") && app.includes("data-level-apply="),
   "a sugestão precisa aparecer no hint sem sobrescrever o campo");
+ok(app.includes("level-suggestion__apply") && app.includes("Aplicar sugestão") &&
+  app.includes("level-suggestion__meta") && app.includes("level-suggestion__note"),
+  "a dica precisa ser um cartão compacto com botão de aplicar em destaque");
+ok(!app.includes("const base = String(hint.textContent") &&
+  app.includes("hint.innerHTML = `<div class=\"level-suggestion\">`"),
+  "a dica não pode se acumular a cada renderização");
+ok(app.includes("ap-chart-btn") && app.includes("data-chart-open=") &&
+  app.includes("openSearchFromMap(code)") && css.includes(".ap-chart-btn"),
+  "origem, destino e alternativa precisam de atalho direto para as cartas");
 ok(app.includes("Regra semicircular ICAO") && app.includes("variação magnética"),
   "a regra e a ressalva do rumo verdadeiro precisam ser explícitas");
 ok(app.includes("+500)") && app.includes("sug.isVfr"),
