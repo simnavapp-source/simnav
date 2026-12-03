@@ -261,6 +261,13 @@ Na aba **Config** ajuste TAS de cruzeiro, consumo de cruzeiro, combustível de
 subida/táxi, reserva e contingência. Esses valores alimentam o cálculo de rota
 e de combustível.
 
+O cadastro da aeronave consulta a ficha pública pelo ICAO e preenche pesos,
+desempenho e limites. A busca também roda ao abrir um perfil novo já com ICAO
+(por exemplo, criado a partir do plano) ou um perfil antigo sem pesos. Quando o
+tipo existe no catálogo público do SimBrief, os pesos (OEW, MZFW, MTOW e MLW) e
+a capacidade de combustível do SimBrief prevalecem, para o perfil ficar coerente
+com o OFP importado; as demais fontes completam o que faltar.
+
 ## Estrutura do projeto
 
 ```

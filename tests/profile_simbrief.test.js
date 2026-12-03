@@ -324,6 +324,13 @@ function checkSource() {
     app.includes('setAircraftLookupStatus("Buscando " + query + "…", "busy")') &&
     app.includes('"Tipo não encontrado: " + query'),
   "a busca por Enter (2/3 caracteres) e os avisos de busca ausentes");
+  assert(app.includes('const semPesos = !["oew", "mzfw", "mtow", "mlw"].some((k) => Number(pesosIniciais[k]) > 0);') &&
+    app.includes("if (icaoInicial.length >= 2 && semPesos) scheduleSearch(180);"),
+  "o cadastro precisa consultar a ficha pública ao abrir com ICAO já preenchido");
+  assert(app.includes('setPeso("mzfwKg", rec.mzfwKg, "MZFW")') &&
+    app.includes('setPeso("mtowKg", rec.mtowKg != null ? rec.mtowKg : rec.mtowOptKg, "MTOW")') &&
+    app.includes("simbrief_pesos_substituidos"),
+  "os pesos do SimBrief precisam prevalecer sobre CSV/Wikipédia/OpenAP");
   assert(!app.includes('setNum("pf-autonomia", entry.rangeNm)') &&
     app.includes("A autonomia declarada (pf-autonomia) continua decisão do usuário") &&
     app.includes('setNum("pf-range", entry.rangeNm)') &&
@@ -505,14 +512,14 @@ async function runChannel(channel) {
       assert.strictEqual(out.unidade, "kg");
       assert.strictEqual(out.nome, "737-800");
       assert.strictEqual(out.teto, "41000");
-      assert.strictEqual(out.oew, "41413");
-      assert.strictEqual(out.mzfw, "62731");
-      assert.strictEqual(out.mtow, "79015");
-      assert.strictEqual(out.mlw, "66360");
-      assert.strictEqual(out.maxcargo, "21318");
+      assert.strictEqual(out.oew, "41682");
+      assert.strictEqual(out.mzfw, "62732");
+      assert.strictEqual(out.mtow, "79016");
+      assert.strictEqual(out.mlw, "66361");
+      assert.strictEqual(out.maxcargo, "21050");
       assert.strictEqual(out.maxpax, "189");
       assert.strictEqual(out.paxwgt, "", "peso por passageiro é informado pelo usuário");
-      assert.strictEqual(out.capacidade, "26024");
+      assert.strictEqual(out.capacidade, "20911");
       assert.strictEqual(out.tipo, "jet");
       assert.strictEqual(out.crzKtas, "453");
       assert.strictEqual(out.crzCons, "2413", "fluxo de cruzeiro do catálogo público");
@@ -562,7 +569,7 @@ async function runChannel(channel) {
       assert.strictEqual(out.sections, 4, "a ficha impressa precisa de 4 páginas");
       assert.strictEqual(out.breaks, true, "as páginas impressas não estão separadas");
       for (const needle of ["AERONAVE", "PESOS E COMBUSTÍVEL", "DESEMPENHO", "OPERAÇÃO E OBSERVAÇÕES",
-        "B738", "41413", "189", "FICHA PÚBLICA CONSULTADA", "Teto de serviço", "41000 ft"]) {
+        "B738", "41682", "189", "FICHA PÚBLICA CONSULTADA", "Teto de serviço", "41000 ft"]) {
         assert(out.html.includes(needle), `seção/valor ausente na impressão: ${needle}`);
       }
     });
@@ -591,14 +598,14 @@ async function runChannel(channel) {
       assert(/A20N preenchido/.test(out.status), out.status);
       assert.strictEqual(out.nome, "A320neo");
       assert.strictEqual(out.teto, "39100");
-      assert.strictEqual(out.oew, "44300");
-      assert.strictEqual(out.mzfw, "62800");
-      assert.strictEqual(out.mtow, "73500");
-      assert.strictEqual(out.mlw, "66300");
-      assert.strictEqual(out.maxcargo, "18500");
+      assert.strictEqual(out.oew, "44339");
+      assert.strictEqual(out.mzfw, "62868");
+      assert.strictEqual(out.mtow, "79000");
+      assert.strictEqual(out.mlw, "66361");
+      assert.strictEqual(out.maxcargo, "18529");
       assert.strictEqual(out.maxpax, "180");
       assert.strictEqual(out.paxwgt, "");
-      assert(Number(out.capacidade) > 18000 && Number(out.capacidade) < 31000, out.capacidade);
+      assert.strictEqual(out.capacidade, "19117");
       assert.strictEqual(out.tipo, "jet");
       assert.strictEqual(out.crzKtas, "453");
       assert.strictEqual(out.crzCons, "2018", "fluxo de cruzeiro do catálogo público");
@@ -614,6 +621,22 @@ async function runChannel(channel) {
       assert(/PW1127G-JM/.test(out.engines), out.engines);
       assert(/whatisflying-db/.test(out.comments), out.comments);
       assert.strictEqual(out.saveDisabled, true);
+    });
+
+    await step(channel, "Perfil criado com ICAO já preenchido consulta a ficha sozinho", async () => {
+      await page.evaluate(() => openProfileEditor(null, { icao: "A20N", nome: "A320neo" }));
+      await page.waitForFunction(() => /A20N preenchido/.test((document.getElementById("pf-sb-status") || {}).textContent || ""),
+        null, { timeout: 15000 });
+      const out = await page.evaluate(() => ({
+        status: (document.getElementById("pf-sb-status") || {}).textContent || "",
+        mzfw: document.getElementById("pf-mzfw").value,
+        mtow: document.getElementById("pf-mtow").value,
+        raw: document.getElementById("pf-sb-data").innerText,
+      }));
+      assert(/A20N preenchido/.test(out.status), out.status);
+      assert.strictEqual(out.mzfw, "62868");
+      assert.strictEqual(out.mtow, "79000");
+      assert(/Pesos do SimBrief adotados/.test(out.raw), out.raw);
     });
 
     await step(channel, "A320 busca sozinha e traz equipamento real do catálogo público", async () => {

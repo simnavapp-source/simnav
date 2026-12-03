@@ -9808,6 +9808,7 @@ const AIRCRAFT_FIELD_LABELS = {
   wrap_rejected_source: "Fonte WRAP ignorada (tipo diferente)",
   simbrief_paxwgt: "Peso por passageiro (SimBrief)",
   simbrief_bagwgt: "Peso por bagagem (SimBrief)",
+  simbrief_pesos_substituidos: "Pesos do SimBrief adotados",
 };
 
 function normAircraftCode(raw) {
@@ -10828,12 +10829,35 @@ function mergeSimbriefSpec(spec, rec, offline) {
   specFillText(spec, "engine", rec.engine || rec.engines);
 
   // Pesos, lotação e limites vêm diretamente da airframe padrão publicada.
-  specFill(spec, "emptyKg", rec.emptyKg != null ? rec.emptyKg : rec.oewKg);
-  specFill(spec, "mzfwKg", rec.mzfwKg);
-  specFill(spec, "mtowKg", rec.mtowKg != null ? rec.mtowKg : rec.mtowOptKg);
-  specFill(spec, "mlwKg", rec.mlwKg);
-  specFill(spec, "fuelKg", rec.fuelKg != null ? rec.fuelKg : rec.maxFuelKg);
-  specFill(spec, "maxCargoKg", rec.maxCargoKg);
+  // O OFP importado usa esses mesmos limites, então o SimBrief prevalece sobre
+  // CSV/Wikipédia/OpenAP para o perfil não divergir do plano. As outras fontes
+  // continuam valendo quando o tipo não está no catálogo ou o campo é nulo.
+  const substituicoes = [];
+  const setPeso = (key, value, label) => {
+    const n = numOrNull(value);
+    if (!(n > 0)) return false;
+    const antes = numOrNull(spec[key]);
+    spec[key] = n;
+    if (antes > 0 && Math.abs(antes - n) >= 0.5) {
+      substituicoes.push(label + " " + Math.round(antes) + " → " + Math.round(n) + " kg");
+    }
+    return true;
+  };
+  setPeso("emptyKg", rec.emptyKg != null ? rec.emptyKg : rec.oewKg, "OEW");
+  setPeso("mzfwKg", rec.mzfwKg, "MZFW");
+  setPeso("mtowKg", rec.mtowKg != null ? rec.mtowKg : rec.mtowOptKg, "MTOW");
+  setPeso("mlwKg", rec.mlwKg, "MLW");
+  setPeso("fuelKg", rec.fuelKg != null ? rec.fuelKg : rec.maxFuelKg, "Combustível");
+  if (substituicoes.length) {
+    put("simbrief_pesos_substituidos",
+      "Pesos do SimBrief adotados no lugar de outra fonte: " + substituicoes.join("; "));
+  }
+  // Com OEW e MZFW do SimBrief, a carga máxima é recalculada por MZFW − OEW
+  // para não sobrar um payload de outra fonte incompatível com os novos pesos.
+  if (numOrNull(rec.mzfwKg) > 0 && numOrNull(spec.mzfwKg) > 0 && numOrNull(spec.emptyKg) > 0) {
+    const cargoPublicado = numOrNull(rec.maxCargoKg);
+    spec.maxCargoKg = cargoPublicado > 0 ? cargoPublicado : null;
+  }
   specFill(spec, "capacity", rec.capacity != null ? rec.capacity : rec.passengers);
   specFill(spec, "paxWgtKg", rec.paxWgtKg);
   specFill(spec, "bagWgtKg", rec.bagWgtKg);
@@ -12268,6 +12292,13 @@ function bindProfileEditor(draft) {
   const save = $("pf-save");
   if (save) save.onclick = () => saveProfileFromEditor(draft);
   validateProfileEditor(draft, false);
+  // Perfil novo criado a partir do plano (ICAO já preenchido) e perfil antigo
+  // sem nenhum peso não recebem evento de digitação. Sem isso a ficha pública
+  // nunca era consultada e MZFW/MTOW/MLW ficavam vazios até editar o ICAO.
+  const icaoInicial = normAircraftCode(($("pf-icao") || {}).value);
+  const pesosIniciais = draft.pesos || {};
+  const semPesos = !["oew", "mzfw", "mtow", "mlw"].some((k) => Number(pesosIniciais[k]) > 0);
+  if (icaoInicial.length >= 2 && semPesos) scheduleSearch(180);
 }
 
  async function handleProfileAction(action, id) {
