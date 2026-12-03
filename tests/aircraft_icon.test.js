@@ -254,12 +254,14 @@ ok(app.includes("simulate_track: state.simTrack.enabled") &&
   app.includes("aircraft_size: normalizeAircraftSize(state.aircraftSize)"),
   "persistMapConfig não preserva tamanho/modo de teste");
 
-// O ícone é ancorado na magenta dentro de 25 NM (antes 0,5 NM deixava o avião
-// sair da linha a partir do zoom 8) e a animação é contínua; o resíduo vira um
-// alvo decaente seguido por correção com inércia, e a velocidade vem de
-// GS/track reais — sem tranco no pacote.
-ok(app.includes("const ROUTE_AIRCRAFT_SNAP_NM = 25") &&
+// O ícone só é ancorado na magenta quando está em voo, perto da linha e com
+// proa compatível com o trecho. Em solo, no circuito de tráfego ou em desvio
+// manual a posição real prevalece; a animação continua suave.
+ok(app.includes("const ROUTE_AIRCRAFT_SNAP_NM = 2.5") &&
+  app.includes("const ROUTE_AIRCRAFT_SNAP_MAX_HDG_DIFF = 55") &&
+  app.includes("state.lastTelemetry && state.lastTelemetry.on_ground") &&
   app.includes("offNm > ROUTE_AIRCRAFT_SNAP_NM") &&
+  app.includes("diff > ROUTE_AIRCRAFT_SNAP_MAX_HDG_DIFF") &&
   app.includes("state.aircraftCorrectionTarget = {") &&
   app.includes("const AIRCRAFT_CORRECTION_S = 1.5") &&
   app.includes("const AIRCRAFT_CORRECTION_TAU_S = 0.8") &&

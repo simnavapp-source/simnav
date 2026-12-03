@@ -65,8 +65,12 @@ ok(app.includes("max_samples=600") && app.includes("/report") &&
   "folha da caixa preta não oferece detalhe, KML, CSV e relatório");
 ok(app.includes("summary.touchdown") && app.includes("rec-box__landing") &&
   app.includes("Razão vertical no toque") && app.includes("Vento no toque") &&
+  app.includes("Pista provável") && app.includes("Temperatura no toque") &&
   css.includes(".rec-box__landing-grid"),
-  "detalhes do pouso (horário, VS, vento e aeroporto) ausentes na folha");
+  "detalhes do pouso (horário, pista, VS, vento e aeroporto) ausentes na folha");
+ok(app.includes("Combustível inicial") && app.includes("Combustível final") &&
+  app.includes("interruptedNote") && app.includes("somente o trecho gravado"),
+  "resumo da caixa preta não separa combustível do trecho nem avisa interrupção");
 ok(recorderPy.includes("find_touchdown") &&
   recorderPy.includes("nearest_airport") &&
   recorderPy.includes('"max_g"') &&
@@ -76,6 +80,16 @@ ok(main.includes("navdb=navdb, airports=airports"),
   "gravador precisa das bases de aeroportos para identificar o pouso");
 ok(recorderPy.includes("recover_interrupted") && recorderPy.includes('"interrupted"'),
   "gravação interrompida por reinício não é fechada ao iniciar o servidor");
+ok(recorderPy.includes("prepare_resume") && recorderPy.includes("_try_resume") &&
+  recorderPy.includes("RESUME_WINDOW_S"),
+  "gravação no ar não é retomada quando a telemetria volta após um reinício");
+ok(recorderPy.includes("LANDING_STOP_S") && recorderPy.includes("landing_at") &&
+  recorderPy.includes("auto_stop"),
+  "pouso não encerra a gravação sozinho depois da acomodação");
+ok(recorderPy.includes("_flight_meta") && recorderPy.includes("airport_details") &&
+  recorderPy.includes("Decolagem (UTC)") && recorderPy.includes("Pouso (UTC)") &&
+  recorderPy.includes("arr_airport_name"),
+  "relatório não lê aeronave, origem/destino e horários do metadado aninhado");
 
 ok(main.includes("FlightRecorder") && main.includes("recorder.start_service()") &&
   main.includes("recorder.shutdown()"),

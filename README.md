@@ -143,16 +143,23 @@ coleta no servidor, que continua gravando mesmo se a tela for fechada. A cada
 segundo são registrados posição, altitude, velocidades, atitude, combustível,
 motor, temperatura, vento e QNH. Ao encerrar, o voo gera um **KML** para o Google
 Earth (trajetória com horários e altitudes), um **CSV** completo e um
-**relatório HTML** com cabeçalho (origem, destino, horário, aeronave, matrícula,
-fonte e AIRAC), resumo, perfis e tabela de telemetria. Os arquivos ficam em
-`recordings/` e podem ser abertos em **Configurações → Abrir caixa preta**.
+**relatório HTML** com cabeçalho (origem e destino com nomes, horas de
+decolagem/pouso, aeronave, matrícula, fonte e AIRAC), resumo, perfis e tabela de
+telemetria. Os arquivos ficam em `recordings/` e podem ser abertos em
+**Configurações → Abrir caixa preta**.
 
 O relatório também registra o **toque no solo**: horário UTC, aeroporto de
-destino (ou o aeroporto mais próximo do ponto de toque), razão vertical no
-toque (FPM da última amostra em voo), vento, IAS/GS, proa, atitude e maior fator
-de carga. A transição de solo é vigiada a cada 0,2 s, então o horário do toque
-não fica limitado ao intervalo de 1 s da telemetria normal. O KML ganha um
-ponto **Pouso** com esses dados.
+destino (ou o aeroporto mais próximo do ponto de toque), pista provável pelo
+rumo, razão vertical no toque (FPM da última amostra em voo), vento, IAS/GS,
+proa, atitude, temperatura, QNH e maior fator de carga. A transição de solo é
+vigiada a cada 0,2 s, então o horário do toque não fica limitado ao intervalo de
+1 s da telemetria normal.
+
+Depois do pouso, a gravação se encerra sozinha em 20 s (uma arremetida cancela
+o encerramento). Se o servidor reiniciar no meio do voo — por exemplo durante
+uma atualização — a gravação recente e ainda no ar é **retomada** na mesma
+pasta quando a telemetria volta, em vez de virar um relatório interrompido. O
+KML ganha um ponto **Pouso** com os dados do toque.
 
 ## Base de navegação
 
@@ -196,8 +203,11 @@ Configuração relacionada em `config.json`:
 `source: "auto"` prefere a base do simulador/servidor e usa a importada quando
 não há base local. `source: "imported"` força o modo offline.
 
-- **Mapa**: posição da aeronave em tempo real, com rota traçada. Botão *Seguir*
-  volta a centralizar na aeronave. A fita de telemetria começa **oculta**; o botão
+- **Mapa**: posição da aeronave em tempo real, com rota traçada. O ícone fica
+  ancorado na linha magenta somente em voo, perto do trecho e com proa
+  compatível; ao sair da rota, entrar no circuito de tráfego ou tocar o solo,
+  ele volta à posição real da telemetria. Botão *Seguir* volta a centralizar na
+  aeronave. A fita de telemetria começa **oculta**; o botão
   **HUD**, junto aos chips do topo (aeroportos, camadas e 3D), mostra ou esconde a
   fita. Dentro dela, o botão **+** abre a telemetria avançada em uma única linha,
   começando por **TAS, IAS e GS** em sequência. Os cartões são coloridos por

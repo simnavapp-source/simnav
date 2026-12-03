@@ -2556,12 +2556,14 @@ function recenterFollowAfterZoom(map) {
   map._simnavZoomSyncTimer = setTimeout(() => { if (map._loaded) map.fire("moveend"); }, 0);
 }
 
-// A aeronave e a magenta precisam concordar em qualquer zoom. O limite foi
-// ampliado de 0,5 para 25 NM: com 0,5 NM uma diferença de ~1 NM entre a
-// trajetória do simulador e a polyline desenhada fazia o ícone sair da linha
-// a partir do zoom 8. Dentro do limite o ícone é ancorado na magenta e o mapa
-// centraliza nesse ponto; fora dele a lat/lon exata da telemetria prevalece.
-const ROUTE_AIRCRAFT_SNAP_NM = 25;
+// A magenta é referência visual em cruzeiro: ruins de GPS e a diferença de
+// discretização entre a telemetria e a polyline faziam o ícone sair da linha.
+// Projetamos a posição no trecho mais próximo e ancoramos o ícone nela apenas
+// quando a aeronave está de fato seguindo a rota — em voo, perto da linha e
+// com proa compatível com o trecho. Em solo, no circuito de tráfego ou em
+// qualquer desvio manual, a lat/lon exata da telemetria volta a valer.
+const ROUTE_AIRCRAFT_SNAP_NM = 2.5;
+const ROUTE_AIRCRAFT_SNAP_MAX_HDG_DIFF = 55;
 
 function closestPointOnScreenPath(pts, q) {
   let best = null;
@@ -2574,7 +2576,7 @@ function closestPointOnScreenPath(pts, q) {
       : 0;
     const x = a.x + vx * t, y = a.y + vy * t;
     const d2 = (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y);
-    if (!best || d2 < best.d2) best = { x, y, d2 };
+    if (!best || d2 < best.d2) best = { x, y, d2, segIndex: i, t };
   }
   return best;
 }
@@ -2597,6 +2599,9 @@ function aircraftMarkerLatLng(map, d) {
   const lat = Number(d && d.lat), lon = Number(d && d.lon);
   const raw = { lat, lon };
   if (!isFiniteCoord(lat, lon)) return raw;
+  if (state.lastTelemetry && state.lastTelemetry.on_ground) return raw;
+  const speed = Number(state.lastTelemetry && state.lastTelemetry.groundspeed_kt);
+  if (Number.isFinite(speed) && speed < 25) return raw;
   const projected = projectedRouteForSnap(map);
   if (!projected || !map.project || !map.unproject) return raw;
   const zoom = map.getZoom();
@@ -2606,6 +2611,24 @@ function aircraftMarkerLatLng(map, d) {
   const snapped = map.unproject(L.point(best.x, best.y), zoom);
   const offNm = _haversineNm(lat, lon, snapped.lat, snapped.lng);
   if (!Number.isFinite(offNm) || offNm > ROUTE_AIRCRAFT_SNAP_NM) return raw;
+  const poly = map._simnavRouteLatLngs;
+  const i = Number(best.segIndex);
+  const a = poly && i >= 0 && i < poly.length - 1 ? poly[i] : null;
+  const b = poly && i >= 0 && i < poly.length - 1 ? poly[i + 1] : null;
+  if (a && b) {
+    const aLat = typeof a.lat === "function" ? a.lat() : a.lat;
+    const aLon = typeof a.lng === "function" ? a.lng() : (a.lon ?? a.lng);
+    const bLat = typeof b.lat === "function" ? b.lat() : b.lat;
+    const bLon = typeof b.lng === "function" ? b.lng() : (b.lon ?? b.lng);
+    const routeBrg = _bearingDeg(aLat, aLon, bLat, bLon);
+    const hdg = firstFinite(d && d.heading, state.lastTelemetry && state.lastTelemetry.track_deg,
+      state.lastTelemetry && state.lastTelemetry.heading_true_deg,
+      state.lastTelemetry && state.lastTelemetry.heading_mag_deg);
+    if (hdg !== null && Number.isFinite(routeBrg)) {
+      const diff = Math.abs(shortestArcDeg(hdg, routeBrg));
+      if (diff > ROUTE_AIRCRAFT_SNAP_MAX_HDG_DIFF) return raw;
+    }
+  }
   return { lat: snapped.lat, lon: snapped.lng };
 }
 
@@ -9916,7 +9939,10 @@ function renderRecorderFlight(data) {
     ["Altitude mín.", recNum(summary.min_alt_ft, 0) + " ft"],
     ["GS máxima", recNum(summary.max_gs_kt, 0) + " kt"],
     ["VS máx.", recNum(summary.max_vs_fpm, 0) + " fpm"],
-    ["Combustível usado", recNum(summary.fuel_used_kg, 0) + " kg"],
+    ["Combustível inicial", recNum(summary.fuel_start_kg, 0) + " kg"],
+    ["Combustível final", recNum(summary.fuel_end_kg, 0) + " kg"],
+    [meta.status === "interrupted" ? "Combustível usado (trecho)" : "Combustível usado",
+      recNum(summary.fuel_used_kg, 0) + " kg"],
     ["Amostras", recNum(summary.sample_count, 0)],
   ];
   const kpiHtml = kpis.map(([label, value]) =>
@@ -9926,6 +9952,7 @@ function renderRecorderFlight(data) {
   const landingItems = touchdown ? [
     ["Aeroporto", (touchdown.airport || "—") +
       (touchdown.airport_name ? " · " + touchdown.airport_name : "")],
+    ["Pista provável", touchdown.ident || "—"],
     ["Razão vertical no toque", recNum(touchdown.vs_fpm, 0) + " fpm"],
     ["Vento no toque", recNum(touchdown.wind_dir_deg, 0) + "° / " +
       recNum(touchdown.wind_speed_kt, 0) + " kt"],
@@ -9934,6 +9961,7 @@ function renderRecorderFlight(data) {
       recNum(touchdown.pitch_deg, 1) + "° / " + recNum(touchdown.roll_deg, 1) + "°"],
     ["Maior fator de carga", recNum(touchdown.max_g, 2) + " g"],
     ["QNH no toque", recNum(touchdown.qnh_hpa, 0) + " hPa"],
+    ["Temperatura no toque", recNum(touchdown.oat_c, 1) + " °C"],
   ] : [];
   const landingHtml = touchdown
     ? `<section class="rec-box__landing">` +
@@ -9945,7 +9973,11 @@ function renderRecorderFlight(data) {
         `<div class="rec-box__landing-item"><span>${escHtml(label)}</span>` +
         `<b>${escHtml(value)}</b></div>`).join("") +
       `</div></section>`
-    : "";
+    : `<section class="rec-box__landing">` +
+      `<div class="rec-box__landing-title">Pouso<span>não registrado</span></div>` +
+      `<p class="rec-box__note">${meta.status === "interrupted"
+        ? "A gravação foi interrompida antes do pouso; o resumo cobre somente o trecho gravado."
+        : "O toque no solo aparece aqui quando a aeronave é detectada no solo."}</p></section>`;
   const actions = recording
     ? '<p class="rec-box__note">Gravação em andamento — o KML, o CSV e o relatório são gerados ao encerrar.</p>'
     : `<div class="rec-box__actions">` +
@@ -9970,6 +10002,9 @@ function renderRecorderFlight(data) {
   const shownNote = samples.length && total > samples.length
     ? `<p class="rec-box__note">Mostrando ${samples.length} de ${total} amostras. O CSV e o KML mantêm todos os pontos.</p>`
     : "";
+  const interruptedNote = meta.status === "interrupted" && touchdown
+    ? `<p class="rec-box__note">Gravação interrompida: o combustível usado e o resumo cobrem somente o trecho gravado.</p>`
+    : "";
   return `<div class="rec-box">` +
     `<div class="rec-box__hero">` +
     `<img class="rec-box__icon" src="assets/icons/cone_gravador_de_voo_hd.svg" alt="">` +
@@ -9986,7 +10021,7 @@ function renderRecorderFlight(data) {
     actions +
     `<div class="rec-box__foot"><span>Início ${escHtml(fmtRecorderDate(meta.started_ts))}</span>` +
     `<span>Fim ${escHtml(fmtRecorderDate(meta.finished_ts))}</span></div>` +
-    table + shownNote + `</div>`;
+    interruptedNote + table + shownNote + `</div>`;
 }
 
 async function openRecorderBox() {

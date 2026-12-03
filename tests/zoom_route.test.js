@@ -120,11 +120,14 @@ ok(app.includes("screenPathMidpointFromPoints(pts)") && app.includes("Math.atan2
 ok(app.includes("while (left > 0 && dl < 10)") && app.includes("while (right < segs.length && dr < 10)"),
   "tangente do rótulo ainda usa um único segmento sub-pixel");
 ok(app.includes("function aircraftMarkerLatLng(map, d)") &&
-  app.includes("const ROUTE_AIRCRAFT_SNAP_NM = 25") &&
+  app.includes("const ROUTE_AIRCRAFT_SNAP_NM = 2.5") &&
+  app.includes("const ROUTE_AIRCRAFT_SNAP_MAX_HDG_DIFF = 55") &&
+  app.includes("state.lastTelemetry.on_ground") &&
   app.includes("closestPointOnScreenPath(projected, q)") &&
   app.includes("offNm > ROUTE_AIRCRAFT_SNAP_NM") &&
+  app.includes("diff > ROUTE_AIRCRAFT_SNAP_MAX_HDG_DIFF") &&
   app.includes("positionAircraftMarkers()"),
-  "a aeronave precisa ficar ancorada na magenta desenhada no zoom máximo");
+  "a aeronave só deve ser ancorada na magenta quando está seguindo a rota");
 ok(app.includes("ctxMap._simnavRouteLatLngs = latlngs.length >= 2 ? latlngs : null"),
   "a polyline desenhada não foi disponibilizada para a aeronave");
 ok(app.includes("// O mapa principal mantém a corda reta aprovada") &&

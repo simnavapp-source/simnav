@@ -22,6 +22,17 @@ from .flight.geo import haversine_nm
 from .telemetry.common import finite_number, valid_position
 
 M_PER_FT = 0.3048
+# Depois do toque, espera a aeronave assentar antes de fechar o voo sozinho.
+# O piloto ainda pode arremeter: se sair do solo nesse intervalo, a gravação
+# continua. Tempo suficiente para o relatório registrar o pouso completo.
+LANDING_STOP_S = 20.0
+# Uma gravação interrompida por atualização/reinício só é retomada se o último
+# ponto ainda for recente e estiver no ar. Fora disso, é fechada como
+# interrompida para não misturar voos diferentes.
+RESUME_WINDOW_S = 1800.0
+# Versão dos artefatos gerados. Relatórios antigos são regenerados sob demanda
+# para ganhar origem/destino, aeronave e horários sem perder a gravação.
+ARTIFACTS_VERSION = 4
 
 # Contrato gravado no JSONL. A chave curta mantém o arquivo pequeno em voos
 # longos; o relatório e o CSV usam os mesmos nomes de coluna.
@@ -123,6 +134,96 @@ def _clean_metadata(raw):
                 continue
         result[key] = text
     return result
+
+
+def _flight_meta(meta):
+    """Metadados do voo, aceitando o formato novo (aninhado) e o antigo (plano).
+
+    O gravador guarda a identificação em ``meta["metadata"]``, mas versões
+    antigas e os testes ainda passam os campos no nível principal. O relatório
+    e o KML precisam dos dois formatos para não mostrar "—" na aeronave.
+    """
+    meta = meta or {}
+    merged = dict(meta.get("metadata") or {})
+    for key in META_KEYS:
+        value = meta.get(key)
+        if value not in (None, ""):
+            merged[key] = value
+    return merged
+
+
+def airport_details(icao, navdb=None, airports=None):
+    """Nome, elevação e pistas do aeroporto, na base do simulador ou pública."""
+    code = re.sub(r"[^A-Z0-9]", "", str(icao or "").upper())[:4]
+    if not code:
+        return None
+    for item in (getattr(navdb, "airports", None) or []):
+        if str(getattr(item, "icao", "") or "").upper() != code:
+            continue
+        return {
+            "icao": code,
+            "name": getattr(item, "name", "") or "",
+            "lat": finite_number(getattr(item, "lat", None)),
+            "lon": finite_number(getattr(item, "lon", None)),
+            "elevation_ft": finite_number(getattr(item, "elevation_ft", None)),
+            "runways": list(getattr(item, "runways", None) or []),
+        }
+    for item in (getattr(airports, "airports", None) or []):
+        if not isinstance(item, dict):
+            continue
+        ident = item.get("icao") or item.get("ident")
+        if str(ident or "").upper() != code:
+            continue
+        return {
+            "icao": code,
+            "name": item.get("name") or "",
+            "lat": finite_number(item.get("lat")),
+            "lon": finite_number(item.get("lon")),
+            "elevation_ft": finite_number(item.get("elevation_ft") or item.get("elevation")),
+            "runways": list(item.get("runways") or []),
+        }
+    return None
+
+
+def _runway_for_touchdown(touchdown, airport):
+    """Pista mais provável pelo rumo do toque, sem inventar quando não bate."""
+    if not airport:
+        return None
+    heading = finite_number(touchdown.get("heading_deg"))
+    lat = finite_number(touchdown.get("lat"))
+    lon = finite_number(touchdown.get("lon"))
+    best = None
+    for runway in airport.get("runways") or []:
+        if isinstance(runway, dict):
+            ident = runway.get("ident")
+            r_lat = finite_number(runway.get("lat"))
+            r_lon = finite_number(runway.get("lon"))
+            r_hdg = finite_number(runway.get("heading_true"))
+        else:
+            ident = getattr(runway, "ident", None)
+            r_lat = finite_number(getattr(runway, "lat", None))
+            r_lon = finite_number(getattr(runway, "lon", None))
+            r_hdg = finite_number(getattr(runway, "heading_true", None))
+        if not ident or r_lat is None or r_lon is None:
+            continue
+        diff = 0.0
+        if heading is not None and r_hdg is not None:
+            diff = abs(((heading - r_hdg + 180.0) % 360.0) - 180.0)
+            if diff > 45.0:
+                continue
+        distance = haversine_nm(lat, lon, r_lat, r_lon) if lat is not None and lon is not None else None
+        score = diff + (distance or 0.0) * 20.0
+        if best is None or score < best["score"]:
+            best = {
+                "score": score,
+                "ident": str(ident),
+                "heading_deg": r_hdg,
+                "distance_nm": round(distance, 2) if distance is not None else None,
+            }
+    if not best:
+        return None
+    best.pop("score", None)
+    return best
 
 
 def _fmt_num(value, digits=0, suffix=""):
@@ -268,10 +369,11 @@ def find_touchdown(samples, meta=None, navdb=None, airports=None):
             r"[^A-Z0-9]", "", str(metadata.get("arr") or "").upper()
         )[:4]
         airport = declared or (nearest or {}).get("icao") or ""
-        name = "" if declared else (nearest or {}).get("name", "")
+        details = airport_details(airport, navdb, airports)
+        name = (details or {}).get("name") or ("" if declared else (nearest or {}).get("name", ""))
         distance = None if declared else (nearest or {}).get("distance_nm")
         moment = _first_number(sample.get("t"))
-        return {
+        result = {
             "ts": moment,
             "at": _utc_iso(moment),
             "lat": lat,
@@ -286,12 +388,17 @@ def find_touchdown(samples, meta=None, navdb=None, airports=None):
             "wind_dir_deg": _first_number(approach.get("wind_dir"), sample.get("wind_dir")),
             "wind_speed_kt": _first_number(approach.get("wind_spd"), sample.get("wind_spd")),
             "qnh_hpa": _first_number(approach.get("qnh"), sample.get("qnh")),
+            "oat_c": _first_number(approach.get("oat"), sample.get("oat")),
             "max_g": max(g_values) if g_values else None,
             "airport": airport,
             "airport_name": name,
             "airport_distance_nm": distance,
             "nearest_airport": nearest,
         }
+        runway = _runway_for_touchdown(result, details)
+        if runway:
+            result.update(runway)
+        return result
     return None
 
 
@@ -325,6 +432,19 @@ def build_summary(samples, meta, navdb=None, airports=None):
     first_point = points[0] if points else {}
     last_point = points[-1] if points else {}
     on_ground = [s.get("onground") for s in points if s.get("onground") is not None]
+    takeoff_ts = None
+    previous_ground = None
+    for sample in points:
+        ground = sample.get("onground")
+        if ground is None:
+            continue
+        if previous_ground == 1 and ground == 0:
+            takeoff_ts = _first_number(sample.get("t"))
+            break
+        previous_ground = int(bool(ground))
+    flight_info = _flight_meta(meta)
+    dep_airport = airport_details(flight_info.get("dep"), navdb, airports) or {}
+    arr_airport = airport_details(flight_info.get("arr"), navdb, airports) or {}
     return {
         "duration_s": round(duration, 1),
         "distance_nm": round(distance, 1),
@@ -347,14 +467,22 @@ def build_summary(samples, meta, navdb=None, airports=None):
         "end_lon": last_point.get("lon"),
         "started_ts": started or None,
         "finished_ts": finished or None,
+        "first_ts": _first_number(first_point.get("t")),
+        "last_ts": _first_number(last_point.get("t")),
+        "takeoff_ts": takeoff_ts,
+        "dep_airport_name": dep_airport.get("name") or "",
+        "arr_airport_name": arr_airport.get("name") or "",
+        "dep_elevation_ft": finite_number(dep_airport.get("elevation_ft")),
+        "arr_elevation_ft": finite_number(arr_airport.get("elevation_ft")),
         "touchdown": find_touchdown(samples, meta, navdb, airports),
     }
 
 
 def build_kml(meta, samples):
     meta = meta or {}
+    info = _flight_meta(meta)
     summary = meta.get("summary") or build_summary(samples, meta)
-    name = f"{meta.get('dep') or '????'} → {meta.get('arr') or '????'}"
+    name = f"{info.get('dep') or '????'} → {info.get('arr') or '????'}"
     rows = [s for s in samples if valid_position(s.get("lat"), s.get("lon"))]
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -362,9 +490,9 @@ def build_kml(meta, samples):
         'xmlns:gx="http://www.google.com/kml/ext/2.2">',
         "<Document>",
         f"  <name>SimNav · {html.escape(name)}</name>",
-        f"  <description>{html.escape(meta.get('flight_number') or '')} "
-        f"{html.escape(meta.get('aircraft_type') or '')} "
-        f"{html.escape(meta.get('aircraft_reg') or '')} · "
+        f"  <description>{html.escape(info.get('flight_number') or '')} "
+        f"{html.escape(info.get('aircraft_type') or '')} "
+        f"{html.escape(info.get('aircraft_reg') or '')} · "
         f"{html.escape(_utc_short(meta.get('started_ts')))}</description>",
         '  <Style id="simnavTrack">',
         "    <LineStyle><color>ff0ce035</color><width>3</width></LineStyle>",
@@ -417,11 +545,14 @@ def build_kml(meta, samples):
     touchdown = (summary or {}).get("touchdown")
     if touchdown and valid_position(touchdown.get("lat"), touchdown.get("lon")):
         airport = touchdown.get("airport") or "—"
+        runway = touchdown.get("ident") or ""
         description = (
-            f"Toque no solo {touchdown.get('at') or '—'} · {airport} · "
+            f"Toque no solo {touchdown.get('at') or '—'} · {airport}"
+            f"{' · pista ' + runway if runway else ''} · "
             f"VS {_fmt_num(touchdown.get('vs_fpm'), 0, ' fpm')} · "
             f"Vento {_fmt_num(touchdown.get('wind_dir_deg'), 0, '°')}/"
-            f"{_fmt_num(touchdown.get('wind_speed_kt'), 0, ' kt')}"
+            f"{_fmt_num(touchdown.get('wind_speed_kt'), 0, ' kt')} · "
+            f"QNH {_fmt_num(touchdown.get('qnh_hpa'), 0, ' hPa')}"
         )
         lines.append("  <Placemark>")
         lines.append(f"    <name>Pouso · {html.escape(airport)}</name>")
@@ -489,9 +620,10 @@ def _chart_svg(samples, key, color, label, unit):
 
 def build_report_html(meta, samples):
     meta = meta or {}
+    info = _flight_meta(meta)
     summary = meta.get("summary") or build_summary(samples, meta)
-    dep = meta.get("dep") or "????"
-    arr = meta.get("arr") or "????"
+    dep = info.get("dep") or "????"
+    arr = info.get("arr") or "????"
     title = f"{dep} → {arr}"
     rows = downsample(samples, 2000)
     table = []
@@ -515,18 +647,38 @@ def build_report_html(meta, samples):
         + _chart_svg(samples, "gs", "#2557a7", "Velocidade de solo", "kt")
         + _chart_svg(samples, "fuel", "#a15c00", "Combustível a bordo", "kg")
     )
+    touchdown = summary.get("touchdown")
+    dep_label = dep + (f" · {summary.get('dep_airport_name')}" if summary.get("dep_airport_name") else "")
+    arr_label = arr + (f" · {summary.get('arr_airport_name')}" if summary.get("arr_airport_name") else "")
+    status_label = {
+        "recording": "Em andamento",
+        "interrupted": "Interrompido",
+        "finished": "Concluído",
+    }.get(str(meta.get("status") or ""), "—")
+    takeoff_label = (
+        _utc_short(summary.get("takeoff_ts")) if summary.get("takeoff_ts")
+        else "não registrada"
+    )
+    landing_label = (
+        _utc_short(touchdown.get("ts")) if touchdown and touchdown.get("ts") else "—"
+    )
     info_rows = [
-        ("Voo", html.escape(meta.get("flight_number") or "—")),
-        ("Aeronave", html.escape(meta.get("aircraft_type") or "—")),
-        ("Matrícula", html.escape(meta.get("aircraft_reg") or "—")),
-        ("Operador", html.escape(meta.get("operator") or "—")),
-        ("Início (UTC)", html.escape(_utc_short(meta.get("started_ts")))),
-        ("Fim (UTC)", html.escape(_utc_short(meta.get("finished_ts")))),
+        ("Voo", html.escape(info.get("flight_number") or "—")),
+        ("Aeronave", html.escape(info.get("aircraft_type") or "—")),
+        ("Matrícula", html.escape(info.get("aircraft_reg") or "—")),
+        ("Operador", html.escape(info.get("operator") or "—")),
+        ("Origem", html.escape(dep_label)),
+        ("Destino", html.escape(arr_label)),
+        ("Início do registro (UTC)", html.escape(_utc_short(summary.get("first_ts") or meta.get("started_ts")))),
+        ("Decolagem (UTC)", html.escape(takeoff_label)),
+        ("Pouso (UTC)", html.escape(landing_label)),
+        ("Fim do registro (UTC)", html.escape(_utc_short(meta.get("finished_ts")))),
         ("Duração", html.escape(_fmt_duration(summary.get("duration_s")))),
         ("Distância", html.escape(_fmt_num(summary.get("distance_nm"), 1, " NM"))),
         ("Amostras", html.escape(_fmt_num(summary.get("sample_count"), 0))),
-        ("Fonte", html.escape(meta.get("source") or "—")),
-        ("AIRAC", html.escape(meta.get("airac") or "—")),
+        ("Status", html.escape(status_label)),
+        ("Fonte", html.escape(info.get("source") or "—")),
+        ("AIRAC", html.escape(info.get("airac") or "—")),
         ("Gerado em", html.escape(_utc_short(time.time()))),
     ]
     kpis = [
@@ -538,7 +690,12 @@ def build_report_html(meta, samples):
         ("VS mínima", _fmt_num(summary.get("min_vs_fpm"), 0, " fpm")),
         ("Combustível inicial", _fmt_num(summary.get("fuel_start_kg"), 0, " kg")),
         ("Combustível final", _fmt_num(summary.get("fuel_end_kg"), 0, " kg")),
-        ("Combustível usado", _fmt_num(summary.get("fuel_used_kg"), 0, " kg")),
+        (
+            "Combustível usado (trecho)"
+            if str(meta.get("status") or "") == "interrupted"
+            else "Combustível usado",
+            _fmt_num(summary.get("fuel_used_kg"), 0, " kg"),
+        ),
     ]
     kpi_html = "".join(
         f'<div class="kpi"><span>{html.escape(label)}</span><b>{value}</b></div>'
@@ -565,6 +722,7 @@ def build_report_html(meta, samples):
                 _utc_short(touchdown.get("ts")) if touchdown.get("ts")
                 else (touchdown.get("at") or "—"))),
             ("Aeroporto", html.escape(airport + (f" · {airport_name}" if airport_name else ""))),
+            ("Pista provável", html.escape(touchdown.get("ident") or "—")),
             ("Razão vertical no toque", _fmt_num(touchdown.get("vs_fpm"), 0, " fpm")),
             ("Vento no toque", html.escape(f"{wind_dir} / {wind_speed}")),
             ("IAS / GS no toque", html.escape(
@@ -576,6 +734,7 @@ def build_report_html(meta, samples):
                 _fmt_num(touchdown.get("roll_deg"), 1, "°"))),
             ("Maior fator de carga", _fmt_num(touchdown.get("max_g"), 2, " g")),
             ("QNH no toque", _fmt_num(touchdown.get("qnh_hpa"), 0, " hPa")),
+            ("Temperatura no toque", _fmt_num(touchdown.get("oat_c"), 1, " °C")),
             ("Posição do toque", html.escape(position)),
         ]
         landing_html = (
@@ -584,6 +743,17 @@ def build_report_html(meta, samples):
                 f"<tr><th>{html.escape(label)}</th><td>{value}</td></tr>"
                 for label, value in landing_rows
             ) + "</tbody></table>"
+        )
+    else:
+        reason = (
+            "A gravação foi interrompida antes do pouso."
+            if str(meta.get("status") or "") == "interrupted"
+            else "O pouso ainda não foi registrado nesta gravação."
+        )
+        landing_html = (
+            '<h2>Pouso</h2><p class="note">' + html.escape(reason) +
+            " Os dados de toque aparecem aqui quando a aeronave é detectada no solo."
+            "</p>"
         )
     table_html = (
         "<table><thead><tr><th>UTC</th><th>Alt MSL (ft)</th><th>AGL (ft)</th>"
@@ -599,6 +769,11 @@ def build_report_html(meta, samples):
         if shown < total else
         f"Tabela com todas as {total} amostras."
     )
+    if str(meta.get("status") or "") == "interrupted":
+        note = (
+            "Gravação interrompida: o combustível usado e o resumo cobrem "
+            "somente o trecho gravado. " + note
+        )
     return f"""<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -656,8 +831,8 @@ def build_report_html(meta, samples):
     <div>
       <div class="brand">SimNav · Caixa preta</div>
       <h1>{html.escape(title)}</h1>
-      <div class="sub">{html.escape(meta.get('aircraft_type') or 'Aeronave')} ·
-        {html.escape(meta.get('aircraft_reg') or 'sem matrícula')} ·
+      <div class="sub">{html.escape(info.get('aircraft_type') or 'Aeronave')} ·
+        {html.escape(info.get('aircraft_reg') or 'sem matrícula')} ·
         {html.escape(_utc_short(meta.get('started_ts')))}</div>
     </div>
     <span class="badge">Relatório de voo</span>
@@ -722,6 +897,19 @@ class FlightRecorder:
         self._thread = None
         self._active = None
         self._last_error = None
+        self._resume = None
+        try:
+            self.landing_stop_s = max(5.0, float(
+                recorder_cfg.get("landing_stop_s") or LANDING_STOP_S
+            ))
+        except (TypeError, ValueError):
+            self.landing_stop_s = LANDING_STOP_S
+        try:
+            self.resume_window_s = max(60.0, float(
+                recorder_cfg.get("resume_window_s") or RESUME_WINDOW_S
+            ))
+        except (TypeError, ValueError):
+            self.resume_window_s = RESUME_WINDOW_S
 
     # ------------------------------------------------------------- lifecycle
     def start_service(self):
@@ -730,7 +918,7 @@ class FlightRecorder:
                 return
             if not getattr(self, "_recovered", False):
                 try:
-                    self.recover_interrupted()
+                    self.prepare_resume()
                 except Exception as exc:
                     self._last_error = str(exc)
                 self._recovered = True
@@ -757,6 +945,110 @@ class FlightRecorder:
             finished = max(moments) if moments else (meta.get("started_ts") or time.time())
             self._finalize_meta(meta, folder, samples, "interrupted", finished)
 
+    def prepare_resume(self):
+        """Separa gravações interrompidas entre retomáveis e encerradas.
+
+        Uma atualização pode reiniciar o servidor no meio do voo. Se o último
+        ponto for recente e a aeronave estiver no ar, a mesma pasta é reaberta
+        quando a telemetria voltar — o pouso e o relatório final não se perdem.
+        Gravações antigas ou no solo são fechadas como interrompidas.
+        """
+        candidates = []
+        for item in self.summaries(limit=1000):
+            if item.get("status") != "recording":
+                continue
+            folder = self._flight_dir(item["id"])
+            meta = self._read_meta(folder)
+            if not meta:
+                continue
+            samples = _read_samples(folder / "flight.jsonl")
+            moments = [
+                moment for moment in (
+                    finite_number(sample.get("t")) for sample in samples
+                ) if moment is not None
+            ]
+            last_t = max(moments) if moments else None
+            last = samples[-1] if samples else {}
+            age = (time.time() - last_t) if last_t is not None else None
+            airborne = (
+                int(last.get("onground") or 0) == 0
+                and (finite_number(last.get("agl")) or 0.0) > 50.0
+            )
+            if age is not None and age <= self.resume_window_s and airborne:
+                candidates.append((last_t, folder, meta, samples))
+                continue
+            finished = last_t if last_t is not None else (meta.get("started_ts") or time.time())
+            self._finalize_meta(meta, folder, samples, "interrupted", finished)
+        if candidates:
+            candidates.sort(key=lambda entry: entry[0], reverse=True)
+            _, folder, meta, samples = candidates[0]
+            for _, other_folder, other_meta, other_samples in candidates[1:]:
+                last_t = finite_number(other_samples[-1].get("t")) if other_samples else None
+                finished = last_t or other_meta.get("started_ts") or time.time()
+                self._finalize_meta(other_meta, other_folder, other_samples, "interrupted", finished)
+            self._resume = {
+                "folder": folder,
+                "meta": meta,
+                "samples": samples,
+                "last_ts": finite_number(samples[-1].get("t")) if samples else None,
+            }
+
+    def _try_resume(self):
+        """Reabre a gravação interrompida quando a telemetria volta no ar."""
+        with self._lock:
+            candidate = self._resume
+            if not candidate or self._active:
+                return
+        if self.telemetry is None:
+            return
+        state = self.telemetry.get_state() or {}
+        now = time.time()
+        last_ts = finite_number(candidate.get("last_ts"))
+        expired = last_ts is not None and now - last_ts > self.resume_window_s
+        on_ground = state.get("on_ground")
+        if expired or on_ground is True:
+            with self._lock:
+                if self._resume is candidate:
+                    self._resume = None
+            finished = last_ts or now
+            self._finalize_meta(
+                candidate["meta"], candidate["folder"], candidate["samples"],
+                "interrupted", finished,
+            )
+            return
+        if not valid_position(state.get("latitude"), state.get("longitude")):
+            return
+        folder = candidate["folder"]
+        samples = candidate["samples"]
+        meta = candidate["meta"]
+        last = samples[-1] if samples else {}
+        with self._lock:
+            if self._resume is not candidate or self._active:
+                return
+            handle = open(folder / "flight.jsonl", "a", encoding="utf-8")
+            meta["status"] = "recording"
+            meta["finished_ts"] = None
+            meta["finished_at"] = ""
+            meta["resumed_at"] = _utc_iso(now)
+            meta["resume_count"] = int(meta.get("resume_count") or 0) + 1
+            rec = {
+                "id": meta.get("id") or folder.name,
+                "dir": folder,
+                "handle": handle,
+                "meta": meta,
+                "metadata": dict(meta.get("metadata") or {}),
+                "started_ts": float(meta.get("started_ts") or now),
+                "samples": len(samples),
+                "bytes": (folder / "flight.jsonl").stat().st_size,
+                "last_sample": 0.0,
+                "last_onground": int(last.get("onground") or 0),
+                "landing_at": None,
+            }
+            self._active = rec
+            self._resume = None
+            self._last_error = None
+            self._write_meta(folder, meta)
+
     def shutdown(self):
         try:
             self.stop()
@@ -773,6 +1065,10 @@ class FlightRecorder:
             with self._lock:
                 rec = self._active
             if not rec:
+                try:
+                    self._try_resume()
+                except Exception as exc:
+                    self._last_error = str(exc)
                 self._stop.wait(0.25)
                 continue
             try:
@@ -816,6 +1112,15 @@ class FlightRecorder:
     def start(self, metadata=None):
         metadata = _clean_metadata(metadata or {})
         with self._lock:
+            resume = self._resume
+            self._resume = None
+        if resume:
+            last_ts = finite_number(resume.get("last_ts")) or time.time()
+            self._finalize_meta(
+                resume["meta"], resume["folder"], resume["samples"],
+                "interrupted", last_ts,
+            )
+        with self._lock:
             if self._active:
                 return {"ok": True, "already_recording": True, "status": self.status()}
             started = time.time()
@@ -848,6 +1153,7 @@ class FlightRecorder:
                 "bytes": 0,
                 "last_sample": 0.0,
                 "last_onground": None,
+                "landing_at": None,
             }
             self._last_error = None
         return {"ok": True, "status": self.status()}
@@ -866,6 +1172,7 @@ class FlightRecorder:
             return
         state = self.telemetry.get_state()
         now = time.time()
+        auto_stop = False
         raw = state.get("on_ground")
         if raw is not None:
             ground = 1 if raw else 0
@@ -875,16 +1182,33 @@ class FlightRecorder:
                 previous = rec.get("last_onground")
                 rec["last_onground"] = ground
             if previous == 0 and ground == 1:
+                with self._lock:
+                    if self._active is not rec:
+                        return
+                    rec["landing_at"] = now
                 sample = _sample_from_state(state, now)
                 if sample is not None:
                     sample["touchdown"] = True
                     self._write_sample(rec, sample)
+            elif ground == 0:
+                with self._lock:
+                    if self._active is not rec:
+                        return
+                    rec["landing_at"] = None
+            if ground == 1 and rec.get("landing_at"):
+                # Pouso completo: fecha sozinho depois da acomodação. Se a
+                # aeronave arremeter, o estado em voo limpa landing_at acima.
+                auto_stop = (now - rec["landing_at"]) >= self.landing_stop_s
         if now - rec["last_sample"] >= self._interval:
             sample = _sample_from_state(state, now)
             rec["last_sample"] = now
             if sample is None:
+                if auto_stop:
+                    self.stop()
                 return
             self._write_sample(rec, sample)
+        if auto_stop:
+            self.stop()
 
     def _write_sample(self, rec, sample):
         line = json.dumps(sample, ensure_ascii=False, separators=(",", ":")) + "\n"
@@ -936,6 +1260,7 @@ class FlightRecorder:
             (folder / "report.html").write_text(
                 build_report_html(meta, samples), encoding="utf-8"
             )
+            meta["artifacts_version"] = ARTIFACTS_VERSION
         except OSError as exc:
             self._last_error = str(exc)
         self._write_meta(folder, meta)
@@ -1059,6 +1384,34 @@ class FlightRecorder:
         if not meta:
             raise KeyError(flight_id)
         return meta
+
+    def ensure_artifacts(self, flight_id):
+        """Regenera relatório/KML/CSV de gravações antigas, sob demanda."""
+        folder = self._flight_dir(flight_id)
+        meta = self._read_meta(folder)
+        if not meta or meta.get("status") == "recording":
+            return
+        if int(meta.get("artifacts_version") or 0) >= ARTIFACTS_VERSION:
+            return
+        samples = _read_samples(folder / "flight.jsonl")
+        meta["summary"] = build_summary(
+            samples, meta, getattr(self, "navdb", None), getattr(self, "airports", None)
+        )
+        try:
+            if samples:
+                (folder / "track.kml").write_text(
+                    build_kml(meta, samples), encoding="utf-8"
+                )
+                (folder / "track.csv").write_text(
+                    build_csv(samples), encoding="utf-8"
+                )
+            (folder / "report.html").write_text(
+                build_report_html(meta, samples), encoding="utf-8"
+            )
+            meta["artifacts_version"] = ARTIFACTS_VERSION
+            self._write_meta(folder, meta)
+        except OSError as exc:
+            self._last_error = str(exc)
 
     def artifact(self, flight_id, name):
         folder = self._flight_dir(flight_id)

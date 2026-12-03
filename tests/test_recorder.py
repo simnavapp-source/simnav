@@ -1,6 +1,7 @@
 # Caixa preta: o gravador vive no servidor, grava a telemetria em JSONL e
 # gera KML/CSV/relatório. Este teste cobre o serviço e os endpoints HTTP.
 import json
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -161,6 +162,179 @@ def test_touchdown_details():
     assert fallback["airport_distance_nm"] < 1.0
 
 
+def test_report_reads_nested_metadata_and_airports():
+    fake_navdb = SimpleNamespace(airports=[
+        SimpleNamespace(icao="SBGR", name="Guarulhos", lat=-23.43, lon=-46.47,
+                        elevation_ft=2461, runways=[]),
+        SimpleNamespace(icao="SBSP", name="Congonhas", lat=-23.431, lon=-46.471,
+                        elevation_ft=2631, runways=[]),
+    ])
+    meta = {
+        "id": "20261203-090000-SBGR-SBSP",
+        "status": "interrupted",
+        "started_ts": 1000.0,
+        "finished_ts": 1060.0,
+        "metadata": {
+            "dep": "SBGR", "arr": "SBSP", "flight_number": "G3 1234",
+            "aircraft_type": "B738", "aircraft_reg": "PR-GXY",
+            "operator": "GOL", "source": "msfs", "airac": "2612",
+        },
+    }
+    summary = build_summary(SAMPLES, meta, navdb=fake_navdb)
+    meta["summary"] = summary
+    report = build_report_html(meta, SAMPLES)
+    assert "B738" in report and "PR-GXY" in report and "G3 1234" in report
+    assert "Guarulhos" in report and "Congonhas" in report
+    assert "Decolagem (UTC)" in report and "Pouso (UTC)" in report
+    assert "Interrompido" in report
+    assert "interrompida antes do pouso" in report
+    kml = build_kml(meta, SAMPLES)
+    assert "SBGR → SBSP" in kml and "B738" in kml and "PR-GXY" in kml
+
+
+def test_touchdown_identifies_runway_by_heading():
+    fake_navdb = SimpleNamespace(airports=[
+        SimpleNamespace(
+            icao="SBSP", name="Congonhas", lat=-23.431, lon=-46.471,
+            elevation_ft=2631,
+            runways=[
+                SimpleNamespace(ident="10", lat=-23.431, lon=-46.471,
+                                heading_true=100.0),
+                SimpleNamespace(ident="28", lat=-23.430, lon=-46.469,
+                                heading_true=280.0),
+            ],
+        ),
+    ])
+    touchdown = find_touchdown(
+        TOUCHDOWN_SAMPLES, {"metadata": {"arr": "SBSP"}}, navdb=fake_navdb
+    )
+    assert touchdown is not None
+    assert touchdown["ident"] == "10"
+    assert touchdown["airport_name"] == "Congonhas"
+    assert touchdown["oat_c"] is None
+
+
+def test_auto_stop_after_landing(tmp_path: Path):
+    recorder = FlightRecorder(
+        TouchdownTelemetry(),
+        {"recorder": {
+            "dir": str(tmp_path / "recordings"), "sample_hz": 10,
+            "landing_stop_s": 5,
+        }},
+    )
+    started = recorder.start({"dep": "SBGR", "arr": "SBSP"})
+    flight_id = started["status"]["id"]
+    rec = recorder._active
+    rec["last_sample"] = 0.0
+    recorder._tick(rec)  # ainda no ar
+    rec["last_sample"] = 0.0
+    recorder._tick(rec)  # toque: marca touchdown e inicia a espera
+    assert recorder._active is rec
+    rec["landing_at"] = time.time() - 6
+    recorder._tick(rec)  # pouso assentado: encerra sozinho
+    assert recorder._active is None
+    meta = recorder.get_meta(flight_id)
+    assert meta["status"] == "finished"
+    assert meta["summary"]["touchdown"] is not None
+    assert (tmp_path / "recordings" / flight_id / "report.html").is_file()
+
+
+class AirborneTelemetry:
+    def get_state(self):
+        return {
+            "connected": True,
+            "latitude": -15.0, "longitude": -47.0,
+            "altitude_msl_ft": 3000, "altitude_agl_ft": 900,
+            "indicated_airspeed_kt": 180, "groundspeed_kt": 190,
+            "vertical_speed_fpm": 0, "heading_mag_deg": 90,
+            "fuel_total_kg": 500, "on_ground": False,
+        }
+
+
+def test_recent_airborne_recording_resumes(tmp_path: Path):
+    root = tmp_path / "recordings"
+    folder = root / "20261203-120000-SBGR-SBSP"
+    folder.mkdir(parents=True)
+    now = time.time()
+    samples = [
+        dict(SAMPLES[0], t=now - 30),
+        dict(SAMPLES[1], t=now - 20),
+    ]
+    meta = {
+        "id": folder.name, "status": "recording", "started_ts": now - 600,
+        "started_at": "", "finished_ts": None, "finished_at": "",
+        "metadata": {"dep": "SBGR", "arr": "SBSP", "aircraft_type": "B738"},
+        "sample_count": len(samples), "summary": None,
+    }
+    (folder / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    with open(folder / "flight.jsonl", "w", encoding="utf-8") as handle:
+        for sample in samples:
+            handle.write(json.dumps(sample) + "\n")
+    recorder = FlightRecorder(
+        AirborneTelemetry(), {"recorder": {"dir": str(root), "sample_hz": 10}}
+    )
+    recorder.prepare_resume()
+    assert recorder._resume is not None
+    recorder._try_resume()
+    assert recorder._active is not None
+    assert recorder._active["id"] == folder.name
+    recorder._sample(recorder._active)
+    stopped = recorder.stop()
+    assert stopped["flight"]["status"] == "finished"
+    assert stopped["flight"]["sample_count"] >= 3
+    assert recorder.get_meta(folder.name)["resume_count"] == 1
+
+
+def test_old_interrupted_recording_is_finalized(tmp_path: Path):
+    root = tmp_path / "recordings"
+    folder = root / "20261203-120000-SBGR-SBSP"
+    folder.mkdir(parents=True)
+    samples = [dict(SAMPLES[0], t=time.time() - 7200),
+               dict(SAMPLES[1], t=time.time() - 7100)]
+    meta = {
+        "id": folder.name, "status": "recording", "started_ts": time.time() - 7200,
+        "started_at": "", "finished_ts": None, "finished_at": "",
+        "metadata": {"dep": "SBGR", "arr": "SBSP"}, "sample_count": 2,
+        "summary": None,
+    }
+    (folder / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    with open(folder / "flight.jsonl", "w", encoding="utf-8") as handle:
+        for sample in samples:
+            handle.write(json.dumps(sample) + "\n")
+    recorder = FlightRecorder(None, {"recorder": {"dir": str(root)}})
+    recorder.prepare_resume()
+    assert recorder._resume is None
+    assert recorder.get_meta(folder.name)["status"] == "interrupted"
+
+
+def test_old_report_is_regenerated_on_demand(tmp_path: Path):
+    root = tmp_path / "recordings"
+    folder = root / "20261203-090000-SBGR-SBSP"
+    folder.mkdir(parents=True)
+    meta = {
+        "id": folder.name, "status": "interrupted",
+        "started_ts": 1000.0, "started_at": "1970-01-01T00:16:40Z",
+        "finished_ts": 1060.0, "finished_at": "",
+        "metadata": {
+            "dep": "SBGR", "arr": "SBSP", "flight_number": "G3 1234",
+            "aircraft_type": "B738", "aircraft_reg": "PR-GXY",
+        },
+        "sample_count": 2, "summary": None,
+    }
+    (folder / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    with open(folder / "flight.jsonl", "w", encoding="utf-8") as handle:
+        for sample in SAMPLES:
+            handle.write(json.dumps(sample) + "\n")
+    (folder / "report.html").write_text("<html>antigo</html>", encoding="utf-8")
+    recorder = FlightRecorder(None, {"recorder": {"dir": str(root)}})
+    recorder.ensure_artifacts(folder.name)
+    report = (folder / "report.html").read_text(encoding="utf-8")
+    assert "antigo" not in report
+    assert "B738" in report and "PR-GXY" in report
+    assert recorder.get_meta(folder.name)["artifacts_version"] >= 2
+    assert (folder / "track.kml").is_file()
+
+
 def test_touchdown_transition_is_flagged(tmp_path: Path):
     recorder = FlightRecorder(
         TouchdownTelemetry(),
@@ -291,6 +465,7 @@ def test_recorder_api(tmp_path: Path):
     assert kml.status_code == 200
     assert b"<gx:Track>" in kml.content
     assert "attachment" in kml.headers["content-disposition"]
+    assert "SBGR-SBSP" in kml.headers["content-disposition"]
 
     csv_res = client.get(f"/api/recorder/flights/{flight_id}/csv")
     assert csv_res.status_code == 200

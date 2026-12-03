@@ -1563,8 +1563,9 @@ def build_router(state):
 
     def recorder_filename(meta, ext):
         meta = meta or {}
-        dep = str(meta.get("dep") or "XXXX").upper()
-        arr = str(meta.get("arr") or "XXXX").upper()
+        info = meta.get("metadata") or {}
+        dep = str(info.get("dep") or meta.get("dep") or "XXXX").upper()
+        arr = str(info.get("arr") or meta.get("arr") or "XXXX").upper()
         started = str(meta.get("started_at") or "")
         base = f"SimNav-{dep}-{arr}-{started or meta.get('id') or 'voo'}"
         base = re.sub(r"[^A-Za-z0-9_-]+", "-", base).strip("-") or "SimNav-voo"
@@ -1574,6 +1575,7 @@ def build_router(state):
         service = recorder_or_503()
         try:
             meta = service.get_meta(flight_id)
+            service.ensure_artifacts(flight_id)
             body = service.artifact(flight_id, name)
         except KeyError:
             raise HTTPException(status_code=404, detail="Gravação não encontrada")
