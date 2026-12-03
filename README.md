@@ -170,8 +170,9 @@ de orvalho e nível de congelamento.
   quando o procedimento é escolhido no painel. Sem seleção, o mapa não inventa uma
   saída ou chegada a partir do primeiro item da lista do aeroporto. No formulário
   manual, a dica de nível aparece em cartão compacto com rumo, paridade, piso de
-  relevo e referência; **Aplicar sugestão** preenche o campo. Ao lado de origem,
-  destino e alternativa, o botão **Cartas** abre diretamente as cartas do aeródromo.
+  relevo e referência; **Aplicar sugestão** preenche o campo. O botão **Cartas**
+  fica ao lado do nome nos cartões **AEROPORTOS** (origem, destino e alternativa)
+  e também sob os campos do formulário manual; abre a tela de cartas do aeródromo.
 - **Cartas**: informe um ICAO (ou busque por cidade/nome) para ver as **cartas na própria
   tela** (visualizador PDF embutido, com zoom e troca de página), agrupadas por tipo
   (ADC, SID, STAR, IAC, VAC, ...). Também lista links externos (SkyVector, DECEA/AISWEB, AirNav).

@@ -16974,12 +16974,19 @@ function airportCardHtml(plan, role, label) {
   const icao = planRoleIcao(plan, role);
   const open = plan.ui.aeroportoAberto === role;
   const chips = airportSummaryChips(plan, role, icao);
+  const chartBtn = /^[A-Z0-9]{3,4}$/.test(icao)
+    ? `<button class="ap-chart-btn ap-chart-btn--card" type="button" data-fc-action="open-charts"` +
+      ` data-icao="${escHtml(icao)}" data-role="${role}" title="Abrir cartas de ${escHtml(icao)}"` +
+      ` aria-label="Abrir cartas de ${escHtml(icao)}">Cartas</button>`
+    : "";
   return `<section class="ap-accordion${open ? " open" : ""}" data-airport="${role}" data-icao="${escHtml(icao)}">` +
-    `<button class="ap-accordion__head" type="button" data-fc-action="airport-toggle" data-role="${role}" aria-expanded="${open}">` +
+    `<div class="ap-accordion__head">` +
+    `<button class="ap-accordion__toggle" type="button" data-fc-action="airport-toggle" data-role="${role}" aria-expanded="${open}">` +
     `<span class="ap-accordion__line"><b class="ap-accordion__icao">${escHtml(icao || "—")}</b>` +
     `<span class="ap-accordion__name">${escHtml(planRoleName(plan, role))}</span></span>` +
     `<span class="ap-accordion__line ap-accordion__line--sub"><span class="ap-accordion__role">${escHtml(label)}</span>${chips}</span>` +
-    `<span class="ap-accordion__chev">${PLAN_ICON_CHEVRON}</span></button>` +
+    `</button>` + chartBtn +
+    `<span class="ap-accordion__chev">${PLAN_ICON_CHEVRON}</span></div>` +
     (open ? `<div class="ap-accordion__body">${airportCardBody(plan, role, icao)}</div>` : "") +
     `</section>`;
 }
@@ -18770,8 +18777,14 @@ function bindFlightChartActions() {
     const action = el.dataset.fcAction;
     if (action === "remove") e.stopPropagation();
     const plan = planStore.get();
-    if (!plan && action !== "others") return;
+    if (!plan && action !== "others" && action !== "open-charts") return;
     const role = el.dataset.role || "saida";
+    if (action === "open-charts") {
+      e.preventDefault();
+      e.stopPropagation();
+      openSearchFromMap(el.dataset.icao || planRoleIcao(plan, role));
+      return;
+    }
     if (action === "frequencies") {
       const icao = normIcao(el.dataset.icao || planRoleIcao(plan, role));
       renderFrequencySheet(plan, role, icao);

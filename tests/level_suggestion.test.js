@@ -82,6 +82,9 @@ ok(!app.includes("const base = String(hint.textContent") &&
 ok(app.includes("ap-chart-btn") && app.includes("data-chart-open=") &&
   app.includes("openSearchFromMap(code)") && css.includes(".ap-chart-btn"),
   "origem, destino e alternativa precisam de atalho direto para as cartas");
+ok(app.includes('data-fc-action="open-charts"') && app.includes("ap-chart-btn--card") &&
+  app.includes('action === "open-charts"') && css.includes(".ap-chart-btn--card"),
+  "os cartões AEROPORTOS precisam de botão Cartas ao lado do nome");
 ok(app.includes("Regra semicircular ICAO") && app.includes("variação magnética"),
   "a regra e a ressalva do rumo verdadeiro precisam ser explícitas");
 ok(app.includes("+500)") && app.includes("sug.isVfr"),
