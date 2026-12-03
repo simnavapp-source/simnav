@@ -4056,6 +4056,15 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
   padding: 3px 8px; border-radius: 999px; background: rgba(255,207,92,.12);
   border: 1px solid rgba(255,207,92,.5); color: #fbbf24; font-size: 10px; font-weight: 700;
 }
+.plan-fuel-deficit-chip {
+  background: rgba(239,68,68,.14); border-color: rgba(239,68,68,.58);
+  color: #fca5a5; font-size: 11px;
+}
+.fuel-capacity-alert {
+  display: inline-block; margin-top: 6px; padding: 6px 9px; border-radius: 8px;
+  background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.5);
+  color: #fca5a5; font-weight: 700;
+}
 tr.airac-missing td:first-child { box-shadow: inset 3px 0 0 #fbbf24; }
 
 /* ---------- modo 3D (MapLibre GL sobre o mapa Leaflet) ---------- */

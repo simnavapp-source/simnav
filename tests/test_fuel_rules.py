@@ -4,6 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 APP = (ROOT / "simnav" / "static" / "app.js").read_text(encoding="utf-8")
 HTML = (ROOT / "simnav" / "static" / "index.html").read_text(encoding="utf-8")
+STYLE = (ROOT / "simnav" / "static" / "style.css").read_text(encoding="utf-8")
 
 
 def test_ifr_rule_selector_and_sources():
@@ -26,6 +27,18 @@ def test_abc_and_pilot_priority():
     assert "function vfrReserveMinutesFor(" in APP
     assert 'return dayNight === "diurno" ? 30 : 45;' in APP
     assert "VFR: reserva final mínima de" in APP
+
+
+def test_capacity_deficit_warns_without_blocking():
+    assert "function fuelCapacityStatus(" in APP
+    assert "function fuelCapacityWarningText(" in APP
+    assert "function fuelCapacityWarningChip(" in APP
+    assert "NÃO é aprovável" in APP
+    assert "o piloto assume a responsabilidade" in APP
+    assert "Plano gerado, mas não aprovável" in APP
+    assert "missing += fuelCapacityWarningChip(plan)" in APP
+    assert ".plan-fuel-deficit-chip" in STYLE
+    assert ".fuel-capacity-alert" in STYLE
 
 
 def test_day_night_is_information_only():

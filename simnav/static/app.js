@@ -16999,6 +16999,7 @@ function renderPlanState(plan) {
   if (Array.isArray(routeDiag.unexpanded) && routeDiag.unexpanded.length) {
     missing += `<span class="plan-missing-chip">Aerovia(s) ${escHtml(routeDiag.unexpanded.join(", "))} não expandida(s); trecho ligado diretamente</span>`;
   }
+  missing += fuelCapacityWarningChip(plan);
   content.innerHTML =
     renderGeneratedPlanPreview(plan) +
     renderPlanSummaryCard(plan, airacChip, profileChip, missing) +
@@ -24865,17 +24866,50 @@ function ifrDayNightInfo(plan) {
 // Comparação honesta entre o necessário calculado pelo app e a capacidade
 // cadastrada. Não substitui o OFP do SimBrief nem inventa consumo: apenas
 // usa os dois valores que estão no plano/perfil.
-function fuelCapacityHint(plan, html) {
+function fuelCapacityStatus(plan) {
   const prof = activeProfileForPlan(plan);
   const c = (prof && prof.combustivel) || {};
   const cap = profileKg(prof, Number(c.capacidade) > 0 ? c.capacidade : c.capacidadeKg);
   const ramp = Number(plan && plan.fuel_ramp_kg);
-  if (!(cap > 0) || !(ramp > 0)) return "";
-  const diff = Math.round(cap - ramp);
-  const tail = diff >= 0
-    ? "folga " + diff + " kg."
-    : (html ? "<span style='color:var(--warn)'>falta " + Math.abs(diff) + " kg.</span>" : "falta " + Math.abs(diff) + " kg.");
-  return " Capacidade no perfil: " + Math.round(cap) + " kg · requerido: " + Math.round(ramp) + " kg · " + tail;
+  if (!(cap > 0) || !(ramp > 0)) return null;
+  const margin = cap - ramp;
+  return {
+    capacityKg: cap,
+    requiredKg: ramp,
+    marginKg: margin,
+    deficitKg: margin < 0 ? Math.abs(margin) : 0,
+    over: margin < 0,
+  };
+}
+
+function fuelCapacityWarningText(plan) {
+  const st = fuelCapacityStatus(plan);
+  if (!st || !st.over) return "";
+  return "ATENÇÃO: combustível insuficiente — requerido " + Math.round(st.requiredKg) +
+    " kg, capacidade " + Math.round(st.capacityKg) + " kg, déficit " + Math.round(st.deficitKg) +
+    " kg. O plano pode ser gerado, mas NÃO é aprovável; o piloto assume a responsabilidade.";
+}
+
+function fuelCapacityWarningChip(plan) {
+  const st = fuelCapacityStatus(plan);
+  if (!st || !st.over) return "";
+  return `<span class="plan-missing-chip plan-fuel-deficit-chip">` +
+    `Combustível insuficiente: déficit ${Math.round(st.deficitKg)} kg ` +
+    `(requerido ${Math.round(st.requiredKg)} / capacidade ${Math.round(st.capacityKg)} kg) · ` +
+    `plano não aprovável; responsabilidade do piloto</span>`;
+}
+
+function fuelCapacityHint(plan, html) {
+  const st = fuelCapacityStatus(plan);
+  if (!st) return "";
+  if (st.over) {
+    const text = fuelCapacityWarningText(plan);
+    return " " + (html
+      ? "<span class='fuel-capacity-alert'>" + escHtml(text) + "</span>"
+      : text);
+  }
+  return " Capacidade no perfil: " + Math.round(st.capacityKg) + " kg · requerido: " +
+    Math.round(st.requiredKg) + " kg · folga " + Math.round(st.marginKg) + " kg.";
 }
 
 function renderIfrRuleHint(plan) {
@@ -25380,6 +25414,13 @@ async function submitManualPlanFromForm() {
     flashAutosave();
     showRouteState("c");
     openEditorPanel();
+    const shortage = fuelCapacityStatus(plan);
+    if (shortage && shortage.over) {
+      showActionToast("Combustível insuficiente: faltam " + Math.round(shortage.deficitKg) +
+        " kg (requerido " + Math.round(shortage.requiredKg) + " / capacidade " +
+        Math.round(shortage.capacityKg) + " kg). Plano gerado, mas não aprovável; " +
+        "a decisão e a responsabilidade são do piloto.", null, { duration: 10000 });
+    }
     return plan;
   } catch (e) {
     if (status) status.innerHTML = `<span style="color:var(--warn)">${escHtml(e.message || "Erro ao calcular a rota.")}</span>`;

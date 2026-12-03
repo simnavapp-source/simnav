@@ -7,6 +7,7 @@ const path = require("path");
 const root = path.join(__dirname, "..");
 const app = fs.readFileSync(path.join(root, "simnav", "static", "app.js"), "utf8");
 const html = fs.readFileSync(path.join(root, "simnav", "static", "index.html"), "utf8");
+const css = fs.readFileSync(path.join(root, "simnav", "static", "style.css"), "utf8");
 
 let checks = 0;
 function ok(condition, message) {
@@ -112,10 +113,20 @@ ok(app.includes("function routePointsWithAirportEndpoints(") &&
 ok(app.includes("function routeDiagnostics(") && app.includes("routeDiag: routeDiagnostics(result)") &&
    app.includes("Rota incompleta:"),
   "fixos não resolvidos/aerovias não expandidas precisam ficar visíveis no plano");
-ok(app.includes("function fuelCapacityHint(") &&
+ok(app.includes("function fuelCapacityStatus(") &&
+   app.includes("function fuelCapacityWarningText(") &&
+   app.includes("function fuelCapacityWarningChip(") &&
+   app.includes("function fuelCapacityHint(") &&
    app.includes("Capacidade no perfil:") && app.includes("requerido:") &&
    app.includes("fuelCapacityHint(plan, false)"),
   "a comparação entre capacidade e rampa necessária precisa aparecer no hint e no OFP");
+ok(app.includes("plan-fuel-deficit-chip") && css.includes(".plan-fuel-deficit-chip") &&
+   css.includes(".fuel-capacity-alert") &&
+   app.includes("NÃO é aprovável") &&
+   app.includes("o piloto assume a responsabilidade") &&
+   app.includes("Plano gerado, mas não aprovável") &&
+   app.includes("missing += fuelCapacityWarningChip(plan)"),
+  "déficit de combustível precisa gerar alerta visível, sem bloquear a geração");
 ok(app.includes("Nível do perfil atípico:") &&
    app.includes("Não use ponto milhar.") &&
    app.includes("15000 para FL150"),
@@ -190,5 +201,41 @@ const manualReserve = computeFuel({ rules: "IFR", dep: "SBSP", arr: "SBRJ", ifr_
   { ...fuelCtx, manual: { reserve: 10 } });
 ok(Math.abs(manualReserve.reserveKg - 10) < 0.01,
   "reserva digitada pelo piloto continua tendo prioridade");
+
+// Déficit real contra a capacidade do tanque.
+function extractFunction(source, name) {
+  const start = source.indexOf("function " + name + "(");
+  if (start < 0) throw new Error("função " + name + " não encontrada");
+  let i = source.indexOf("{", start), depth = 0;
+  for (; i < source.length; i += 1) {
+    if (source[i] === "{") depth += 1;
+    else if (source[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(start, i + 1);
+    }
+  }
+  throw new Error("função " + name + " não fechada");
+}
+const capacitySandbox = {
+  console,
+  activeProfileForPlan: () => ({
+    unidade: "kg",
+    combustivel: { capacidade: 165, capacidadeKg: 165 },
+  }),
+};
+vm.createContext(capacitySandbox);
+vm.runInContext([
+  extractFunction(app, "fuelCapacityStatus"),
+  extractFunction(app, "profileKg"),
+].join("\n"), capacitySandbox);
+const deficit = capacitySandbox.fuelCapacityStatus({ fuel_ramp_kg: 180 });
+ok(deficit && deficit.over && Math.abs(deficit.deficitKg - 15) < 0.01 &&
+   Math.abs(deficit.requiredKg - 180) < 0.01 && Math.abs(deficit.capacityKg - 165) < 0.01,
+  "rota acima da capacidade precisa calcular o déficit (180 kg - 165 kg = 15 kg)");
+const spare = capacitySandbox.fuelCapacityStatus({ fuel_ramp_kg: 120 });
+ok(spare && !spare.over && Math.abs(spare.marginKg - 45) < 0.01,
+  "rota dentro da capacidade precisa calcular a folga");
+ok(capacitySandbox.fuelCapacityStatus({ fuel_ramp_kg: 0 }) === null,
+  "sem rampa calculada não pode inventar déficit");
 
 console.log(`${checks} checks OK`);
