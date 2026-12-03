@@ -175,6 +175,9 @@ ok(html.includes('id="aircraft-model-toggle"') && html.includes('id="aircraft-mo
   css.includes(".aircraft-model-current") && css.includes(".aircraft-model-grid[hidden] { display: none; }") &&
   app.includes('grid.hidden = true;') && app.includes('const open = grid.hidden;'),
   "seletor de aeronave deve começar recolhido e expandir a lista ao clicar");
+ok(/class="cfg-card cfg-card--half" id="cfg-card-aeronave"/.test(html) &&
+  css.includes(".cfg-card--half { grid-column: span 2; }"),
+  "cartão do ícone da aeronave deve ocupar meia largura, não a tela inteira");
 ok(html.includes('id="cfg-sim-track"') && html.includes("Modo de teste"),
   "modo de teste não está em Configurações → Avançado");
 ok(html.includes('id="cfg-sim-speed"') && html.includes('id="cfg-sim-speed-out"') &&

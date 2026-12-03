@@ -3646,10 +3646,11 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 .cfg-head h1 { margin: 0; font-size: 16px; font-weight: 800; color: var(--text); }
 .cfg-back { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; }
 .cfg-back:hover { color: var(--text); border-color: var(--border); }
-.cfg-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 24px 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; align-content: start; width: 100%; max-width: 1280px; margin: 0 auto; }
+.cfg-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 24px 20px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-content: start; width: 100%; }
 .cfg-cat { grid-column: 1 / -1; margin: 8px 0 -3px; font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .cfg-cat:first-child { margin-top: 0; }
 .cfg-card { min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+.cfg-card--half { grid-column: span 2; }
 .cfg-card--full { grid-column: 1 / -1; }
 .cfg-card__title { margin: 0 0 8px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 /* Blocos de configuração: título, explicação curta e campos compactos. */
@@ -3934,10 +3935,11 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 
 @media (max-aspect-ratio: 1/1) {
   .cfg-body { grid-template-columns: minmax(0, 1fr); }
-  .cfg-card--full { grid-column: 1 / -1; }
+  .cfg-card--half, .cfg-card--full { grid-column: 1 / -1; }
   .aircraft-layout { grid-template-columns: minmax(0, 1fr); }
   .aircraft-model-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cfg-terrain-grid { grid-template-columns: minmax(0, 1fr); }
+  .cfg-terrain-grid > div:first-child { grid-column: auto; }
   .pf-columns, .pf-field-grid { grid-template-columns: minmax(0, 1fr); }
 }
 

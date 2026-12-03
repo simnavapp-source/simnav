@@ -131,8 +131,11 @@ Em **Configurações**, os ajustes ficam em cartões compactos agrupados por
 O Pilot ID do SimBrief fica oculto: o cartão mostra apenas se há um ID salvo e
 abre uma janela para editar. O seletor do ícone da aeronave começa recolhido e
 expande a lista completa de modelos; ao escolher, ele recolhe e mantém somente
-o modelo ativo. A **Régua de zoom** tem um cartão próprio. Salvar preferências
-que não mudam os caminhos do navdata é imediato, sem recarregar a base.
+o modelo ativo. O cartão do ícone ocupa meia largura. O cartão **Painel de Voo**
+escolhe o perfil de layout ativo e oferece atalhos para o editor de widgets e
+para a tela cheia (espelho). A **Régua de zoom** tem um cartão próprio. Salvar
+preferências que não mudam os caminhos do navdata é imediato, sem recarregar a
+base.
 
 - **Mapa**: posição da aeronave em tempo real, com rota traçada. Botão *Seguir*
   volta a centralizar na aeronave. A fita de telemetria começa **oculta**; o botão

@@ -30,10 +30,15 @@ const reguaCard = html.slice(html.indexOf('id="cfg-card-regua"'), html.indexOf('
 const interfaceCard = html.slice(html.indexOf('id="cfg-card-interface"'), html.indexOf('id="cfg-card-regua"'));
 ok(html.includes('class="cfg-cat">Geral') && html.includes('class="cfg-cat">Mapa e dados') &&
   html.includes('class="cfg-cat">Aeronave no mapa') &&
-  css.includes("repeat(auto-fill, minmax(240px, 1fr))"),
+  css.includes(".cfg-body") && css.includes("grid-template-columns: repeat(4, minmax(0, 1fr))"),
   "configurações não estão agrupadas em cartões compactos por categoria");
 ok(reguaCard.includes('id="cfg-zoom-readout"') && !interfaceCard.includes('id="cfg-zoom-readout"'),
   "a régua de zoom precisa de um cartão próprio");
+ok(html.includes("Editar layout") && html.includes("Abrir em tela cheia") &&
+  html.includes("Escolhe o perfil ativo do Painel de Voo"),
+  "cartão do Painel de Voo precisa explicar perfil, edição e tela cheia");
+ok(!/\.cfg-body\s*\{[^}]*max-width/.test(css),
+  "a área de configurações não pode ficar centralizada com margem extra à esquerda");
 ok(html.includes('id="sb-id" type="hidden"') && html.includes('id="cfg-simbrief-id-btn"') &&
   app.includes("async function openSimbriefIdDialog()") &&
   app.includes('state.textContent = id ? "Configurado" : "Não definido"'),
