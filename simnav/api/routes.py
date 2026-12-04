@@ -19,6 +19,7 @@ from fastapi import (
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
+from .. import airport_resources
 from ..charts import pdfutil
 from ..charts.base import DEFAULT_HEADERS
 from ..config import discover_simulators, resolve_paths, save_config
@@ -319,6 +320,7 @@ def build_router(state):
     navdb = state["navdb"]
     telemetry = state["telemetry"]
     config = state["config"]
+    airport_resources.configure((config.get("charts") or {}).get("aisweb") or {})
     chart_service = state["charts"]
     airports = state["airports"]
     weather = state["weather"]
@@ -1323,6 +1325,17 @@ def build_router(state):
                 roles=roles,
             )
         return payload
+
+    @router.get("/api/airports/{ident}/resources")
+    def airport_resources_for(ident: str, response: Response, country: str = "", include: str = "all"):
+        """NOTAM, layout esquemático e portal AIS da tela Pesquisar."""
+        response.headers["Cache-Control"] = "no-store"
+        code = airport_resources.norm_icao(ident)
+        if not code:
+            raise HTTPException(status_code=400, detail="ICAO inválido")
+        found = airports.get(ident) if airports else None
+        country = str(country or (found or {}).get("iso_country") or "").upper()
+        return airport_resources.get_airport_resources(code, country, include=include)
 
     @router.get("/api/weather/{icao}")
     async def weather_for(

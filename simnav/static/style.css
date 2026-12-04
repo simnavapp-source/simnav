@@ -984,7 +984,126 @@ textarea { resize: vertical; font-family: inherit; }
 #view-charts #airport-card .ap-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 #view-charts #airport-card .ap-title b { font-size: 20px; }
 #view-charts #airport-card .ap-title span { font-size: 14px; }
-#view-charts #airport-card .ap-title .ap-show-map { margin-left: auto; white-space: nowrap; padding: 6px 10px; font-size: 12px; }
+#view-charts #airport-card .ap-title-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+#view-charts #airport-card .ap-title-action {
+  white-space: nowrap;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+#view-charts #airport-card .ap-title-action.active {
+  border-color: rgba(125, 211, 252, 0.75);
+  background: rgba(14, 165, 233, 0.22);
+  color: #e0f2fe;
+}
+/* Alias mantido para testes/consumidores que procuram o botão antigo. */
+#view-charts #airport-card .ap-title .ap-show-map { margin-left: 0; white-space: nowrap; }
+
+/* Painel único dos recursos da Pesquisar: NOTAM, preview de layout e portal.
+   Fica recolhido até o usuário pedir, mantendo a ficha do aeroporto limpa. */
+.ap-resource-panel {
+  margin: 0 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--glass);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(12px);
+  overflow: hidden;
+}
+.ap-resource-panel.hidden { display: none; }
+.arp-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(8, 14, 24, 0.45);
+}
+.arp-head__title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.arp-kicker { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+.arp-head__title b { font-size: 14px; color: var(--text); }
+.arp-close {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.arp-close:hover { border-color: rgba(125, 211, 252, 0.6); }
+.arp-body { padding: 12px 14px; max-height: 62vh; overflow: auto; }
+.arp-foot { padding: 9px 14px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+.arp-foot a { color: var(--accent); text-decoration: none; }
+.arp-foot a:hover { text-decoration: underline; }
+.arp-loading, .arp-empty { padding: 18px; text-align: center; color: var(--muted); }
+.ap-notam-latest {
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  border-radius: 10px;
+  background: rgba(8, 14, 24, 0.55);
+  padding: 10px 12px;
+}
+.ap-notam-head { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.ap-notam-head b { color: var(--accent); letter-spacing: .04em; }
+.ap-notam-head span { color: var(--muted); font-size: 11px; }
+.ap-notam-latest pre, .ap-notam-row span {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--text);
+}
+.arp-more { margin-top: 10px; }
+.arp-more summary { cursor: pointer; font-size: 12px; color: var(--accent); }
+.ap-notam-row { padding: 7px 0; border-bottom: 1px solid var(--line); }
+.ap-notam-row b { display: block; color: var(--muted); font-size: 11px; }
+.arp-diagram {
+  display: block;
+  width: 100%;
+  height: min(58vh, 460px);
+  border-radius: 10px;
+  background:
+    linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px),
+    #080e18;
+  background-size: 24px 24px;
+}
+.arp-diagram .ar-d-runway { fill: none; stroke: #e5e7eb; stroke-width: 8; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.arp-diagram .ar-d-taxiway { fill: none; stroke: #f59e0b; stroke-width: 2.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.arp-diagram .ar-d-apron { fill: rgba(148, 163, 184, 0.28); stroke: rgba(148, 163, 184, 0.45); stroke-width: 1; }
+.arp-diagram .ar-d-label { fill: #f8fafc; stroke: #080e18; stroke-width: 3; paint-order: stroke; font: 700 12px sans-serif; }
+.arp-diagram .ar-d-north path { fill: #7dd3fc; }
+.arp-diagram .ar-d-north text { fill: #7dd3fc; font: 700 11px sans-serif; }
+.arp-portal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  border-radius: 10px;
+  background: rgba(8, 14, 24, 0.55);
+}
+.arp-portal-card b { font-size: 15px; }
+.arp-portal-name { color: var(--accent); font-size: 13px; }
+.arp-portal-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  color: var(--accent);
+  font-size: 13px;
+  text-decoration: none;
+}
+.arp-portal-link:hover { text-decoration: underline; }
 
 /* Ações de clima no card da Pesquisar: atalho para o METAR decodificado e
    para o Windy já centrado no aeródromo consultado. */

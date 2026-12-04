@@ -7945,6 +7945,7 @@ async function loadCharts(icaoArg) {
   $("chart-cats").innerHTML = "";
   $("chart-list").innerHTML = "";
   $("chart-links").innerHTML = "";
+  closeAirportResourcePanel();
 
   // Dispara metadata, METAR, TAF e cartas juntos. O card só é pintado quando o
   // metadata e o METAR chegaram, para nunca mostrar campos vazios que depois se
@@ -8113,19 +8114,248 @@ function renderAirportCard(icao, info, charts) {
     });
   });
   fillAirportFir(icao, lat, lon);
-  if (isFinite(Number(lat)) && isFinite(Number(lon))) {
-    const head = card.querySelector(".ap-head");
-    if (head && !card.querySelector("#ap-show-map")) {
+  const head = card.querySelector(".ap-head");
+  const title = head ? (head.querySelector(".ap-title") || head) : null;
+  if (title && !card.querySelector(".ap-title-actions")) {
+    const actions = document.createElement("span");
+    actions.className = "ap-title-actions";
+    const addAction = (id, label, hint, handler) => {
       const btn = document.createElement("button");
-      btn.id = "ap-show-map";
+      btn.id = id;
       btn.type = "button";
-      btn.className = "btn small ap-show-map";
-      btn.textContent = "Mostrar no mapa";
-      btn.onclick = () => showPointOnMap({ ident: icao, name: name || info.name || "", lat: Number(lat), lon: Number(lon), kind: info.type || "Aeroporto" });
-      const title = head.querySelector(".ap-title") || head;
-      title.appendChild(btn);
+      btn.className = id === "ap-show-map" ? "btn small ap-title-action ap-show-map" : "btn small ap-title-action";
+      btn.textContent = label;
+      btn.title = hint;
+      btn.onclick = () => handler(btn);
+      actions.appendChild(btn);
+      return btn;
+    };
+    if (isFinite(Number(lat)) && isFinite(Number(lon))) {
+      addAction("ap-show-map", "Mostrar no mapa", "Centralizar o aeródromo no mapa", () =>
+        showPointOnMap({ ident: icao, name: name || info.name || "", lat: Number(lat), lon: Number(lon), kind: info.type || "Aeroporto" }));
     }
+    const notamBtn = addAction("ap-notam-btn", "NOTAMs", "Última NOTAM vigente", () => openAirportNotams(icao));
+    const diagramBtn = addAction("ap-diagram-btn", "Diagrama", "Preview esquemático do layout do aeródromo", () => openAirportDiagram(icao));
+    const portalBtn = addAction("ap-portal-btn", "Portal AIS", "Portal oficial do país da consulta", () => openAirportPortal(icao));
+    notamBtn.dataset.resource = "notam";
+    diagramBtn.dataset.resource = "diagram";
+    portalBtn.dataset.resource = "portal";
+    title.appendChild(actions);
   }
+}
+
+// Recursos complementares da Pesquisar. Cada botão abre o mesmo painel
+// retrátil, para a ficha do aeroporto continuar enxuta; nada é buscado antes
+// do clique. O cache evita repetir a consulta ao alternar entre os painéis.
+const airportResourceCache = new Map();
+let airportResourceSeq = 0;
+
+function airportResourcesFor(icao, include = "all") {
+  const code = String(icao || "").trim().toUpperCase();
+  if (!/^[A-Z0-9]{4}$/.test(code)) return Promise.resolve({ error: "ICAO inválido" });
+  const key = `${code}:${include}`;
+  const cached = airportResourceCache.get(key);
+  if (cached && Date.now() - cached.at < 10 * 60 * 1000) return cached.promise;
+  const promise = api(`/api/airports/${encodeURIComponent(code)}/resources?include=${encodeURIComponent(include)}`)
+    .then((data) => {
+      if (data && data.error) airportResourceCache.delete(key);
+      return data || {};
+    })
+    .catch((e) => {
+      airportResourceCache.delete(key);
+      return { error: (e && e.message) || String(e) };
+    });
+  airportResourceCache.set(key, { at: Date.now(), promise });
+  return promise;
+}
+
+function closeAirportResourcePanel() {
+  airportResourceSeq += 1;
+  const panel = $("ap-resource-panel");
+  if (panel) {
+    panel.innerHTML = "";
+    panel.classList.add("hidden");
+    panel.dataset.kind = "";
+  }
+  document.querySelectorAll("#airport-card .ap-title-action").forEach((b) => b.classList.remove("active"));
+}
+
+function markAirportResourceAction(kind) {
+  document.querySelectorAll("#airport-card .ap-title-action").forEach((b) => {
+    b.classList.toggle("active", b.dataset.resource === kind);
+  });
+}
+
+function showAirportResourcePanel(html, kind) {
+  const panel = $("ap-resource-panel");
+  if (!panel) return;
+  panel.innerHTML = html;
+  panel.dataset.kind = kind;
+  panel.classList.remove("hidden");
+  const close = panel.querySelector("[data-ap-resource-close]");
+  if (close) close.onclick = closeAirportResourcePanel;
+  markAirportResourceAction(kind);
+}
+
+function airportResourceShell(kind, title, icao, body, note) {
+  return `<div class="arp-head"><div class="arp-head__title">` +
+    `<span class="arp-kicker">${escHtml(kind)} · ${escHtml(icao)}</span>` +
+    `<b>${escHtml(title)}</b></div>` +
+    `<button class="arp-close" type="button" data-ap-resource-close title="Fechar painel" aria-label="Fechar painel">×</button></div>` +
+    `<div class="arp-body">${body}</div><div class="arp-foot">${note}</div>`;
+}
+
+function airportResourceError(message) {
+  return `<div class="arp-empty">Não foi possível consultar este recurso: ${escHtml(message || "erro desconhecido")}.</div>`;
+}
+
+function currentChartIcao(icao) {
+  return String(($("chart-icao") || {}).value || "").trim().toUpperCase() === String(icao || "").toUpperCase();
+}
+
+async function openAirportNotams(icao) {
+  const seq = ++airportResourceSeq;
+  markAirportResourceAction("notam");
+  showAirportResourcePanel(airportResourceShell("NOTAMs", "Carregando...", icao,
+    `<div class="arp-loading">Consultando NOTAMs vigentes...</div>`, ""), "notam");
+  const data = await airportResourcesFor(icao, "notam");
+  if (seq !== airportResourceSeq || !currentChartIcao(icao)) return;
+  const n = data.notam || {};
+  if (n.error || data.error) {
+    showAirportResourcePanel(airportResourceShell("NOTAMs", "NOTAMs", icao,
+      airportResourceError(n.error || data.error), ""), "notam");
+    return;
+  }
+  const latest = n.latest;
+  const items = (n.items || []).filter((it) => it !== latest);
+  const latestHtml = latest
+    ? `<div class="ap-notam-latest">` +
+      `<div class="ap-notam-head"><b>${escHtml(latest.number || "NOTAM")}</b>` +
+      `<span>${escHtml(latest.issued || latest.validity || "")}</span></div>` +
+      `<pre>${escHtml(latest.plain_text || latest.text || "")}</pre></div>`
+    : `<div class="arp-empty">Nenhuma NOTAM vigente encontrada para ${escHtml(icao)}.</div>`;
+  const moreHtml = items.length
+    ? `<details class="arp-more"><summary>Ver outras ${items.length} NOTAMs</summary>` +
+      items.slice(0, 7).map((it) => `<div class="ap-notam-row"><b>${escHtml(it.number || "")}</b>` +
+        `<span>${escHtml(it.plain_text || it.text || "")}</span></div>`).join("") +
+      `</details>`
+    : "";
+  const source = String(n.source || "fonte não informada");
+  const official = n.official ? "publicação oficial do Estado" : "feed público derivado (FAA)";
+  const link = n.source_url ? ` · <a href="${escHtml(n.source_url)}" target="_blank" rel="noopener">abrir fonte ${uiIcon("external")}</a>` : "";
+  const note = `Fonte: <b>${escHtml(source)}</b> · ${escHtml(official)}${link}`;
+  showAirportResourcePanel(airportResourceShell("NOTAMs", `Última NOTAM · ${icao}`, icao,
+    latestHtml + moreHtml, note), "notam");
+}
+
+function _angleDiff(a, b) {
+  const d = Math.abs(a - b) % 360;
+  return d > 180 ? 360 - d : d;
+}
+
+function airportDiagramSvg(diagram) {
+  const features = (diagram && diagram.features) || [];
+  if (!features.length) return airportResourceError("nenhum layout vetorial disponível para este aeródromo");
+  const projected = [];
+  let latSum = 0;
+  features.forEach((f) => {
+    const g = f.geometry || {};
+    const coords = g.type === "LineString" ? (g.coordinates || [])
+      : g.type === "Polygon" ? ((g.coordinates || [])[0] || []) : [];
+    coords.forEach((c) => {
+      if (!Array.isArray(c) || c.length < 2) return;
+      projected.push([Number(c[0]), Number(c[1])]);
+      latSum += Number(c[1]);
+    });
+  });
+  if (projected.length < 2) return airportResourceError("geometria insuficiente para montar o preview");
+  const lat0 = latSum / projected.length;
+  const kx = Math.max(0.2, Math.cos(lat0 * Math.PI / 180));
+  const xs = projected.map((c) => c[0] * kx);
+  const ys = projected.map((c) => -c[1]);
+  let minX = Math.min(...xs), maxX = Math.max(...xs);
+  let minY = Math.min(...ys), maxY = Math.max(...ys);
+  const pad = Math.max(maxX - minX, maxY - minY) * 0.12 || 0.001;
+  minX -= pad; maxX += pad; minY -= pad; maxY += pad;
+  const unit = Math.max(maxX - minX, maxY - minY) / 500;
+  const project = (c) => [(Number(c[0]) * kx).toFixed(6), (-Number(c[1])).toFixed(6)];
+  const runwayLabels = (ref, coords) => {
+    const tokens = String(ref || "").split("/").map((s) => s.trim()).filter(Boolean);
+    if (tokens.length < 2 || coords.length < 2) return "";
+    const a = coords[0], b = coords[coords.length - 1];
+    const bearing = (Math.atan2((Number(b[0]) - Number(a[0])) * kx, Number(b[1]) - Number(a[1])) * 180 / Math.PI + 360) % 360;
+    const deg = (t) => (parseInt(t, 10) || 0) * 10;
+    const labels = _angleDiff(bearing, deg(tokens[0])) <= _angleDiff(bearing, deg(tokens[1]))
+      ? [tokens[0], tokens[1]] : [tokens[1], tokens[0]];
+    const pa = project(a), pb = project(b);
+    const dx = Number(pb[0]) - Number(pa[0]), dy = Number(pb[1]) - Number(pa[1]);
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const off = unit * 13;
+    return `<text x="${(Number(pa[0]) - ux * off).toFixed(6)}" y="${(Number(pa[1]) - uy * off + unit * 4).toFixed(6)}" class="ar-d-label">${escHtml(labels[0])}</text>` +
+      `<text x="${(Number(pb[0]) + ux * off).toFixed(6)}" y="${(Number(pb[1]) + uy * off + unit * 4).toFixed(6)}" class="ar-d-label">${escHtml(labels[1])}</text>`;
+  };
+  const parts = features.map((f) => {
+    const kind = String((f.properties || {}).aeroway || "");
+    const g = f.geometry || {};
+    const coords = g.type === "LineString" ? (g.coordinates || [])
+      : g.type === "Polygon" ? ((g.coordinates || [])[0] || []) : [];
+    if (coords.length < 2) return "";
+    if (g.type === "Polygon") {
+      return `<polygon points="${coords.map((c) => project(c).join(",")).join(" ")}" class="ar-d-apron"/>`;
+    }
+    return `<polyline points="${coords.map((c) => project(c).join(",")).join(" ")}" class="ar-d-${kind}"/>` +
+      (kind === "runway" ? runwayLabels((f.properties || {}).ref, coords) : "");
+  }).join("");
+  const nx = maxX - unit * 22, ny = minY + unit * 26;
+  const north = `<g class="ar-d-north" transform="translate(${nx.toFixed(6)} ${ny.toFixed(6)})">` +
+    `<path d="M0 ${(-unit * 16).toFixed(6)} L${(unit * 6).toFixed(6)} ${(unit * 5).toFixed(6)} L0 ${(unit * 1).toFixed(6)} L${(-unit * 6).toFixed(6)} ${(unit * 5).toFixed(6)} Z"/>` +
+    `<text x="0" y="${(-unit * 22).toFixed(6)}" text-anchor="middle">N</text></g>`;
+  return `<svg class="arp-diagram" viewBox="${minX.toFixed(6)} ${minY.toFixed(6)} ${(maxX - minX).toFixed(6)} ${(maxY - minY).toFixed(6)}" ` +
+    `preserveAspectRatio="xMidYMid meet" role="img" aria-label="Preview do layout do aeródromo">${parts}${north}</svg>`;
+}
+
+async function openAirportDiagram(icao) {
+  const seq = ++airportResourceSeq;
+  markAirportResourceAction("diagram");
+  showAirportResourcePanel(airportResourceShell("Diagrama", "Carregando...", icao,
+    `<div class="arp-loading">Montando o layout vetorial...</div>`, ""), "diagram");
+  const data = await airportResourcesFor(icao, "diagram");
+  if (seq !== airportResourceSeq || !currentChartIcao(icao)) return;
+  const d = data.diagram || {};
+  if (d.error || data.error) {
+    showAirportResourcePanel(airportResourceShell("Diagrama", "Diagrama", icao,
+      airportResourceError(d.error || data.error), ""), "diagram");
+    return;
+  }
+  const note = `<b>Preview esquemático</b> — não é carta AIP/ADC oficial e não substitui a publicação do Estado. ` +
+    `Use as cartas oficiais para operação. Dados: ${escHtml(d.attribution || d.source || "OpenStreetMap")}` +
+    (d.source_url ? ` · <a href="${escHtml(d.source_url)}" target="_blank" rel="noopener">fonte ${uiIcon("external")}</a>` : "");
+  showAirportResourcePanel(airportResourceShell("Diagrama", `Layout do aeródromo · ${icao}`, icao,
+    airportDiagramSvg(d), note), "diagram");
+}
+
+async function openAirportPortal(icao) {
+  const seq = ++airportResourceSeq;
+  markAirportResourceAction("portal");
+  showAirportResourcePanel(airportResourceShell("Portal AIS", "Carregando...", icao,
+    `<div class="arp-loading">Identificando o portal oficial...</div>`, ""), "portal");
+  const data = await airportResourcesFor(icao, "portal");
+  if (seq !== airportResourceSeq || !currentChartIcao(icao)) return;
+  const p = data.portal || {};
+  if (data.error || !p.name) {
+    showAirportResourcePanel(airportResourceShell("Portal AIS", "Portal AIS", icao,
+      airportResourceError(data.error || "portal não identificado"), ""), "portal");
+    return;
+  }
+  const body = `<div class="arp-portal-card">` +
+    `<span class="arp-kicker">País da consulta</span><b>${escHtml(p.country || data.country || "internacional")}</b>` +
+    `<span class="arp-portal-name">${escHtml(p.name)}</span></div>` +
+    (p.url ? `<a class="arp-portal-link" href="${escHtml(p.url)}" target="_blank" rel="noopener">Abrir ${escHtml(p.name)} ${uiIcon("external")}</a>` : "");
+  const note = p.fallback
+    ? "País sem portal específico no catálogo local: o diretório da EUROCONTROL aponta o serviço AIS correspondente."
+    : "Portal oficial do Estado publicado no catálogo do SimNav.";
+  showAirportResourcePanel(airportResourceShell("Portal AIS", "Origem da consulta", icao, body, note), "portal");
 }
 
 const CHART_STATUS_LABELS = {
@@ -8738,6 +8968,7 @@ function initChartSearch() {
         $("chart-list").innerHTML = "";
         $("chart-links").innerHTML = "";
         $("airport-card").classList.add("hidden");
+        closeAirportResourcePanel();
         setChartContentVisible(true);
         const hasCoord = isFinite(Number(item.lat)) && isFinite(Number(item.lon));
         $("chart-info").innerHTML = "<b>" + escHtml(ident) + "</b> — " + escHtml(kind === "AIRWAY" ? "Aerovia" : kind)

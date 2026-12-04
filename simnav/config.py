@@ -57,6 +57,8 @@ DEFAULT_CONFIG = {
             "enabled": True,
             "base": "https://aisweb.decea.mil.br",
             "restrict_to": ["S"],
+            "apiKey": "",
+            "apiPass": "",
         },
         "opennav": {
             "enabled": True,
