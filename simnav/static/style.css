@@ -2682,11 +2682,6 @@ svg:not([width]):not([height]) { width: 1em; height: 1em; flex: none; }
 .ap-field { position: relative; margin-bottom: 10px; }
 .ap-field:last-of-type { margin-bottom: 0; }
 .ap-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.ap-pick {
-  flex: none; width: 28px; height: 26px; padding: 0; border: 1px solid #243247;
-  border-radius: 7px; background: #182335; color: #e8eef7; cursor: pointer; font-size: 13px; line-height: 1;
-}
-.ap-pick:hover, .ap-pick[aria-pressed="true"] { border-color: #2dd4bf; color: #2dd4bf; }
 .ap-row__actions { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .ap-route-btn {
   flex: 1; min-width: 0; padding: 3px 7px; border: 1px solid rgba(45,212,191,.45);

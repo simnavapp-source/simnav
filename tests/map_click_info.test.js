@@ -80,7 +80,8 @@ ok(app.includes('["add-route-here", "Adicionar ponto à rota"]') &&
   app.includes("await chooseAndInsertPoint(target.latlng || null,") &&
   app.includes("waypointIndexForLeg(planStore.value, legIndex)"),
   "o menu do mapa principal precisa abrir o seletor antes de inserir");
-ok(app.includes("function capturePlanPointOnMap()") &&
+ok(app.includes("function capturePlanPointOnMap(mapHint)") &&
+  app.includes("const map = activePlanPickMap(mapHint);") &&
   app.includes("await openMapPointChooser([lat, lon], {") &&
   app.includes("lat: picked.lat, lon: picked.lon, label: picked.label") &&
   app.includes("Clique no mapa no ponto da rota (coordenada exata). Esc cancela."),

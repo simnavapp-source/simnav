@@ -23,7 +23,7 @@
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap5">
+  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap5&amp;planrev1">
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -462,10 +462,10 @@
 
                       <section class="plan-section">
                         <div class="plan-section__title">Origem, destino e alternativa</div>
+                        <div class="summary" style="margin:-4px 0 8px;">Clique com o botão direito em um aeroporto no mapa para defini-lo como origem, destino ou alternativa.</div>
                         <div class="ap-field">
                           <div class="ap-row">
                             <label class="lbl" for="route-orig">Origem</label>
-                            <button class="ap-pick" type="button" data-ap-pick="orig" title="Escolher origem no mapa" aria-label="Escolher origem no mapa">📍</button>
                           </div>
                           <input id="route-orig" class="plan-field" type="text" placeholder="ICAO, IATA ou nome" autocomplete="off" spellcheck="false">
                           <div id="route-orig-list" class="ap-list hidden" role="listbox" aria-label="Sugestões de origem"></div>
@@ -474,7 +474,6 @@
                         <div class="ap-field">
                           <div class="ap-row">
                             <label class="lbl" for="route-dest">Destino</label>
-                            <button class="ap-pick" type="button" data-ap-pick="dest" title="Escolher destino no mapa" aria-label="Escolher destino no mapa">📍</button>
                           </div>
                           <input id="route-dest" class="plan-field" type="text" placeholder="ICAO, IATA ou nome" autocomplete="off" spellcheck="false">
                           <div id="route-dest-list" class="ap-list hidden" role="listbox" aria-label="Sugestões de destino"></div>
@@ -485,7 +484,6 @@
                             <label class="lbl" for="route-alt">Alternativa (opcional)</label>
                             <div class="ap-row__actions">
                               <button id="alt-route-btn" class="ap-route-btn" type="button" title="Gerar rota do destino para a alternativa">Rota destino → alternativa</button>
-                              <button class="ap-pick" type="button" data-ap-pick="alt" title="Escolher alternativa no mapa" aria-label="Escolher alternativa no mapa">📍</button>
                             </div>
                           </div>
                           <input id="route-alt" class="plan-field" type="text" placeholder="ICAO, IATA ou nome" autocomplete="off" spellcheck="false">
@@ -1518,6 +1516,6 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap5"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap5&amp;planrev1"></script>
 </body>
 </html>

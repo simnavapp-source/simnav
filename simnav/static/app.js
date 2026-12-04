@@ -9384,13 +9384,29 @@ function updateCorridorDialog(dlg, draft, focusKey) {
     }
   }
 }
+function visibleLeafletMap(map) {
+  if (!map || typeof map.getContainer !== "function") return false;
+  const container = map.getContainer();
+  return !!(container && (container.offsetParent !== null || container.getClientRects().length));
+}
+
+// O plano, o mapa ao vivo e o monitor têm instâncias próprias. Escolher
+// sempre state.map fazia o clique do Autoroute cair num mapa oculto; agora o
+// mapa visível do Plano tem prioridade sobre qualquer outro.
+function activePlanPickMap(hint) {
+  if (hint && typeof hint.on === "function") return hint;
+  if (visibleLeafletMap(routeMap)) return routeMap;
+  if (visibleLeafletMap(state.map)) return state.map;
+  if (state.mapRegistry) {
+    for (const map of state.mapRegistry.values()) if (visibleLeafletMap(map)) return map;
+  }
+  return routeMap || state.map || null;
+}
+
 function captureCorridorPoint(key, mapHint) {
   const p = CORRIDOR_POINTS[key];
   if (!p) return Promise.resolve(null);
-  // O plano e o monitor têm mapas próprios; o mapa principal pode não estar
-  // montado quando o usuário escolhe o corredor dentro do formulário VFR.
-  const map = (mapHint && typeof mapHint.on === "function") ? mapHint
-    : (state.map || (state.mapRegistry && state.mapRegistry.values().next().value) || null);
+  const map = activePlanPickMap(mapHint);
   if (!map || typeof L === "undefined") {
     showActionToast("Abra o mapa principal para posicionar este ponto na carta.", null, { duration: 3500 });
     return Promise.resolve(null);
@@ -9443,8 +9459,8 @@ function captureCorridorPoint(key, mapHint) {
 // carta e devolve a coordenada exata. O ponto volta para o rascunho do
 // corredor e entra na rota quando o usuário clicar em "Tracear corredor".
 // Não há snap e nenhum portão é deduzido de folha não publicada.
-function capturePlanPointOnMap() {
-  const map = state.map || (state.mapRegistry && state.mapRegistry.values().next().value) || null;
+function capturePlanPointOnMap(mapHint) {
+  const map = activePlanPickMap(mapHint);
   if (!map || typeof L === "undefined") {
     showActionToast("Abra o mapa para apontar o ponto da rota.", null, { duration: 3500 });
     return Promise.resolve(null);
@@ -9723,7 +9739,7 @@ async function selectCorridorGates() {
       if (mapBtn) mapBtn.onclick = async () => {
         mapBtn.disabled = true;
         dlg.classList.add("hidden");
-        const captured = await capturePlanPointOnMap();
+        const captured = await capturePlanPointOnMap(routeMap);
         dlg.classList.remove("hidden");
         mapBtn.disabled = false;
         if (!captured) return;
@@ -16775,6 +16791,7 @@ document.addEventListener("DOMContentLoaded", () => {
 // ---------- Plano de voo: store, persistência e OFP ----------
 const PLAN_ICON_BACK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
 const PLAN_ICON_ARROW = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m0 0-5-5m5 5-5 5"/></svg>';
+const PLAN_ICON_REVERSE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16m0 0-4-4m4 4-4 4M20 16H4m0 0 4-4m-4 4 4 4"/></svg>';
 const PLAN_ICON_REFRESH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>';
 const PLAN_ICON_TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
 const PLAN_ICON_EXPAND = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>';
@@ -21675,7 +21692,8 @@ function renderPlanHead(plan) {
       `<div class="plan-head__sub" title="${sub}">${sub}</div></div>` +
       `<div class="plan-head__actions">` +
       (plan && plan.origem === "manual"
-        ? `<button class="plan-iconbtn" type="button" data-head="to-b" title="Editar aeroportos e rota" aria-label="Editar aeroportos e rota">${PLAN_ICON_EDIT}</button>`
+        ? `<button class="plan-iconbtn" type="button" data-head="to-b" title="Editar aeroportos e rota" aria-label="Editar aeroportos e rota">${PLAN_ICON_EDIT}</button>` +
+          `<button class="plan-iconbtn" type="button" data-head="reverse" title="Inverter rota: destino vira origem e origem vira destino; fixos e aerovias são removidos" aria-label="Inverter rota">${PLAN_ICON_REVERSE}</button>`
         : "") +
       `<button class="plan-iconbtn plan-iconbtn--badge" type="button" data-head="charts" title="Cartas do voo" aria-label="Cartas do voo">${PLAN_ICON_CHARTS}` +
       pinnedCount(plan) + `</button>` +
@@ -21692,6 +21710,7 @@ function renderPlanHead(plan) {
       else if (action === "to-b") showRouteState("b");
       else if (action === "to-plan") showRouteState("c");
       else if (action === "apply-b") { submitManualPlanFromForm().catch(() => {}); }
+      else if (action === "reverse") { reverseActivePlanRoute().catch(() => {}); }
       else if (action === "charts") openChartHub(planStore.get(), "saida", "map");
       else if (action === "refresh") refreshFromSimbrief();
       else if (action === "clear") {
@@ -24011,6 +24030,61 @@ function findNearbyLeg(latlng) {
   return bestNm <= 30 ? best : null;
 }
 
+// Botão direito sobre um aeroporto no mapa do Plano: o mesmo gesto oferece
+// inserir na rota ou destinar o aeroporto a origem/destino/alternativa.
+function bindPlanAirportContextMenu(marker, feature) {
+  if (!marker || !feature) return;
+  const ident = normIcaoCode(feature.id || feature.ident || feature.icao);
+  if (!ident || !isFiniteCoord(feature.lat, feature.lon)) return;
+  marker.on("contextmenu", (ev) => {
+    // Com a fita de medição ativa o botão direito pertence à medição.
+    if (typeof planMeasureTool !== "undefined" && planMeasureTool.active) return;
+    if (ev.originalEvent) {
+      ev.originalEvent.preventDefault();
+      ev.originalEvent.stopPropagation();
+      ev.originalEvent.__planEditorHandled = true;
+    }
+    showPlanContextMenu(ev, {
+      kind: "airport", ident,
+      name: String(feature.name || ""),
+      lat: Number(feature.lat), lon: Number(feature.lon),
+      latlng: [Number(feature.lat), Number(feature.lon)],
+    });
+  });
+}
+
+function airportFieldCode(key) {
+  const els = airportEls(key);
+  return normIcaoCode(els && els.input && els.input.value);
+}
+
+async function setPlanAirportFromMapTarget(key, target) {
+  if (!AIRPORT_FIELDS[key] || !target || !target.ident) return;
+  let ap = {
+    ident: target.ident, name: target.name || "",
+    lat: target.lat, lon: target.lon,
+  };
+  try {
+    const detail = await api("/api/airports/" + encodeURIComponent(target.ident));
+    if (detail && detail.found) ap = airportFromDetail(detail, ap);
+  } catch (e) { /* o marcador já trouxe ident e coordenada */ }
+  const chosen = normIcaoCode(ap.ident || target.ident);
+  const orig = normIcaoCode(airportFieldState.orig && airportFieldState.orig.ident) ||
+    airportFieldCode("orig");
+  const dest = normIcaoCode(airportFieldState.dest && airportFieldState.dest.ident) ||
+    airportFieldCode("dest");
+  if ((key === "orig" && chosen === dest) || (key === "dest" && chosen === orig) ||
+      (key === "alt" && chosen && (chosen === orig || chosen === dest))) {
+    showActionToast("Escolha outro aeroporto: origem, destino e alternativa não podem se repetir.",
+      null, { duration: 3000 });
+    return;
+  }
+  exitAirportPickMode();
+  applyAirportSelection(key, ap);
+  const label = key === "orig" ? "a origem" : key === "dest" ? "o destino" : "a alternativa";
+  showActionToast(`${chosen} agora é ${label}.`, null, { duration: 2200 });
+}
+
 function hidePlanContextMenu() {
   const menu = document.getElementById("plan-context-menu");
   if (menu) menu.classList.add("hidden");
@@ -24035,7 +24109,16 @@ function showPlanContextMenu(ev, target) {
   moveOverlayIntoFullscreen(menu);
   const snapLabel = editorSnapEnabled ? "Desativar snap" : "Ativar snap";
   const items = [];
-  if (editorContextTarget.kind === "main-map") {
+  if (editorContextTarget.kind === "airport") {
+    const ap = editorContextTarget;
+    items.push(
+      ["airport-insert", "Inserir na rota"],
+      ["airport-orig", `Definir ${ap.ident} como origem`],
+      ["airport-dest", `Definir ${ap.ident} como destino`],
+      ["airport-alt", `Definir ${ap.ident} como alternativa`],
+      ["close", "Fechar menu"]
+    );
+  } else if (editorContextTarget.kind === "main-map") {
     items.push(["add-route-here", "Adicionar ponto à rota"]);
   } else if (editorContextTarget.kind === "corridor") {
     const point = editorContextTarget.point || CORRIDOR_POINTS[editorContextTarget.key];
@@ -24050,7 +24133,9 @@ function showPlanContextMenu(ev, target) {
   } else {
     items.push(["add-here", "Adicionar ponto aqui"], ["snap", snapLabel], ["fit", "Ajustar mapa à rota"]);
   }
-  items.push(["save-point", "Salvar como ponto de usuário"]);
+  if (editorContextTarget.kind !== "airport") {
+    items.push(["save-point", "Salvar como ponto de usuário"]);
+  }
   menu.innerHTML = items.map(([id, label]) =>
     `<button type="button" role="menuitem" data-editor-action="${id}">${escHtml(label)}</button>`).join("");
   const oe = ev.originalEvent || {};
@@ -24076,6 +24161,16 @@ async function handleEditorContextAction(action) {
     return;
   }
   if (action === "close") return;
+  if (action === "airport-insert") {
+    insertWaypointFromSearch(target.ident, target.lat, target.lon, "airport", target.name);
+    return;
+  }
+  if (action === "airport-orig" || action === "airport-dest" || action === "airport-alt") {
+    const key = action === "airport-orig" ? "orig"
+      : action === "airport-dest" ? "dest" : "alt";
+    await setPlanAirportFromMapTarget(key, target);
+    return;
+  }
   if (action === "fit") {
     if (routeMap && planStore.value) {
       const pts = routePointsBasicFromPlan(planStore.value);
@@ -24819,7 +24914,6 @@ function setAirportFieldFromPlan(key, ident, lat, lon, icao, simIdent) {
 }
 
 let airportPickTarget = null;
-let airportPickBound = false;
 let autoRouteTimer = null;
 let autoRouteSeq = 0;
 
@@ -25094,53 +25188,12 @@ function updatePlanMapLegend() {
 
 function exitAirportPickMode() {
   airportPickTarget = null;
-  document.querySelectorAll("[data-ap-pick]").forEach((btn) => btn.setAttribute("aria-pressed", "false"));
   const hint = document.getElementById("auto-route-summary");
   if (hint && hint.dataset.pick === "1") {
     hint.textContent = "";
     delete hint.dataset.pick;
   }
   updatePlanMapLegend();
-}
-
-function setupAirportMapPick() {
-  if (!routeMap || airportPickBound) return;
-  airportPickBound = true;
-  routeMap.on("click", async (ev) => {
-    if (!airportPickTarget) return;
-    if (typeof planMeasureTool !== "undefined" && planMeasureTool.active) return;
-    const key = airportPickTarget;
-    const lat = ev.latlng.lat, lon = ev.latlng.lng;
-    const bbox = `${lon - 0.7},${lat - 0.6},${lon + 0.7},${lat + 0.6}`;
-    try {
-      const data = await api(`/api/navdata/geo?bbox=${encodeURIComponent(bbox)}&zoom=12&layers=airports`);
-      const features = (((data || {}).layers || {}).airports || {}).features || [];
-      let best = null, bestKm = Infinity;
-      features.forEach((f) => {
-        if (!isFiniteCoord(f.lat, f.lon)) return;
-        const d = _haversineNm(lat, lon, f.lat, f.lon);
-        if (d < bestKm) { bestKm = d; best = f; }
-      });
-      if (best && bestKm < 60) {
-        let ap = {
-          ident: String(best.ident || best.icao || "").toUpperCase(),
-          name: best.name || "", city: best.city || "", iso_country: best.iso_country || "",
-          lat: best.lat, lon: best.lon,
-        };
-        try {
-          const detail = await api("/api/airports/" + encodeURIComponent(ap.ident));
-          if (detail && detail.found) ap = airportFromDetail(detail, ap);
-        } catch (e) {}
-        applyAirportSelection(key, ap);
-        showActionToast("Aeroporto " + ap.ident + " selecionado no mapa", null, { duration: 1800 });
-      } else {
-        showActionToast("Nenhum aeroporto próximo ao clique.", null, { duration: 2200 });
-      }
-    } catch (e) {
-      showActionToast("Não foi possível buscar aeroportos no mapa.", null, { duration: 2200 });
-    }
-    exitAirportPickMode();
-  });
 }
 
 function initAirportAutocomplete() {
@@ -25175,26 +25228,6 @@ function initAirportAutocomplete() {
       } else if (ev.key === "Escape") {
         if (hideAirportList(key)) { ev.preventDefault(); ev.stopPropagation(); }
       }
-    });
-  });
-  document.querySelectorAll("[data-ap-pick]").forEach((btn) => {
-    if (btn.dataset.apPickBound) return;
-    btn.dataset.apPickBound = "1";
-    btn.addEventListener("click", () => {
-      const key = btn.dataset.apPick;
-      if (airportPickTarget === key) { exitAirportPickMode(); return; }
-      if (typeof planMeasureTool !== "undefined" && planMeasureTool.active) planMeasureTool.setActive(false);
-      airportPickTarget = key;
-      document.querySelectorAll("[data-ap-pick]").forEach((b) =>
-        b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
-      const hint = document.getElementById("auto-route-summary");
-      if (hint) {
-        hint.dataset.pick = "1";
-        hint.textContent = "Clique em um aeroporto no mapa para preencher " +
-          (key === "orig" ? "a origem" : key === "dest" ? "o destino" : "a alternativa") + ".";
-      }
-      showActionToast("Modo escolha no mapa ativado.", null, { duration: 1600 });
-      updatePlanMapLegend();
     });
   });
 }
@@ -26130,6 +26163,81 @@ async function submitManualPlanFromForm() {
     if (status) status.innerHTML = `<span style="color:var(--warn)">${escHtml(e.message || "Erro ao calcular a rota.")}</span>`;
     throw e;
   }
+}
+
+// Inversão de rota: o voo de volta parte do destino anterior e chega à origem
+// anterior. Só os aeroportos são preservados; fixos e aerovias da ida são
+// descartados de propósito, porque a autoroute de volta pode ser diferente.
+function planEndpointAirport(plan, role) {
+  const isDep = role === "dep";
+  const code = normIcaoCode(isDep ? plan && plan.dep : plan && plan.arr);
+  if (!code) return null;
+  const key = isDep ? "orig" : "dest";
+  const saved = airportFieldState[key];
+  const same = saved && normIcaoCode(saved.ident) === code ? saved : null;
+  const lat = isDep ? plan.origin_lat : plan.destination_lat;
+  const lon = isDep ? plan.origin_lon : plan.destination_lon;
+  return {
+    ident: code,
+    icao: normIcaoCode(isDep ? plan.dep_icao : plan.arr_icao) || code,
+    sim_ident: normIcaoCode(isDep ? plan.dep_sim : plan.arr_sim) || code,
+    aliases: same && Array.isArray(same.aliases) ? same.aliases.slice() : [],
+    name: (same && same.name) || "",
+    city: (same && same.city) || "",
+    iata: (same && same.iata) || "",
+    iso_country: (same && same.iso_country) || (isDep ? plan.dep_country : plan.arr_country) || "",
+    lat: isFiniteCoord(lat, lon) ? Number(lat) : (same ? same.lat : null),
+    lon: isFiniteCoord(lat, lon) ? Number(lon) : (same ? same.lon : null),
+  };
+}
+
+async function reverseActivePlanRoute() {
+  const plan = planStore.value;
+  if (!plan || !plan.dep || !plan.arr) {
+    showActionToast("Não há rota para inverter.", null, { duration: 2600 });
+    return;
+  }
+  if (plan.origem !== "manual") {
+    showActionToast("Abra um plano montado no SimNav para inverter a rota.", null, { duration: 3200 });
+    return;
+  }
+  const newOrig = planEndpointAirport(plan, "arr");
+  const newDest = planEndpointAirport(plan, "dep");
+  if (!newOrig || !newDest || !isFiniteCoord(newOrig.lat, newOrig.lon) ||
+      !isFiniteCoord(newDest.lat, newDest.lon)) {
+    showActionToast("A origem ou o destino não tem coordenada conhecida.", null, { duration: 3200 });
+    return;
+  }
+  airportFieldState.orig = newOrig;
+  airportFieldState.dest = newDest;
+  const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
+  set("route-orig", newOrig.ident);
+  set("route-dest", newDest.ident);
+  // planRoute precisa de tokens: a rota da volta começa só com os dois
+  // aeroportos trocados, sem nenhum fixo/aerovia da ida.
+  const emptyRoute = `${newOrig.ident} ${newDest.ident}`;
+  set("route-input", emptyRoute);
+  const editorText = document.getElementById("pe-route-text");
+  if (editorText) editorText.value = emptyRoute;
+  // Alternativa continua válida, salvo se passou a ser a nova origem/destino;
+  // a rota destino→alternativa da ida nunca é reaproveitada na volta.
+  const altInput = document.getElementById("route-alt");
+  const altCode = normIcaoCode(altInput && altInput.value);
+  if (altCode && (altCode === newOrig.ident || altCode === newDest.ident)) {
+    if (altInput) altInput.value = "";
+    airportFieldState.alt = null;
+    setAirportState("alt", "", null);
+  }
+  clearAlternateRoute();
+  corridorSelection = null;
+  corridorOptIn = null;
+  exitAirportPickMode();
+  editorUndoStack = [];
+  editorRedoStack = [];
+  editorParseBaseline = null;
+  await submitManualPlanFromForm();
+  showActionToast(`Rota invertida: ${newOrig.ident} → ${newDest.ident}. ` +
+    "Fixos e aerovias removidos; planeje o voo de volta.", null, { duration: 5000 });
 }
 
 // Autoroute do SimNav: rota IFR DCT montada com os fixes do AIRAC carregado.
@@ -27645,7 +27753,6 @@ function initRouteView() {
   initRouteDrawer();
   bindEditorControls();
   initAirportAutocomplete();
-  setupAirportMapPick();
   renderMyPlans();
   const exportAllBtn = document.getElementById("my-plans-export-all");
   if (exportAllBtn && !exportAllBtn.dataset.bound) {
@@ -29524,6 +29631,7 @@ const planNavLayers = {
     (airports || []).forEach((f) => {
       if (!isFinite(Number(f.lat)) || !isFinite(Number(f.lon))) return;
       const m = airportMarker(f).marker;
+      bindPlanAirportContextMenu(m, f);
       if (airportLabelIds.has(f.id)) this.label(m, f.id, zoom, 9, 24);
       if (groups.airports) groups.airports.addLayer(m);
     });
@@ -31333,10 +31441,10 @@ function initRouteMap() {
   planRouteExtras.attach(routeMap);
   planWeatherLayers.attach(routeMap);
   ensureRouteOverlays();
-  // Eventos do editor e a escolha de aeroporto no mapa ficam ativos desde a
-  // abertura da tela, inclusive no formulário (antes de existir um plano).
+  // Eventos do editor ficam ativos desde a abertura da tela; aeroportos do
+  // mapa oferecem origem/destino/alternativa no clique direito, inclusive no
+  // formulário (antes de existir um plano).
   bindEditorMapEvents();
-  setupAirportMapPick();
   if (!routeMapUnsubscribe) {
     routeMapUnsubscribe = planStore.subscribe((plan) => drawRouteOnRouteMap(plan));
   }

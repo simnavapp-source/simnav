@@ -55,7 +55,7 @@ ok(app.includes('id="corridor-source"') && app.includes('value="manual"') &&
   "o diálogo deve permitir alternar entre vetores DECEA e os pontos manuais legados");
 ok(app.includes('id="corridor-map-point"') &&
   app.includes("Apontar no mapa · adicionar waypoint") &&
-  app.includes("await capturePlanPointOnMap()") &&
+  app.includes("await capturePlanPointOnMap(routeMap)") &&
   app.includes("{ id: \"apply\", label: \"Tracear corredor\" }"),
   "janela única: origem dos pontos, apontar no mapa e tracear ficam juntos");
 ok(!app.includes('{ id: "direct", label: "Rota direta" }') &&
@@ -174,8 +174,9 @@ ok(app.includes("map.on(\"click\", onClick)") && app.includes("ev.key !== \"Esca
   app.includes("setBasemap(\"chart_corredores\", false)"),
   "a captura deve usar clique no mapa, Esc para cancelar e mostrar a REA/REH");
 ok(app.includes("function captureCorridorPoint(key, mapHint)") &&
-  app.includes("state.mapRegistry.values().next().value"),
-  "a captura também deve funcionar no mapa do plano/monitor quando o principal não estiver aberto");
+  app.includes("const map = activePlanPickMap(mapHint)") &&
+  app.includes("for (const map of state.mapRegistry.values()) if (visibleLeafletMap(map)) return map;"),
+  "a captura deve preferir o mapa visível do Plano ao mapa principal oculto");
 ok(app.includes('p.label + (corridorPointHasPosition(p) ? "" : " · sem coordenada")'),
   "o seletor de portões deve avisar quais ainda precisam de posição");
 ok(app.includes("function ensureCorridorGatePositions(selection)") &&

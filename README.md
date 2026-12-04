@@ -308,6 +308,14 @@ não há base local. `source: "imported"` força o modo offline.
   fica ao lado do nome nos cartões **AEROPORTOS** (origem, destino e alternativa)
   e também sob os campos do formulário manual; abre uma folha com as cartas do
   aeródromo nas mesmas categorias da tela **Pesquisar**, sem trocar de tela.
+  No cabeçalho do plano montado no SimNav, o botão **Inverter rota** troca
+  origem e destino e mantém só os aeroportos: fixos e aerovias da ida são
+  removidos para que o voo de volta seja replanejado. O plano original continua
+  em **Meus planos**. No mapa do planejamento, o **botão direito sobre um
+  aeroporto** oferece **Inserir na rota** e **Definir como origem, destino ou
+  alternativa** — os antigos pinos 📍 foram removidos. No Autoroute VFR,
+  **Apontar no mapa** agora captura o clique no mapa visível do plano, mesmo
+  quando o Mapa ao Vivo já foi aberto.
   A **fita métrica** do mapa é só uma medição temporária: com ela ativa, o clique
   atravessa aeroportos, fixos, rotas e popups e marca o ponto exatamente sobre a
   marcação; desligada, os marcadores voltam ao comportamento normal.
