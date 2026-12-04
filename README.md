@@ -325,11 +325,13 @@ não há base local. `source: "imported"` força o modo offline.
 - **Recursos do aeroporto**: ao lado de **Mostrar no mapa**, o card da Pesquisar
   oferece **NOTAMs** e **Portal AIS**. Os dois abrem o mesmo painel retrátil,
   consultado só após o clique, para manter a ficha enxuta:
-  - **NOTAMs** destaca a **última NOTAM vigente**, com a **data de publicação como
-    primeira informação**, e mantém as demais em uma lista recolhida. No Brasil a
-    fonte é a API oficial **AISWEB/DECEA**; para aeródromos internacionais, o
-    fallback é o feed público do **NOTAM Briefer** (derivado da FAA), identificado
-    como não oficial na tela.
+  - **NOTAMs** destaca a **última NOTAM vigente** e mantém as demais em uma lista
+    recolhida. Todas mostram a data como primeira informação: a de publicação
+    (`Publicada em ...`) na fonte oficial; quando o feed internacional só informa
+    o período, aparece `Vigência ...` para não inventar uma data de publicação.
+    No Brasil a fonte é a API oficial **AISWEB/DECEA**; para aeródromos
+    internacionais, o fallback é o feed público do **NOTAM Briefer** (derivado da
+    FAA), identificado como não oficial na tela.
   - **Portal AIS** informa o país identificado na consulta e abre o portal oficial
     correspondente: **AISWEB/DECEA** no Brasil, **NATS UK AIS** em Heathrow/Reino
     Unido e os demais portais do catálogo local, com fallback para o diretório da

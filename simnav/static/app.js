@@ -8211,6 +8211,13 @@ function currentChartIcao(icao) {
   return String(($("chart-icao") || {}).value || "").trim().toUpperCase() === String(icao || "").toUpperCase();
 }
 
+function notamDateHtml(item) {
+  const issued = String(item?.issued || "");
+  if (issued) return `<span class="ap-notam-date">Publicada em ${escHtml(issued)}</span>`;
+  const validity = String(item?.validity || "");
+  return validity ? `<span class="ap-notam-date">Vigência ${escHtml(validity)}</span>` : "";
+}
+
 async function openAirportNotams(icao) {
   const seq = ++airportResourceSeq;
   markAirportResourceAction("notam");
@@ -8226,17 +8233,17 @@ async function openAirportNotams(icao) {
   }
   const latest = n.latest;
   const items = (n.items || []).filter((it) => it !== latest);
-  const published = String(latest?.issued || latest?.validity || "");
   const latestHtml = latest
     ? `<div class="ap-notam-latest">` +
-      `<div class="ap-notam-head">` +
-      (published ? `<span class="ap-notam-date">Publicada em ${escHtml(published)}</span>` : "") + ` ` +
+      `<div class="ap-notam-head">${notamDateHtml(latest)} ` +
       `<b>${escHtml(latest.number || "NOTAM")}</b></div>` +
       `<pre>${escHtml(latest.plain_text || latest.text || "")}</pre></div>`
     : `<div class="arp-empty">Nenhuma NOTAM vigente encontrada para ${escHtml(icao)}.</div>`;
   const moreHtml = items.length
     ? `<details class="arp-more"><summary>Ver outras ${items.length} NOTAMs</summary>` +
-      items.slice(0, 7).map((it) => `<div class="ap-notam-row"><b>${escHtml(it.number || "")}</b>` +
+      items.slice(0, 7).map((it) =>
+        `<div class="ap-notam-row"><div class="ap-notam-row__head">${notamDateHtml(it)} ` +
+        `<b>${escHtml(it.number || "")}</b></div>` +
         `<span>${escHtml(it.plain_text || it.text || "")}</span></div>`).join("") +
       `</details>`
     : "";

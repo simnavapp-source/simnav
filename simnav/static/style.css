@@ -1052,9 +1052,15 @@ textarea { resize: vertical; font-family: inherit; }
   background: rgba(8, 14, 24, 0.55);
   padding: 10px 12px;
 }
-.ap-notam-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 6px; }
+.ap-notam-head, .ap-notam-row__head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 6px;
+}
 .ap-notam-date { color: var(--muted); font-size: 11px; }
-.ap-notam-head b { color: var(--accent); letter-spacing: .04em; }
+.ap-notam-head b, .ap-notam-row__head b { color: var(--accent); letter-spacing: .04em; }
 .ap-notam-latest pre, .ap-notam-row span {
   margin: 0;
   white-space: pre-wrap;
@@ -1065,7 +1071,6 @@ textarea { resize: vertical; font-family: inherit; }
 .arp-more { margin-top: 10px; }
 .arp-more summary { cursor: pointer; font-size: 12px; color: var(--accent); }
 .ap-notam-row { padding: 7px 0; border-bottom: 1px solid var(--line); }
-.ap-notam-row b { display: block; color: var(--muted); font-size: 11px; }
 .arp-portal-card {
   display: flex;
   flex-direction: column;
