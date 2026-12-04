@@ -715,8 +715,6 @@ function routeTrueBearing(plan) {
 
 function referenceCruiseFt(plan) {
   if (!plan) return null;
-  const own = Number(plan.cruise_alt);
-  if (isFinite(own) && own > 1000) return own;
   const prof = activeProfileForPlan(plan);
   const alt = Number(prof && prof.cruzeiro && prof.cruzeiro.altitudeFt);
   if (isFinite(alt) && alt > 1000) return alt;
@@ -726,25 +724,114 @@ function referenceCruiseFt(plan) {
   return isFinite(published) && published > 0 ? published : null;
 }
 
-function suggestedCruiseLevel(plan) {
+function profileCeilingFt(plan) {
+  const prof = activeProfileForPlan(plan);
+  const ceiling = Number(prof && prof.tetoServicoFt);
+  return isFinite(ceiling) && ceiling > 0 ? ceiling : null;
+}
+
+// Nível mais baixo com a paridade correta a partir de `ft`. VFR usa o par/ímpar
+// em milhares + 500 ft (ex.: 9.500 ft); IFR usa o FL inteiro (ex.: FL090).
+function levelAtOrAboveFt(ft, odd, isVfr) {
+  const base = Math.ceil(Math.max(0, Number(ft) || 0) / 1000) * 1000;
+  let thousand = Math.round(base / 1000);
+  if ((thousand % 2 === 1) !== odd) thousand += 1;
+  return isVfr ? thousand * 1000 + 500 : thousand * 1000;
+}
+
+// Nível mais alto com a paridade correta que ainda respeite `ft`.
+function levelAtOrBelowFt(ft, odd, isVfr) {
+  const limit = Number(ft);
+  if (!isFinite(limit)) return null;
+  let thousand = isVfr ? Math.floor((limit - 500) / 1000) : Math.floor(limit / 1000);
+  if ((thousand % 2 === 1) !== odd) thousand -= 1;
+  if (thousand < 0) return null;
+  return isVfr ? thousand * 1000 + 500 : thousand * 1000;
+}
+
+function suggestedCruiseLevel(plan, opts) {
   const brg = routeTrueBearing(plan);
   if (brg == null) return null;
   const isVfr = !!(plan && plan.rules === "VFR");
   const odd = brg < 180;
-  const terrain = state.terrain && state.terrain.result;
-  const minFl = terrain && terrain.available && Number(terrain.suggested_fl) > 0
-    ? Math.ceil(Number(terrain.suggested_fl)) : null;
+  const useTerrain = !(opts && opts.terrain === false);
+  const terrain = useTerrain ? (state.terrain && state.terrain.result) : null;
+  const terrainFt = terrain && terrain.available && Number(terrain.suggested_fl) > 0
+    ? Math.round(Number(terrain.suggested_fl) * 100) : null;
+  const minFl = terrainFt != null ? Math.ceil(terrainFt / 100) : null;
+  // A referência vem do perfil/ficha, nunca do nível já aplicado: assim clicar
+  // em "Aplicar sugestão" não faz o valor subir a cada clique.
   const refFt = referenceCruiseFt(plan);
-  const refFl = refFt != null ? Math.ceil(refFt / 100) : null;
-  let fl = Math.ceil(Math.max(10, minFl || 0, refFl || 0) / 10) * 10;
-  const parity = odd ? 1 : 0;
-  while (Math.floor(fl / 10) % 2 !== parity) fl += 10;
+  const ceilingFt = profileCeilingFt(plan);
+  // O relevo manda; sem relevo, o cruzeiro típico do perfil manda. O mínimo de
+  // 1.000 ft evita uma sugestão abaixo da faixa visual segura.
+  const desiredFt = Math.max(1000, terrainFt || 0, refFt || 0);
+  let altitudeFt = levelAtOrAboveFt(desiredFt, odd, isVfr);
+  let capped = false;
+  if (ceilingFt != null && altitudeFt > ceilingFt) {
+    capped = true;
+    const under = levelAtOrBelowFt(ceilingFt, odd, isVfr);
+    if (under != null && under >= 500) {
+      altitudeFt = under;
+    } else {
+      // Teto abaixo da primeira centena válida: usa o próprio teto como limite.
+      altitudeFt = isVfr ? Math.round(ceilingFt / 500) * 500
+        : Math.floor(ceilingFt / 1000) * 1000;
+    }
+  }
+  const terrainConflict = terrainFt != null && altitudeFt < terrainFt;
   return {
-    bearing: Math.round(brg), odd, isVfr, fl,
-    altitudeFt: isVfr ? fl * 100 + 500 : fl * 100,
-    minFl, refFt,
+    bearing: Math.round(brg), odd, isVfr,
+    fl: Math.floor(altitudeFt / 1000) * 10,
+    altitudeFt,
+    minFl, refFt, ceilingFt, capped, terrainConflict,
     parityLabel: odd ? "ímpar" : "par",
   };
+}
+
+function autoFillCruiseLevelFromAirports() {
+  const level = document.getElementById("route-level");
+  if (!level) return null;
+  const current = String(level.value || "").trim();
+  if (current && level.dataset.auto !== "1") return null;
+  const rulesEl = document.getElementById("route-rules");
+  const rules = rulesEl && rulesEl.value === "VFR" ? "VFR" : "IFR";
+  const orig = airportFieldState.orig;
+  const dest = airportFieldState.dest;
+  if (!orig || !dest || !isFiniteCoord(orig.lat, orig.lon) || !isFiniteCoord(dest.lat, dest.lon)) return null;
+  const profileEl = document.getElementById("route-profile");
+  const sug = suggestedCruiseLevel({
+    origem: "manual", rules,
+    origin_lat: Number(orig.lat), origin_lon: Number(orig.lon),
+    destination_lat: Number(dest.lat), destination_lon: Number(dest.lon),
+    perfilId: profileEl && profileEl.value ? profileEl.value : null,
+  }, { terrain: false });
+  if (!sug) return null;
+  const value = rules === "VFR" ? sug.altitudeFt : sug.fl;
+  level.value = String(value);
+  level.dataset.auto = "1";
+  return { rules, value, sug };
+}
+
+// Quando o nível foi preenchido automaticamente, a análise de relevo pode
+// refiná-lo assim que os tiles chegam. Se o piloto digitou ou aplicou um nível,
+// o campo deixa de ser "auto" e nada é sobrescrito.
+function refineAutoLevelFromTerrain(plan) {
+  const input = document.getElementById("route-level");
+  if (!plan || plan.origem !== "manual" || !input || input.dataset.auto !== "1") return false;
+  const sug = suggestedCruiseLevel(plan);
+  if (!sug) return false;
+  const nextAlt = sug.isVfr ? sug.altitudeFt : sug.fl * 100;
+  if (Number(manualAltitudeFt(plan)) === Number(nextAlt)) return false;
+  plan.cruise_alt = nextAlt;
+  plan.cruise_fl = sug.isVfr ? null : sug.fl;
+  plan.level_auto = true;
+  input.value = String(sug.isVfr ? sug.altitudeFt : sug.fl);
+  input.dataset.auto = "1";
+  refreshPlanPerformanceAndFuel(plan);
+  persistPlan(plan);
+  renderLevelSuggestion(plan);
+  return true;
 }
 
 function renderLevelSuggestion(plan) {
@@ -774,6 +861,11 @@ function renderLevelSuggestion(plan) {
   ];
   if (sug.minFl != null) chips.push(`<span>Relevo mín. FL${pad3(sug.minFl)}</span>`);
   if (sug.refFt != null) chips.push(`<span>Ref. ${fmtNumber(Math.round(sug.refFt))} ft</span>`);
+  if (sug.ceilingFt != null) {
+    chips.push(`<span class="${sug.capped ? "warn" : ""}">Teto ${fmtNumber(Math.round(sug.ceilingFt))} ft</span>`);
+  }
+  if (sug.capped && !sug.terrainConflict) chips.push(`<span>Limitado pelo teto</span>`);
+  if (sug.terrainConflict) chips.push(`<span class="warn">Relevo acima do teto</span>`);
   // A faixa do corredor VFR usa o mesmo cartão, sem repetir a dica antiga.
   const corridor = plan.rules === "VFR" ? levelCorridorHint : null;
   if (corridor) {
@@ -781,8 +873,8 @@ function renderLevelSuggestion(plan) {
       (corridor.fl != null ? " · FL" + pad3(corridor.fl) : "");
     chips.push(`<span class="${corridor.outside ? "warn" : ""}">${corridorText}</span>`);
   }
-  const note = "Regra semicircular ICAO · confirme variação magnética e autorização ATC.";
-  hint.className = "route-level-hint" + (corridor && corridor.outside ? " warn" : "");
+  const note = "Rumo, relevo e teto do perfil · confirme variação magnética e autorização ATC.";
+  hint.className = "route-level-hint" + ((corridor && corridor.outside) || sug.terrainConflict ? " warn" : "");
   hint.innerHTML = `<div class="level-suggestion">` +
     `<div class="level-suggestion__top">` +
       `<span class="level-suggestion__tag">Sugestão</span>` +
@@ -797,8 +889,10 @@ function renderLevelSuggestion(plan) {
   if (btn) btn.onclick = () => {
     const input = document.getElementById("route-level");
     if (input) {
-      input.value = sug.isVfr ? String(value) : String(sug.fl);
+      input.dataset.auto = "1";
+      input.value = sug.isVfr ? String(sug.altitudeFt) : String(sug.fl);
       input.dispatchEvent(new Event("change", { bubbles: true }));
+      input.dataset.auto = "1";
     }
   };
 }
@@ -23822,6 +23916,9 @@ function syncFormFromPlan(plan) {
     : (plan.cruise_fl != null ? plan.cruise_fl
       : (plan.cruise_alt != null ? Math.round(plan.cruise_alt / 100) : ""));
   set("route-level", level);
+  // Plano carregado: o nível que estava salvo é tratado como escolha do piloto.
+  const levelInput = document.getElementById("route-level");
+  if (levelInput) levelInput.dataset.auto = "";
   set("route-tas", plan.tas || "");
   set("route-ifr-rule", plan.ifr_rule || "auto");
   set("route-ifr-engine", plan.ifr_engine || "auto");
@@ -24073,6 +24170,9 @@ function renderMyPlans() {
 
 async function buildManualPlanFromForm() {
   activatePilotOfpForPlan(typeof planStore !== "undefined" ? planStore.value : null);
+  // SimBrief: com o nível em branco, a sugestão já entra no pedido, no resumo
+  // e no combustível. O relevo pode refiná-la quando a análise terminar.
+  autoFillCruiseLevelFromAirports();
   const formPerf = manualRoutePerf({
     origem: "manual",
     dep: String(((document.getElementById("route-orig") || {}).value) || "").trim().toUpperCase(),
@@ -24138,6 +24238,7 @@ async function buildManualPlanFromForm() {
   const engineEl = document.getElementById("route-ifr-engine");
   const rules = rulesEl && rulesEl.value === "VFR" ? "VFR" : "IFR";
   const rawLevel = level && level.value !== "" ? Number(level.value) : null;
+  const levelAuto = !!(level && level.dataset.auto === "1");
   const cruiseAlt = rawLevel == null ? null : (rules === "VFR" ? rawLevel : rawLevel * 100);
   const altRoutePayload = alternateRoutePayload();
   const localTimeForEtd = etdEl && etdEl.value ? String(etdEl.value).trim() : "";
@@ -24174,6 +24275,7 @@ async function buildManualPlanFromForm() {
     ...manualFlightDataFields(),
     cruise_alt: cruiseAlt,
     cruise_fl: rawLevel != null && rules !== "VFR" ? rawLevel : null,
+    level_auto: levelAuto,
     tas: tasEl && tasEl.value !== "" ? Number(tasEl.value) : null,
     etd: etdUtcForPlan,
     etd_local: etdLocalForPlan,
@@ -27237,6 +27339,8 @@ function initRouteView() {
   if (levelInput && !levelInput.dataset.bound) {
     levelInput.dataset.bound = "1";
     levelInput.addEventListener("input", () => {
+      // O piloto assumiu o nível: a análise de relevo não deve sobrescrevê-lo.
+      levelInput.dataset.auto = "";
       const plan = planStore.value;
       if (!plan || plan.origem !== "manual") return;
       // Nível não muda a geometria: recalcular só tempo/combustível evita
@@ -31129,6 +31233,9 @@ function requestTerrainAnalysis(plan) {
       : terrainFailure("no_elevation", result && result.reason
         ? String(result.reason)
         : "Nenhuma elevação obtida nos tiles Terrarium nem no fallback Open-Meteo.");
+    // Nível automático: o relevo pode elevá-lo agora que os tiles chegaram.
+    // O refresh abaixo já redesenha o plano e pede nova análise com o FL novo.
+    if (refineAutoLevelFromTerrain(plan)) return;
     renderTerrainSummary(plan);
     renderTerrainProfile(plan);
     renderRouteDrawer(plan);

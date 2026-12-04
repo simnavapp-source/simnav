@@ -36,7 +36,8 @@ const ctx = {
   state: { terrain: { result: { available: true, suggested_fl: 40 } } },
 };
 vm.createContext(ctx);
-vm.runInContext(["routeTrueBearing", "referenceCruiseFt", "suggestedCruiseLevel"].map(extract).join("\n"), ctx);
+vm.runInContext(["routeTrueBearing", "referenceCruiseFt", "profileCeilingFt",
+  "levelAtOrAboveFt", "levelAtOrBelowFt", "suggestedCruiseLevel"].map(extract).join("\n"), ctx);
 
 const plan = {
   origem: "manual", rules: "IFR",
@@ -67,9 +68,36 @@ assert.strictEqual(high.fl, 170);
 ctx.activeProfileForPlan = () => ({ icao: "RV10", cruzeiro: { altitudeFt: 15 } });
 assert.strictEqual(ctx.referenceCruiseFt(plan), 8000);
 
+// O nível já aplicado não pode realimentar a sugestão (1.500 → 2.500 → 3.500).
+ctx.state.terrain.result.suggested_fl = 40;
+ctx.activeProfileForPlan = () => ({ icao: "RV10", cruzeiro: { altitudeFt: 15000 } });
+const stable = ctx.suggestedCruiseLevel(Object.assign({}, plan, {
+  cruise_alt: east.altitudeFt, cruise_fl: east.fl,
+}));
+assert.strictEqual(stable.fl, 150);
+assert.strictEqual(stable.altitudeFt, 15000);
+
+// O teto do perfil limita a sugestão, inclusive em VFR (par/ímpar +500).
+ctx.activeProfileForPlan = () => ({ icao: "RV10", tetoServicoFt: 13000, cruzeiro: { altitudeFt: 15000 } });
+const capped = ctx.suggestedCruiseLevel(plan);
+assert.strictEqual(capped.fl, 130);
+assert.strictEqual(capped.capped, true);
+
+// Pico 7.500 ft + cruzeiro 8.000 ft em rumo ímpar: 9.500 ft, não 7.000/7.500.
+ctx.activeProfileForPlan = () => ({ icao: "RV10", cruzeiro: { altitudeFt: 8000 } });
+ctx.state.terrain.result.suggested_fl = 75;
+const vfrEast = ctx.suggestedCruiseLevel(Object.assign({}, plan, { rules: "VFR" }));
+assert.strictEqual(vfrEast.altitudeFt, 9500);
+assert.strictEqual(vfrEast.fl, 90);
+const vfrAgain = ctx.suggestedCruiseLevel(Object.assign({}, plan, {
+  rules: "VFR", cruise_alt: 9500,
+}));
+assert.strictEqual(vfrAgain.altitudeFt, 9500);
+
 let checks = 8;
 function ok(cond, msg) { assert.ok(cond, msg); checks += 1; }
-ok(app.includes("function suggestedCruiseLevel(") && app.includes("Math.floor(fl / 10) % 2 !== parity"),
+ok(app.includes("function suggestedCruiseLevel(") &&
+  app.includes("function levelAtOrAboveFt(") && app.includes("(thousand % 2 === 1) !== odd"),
   "paridade precisa ser por milhar (FL150 é ímpar)");
 ok(app.includes("renderLevelSuggestion(plan)") && app.includes("data-level-apply="),
   "a sugestão precisa aparecer no hint sem sobrescrever o campo");
@@ -95,7 +123,17 @@ ok(app.includes('<button class="ap-accordion__chev" type="button" data-fc-action
 ok(app.includes("Regra semicircular ICAO") && app.includes("variação magnética"),
   "a regra e a ressalva do rumo verdadeiro precisam ser explícitas");
 ok(app.includes("+500)") && app.includes("sug.isVfr"),
-  "VFR precisa sugerir FL par/ímpar com +500 ft");
+  "VFR precisa sugerir par/ímpar com +500 ft");
+ok(app.includes("function autoFillCruiseLevelFromAirports(") &&
+  app.includes("autoFillCruiseLevelFromAirports();") &&
+  app.includes("{ terrain: false }"),
+  "com o nível em branco, gerar o plano precisa preencher a sugestão antes do cálculo");
+ok(app.includes("function refineAutoLevelFromTerrain(") &&
+  app.includes("refineAutoLevelFromTerrain(plan)") &&
+  app.includes('input.dataset.auto !== "1"'),
+  "a análise de relevo só pode refinar o nível que foi preenchido automaticamente");
+ok(app.includes("levelAtOrBelowFt(") && app.includes("profileCeilingFt(plan)"),
+  "a sugestão precisa respeitar o teto do perfil");
 ok(app.includes("geoRenderSignature") && app.includes("state.follow && state.aircraftDisplay ? 1200 : 250"),
   "geo durante o seguimento não pode limpar camadas a cada 250 ms");
 

@@ -23,7 +23,7 @@ const BASE = (process.env.SIMNAV_URL || "http://127.0.0.1:8000/?v=intro-video-te
 const URL = BASE + (BASE.includes("?") ? "&" : "?") + "force-intro=1";
 const channels = (process.env.SIMNAV_CHANNELS || "chrome")
   .split(",").map((s) => s.trim()).filter(Boolean);
-const RAIL = ["Pesquisar", "Plano de Voo", "Mapa", "Painel de Voo", "Início", "Configurações"];
+const RAIL = ["Pesquisar", "Mapa", "Plano de Voo", "Painel de Voo", "Início", "Configurações"];
 
 function assertSources() {
   const html = fs.readFileSync(path.join(STATIC, "index.html"), "utf8");

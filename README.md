@@ -114,8 +114,8 @@ hora. A introdução só roda no carregamento completo da página, nunca ao troc
 tela por hash.
 
 A tela inicial e a navegação vertical usam a mesma sequência de uso:
-**Pesquisar**, **Plano de Voo**, **Mapa**, **Painel de Voo**, **Início** e
-**Configurações**.
+**Pesquisar**, **Mapa**, **Plano de Voo**, **Painel de Voo**, **Início** e
+**Configurações**. O mapa vem antes do plano porque é a tela mais usada no voo.
 
 O clima fica dentro da **Pesquisar**: no card do aeródromo, o botão
 **METAR decodificado** abre a tela de METAR já carregada com o ICAO consultado, e
@@ -270,7 +270,12 @@ não há base local. `source: "imported"` força o modo offline.
   quando o procedimento é escolhido no painel. Sem seleção, o mapa não inventa uma
   saída ou chegada a partir do primeiro item da lista do aeroporto. No formulário
   manual, a dica de nível aparece em cartão compacto com rumo, paridade, piso de
-  relevo e referência; **Aplicar sugestão** preenche o campo. O botão **Cartas**
+  relevo, cruzeiro típico e teto do perfil; **Aplicar sugestão** preenche o campo.
+  Com o nível em branco, gerar o plano já preenche a súmula com a sugestão
+  (rumo par/ímpar + perfil + relevo), como no SimBrief; VFR usa passos de 500 ft
+  (ex.: pico 7.500 ft em rumo ímpar → 9.500 ft) e o teto da aeronave limita o
+  valor. Aplicar de novo mantém o mesmo nível; quando a análise de relevo termina,
+  só o nível marcado como automático pode ser refinado. O botão **Cartas**
   fica ao lado do nome nos cartões **AEROPORTOS** (origem, destino e alternativa)
   e também sob os campos do formulário manual; abre uma folha com as cartas do
   aeródromo nas mesmas categorias da tela **Pesquisar**, sem trocar de tela.
