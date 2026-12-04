@@ -65,7 +65,14 @@ class AirportDatabase:
         self.runways_url = config.get("runways_url", RUNWAYS_URL)
         self.frequencies_url = config.get("frequencies_url", FREQUENCIES_URL)
         self.airports: List[dict] = []
+        # Vários códigos podem apontar para o mesmo aeródromo (ident legado do
+        # simulador, ICAO atual, GPS e código local). Os mapas ficam separados
+        # para que o código atual tenha prioridade sem esconder o alias.
         self.by_ident: Dict[str, dict] = {}
+        self.by_icao: Dict[str, dict] = {}
+        self.by_gps: Dict[str, dict] = {}
+        self.by_local: Dict[str, dict] = {}
+        self.by_iata: Dict[str, dict] = {}
         self.runways: Dict[str, List[dict]] = {}
         # Pistas marcadas como fechadas no OurAirports. Ficam separadas das
         # ativas para a ficha do aeroporto poder exibi-las com o selo FECHADA
@@ -120,6 +127,10 @@ class AirportDatabase:
     def _parse_airports(self, path: Path):
         self.airports = []
         self.by_ident = {}
+        self.by_icao = {}
+        self.by_gps = {}
+        self.by_local = {}
+        self.by_iata = {}
         self._search_cache = {}
         with open(path, "r", encoding="utf-8", newline="") as handle:
             for row in csv.DictReader(handle):
@@ -128,12 +139,16 @@ class AirportDatabase:
                     continue
                 icao = (row.get("icao_code") or "").strip()
                 gps = (row.get("gps_code") or "").strip()
+                local = (row.get("local_code") or "").strip()
                 iata = (row.get("iata_code") or "").strip()
                 if not icao:
                     icao = gps if len(gps) == 4 else (ident if len(ident) == 4 else "")
                 entry = {
+                    "id": (row.get("id") or "").strip(),
                     "ident": ident,
                     "icao": icao.upper(),
+                    "gps_code": gps.upper(),
+                    "local_code": local.upper(),
                     "iata": iata.upper(),
                     "name": (row.get("name") or "").strip(),
                     "type": (row.get("type") or "").strip(),
@@ -154,13 +169,19 @@ class AirportDatabase:
                 entry["_region"] = _norm(region)
                 entry["_region_short"] = _norm(region_short)
                 entry["_country"] = _norm(entry.get("iso_country") or "")
-                entry["_hay"] = " ".join([entry["_name"], entry["_city"], _norm(ident), _norm(icao), _norm(iata), _norm(gps), entry["_region"], entry["_region_short"], entry["_country"]])
+                entry["_hay"] = " ".join([entry["_name"], entry["_city"], _norm(ident), _norm(icao),
+                                          _norm(iata), _norm(gps), _norm(local), entry["_region"],
+                                          entry["_region_short"], entry["_country"]])
                 self.airports.append(entry)
                 self.by_ident[ident.upper()] = entry
                 if icao:
-                    self.by_ident.setdefault(icao.upper(), entry)
+                    self.by_icao[icao.upper()] = entry
+                if gps:
+                    self.by_gps[gps.upper()] = entry
+                if local:
+                    self.by_local[local.upper()] = entry
                 if iata:
-                    self.by_ident.setdefault(iata.upper(), entry)
+                    self.by_iata[iata.upper()] = entry
 
     def _parse_runways(self, path: Path):
         self.runways = {}
@@ -224,8 +245,10 @@ class AirportDatabase:
 
     def _score(self, entry: dict, query: str, tokens=None) -> Optional[int]:
         ident = entry["ident"].lower()
+        icao = (entry.get("icao") or "").lower()
         iata = (entry.get("iata") or "").lower()
         gps = (entry.get("gps_code") or "").lower()
+        local = (entry.get("local_code") or "").lower()
         name = entry.get("_name", "")
         city = entry.get("_city", "")
         region = entry.get("_region", "")
@@ -233,11 +256,17 @@ class AirportDatabase:
         country = entry.get("_country", "")
         hay = entry.get("_hay", "")
 
-        # Match direto por código
-        if query == ident or (iata and query == iata) or (gps and query == gps):
+        # O código ICAO atual tem prioridade sobre o ident legado do simulador.
+        # Assim SWNV encontra a fazenda (ICAO atual) e SBNV encontra o aeródromo
+        # de Goiânia; o alias antigo continua visível na lista.
+        if icao and query == icao:
             base = 0
-        elif ident.startswith(query) or (iata and iata.startswith(query)) or (gps and gps.startswith(query)):
+        elif query == ident or (iata and query == iata) or (gps and query == gps) or (local and query == local):
             base = 1
+        elif (icao and icao.startswith(query)) or ident.startswith(query) or \
+                (iata and iata.startswith(query)) or (gps and gps.startswith(query)) or \
+                (local and local.startswith(query)):
+            base = 2
         else:
             tokens = tokens or [t for t in query.replace(",", " ").split() if t]
             if not tokens:
@@ -256,7 +285,8 @@ class AirportDatabase:
                 base = 4
             elif any(t in city for t in tokens):
                 base = 5
-            elif any(t in ident or (iata and t in iata) or (gps and t in gps) for t in tokens):
+            elif any(t in ident or t in icao or (iata and t in iata) or (gps and t in gps)
+                     or (local and t in local) for t in tokens):
                 base = 3
             else:
                 base = 6
@@ -298,13 +328,30 @@ class AirportDatabase:
         self._search_cache[cache_key] = results
         return results
 
+    def _all_matches(self, code: str) -> List[dict]:
+        code = (code or "").strip().upper()
+        out: List[dict] = []
+        for mapping in (self.by_icao, self.by_ident, self.by_gps, self.by_local, self.by_iata):
+            entry = mapping.get(code)
+            if entry is not None and entry not in out:
+                out.append(entry)
+        return out
+
     def get(self, ident: str) -> Optional[dict]:
         ident = (ident or "").strip().upper()
-        entry = self.by_ident.get(ident)
+        # Código ICAO atual vence o ident legado; os demais aliases são fallback.
+        entry = (self.by_icao.get(ident) or self.by_ident.get(ident) or
+                 self.by_gps.get(ident) or self.by_local.get(ident) or
+                 self.by_iata.get(ident))
         if not entry:
             return None
         detail = self._public(entry)
         detail["runways"] = self.runways.get(entry["ident"].upper(), [])
         detail["closed_runways"] = self.closed_runways.get(entry["ident"].upper(), [])
         detail["frequencies"] = self.frequencies.get(entry["ident"].upper(), [])
+        matches = self._all_matches(ident)
+        # A lista sempre inclui o próprio aeródromo. Quando há mais de um, o
+        # piloto escolhe entre o código atual e o alias do simulador; nenhum
+        # dos dois é descartado silenciosamente.
+        detail["matches"] = [self._public(item) for item in matches]
         return detail

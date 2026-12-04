@@ -111,5 +111,70 @@ class AirportsTest(unittest.TestCase):
         self.assertIsNone(self.db.get("ZZZZ"))
 
 
+class AirportDualCodeTest(unittest.TestCase):
+    """SBNV (ICAO atual) e SWNV (código antigo do simulador) no mesmo aeródromo.
+
+    O mesmo código SWNV também é o ICAO atual da Fazenda Baile, então o app
+    precisa devolver os dois aeródromos e deixar o piloto escolher em vez de
+    trocar um pelo outro silenciosamente.
+    """
+
+    AIRPORTS = [
+        [568, "SWNV", "small_airport", "Aeródromo Nacional de Aviação",
+         "-16.62584", "-49.348832", "2707", "SA", "BR", "BR-GO", "Goiânia",
+         "no", "SBNV", "", "GO0002", "", "", "SWNV"],
+        [343180, "BR-1505", "small_airport", "Fazenda Baile Airport",
+         "-22.237046", "-53.371805", "1083", "SA", "BR", "BR-MS", "Nova Andradina",
+         "no", "SWNV", "", "MS0507", "", "", ""],
+    ]
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        cache = self.root / "ourairports"
+        cache.mkdir(parents=True)
+        with open(cache / "airports.csv", "w", encoding="utf-8", newline="") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(AIRPORT_COLUMNS)
+            writer.writerows(self.AIRPORTS)
+        with open(cache / "runways.csv", "w", encoding="utf-8", newline="") as handle:
+            csv.writer(handle).writerow(RUNWAY_COLUMNS)
+        with open(cache / "airport-frequencies.csv", "w", encoding="utf-8", newline="") as handle:
+            csv.writer(handle).writerow(FREQ_COLUMNS)
+        self.db = AirportDatabase(
+            cache_dir=str(self.root),
+            config={"enabled": True, "refresh_days": 99999},
+        )
+        self.db.load()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_current_icao_wins_and_alias_is_reported(self):
+        detail = self.db.get("SWNV")
+        self.assertEqual(detail["ident"], "BR-1505")
+        self.assertEqual(detail["icao"], "SWNV")
+        idents = {match["ident"] for match in detail["matches"]}
+        self.assertEqual(idents, {"BR-1505", "SWNV"})
+
+    def test_legacy_ident_still_resolves_to_goiania(self):
+        detail = self.db.get("SBNV")
+        self.assertEqual(detail["ident"], "SWNV")
+        self.assertEqual(detail["icao"], "SBNV")
+        self.assertEqual(len(detail["matches"]), 1)
+        self.assertEqual(detail["matches"][0]["icao"], "SBNV")
+
+    def test_search_prefers_real_icao_but_keeps_legacy_match(self):
+        results = self.db.search("SWNV", limit=8)
+        idents = [item["ident"] for item in results]
+        self.assertEqual(idents[0], "BR-1505")
+        self.assertIn("SWNV", idents)
+        self.assertEqual(self.db.search("SBNV", limit=8)[0]["ident"], "SWNV")
+
+    def test_local_and_gps_codes_are_searchable(self):
+        self.assertEqual(self.db.get("GO0002")["ident"], "SWNV")
+        self.assertEqual(self.db.get("MS0507")["ident"], "BR-1505")
+
+
 if __name__ == "__main__":
     unittest.main()

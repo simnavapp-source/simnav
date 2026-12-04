@@ -365,6 +365,14 @@ Na primeira execução o SimNav baixa os CSVs do **OurAirports** (domínio públ
 guarda em `cache/ourairports/` (revalidados a cada `airports.ourairports.refresh_days`,
 padrão 30 dias). Para forçar a atualização use a aba **Config** ou `POST /api/airports/update`.
 
+O mesmo aeródromo pode ter dois códigos: o **ICAO atual** (vida real/AISWEB) e o
+**ident antigo que o simulador ainda usa**. É o caso de SBNV/SWNV em Goiânia. A
+busca encontra pelos dois, mostra o código atual com o alias do simulador e, quando
+o código existe em dois aeródromos diferentes (SWNV também é o ICAO atual da
+Fazenda Baile, no MS), pede que o piloto escolha em vez de trocar um pelo outro.
+No plano, o código do simulador alimenta o FMS/PLN e a navegação; o ICAO atual
+alimenta o FPL ICAO e a ficha de vida real.
+
 ## Desempenho da aeronave
 
 Na aba **Config** ajuste TAS de cruzeiro, consumo de cruzeiro, combustível de

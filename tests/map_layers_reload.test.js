@@ -45,6 +45,8 @@ function checkSource() {
     "o mapa principal precisa disparar o primeiro carregamento de navdata");
   assert(app.includes("if (state.map) scheduleGeoRefresh();"),
     "loadConfig precisa redesenhar as camadas com as preferências já carregadas");
+  assert(app.includes("state.geoRenderedSignature = null;\n      if (!state.mapLayers[name])"),
+    "religar uma camada limpa precisa invalidar a assinatura do viewport");
   assert(html.includes("&amp;pesq50") && !html.includes("&amp;pesq39") && !html.includes("&amp;pesq38"),
     "o cache-bust da etapa 81 ausente");
 }

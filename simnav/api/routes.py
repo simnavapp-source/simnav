@@ -1295,7 +1295,26 @@ def build_router(state):
     ):
         response.headers["Cache-Control"] = "no-store"
         found = airports.get(ident)
-        local = navdb.find_airport(ident)
+        # O ICAO atual e o ident legado do simulador podem ser diferentes para o
+        # mesmo aeródromo (ex.: SBNV no AISWEB e SWNV no X-Plane). O cadastro do
+        # simulador é indexado pelo ident, então tentamos os dois códigos sem
+        # misturar aeródromos diferentes que compartilham o mesmo código.
+        local = None
+        candidates = []
+        for code in [ident] + ([found.get("icao"), found.get("ident")] if found else []):
+            code = (code or "").strip().upper()
+            if code and code not in candidates:
+                candidates.append(code)
+        for code in candidates:
+            candidate = navdb.find_airport(code)
+            if not candidate:
+                continue
+            if found and found.get("lat") is not None and getattr(candidate, "lat", None) is not None:
+                if (abs(float(candidate.lat) - float(found["lat"])) > 0.05 or
+                        abs(float(candidate.lon) - float(found["lon"])) > 0.05):
+                    continue
+            local = candidate
+            break
         local_dict = local.to_dict() if local else None
         payload = {
             "ident": ident.upper(),

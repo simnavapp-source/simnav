@@ -3678,6 +3678,10 @@ function initMap() {
       const name = btn.dataset.layer;
       state.mapLayers[name] = !state.mapLayers[name];
       btn.classList.toggle("on", state.mapLayers[name]);
+      // Desligar limpa o grupo, mas o payload seguinte pode ser idêntico (mesmo
+      // viewport). Sem invalidar a assinatura, renderGeo retornava cedo e a
+      // camada religada ficava vazia até mover o mapa.
+      state.geoRenderedSignature = null;
       if (!state.mapLayers[name]) {
         if (state.navLayers[name]) state.navLayers[name].clearLayers();
       } else {
@@ -21496,7 +21500,10 @@ function currentExportAirac(plan) {
 function buildFmsText(plan) {
   const pts = exportWaypoints(plan);
   const cycle = currentExportAirac(plan);
-  const lines = ["I", "1100 Version", "CYCLE " + cycle, "ADEP " + String(plan.dep || ""), "ADES " + String(plan.arr || ""), "NUMENR " + String(pts.length)];
+  const lines = ["I", "1100 Version", "CYCLE " + cycle,
+    "ADEP " + String(plan.dep_sim || plan.dep || ""),
+    "ADES " + String(plan.arr_sim || plan.arr || ""),
+    "NUMENR " + String(pts.length)];
   pts.forEach((p, i) => {
     lines.push(String(i + 1) + " " + String(p.ident || "WPT") + " " +
       Number(p.lat).toFixed(6) + " " + Number(p.lon).toFixed(6) + " " + String(Math.round(Number(plan.cruise_alt) || 0)));
@@ -21555,9 +21562,9 @@ function buildPlnText(plan) {
     '    <FPType>' + escHtml(String(plan.rules || "IFR")) + '</FPType>\n' +
     '    <RouteType>LowAlt</RouteType>\n' +
     '    <CruisingAlt>' + String(alt) + '</CruisingAlt>\n' +
-    '    <DepartureID>' + escHtml(String(plan.dep || "")) + '</DepartureID>\n' +
+    '    <DepartureID>' + escHtml(String(plan.dep_sim || plan.dep || "")) + '</DepartureID>\n' +
     '    <DepartureLLA>' + lla(plan.origin_lat, plan.origin_lon) + '</DepartureLLA>\n' +
-    '    <DestinationID>' + escHtml(String(plan.arr || "")) + '</DestinationID>\n' +
+    '    <DestinationID>' + escHtml(String(plan.arr_sim || plan.arr || "")) + '</DestinationID>\n' +
     '    <DestinationLLA>' + lla(plan.destination_lat, plan.destination_lon) + '</DestinationLLA>\n' +
     '    <Descr>' + escHtml(planExportBaseName(plan)) + ' created by SimNav</Descr>\n' +
     (depName ? '    <DepartureName>' + escHtml(depName) + '</DepartureName>\n' : "") +
@@ -21569,9 +21576,11 @@ function buildPlnText(plan) {
 
 function buildFplText(plan) {
   const flight = String(plan.flight_number || (plan.ofp && (plan.ofp.flight_number || plan.ofp.callsign)) || planExportBaseName(plan)).trim();
-  const dep = String(plan.dep || "");
-  const arr = String(plan.arr || "");
-  const alt = String(plan.alt || "");
+  // FPL é o formato ICAO do mundo real: usa o código atual (ex.: SBNV), não o
+  // ident antigo do simulador (SWNV).
+  const dep = String(plan.dep_icao || plan.dep || "");
+  const arr = String(plan.arr_icao || plan.arr || "");
+  const alt = String(plan.alt_icao || plan.alt || "");
   const route = routeForFlightPlan(plan);
   const fl = Number(plan.cruise_fl || 0);
   const flText = isFinite(fl) && fl > 0 ? "F" + String(Math.round(fl)).padStart(3, "0") : "";
@@ -23859,9 +23868,12 @@ function syncFormFromPlan(plan) {
   setField("ofp-climb-profile", plan.climb_profile);
   setField("ofp-descent-profile", plan.descent_profile);
   setField("route-origin-tz", plan.origin_tz_offset);
-  setAirportFieldFromPlan("orig", plan.dep, plan.origin_lat, plan.origin_lon);
-  setAirportFieldFromPlan("dest", plan.arr, plan.destination_lat, plan.destination_lon);
-  setAirportFieldFromPlan("alt", plan.alt, plan.alternate_lat, plan.alternate_lon);
+  setAirportFieldFromPlan("orig", plan.dep, plan.origin_lat, plan.origin_lon,
+    plan.dep_icao, plan.dep_sim);
+  setAirportFieldFromPlan("dest", plan.arr, plan.destination_lat, plan.destination_lon,
+    plan.arr_icao, plan.arr_sim);
+  setAirportFieldFromPlan("alt", plan.alt, plan.alternate_lat, plan.alternate_lon,
+    plan.alt_icao, plan.alt_sim);
   const savedAltRoute = plan.alternate_route;
   manualAlternateRoute = savedAltRoute ? {
     dep: normIcaoCode(savedAltRoute.dep), arr: normIcaoCode(savedAltRoute.arr),
@@ -24151,6 +24163,12 @@ async function buildManualPlanFromForm() {
     dep: (orig && orig.value.trim().toUpperCase()) || (pts[0] && pts[0].ident) || "",
     arr: (dest && dest.value.trim().toUpperCase()) || (pts[pts.length - 1] && pts[pts.length - 1].ident) || "",
     alt: (alt && alt.value.trim().toUpperCase()) || "",
+    dep_icao: (airportFieldState.orig && (airportFieldState.orig.icao || airportFieldState.orig.ident)) || "",
+    arr_icao: (airportFieldState.dest && (airportFieldState.dest.icao || airportFieldState.dest.ident)) || "",
+    alt_icao: (airportFieldState.alt && (airportFieldState.alt.icao || airportFieldState.alt.ident)) || "",
+    dep_sim: (airportFieldState.orig && (airportFieldState.orig.sim_ident || airportFieldState.orig.ident)) || "",
+    arr_sim: (airportFieldState.dest && (airportFieldState.dest.sim_ident || airportFieldState.dest.ident)) || "",
+    alt_sim: (airportFieldState.alt && (airportFieldState.alt.sim_ident || airportFieldState.alt.ident)) || "",
     route: (route && route.value.trim()) || "",
     rules,
     ...manualFlightDataFields(),
@@ -24269,18 +24287,25 @@ function clearAlternateRoute() {
   renderAlternateRouteSummary();
 }
 
-function setAirportFieldFromPlan(key, ident, lat, lon) {
+function setAirportFieldFromPlan(key, ident, lat, lon, icao, simIdent) {
   if (!AIRPORT_FIELDS[key]) return;
   const code = normIcaoCode(ident);
   if (code && isFiniteCoord(lat, lon)) {
     const prev = airportFieldState[key];
     const same = prev && prev.ident === code ? prev : {};
+    const canonical = String(icao || "").trim().toUpperCase() || code;
+    const sim = String(simIdent || "").trim().toUpperCase() || code;
     airportFieldState[key] = {
-      ident: code, name: same.name || "", city: same.city || "",
+      ident: code, icao: canonical, sim_ident: sim,
+      aliases: sim && sim !== canonical ? [sim] : [],
+      name: same.name || "", city: same.city || "",
       iata: same.iata || "", iso_country: same.iso_country || "",
       lat: Number(lat), lon: Number(lon),
     };
-    setAirportState(key, "✓ " + code, "ok");
+    const extra = [];
+    if (canonical !== code) extra.push("ICAO " + canonical);
+    if (sim && sim !== code) extra.push("sim " + sim);
+    setAirportState(key, "✓ " + code + (extra.length ? " · " + extra.join(" / ") : ""), "ok");
   } else {
     airportFieldState[key] = null;
     setAirportState(key, "", null);
@@ -24342,6 +24367,42 @@ function uppercaseInputValue(input) {
   try { if (start != null) input.setSelectionRange(start, end); } catch (e) {}
 }
 
+// Um aeródromo pode ter mais de um código: o ICAO atual (vida real) e o ident
+// legado que o simulador ainda usa. Os dois precisam funcionar, então a busca
+// mostra o código atual como principal e o antigo como alias.
+function airportDisplayCodes(ap) {
+  const primary = String((ap && (ap.icao || ap.ident)) || "").trim().toUpperCase();
+  const sim = String((ap && ap.ident) || "").trim().toUpperCase();
+  const aliases = [];
+  if (sim && sim !== primary) aliases.push(sim);
+  return { primary, sim, aliases };
+}
+
+function airportCodeList(ap) {
+  return [ap && ap.icao, ap && ap.ident, ap && ap.gps_code, ap && ap.local_code]
+    .map((code) => String(code || "").trim().toUpperCase())
+    .filter(Boolean);
+}
+
+function airportCodeMatches(ap, code) {
+  const query = String(code || "").trim().toUpperCase();
+  return !!query && airportCodeList(ap).includes(query);
+}
+
+function airportChoiceNotice(key, code, count) {
+  setAirportState(key, code + ": " + count +
+    " aeroportos usam esse código — escolha o correto (vida real ou simulador).", null);
+}
+
+function airportAliasLabel(ap) {
+  const codes = airportDisplayCodes(ap);
+  if (!codes.aliases.length) return "";
+  const sim = codes.aliases.filter((code) => /^[A-Z]{4}$/.test(code));
+  const rest = codes.aliases.filter((code) => !/^[A-Z]{4}$/.test(code));
+  return [sim.length ? "sim " + sim.join("/") : "",
+    rest.length ? "alias " + rest.join("/") : ""].filter(Boolean).join(" · ");
+}
+
 function renderAirportList(key, results) {
   const els = airportEls(key);
   if (!els || !els.list) return;
@@ -24353,10 +24414,12 @@ function renderAirportList(key, results) {
     return;
   }
   els.list.innerHTML = airportResults[key].map((ap, i) => {
-    const meta = [ap.iata, ap.iso_country].filter(Boolean).join(" · ");
+    const codes = airportDisplayCodes(ap);
+    const primary = codes.primary || String(ap.ident || "").toUpperCase();
+    const meta = [ap.iata, ap.iso_country, airportAliasLabel(ap)].filter(Boolean).join(" · ");
     const name = [ap.name, ap.city].filter(Boolean).join(" — ");
     return `<button type="button" class="ap-item" role="option" data-ap-index="${i}" aria-selected="false">` +
-      `<span class="ap-item__icao">${escHtml(ap.ident || ap.icao || "")}</span>` +
+      `<span class="ap-item__icao">${escHtml(primary)}</span>` +
       `<span class="ap-item__main">${escHtml(name || "Aeroporto")}</span>` +
       `<span class="ap-item__meta">${escHtml(meta)}</span></button>`;
   }).join("");
@@ -24373,7 +24436,14 @@ function renderAirportList(key, results) {
 function airportFromDetail(detail, fallback) {
   const ap = { ...(fallback || {}) };
   const src = detail && detail.found ? detail : null;
-  ap.ident = String((src && (src.ident || src.icao)) || ap.ident || "").toUpperCase();
+  if (src) {
+    ap.ident = String(src.ident || "").trim().toUpperCase();
+    ap.icao = String(src.icao || "").trim().toUpperCase();
+    ap.gps_code = String(src.gps_code || "").trim().toUpperCase();
+    ap.local_code = String(src.local_code || "").trim().toUpperCase();
+    ap.matches = Array.isArray(src.matches) ? src.matches : [];
+  }
+  ap.ident = String(ap.ident || ap.icao || "").toUpperCase();
   ap.name = (src && (src.name || (src.local && src.local.name))) || ap.name || "";
   ap.city = (src && src.city) || ap.city || "";
   ap.iso_country = (src && (src.iso_country || src.country)) || ap.iso_country || "";
@@ -24384,12 +24454,21 @@ function airportFromDetail(detail, fallback) {
 }
 
 async function confirmAirportCode(key, code) {
+  const typed = String(code || "").trim().toUpperCase();
   const seq = ++airportSearchSeq[key];
   try {
-    const detail = await api("/api/airports/" + encodeURIComponent(code));
+    const detail = await api("/api/airports/" + encodeURIComponent(typed));
     if (seq !== airportSearchSeq[key]) return;
     if (detail && detail.found) {
-      applyAirportSelection(key, airportFromDetail(detail, { ident: code }));
+      const matches = (Array.isArray(detail.matches) ? detail.matches : [])
+        .map((item) => airportFromDetail({ found: true, ...item }, { ident: item.icao || item.ident }))
+        .filter((ap) => ap.ident && ap.lat != null && ap.lon != null);
+      if (matches.length > 1) {
+        renderAirportList(key, matches.map((ap) => ({ ...ap, pickedCode: typed })));
+        airportChoiceNotice(key, typed, matches.length);
+        return;
+      }
+      applyAirportSelection(key, airportFromDetail(detail, { ident: typed, pickedCode: typed }));
     } else {
       airportFieldState[key] = null;
       setAirportState(key, "ICAO não encontrado.", "error");
@@ -24421,8 +24500,16 @@ async function searchAirportField(key) {
     if (seq !== airportSearchSeq[key]) return;
     const results = (data.results || []).filter((ap) => ap.ident && ap.lat != null && ap.lon != null);
     if (/^[A-Z0-9]{4}$/.test(q)) {
-      const exact = results.find((ap) => String(ap.ident).toUpperCase() === q);
-      if (exact) { applyAirportSelection(key, exact); return; }
+      const codeMatches = results.filter((ap) => airportCodeMatches(ap, q));
+      if (codeMatches.length === 1) {
+        applyAirportSelection(key, { ...codeMatches[0], pickedCode: q });
+        return;
+      }
+      if (codeMatches.length > 1) {
+        renderAirportList(key, codeMatches.map((ap) => ({ ...ap, pickedCode: q })));
+        airportChoiceNotice(key, q, codeMatches.length);
+        return;
+      }
       await confirmAirportCode(key, q);
       return;
     }
@@ -24436,10 +24523,19 @@ async function searchAirportField(key) {
 
 function applyAirportSelection(key, ap) {
   if (!ap || !AIRPORT_FIELDS[key]) return;
-  const ident = String(ap.ident || ap.icao || "").trim().toUpperCase();
+  const codes = airportDisplayCodes(ap);
+  const typed = String(ap.pickedCode || "").trim().toUpperCase();
+  // O plano e a navegação usam o código que o simulador conhece (ident do
+  // OurAirports, ex.: SWNV). O ICAO atual (SBNV) fica guardado para vida real,
+  // exportação FPL e para o piloto ver os dois códigos.
+  const preferred = /^[A-Z0-9]{4}$/.test(codes.sim) ? codes.sim : (codes.primary || codes.sim);
+  const ident = preferred || typed || String(ap.ident || ap.icao || "").trim().toUpperCase();
   if (!ident) return;
   const normalized = {
     ident,
+    icao: codes.primary,
+    sim_ident: codes.sim,
+    aliases: codes.aliases.slice(),
     iata: ap.iata || "",
     name: ap.name || "",
     city: ap.city || "",
@@ -24450,7 +24546,15 @@ function applyAirportSelection(key, ap) {
   if (els && els.input) els.input.value = ident;
   airportFieldState[key] = isFiniteCoord(normalized.lat, normalized.lon) ? normalized : null;
   const detail = [normalized.name, normalized.city].filter(Boolean).join(" — ");
-  setAirportState(key, "✓ " + ident + (detail ? " · " + detail : ""), "ok");
+  const extra = [];
+  if (normalized.icao && normalized.icao !== ident) extra.push("ICAO " + normalized.icao);
+  if (normalized.sim_ident && normalized.sim_ident !== ident) {
+    extra.push(/^[A-Z]{4}$/.test(normalized.sim_ident)
+      ? "sim " + normalized.sim_ident
+      : "alias " + normalized.sim_ident);
+  }
+  setAirportState(key, "✓ " + ident + (detail ? " · " + detail : "") +
+    (extra.length ? " · " + extra.join(" / ") : ""), "ok");
   hideAirportList(key);
   if (airportPickTarget === key) exitAirportPickMode();
   if (key === "alt" || key === "dest") clearAlternateRoute();
@@ -25437,6 +25541,12 @@ async function buildAutoPlanFromAirports() {
     origem: "manual",
     criado: (current && current.criado) || new Date().toISOString(),
     dep: orig.ident, arr: dest.ident, alt: alt ? alt.ident : "",
+    dep_icao: orig.icao || orig.ident || "",
+    arr_icao: dest.icao || dest.ident || "",
+    alt_icao: alt ? (alt.icao || alt.ident || "") : "",
+    dep_sim: orig.sim_ident || orig.ident || "",
+    arr_sim: dest.sim_ident || dest.ident || "",
+    alt_sim: alt ? (alt.sim_ident || alt.ident || "") : "",
     route: routeText || planToRouteText({ waypoints: midPoints }),
     ...common,
     ...manualFlightDataFields(),
