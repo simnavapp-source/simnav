@@ -23,7 +23,7 @@
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1">
+  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1">
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -1239,13 +1239,19 @@
         <details class="cfg-card cfg-card--full" id="cfg-advanced">
           <summary>AVANÇADO</summary>
           <div class="cfg-advanced-body">
-            <div class="cfg-grid2">
-              <div><label class="cfg-field" for="n-root">Raiz do X-Plane</label><input id="n-root" type="text" placeholder="C:\X-Plane 12"></div>
-              <div><label class="cfg-field" for="n-custom">Custom Data</label><input id="n-custom" type="text" placeholder=".../Custom Data"></div>
-              <div><label class="cfg-field" for="n-apt">apt.dat</label><input id="n-apt" type="text" placeholder=".../Earth nav data/apt.dat"></div>
+            <div class="cfg-sim-detect" id="cfg-sim-detect" role="status">
+              <div class="cfg-sim-detect__title" id="cfg-sim-detect-title">Detectando simuladores…</div>
+              <div class="cfg-sim-detect__detail" id="cfg-sim-detect-detail"></div>
+              <div class="cfg-sim-detect__warning hidden" id="cfg-sim-detect-warning"></div>
             </div>
+            <div class="cfg-grid2">
+              <div><label class="cfg-field" for="n-root">Raiz do X-Plane <span class="cfg-auto-tag">automático</span></label><input id="n-root" type="text" placeholder="Detectado automaticamente"></div>
+              <div><label class="cfg-field" for="n-custom">Custom Data <span class="cfg-auto-tag">automático</span></label><input id="n-custom" type="text" placeholder="Detectado automaticamente"></div>
+              <div><label class="cfg-field" for="n-apt">apt.dat <span class="cfg-auto-tag">automático</span></label><input id="n-apt" type="text" placeholder="Detectado automaticamente"></div>
+            </div>
+            <p class="cfg-help">Os caminhos são preenchidos sozinhos na abertura do app. Os campos continuam editáveis apenas como exceção para instalações fora do padrão; use <b>Detectar novamente</b> para voltar ao automático.</p>
             <div class="cfg-row">
-              <button id="cfg-detect" class="btn small" type="button">Redetectar</button>
+              <button id="cfg-detect" class="btn small" type="button">Detectar novamente</button>
               <button id="cfg-copy-diag" class="btn small" type="button">Copiar diagnóstico</button>
             </div>
             <label class="cfg-switch"><input type="checkbox" id="cfg-head-up"> Head-up: manter a aeronave no topo do mapa (desligado por padrão)</label>
@@ -1442,6 +1448,6 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1"></script>
 </body>
 </html>

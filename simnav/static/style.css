@@ -3706,6 +3706,14 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 #cfg-discard { height: 44px; }
 #cfg-advanced > summary { cursor: pointer; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 #cfg-advanced[open] > summary { margin-bottom: 10px; }
+.cfg-sim-detect { margin: 0 0 10px; padding: 8px 10px; border: 1px solid rgba(53,224,192,.25); border-radius: 9px; background: rgba(53,224,192,.07); font-size: 11px; line-height: 1.4; }
+.cfg-sim-detect.is-warning { border-color: rgba(251,191,36,.35); background: rgba(251,191,36,.08); }
+.cfg-sim-detect__title { color: #7ee7d4; font-weight: 800; }
+.cfg-sim-detect.is-warning .cfg-sim-detect__title { color: #fbbf24; }
+.cfg-sim-detect__detail { margin-top: 3px; color: var(--muted); word-break: break-word; }
+.cfg-sim-detect__warning { margin-top: 5px; color: #fbbf24; }
+.cfg-sim-detect__warning.hidden { display: none; }
+.cfg-auto-tag { margin-left: 4px; padding: 1px 5px; border-radius: 999px; background: rgba(53,224,192,.14); color: #7ee7d4; font-size: 9px; font-weight: 700; letter-spacing: .02em; }
 
 /* Seletor visual do ícone de aeronave nas Configurações. */
 .aircraft-layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 8px 24px; align-items: start; }

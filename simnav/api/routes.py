@@ -21,7 +21,7 @@ from pydantic import BaseModel
 
 from ..charts import pdfutil
 from ..charts.base import DEFAULT_HEADERS
-from ..config import resolve_paths, save_config
+from ..config import discover_simulators, resolve_paths, save_config
 from ..flight import route as route_calc
 from ..flight.geo import haversine_nm
 from ..flight.ferry import plan_ferry
@@ -560,39 +560,25 @@ def build_router(state):
             "checkedAt": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
         }
 
+    @router.get("/api/simulators/discover")
+    def simulators_discover(force: bool = False):
+        """Detecta X-Plane e MSFS/Navigraph sem baixar nada nem pedir caminhos."""
+        return discover_simulators(config, ignore_config=force)
+
     @router.get("/api/airac/discover")
     def airac_discover():
-        """Locates X-Plane 12 via x-plane_install_12.txt (never downloads)."""
-        import os
-        import sys
-        from pathlib import Path
-        candidates = []
-        if os.name == "nt" and os.environ.get("LOCALAPPDATA"):
-            candidates.append(Path(os.environ["LOCALAPPDATA"]) / "x-plane_install_12.txt")
-        elif sys.platform == "darwin":
-            candidates.append(Path.home() / "Library" / "Preferences" / "x-plane_install_12.txt")
-        else:
-            candidates.append(Path.home() / ".x-plane" / "x-plane_install_12.txt")
-        for marker in candidates:
-            if not marker.is_file():
-                continue
-            try:
-                lines = marker.read_text(encoding="utf-8", errors="replace").splitlines()
-            except OSError:
-                continue
-            for line in lines:
-                root = Path(line.strip().strip('"'))
-                if not root.is_dir():
-                    continue
-                custom, apt = root / "Custom Data", root / "Earth nav data" / "apt.dat"
-                if (custom / "earth_fix.dat").is_file():
-                    return {
-                        "found": True,
-                        "xplane_root": str(root),
-                        "custom_data_path": str(custom),
-                        "apt_dat_path": str(apt) if apt.is_file() else "",
-                    }
-        return {"found": False, "tried": [str(p) for p in candidates]}
+        """Compatibilidade com o botão antigo: só os caminhos do X-Plane."""
+        info = discover_simulators(config)
+        xp = info["xplane"]
+        out = {
+            "found": bool(xp["found"]),
+            "xplane_root": xp["xplane_root"],
+            "custom_data_path": xp["custom_data_path"],
+            "apt_dat_path": xp["apt_dat_path"],
+        }
+        if not xp["found"]:
+            out["tried"] = [p["local_cache"] for p in info["msfs"]["versions"]]
+        return out
 
     @router.post("/api/navdata/validate")
     def validate_idents(body: ValidateIdentsRequest):

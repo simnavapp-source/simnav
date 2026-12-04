@@ -1,6 +1,8 @@
 import glob
 import json
 import os
+import re
+import sys
 from copy import deepcopy
 from pathlib import Path
 
@@ -21,6 +23,9 @@ DEFAULT_CONFIG = {
         "xplane_root": None,
         "custom_data_path": None,
         "apt_dat_path": None,
+        # Caminhos detectados por padrão; true só quando o piloto sobrescreveu
+        # algum campo manualmente para uma instalação fora do padrão.
+        "manual_paths": False,
         # auto: base do simulador/servidor (LAN) e, sem ela, a base importada.
         # imported: força a base local (modo offline/teste).
         "source": "auto",
@@ -765,8 +770,44 @@ def _merge(base, override):
     return base
 
 
+SIM_NAV_FILES = ("earth_nav.dat", "earth_fix.dat", "earth_awy.dat")
+
+
+def _usable_path(value, directory=False):
+    """Caminho existente e utilizável, ou string vazia."""
+    if not value:
+        return ""
+    try:
+        path = Path(value)
+        ok = path.is_dir() if directory else path.is_file()
+    except (OSError, TypeError):
+        return ""
+    return str(value) if ok else ""
+
+
+def _xplane_install_markers():
+    """Arquivos que o próprio X-Plane grava com o diretório de instalação."""
+    if os.name == "nt":
+        local = os.environ.get("LOCALAPPDATA")
+        return [Path(local) / "x-plane_install_12.txt"] if local else []
+    if sys.platform == "darwin":
+        return [Path.home() / "Library" / "Preferences" / "x-plane_install_12.txt"]
+    return [Path.home() / ".x-plane" / "x-plane_install_12.txt"]
+
+
 def _xplane_dirs():
     candidates = []
+    for marker in _xplane_install_markers():
+        if not marker.is_file():
+            continue
+        try:
+            lines = marker.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            root = Path(line.strip().strip('"'))
+            if root.is_dir():
+                candidates.append(root)
     env = os.environ.get("XPLANE_PATH")
     if env:
         candidates.append(Path(env))
@@ -808,11 +849,34 @@ def _is_xplane_root(path):
         return False
 
 
-def detect_xplane_root():
+def detect_xplane():
+    """Detecta a raiz, Custom Data e apt.dat do X-Plane sem pedir ao usuário."""
     for cand in _xplane_dirs():
-        if _is_xplane_root(cand):
-            return str(cand)
-    return None
+        if not _is_xplane_root(cand):
+            continue
+        root = Path(cand)
+        custom = root / "Custom Data"
+        apts = [p for p in _apt_dat_candidates(root) if p.is_file()]
+        dat = custom.is_dir() and any((custom / name).is_file() for name in SIM_NAV_FILES)
+        return {
+            "found": True,
+            "xplane_root": str(root),
+            "custom_data_path": str(custom) if custom.is_dir() else "",
+            "apt_dat_path": str(apts[0]) if apts else "",
+            "has_dat": dat,
+        }
+    return {
+        "found": False,
+        "xplane_root": "",
+        "custom_data_path": "",
+        "apt_dat_path": "",
+        "has_dat": False,
+    }
+
+
+def detect_xplane_root():
+    """Compatibilidade: só a raiz, usada por callers antigos."""
+    return detect_xplane()["xplane_root"] or None
 
 
 def _apt_dat_candidates(root_path):
@@ -824,27 +888,197 @@ def _apt_dat_candidates(root_path):
     ]
 
 
+MSFS_PACKAGES = {
+    "msfs2020": ("Microsoft.FlightSimulator_8wekyb3d8bbwe", "MSFS 2020"),
+    "msfs2024": ("Microsoft.FlightSimulator2024_8wekyb3d8bbwe", "MSFS 2024"),
+}
+
+
+def _msfs_local_caches():
+    if os.name != "nt":
+        return []
+    local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    root = Path(local) / "Packages"
+    out = []
+    for key, (folder, label) in MSFS_PACKAGES.items():
+        cache = root / folder / "LocalCache"
+        if cache.is_dir():
+            out.append((key, label, cache))
+    return out
+
+
+def _msfs_packages_path(local_cache):
+    opt = local_cache / "UserCfg.opt"
+    if opt.is_file():
+        try:
+            text = opt.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            text = ""
+        match = re.search(r'InstalledPackagesPath\s+"([^"]+)"', text, re.IGNORECASE)
+        if match:
+            return Path(match.group(1))
+    return None
+
+
+def _cycle_from_dir(path):
+    for info in sorted(path.rglob("cycle_info.txt")):
+        try:
+            text = info.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        match = re.search(r"AIRAC\s+cycle\s*:\s*(\d{4})", text, re.IGNORECASE)
+        if match:
+            return match.group(1)
+    for info in sorted(path.rglob("cycle.json")):
+        try:
+            data = json.loads(info.read_text(encoding="utf-8", errors="replace"))
+        except (OSError, ValueError):
+            continue
+        cycle = str(data.get("cycle") or "").strip()
+        if re.fullmatch(r"\d{4}", cycle):
+            return cycle
+    return ""
+
+
+def _navigraph_navdata(community):
+    out = []
+    if not community or not community.is_dir():
+        return out
+    try:
+        children = sorted(community.iterdir(), key=lambda p: p.name.lower())
+    except OSError:
+        return out
+    for child in children:
+        if not child.is_dir() or "navigraph" not in child.name.lower():
+            continue
+        cycle = _cycle_from_dir(child)
+        dat_path = ""
+        has_bgl = False
+        try:
+            for item in child.rglob("*"):
+                if not item.is_file():
+                    continue
+                if item.suffix.lower() == ".bgl":
+                    has_bgl = True
+                if item.name in SIM_NAV_FILES and not dat_path:
+                    dat_path = str(item.parent)
+        except OSError:
+            pass
+        out.append({
+            "path": str(child),
+            "name": child.name,
+            "cycle": cycle,
+            "has_dat": bool(dat_path),
+            "has_bgl": has_bgl,
+            "dat_path": dat_path,
+        })
+    return out
+
+
+def detect_msfs():
+    """Detecta MSFS 2020/2024 e o navdata Navigraph instalado na Community."""
+    versions = []
+    communities = []
+    nav_packages = []
+    for key, label, local_cache in _msfs_local_caches():
+        packages = _msfs_packages_path(local_cache)
+        candidates = [
+            local_cache / "Packages" / "Community",
+            packages / "Community" if packages else None,
+            Path(os.environ.get("MSFS_COMMUNITY_PATH")) if os.environ.get("MSFS_COMMUNITY_PATH") else None,
+        ]
+        community = next((p for p in candidates if p and p.is_dir()), None)
+        if community and community not in communities:
+            communities.append(community)
+        found_nav = _navigraph_navdata(community)
+        for item in found_nav:
+            if not any(x["path"] == item["path"] for x in nav_packages):
+                nav_packages.append(item)
+        versions.append({
+            "id": key,
+            "label": label,
+            "local_cache": str(local_cache),
+            "packages_path": str(packages) if packages else "",
+            "community": str(community) if community else "",
+            "navigraph": found_nav,
+        })
+    cycle = next((p["cycle"] for p in nav_packages if p["cycle"]), "")
+    dat_path = next((p["dat_path"] for p in nav_packages if p["dat_path"]), "")
+    return {
+        "found": bool(versions),
+        "versions": versions,
+        "community": str(communities[0]) if communities else "",
+        "navigraph": nav_packages,
+        "cycle": cycle,
+        "has_dat": bool(dat_path),
+        "has_bgl": any(p["has_bgl"] for p in nav_packages),
+        "dat_path": dat_path,
+    }
+
+
+def discover_simulators(config=None, ignore_config=False):
+    """Descoberta única usada pela UI e por resolve_paths.
+
+    ``ignore_config`` é usado pelo botão "Detectar novamente": nesse caso os
+    caminhos salvos não disputam com a instalação encontrada agora.
+    """
+    xp = detect_xplane()
+    msfs = detect_msfs()
+    nav = (config or {}).get("navdata", {}) or {}
+    manual = bool(nav.get("manual_paths"))
+
+    saved_custom = "" if ignore_config else _usable_path(nav.get("custom_data_path"), True)
+    saved_apt = "" if ignore_config else _usable_path(nav.get("apt_dat_path"))
+    custom = saved_custom or xp["custom_data_path"] or _usable_path(msfs["dat_path"], True)
+    apt = saved_apt or xp["apt_dat_path"]
+    message = ""
+    warning = ""
+    if xp["found"]:
+        message = "X-Plane detectado automaticamente; caminhos e AIRAC vêm da instalação."
+    elif msfs["found"]:
+        label = msfs["versions"][0]["label"] if msfs["versions"] else "MSFS"
+        cycle = msfs["cycle"]
+        message = f"{label} detectado automaticamente"
+        message += f"; Navigraph AIRAC {cycle} na pasta Community." if cycle else "."
+        if not msfs["has_dat"]:
+            warning = (
+                "O navdata do MSFS/Navigraph na Community está em BGL e não é lido "
+                "diretamente pelo SimNav. Para planejamento preciso na simulação, "
+                "importe uma base de navegação em .dat (FMS Data/X-Plane) ou use "
+                "a pasta Custom Data do X-Plane."
+            )
+    else:
+        message = (
+            "Nenhum simulador instalado foi encontrado. Para fazer um planejamento "
+            "de voo preciso com dados de navegação na simulação, importe a base de "
+            "navegação em Configurações → Base de navegação."
+        )
+    if manual:
+        message += " Caminhos manuais preservados; use Detectar novamente para voltar ao automático."
+    return {
+        "found": xp["found"] or msfs["found"],
+        "xplane": xp,
+        "msfs": msfs,
+        "navdata": {
+            "custom_data_path": custom,
+            "apt_dat_path": apt,
+            "manual_paths": manual,
+        },
+        "message": message,
+        "warning": warning,
+    }
+
+
 def resolve_paths(config):
+    """Preenche caminhos ausentes com a detecção; respeita os já configurados."""
     nav = config["navdata"]
-    root = nav.get("xplane_root")
-    if root and not _is_xplane_root(root):
-        root = None
-    if not root:
-        root = detect_xplane_root()
-    nav["xplane_root"] = root
-    if root:
-        root_path = Path(root)
-        custom = nav.get("custom_data_path")
-        if not custom or not Path(custom).is_dir():
-            derived = root_path / "Custom Data"
-            if derived.is_dir():
-                nav["custom_data_path"] = str(derived)
-        apt = nav.get("apt_dat_path")
-        if not apt or not Path(apt).is_file():
-            for candidate in _apt_dat_candidates(root_path):
-                if candidate.is_file():
-                    nav["apt_dat_path"] = str(candidate)
-                    break
+    discovered = discover_simulators(config)
+    xp = discovered["xplane"]
+    nav["manual_paths"] = bool(nav.get("manual_paths"))
+    nav["xplane_root"] = _usable_path(nav.get("xplane_root"), True) or \
+        xp["xplane_root"] or None
+    nav["custom_data_path"] = discovered["navdata"]["custom_data_path"] or None
+    nav["apt_dat_path"] = discovered["navdata"]["apt_dat_path"] or None
     return config
 
 

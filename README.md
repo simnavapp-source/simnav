@@ -51,7 +51,11 @@ Python no firewall quando ele perguntar.
 
 ## AIRAC (dados de navegação)
 
-O SimNav **lê diretamente a pasta `Custom Data` do X-Plane**:
+O SimNav detecta a instalação na abertura do app e preenche sozinho os caminhos
+em **Configurações → Avançado**. Não é preciso informar raiz, `Custom Data` nem
+`apt.dat` em uma instalação padrão.
+
+Com o X-Plane, a leitura é direta da pasta `Custom Data`:
 
 ```
 X-Plane 12\Custom Data\
@@ -66,22 +70,34 @@ X-Plane 12\Custom Data\
 X-Plane 12\Resources\default scenery\default apt dat\Earth nav data\apt.dat
 ```
 
-Assim você instala o **AIRAC uma única vez no X-Plane** (ex.: Navigraph) e ele
-serve tanto para o simulador quanto para o SimNav. A leitura do `apt.dat` é
-cacheada em `cache/` para iniciar rápido nas próximas vezes.
+A raiz vem do arquivo que o próprio X-Plane grava (`x-plane_install_12.txt`),
+com fallback para `XPLANE_PATH` e para as pastas de instalação usuais. Assim você
+instala o **AIRAC uma única vez no X-Plane** (ex.: Navigraph) e ele serve tanto
+para o simulador quanto para o SimNav. A leitura do `apt.dat` é cacheada em
+`cache/` para iniciar rápido nas próximas vezes.
 
-### Configurar caminho manualmente
+O MSFS 2020/2024 também é detectado: o app localiza `UserCfg.opt`, a pasta
+`Community`, os pacotes Navigraph e o ciclo AIRAC. O navdata do MSFS vem em
+**BGL**, que o SimNav não lê diretamente; nesse caso o cartão avisa que é preciso
+importar uma base `.dat` (FMS Data/X-Plane) para planejamento preciso na
+simulação. Se nenhum simulador for encontrado, o aviso pede a importação da base
+em **Configurações → Base de navegação**.
 
-Se a detecção automática não encontrar o X-Plane, copie `config.example.json`
-para `config.json` e ajuste:
+### Sobrescrever caminhos (exceção)
+
+Os campos continuam editáveis para instalações fora do padrão. Ao editar um
+deles, o app marca os caminhos como manuais e a detecção automática deixa de
+sobrescrever o que você informou. O botão **Detectar novamente** volta ao modo
+automático. Em `config.json`, isso equivale a:
 
 ```json
 "navdata": {
+  "manual_paths": true,
   "xplane_root": "D:\\X-Plane 12"
 }
 ```
 
-Ou, com o app rodando, use a aba **Config** e clique em *Recarregar navdata*.
+`manual_paths` é `false` por padrão e não precisa ser escrito na config.
 
 ## X-Plane (telemetria)
 

@@ -8690,6 +8690,7 @@ const cfgState = {
   perfisCfg: { preferirTocTod: true },
   airacCfg: { auto: true },
   airac: { loaded: "", disk: "", status: "unknown", checkedAt: 0, info: null, note: "" },
+  manualNavPaths: false,
   lastNavPaths: "",
   migrationReport: { reservaMinDescartados: 0, perfisIncompletos: 0 },
   profileFuelMigrated: false,
@@ -8724,6 +8725,7 @@ function cfgFieldValues() {
     xplane_root: $("n-root") ? $("n-root").value.trim() : "",
     custom_data_path: $("n-custom") ? $("n-custom").value.trim() : "",
     apt_dat_path: $("n-apt") ? $("n-apt").value.trim() : "",
+    manualNavPaths: !!cfgState.manualNavPaths,
     preferirTocTod: $("cfg-prefer-toc") ? $("cfg-prefer-toc").checked : true,
     airacAuto: $("cfg-airac-auto") ? $("cfg-airac-auto").checked : true,
     terrainEnabled: $("cfg-terrain-enabled") ? $("cfg-terrain-enabled").checked : true,
@@ -9638,19 +9640,104 @@ function cfgCurrentDiffers() {
   return Object.keys(now).some((k) => String(now[k]) !== String(cfgState.original[k]));
 }
 
+// IDs editados pelo piloto; a detecção automática não sobrescreve estes campos.
+const MANUAL_NAV_PATH_IDS = new Set(["n-root", "n-custom", "n-apt"]);
+const manualNavPathIds = new Set();
+
 function bindConfigDirtyWatch() {
   document.querySelectorAll("#view-settings input, #view-settings select").forEach((el) => {
     if (el.id === "rail-labels") return; // salva sozinho
     el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => {
+      if (MANUAL_NAV_PATH_IDS.has(el.id)) {
+        manualNavPathIds.add(el.id);
+        cfgState.manualNavPaths = true;
+      }
       cfgValidate(true);
       cfgSetDirty(cfgCurrentDiffers());
     });
   });
 }
 
+function renderSimulatorDetection(info) {
+  const box = $("cfg-sim-detect");
+  if (!box) return;
+  const data = info || {};
+  const xp = data.xplane || {};
+  const msfs = data.msfs || {};
+  const warning = $("cfg-sim-detect-warning");
+  box.classList.toggle("is-warning", !data.found || !!data.warning);
+  const title = $("cfg-sim-detect-title");
+  if (title) title.textContent = data.found
+    ? "Simuladores detectados automaticamente"
+    : "Nenhum simulador detectado";
+  const parts = [];
+  if (xp.found) parts.push("X-Plane: " + (xp.xplane_root || "raiz encontrada"));
+  (msfs.versions || []).forEach((version) => {
+    let text = version.label || "MSFS";
+    if (version.community) text += " · Community " + version.community;
+    const cycle = (version.navigraph || []).map((p) => p.cycle).find(Boolean) || msfs.cycle;
+    if (cycle) text += " · AIRAC " + cycle;
+    parts.push(text);
+  });
+  if (!parts.length) parts.push(data.message || "Nenhum simulador instalado foi encontrado.");
+  const detail = $("cfg-sim-detect-detail");
+  if (detail) detail.innerHTML = parts.map((p) => `<div>${escHtml(p)}</div>`).join("");
+  if (warning) {
+    warning.textContent = data.warning || "";
+    warning.classList.toggle("hidden", !data.warning);
+  }
+}
+
+async function refreshSimulatorDetection(options) {
+  const opts = options || {};
+  try {
+    const info = await api("/api/simulators/discover" + (opts.force ? "?force=1" : ""));
+    renderSimulatorDetection(info);
+    if (opts.apply !== false) {
+      const nav = (info && info.navdata) || {};
+      const xp = (info && info.xplane) || {};
+      if (opts.force) {
+        manualNavPathIds.clear();
+        cfgState.manualNavPaths = false;
+      }
+      [
+        ["n-root", xp.xplane_root],
+        ["n-custom", nav.custom_data_path || xp.custom_data_path],
+        ["n-apt", nav.apt_dat_path || xp.apt_dat_path],
+      ].forEach(([id, value]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (opts.force) {
+          el.value = String(value || "");
+          return;
+        }
+        if (!value || manualNavPathIds.has(id)) return;
+        if (!String(el.value || "").trim()) el.value = String(value);
+      });
+    }
+    if (opts.explicit) {
+      showActionToast((info && info.message) || "Detecção concluída", null,
+        { duration: (info && info.warning) ? 6000 : 3000 });
+    }
+    return info;
+  } catch (e) {
+    renderSimulatorDetection({
+      found: false,
+      message: "Não foi possível detectar os simuladores automaticamente.",
+      warning: "",
+    });
+    return null;
+  }
+}
+
 async function loadConfig() {
   try {
     const cfg = await getSimbriefConfig();
+    manualNavPathIds.clear();
+    cfgState.manualNavPaths = !!(cfg.navdata && cfg.navdata.manual_paths);
+    if (cfgState.manualNavPaths) {
+      MANUAL_NAV_PATH_IDS.forEach((id) => manualNavPathIds.add(id));
+    }
     const source = cfg.telemetry ? (cfg.telemetry.source || "auto") : "auto";
     if ($("source-select")) $("source-select").value = source;
     const nav = cfg.navdata || {};
@@ -9715,6 +9802,9 @@ async function loadConfig() {
     applyAircraftIcon();
     ensureAircraftSvg(state.aircraftIcon);
 
+    // Preenche sozinho os caminhos detectados antes de registrar o estado
+    // "original": assim a automação não aparece como alteração pendente.
+    await refreshSimulatorDetection({ apply: true });
     cfgState.perfis = normalizePerfis(cfg.perfis);
     if (!cfgState.perfis.length) cfgState.perfis = perfisCacheLoad();
     cfgState.perfis = migrateOldPerformance(cfgState.perfis, cfg.aircraft || {});
@@ -9769,6 +9859,7 @@ async function saveConfig() {
       xplane_root: v.xplane_root || null,
       custom_data_path: v.custom_data_path || null,
       apt_dat_path: v.apt_dat_path || null,
+      manual_paths: v.manualNavPaths,
     },
   };
   try {
@@ -9806,6 +9897,7 @@ async function saveConfig() {
     applyAircraftIcon();
     cfgState.perfisCfg.preferirTocTod = v.preferirTocTod;
     cfgState.airacCfg.auto = v.airacAuto;
+    cfgState.manualNavPaths = !!v.manualNavPaths;
     cfgState.lastNavPaths = navPathsKey(v);
     cfgState.original = v;
     updateSimbriefIdUi();
@@ -13707,17 +13799,10 @@ function initActions() {
   if ($("cfg-airac-check")) $("cfg-airac-check").onclick = () => checkAirac(true);
   if ($("cfg-airac-reload")) $("cfg-airac-reload").onclick = () => reloadNavdata("manual");
   if ($("cfg-detect")) $("cfg-detect").onclick = async () => {
-    const r = await api("/api/airac/discover");
-    if (r && r.found) {
-      if ($("n-root")) $("n-root").value = r.xplane_root || "";
-      if ($("n-custom")) $("n-custom").value = r.custom_data_path || "";
-      if ($("n-apt")) $("n-apt").value = r.apt_dat_path || "";
-      cfgValidate(true);
-      cfgSetDirty(true);
-      showActionToast("Caminhos do X-Plane detectados", null, { duration: 2000 });
-    } else {
-      showActionToast("X-Plane 12 não encontrado automaticamente", null, { duration: 3000 });
-    }
+    const info = await refreshSimulatorDetection({ force: true, explicit: true });
+    if (!info) return;
+    cfgValidate(true);
+    cfgSetDirty(cfgCurrentDiffers());
   };
   if ($("cfg-copy-diag")) $("cfg-copy-diag").onclick = async () => {
     try {
