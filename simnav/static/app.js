@@ -8587,6 +8587,14 @@ function AirportInfoCard(info, opts) {
   const local = data.local || {};
   const name = data.name || local.name || "";
   const icaoId = String(o.icao || data.icao || local.icao || "").toUpperCase();
+  // A ficha é de vida real: ICAO atual primeiro; o ident do simulador/local
+  // continua visível como alias para não confundir SBNV com a fazenda SWNV.
+  const cardCodes = {
+    ident: String(data.ident || data.icao || local.icao || o.icao || "").toUpperCase(),
+    icao: String(data.icao || local.icao || o.icao || "").toUpperCase(),
+  };
+  const displayIdent = airportDisplayCodes(cardCodes).primary || icaoId;
+  const displayAlias = airportAliasLabel(cardCodes);
   const elev = data.elevation_ft != null ? data.elevation_ft : local.elevation_ft;
   const lat = data.lat != null ? data.lat : local.lat;
   const lon = data.lon != null ? data.lon : local.lon;
@@ -8719,12 +8727,13 @@ function AirportInfoCard(info, opts) {
   const metaParts = [data.city, data.iso_country, (data.type || "").replace(/_/g, " ")];
   const region = String(data.iso_region || local.iso_region || "").trim();
   if (region) metaParts.push(region);
+  if (displayAlias) metaParts.push(displayAlias);
   const symbol = airportInfoSymbol(data);
   const kindIcon = `<img class="ap-kind-icon" src="assets/airport-icons/${symbol.icon}-color.svg" ` +
     `alt="" title="${escHtml(symbol.label)}">`;
   const titleHtml = o.hideTitle ?
     `<div class="ap-title ap-title--kind">${kindIcon}<span class="ap-kind-label">${escHtml(symbol.label)}</span></div>` :
-    `<div class="ap-title">${kindIcon}<b${attr("ap-ident")}>${escHtml(data.ident || data.icao || local.icao || o.icao || "")}</b> <span${attr("ap-name")}>${escHtml(name)}</span></div>`;
+    `<div class="ap-title">${kindIcon}<b${attr("ap-ident")}>${escHtml(displayIdent)}</b> <span${attr("ap-name")}>${escHtml(name)}</span></div>`;
   const headHtml = `<div class="ap-head">` +
       `<div>${titleHtml}` +
       `<div class="ap-meta"${attr("ap-meta")}>${escHtml(metaParts.filter(Boolean).join(" \u00b7 "))}</div></div>` +
@@ -8816,6 +8825,7 @@ function createAirportSearchBox(opts) {
   const results = opts.results;
   const onSelect = opts.onSelect || (() => {});
   const onExactIcao = opts.onExactIcao || null;
+  const onAmbiguous = opts.onAmbiguous || null;
   const minChars = opts.minChars ?? 2;
   const maxItems = opts.maxItems ?? 8;
   const autoSearchExact = !!opts.autoSearchExact;
@@ -8837,13 +8847,15 @@ function createAirportSearchBox(opts) {
       div.className = "ap-item";
       div.setAttribute("role","option");
       div.dataset.apIdx = String(idx);
-      const ident = String(item.ident || item.icao || "").toUpperCase();
+      const code = airportSearchCode(item);
+      const alias = airportAliasLabel(item);
       const kind = String(item.type || item.kind || "").toUpperCase();
       const kindLabel = kind === "AIRWAY" ? "Aerovia" : ["VOR","VORDME","VORTAC","DME","NDB","TACAN","FIX","WAYPOINT"].includes(kind) ? kind : (kind === "HELIPORT" ? "Heliponto" : "");
       const name = String(item.name || "").trim();
       const place = String(item.municipality || item.city || "").trim();
       const right = kindLabel || String(item.iso_country || "").trim();
-      div.innerHTML = `<span class="ap-item__icao"><b>${escHtml(ident)}</b></span><span class="ap-item__name">${escHtml(name)}${place && place !== name ? " - " + escHtml(place) : ""}</span><span class="ap-item__cc">${escHtml(right)}</span>`;
+      const aliasHtml = alias ? ` <span class="ap-item__alias">${escHtml(alias)}</span>` : "";
+      div.innerHTML = `<span class="ap-item__icao"><b>${escHtml(code)}</b></span><span class="ap-item__name">${escHtml(name)}${place && place !== name ? " - " + escHtml(place) : ""}${aliasHtml}</span><span class="ap-item__cc">${escHtml(right)}</span>`;
       div.onmousedown = (e) => { e.preventDefault(); selectItem(item); };
       results.appendChild(div);
     });
@@ -8867,7 +8879,19 @@ function createAirportSearchBox(opts) {
         const nItems = nRes.status === "fulfilled" ? (((await nRes.value.json()) || {}).results || []) : [];
         const seen = new Set();
         const add = (it) => { const k = String(it.ident||"").toUpperCase()+"|"+String(it.type||""); if (!it || !it.ident || seen.has(k)) return; seen.add(k); items.push(it); };
-        aItems.forEach(add); nItems.forEach(add);
+        aItems.forEach(add);
+        nItems.forEach((it) => {
+          // O navdata repete Goiânia como SWNV. Quando o OurAirports já trouxe o
+          // mesmo aeródromo (mesmas coordenadas) com SWNV como alias/código,
+          // não mostramos a terceira entrada — ela só confunde a escolha.
+          const duplicate = aItems.some((ap) => {
+            const dLat = Math.abs(Number(ap.lat) - Number(it.lat));
+            const dLon = Math.abs(Number(ap.lon) - Number(it.lon));
+            const near = isFinite(dLat) && isFinite(dLon) && dLat < 0.05 && dLon < 0.05;
+            return near && airportCodeList(ap).includes(String(it.ident || "").toUpperCase());
+          });
+          if (!duplicate) add(it);
+        });
       } else {
         const res = await fetch("/api/airports/search?q=" + encodeURIComponent(q) + "&limit=" + maxItems, { signal });
         const data = await res.json();
@@ -8876,18 +8900,29 @@ function createAirportSearchBox(opts) {
       }
       render(items);
       if (autoSearchExact && /^[A-Z]{4}$/.test(q)) {
-        const exact = items.find((it) => String(it.ident || it.icao || "").toUpperCase() === q);
-        if (exact && lastAutoIcao !== q) {
-          lastAutoIcao = q;
-          if (onExactIcao) onExactIcao(exact);
+        const exactMatches = items.filter((it) =>
+          airportCodeList(it).includes(q) || airportSearchCode(it) === q
+        );
+        if (exactMatches.length > 1) {
+          if (lastAutoIcao !== q + ":ambiguous") {
+            lastAutoIcao = q + ":ambiguous";
+            if (onAmbiguous) onAmbiguous(q, exactMatches.length);
+          }
+        } else if (exactMatches.length === 1) {
+          const exact = exactMatches[0];
+          const code = airportSearchCode(exact);
+          if (code && lastAutoIcao !== code) {
+            lastAutoIcao = code;
+            if (onExactIcao) onExactIcao(exact);
+          }
         }
       }
     } catch (e) { if (e && e.name === "AbortError") return; closeList(); }
   }
   function selectItem(item) {
     if (!item) return;
-    const icao = String(item.ident || item.icao || "").toUpperCase();
-    if (input) { input.value = icao; }
+    const code = airportSearchCode(item);
+    if (input && code) { input.value = code; }
     closeList();
     onSelect(item);
   }
@@ -8919,7 +8954,7 @@ function initChartSearch() {
     input, results,
     minChars: 1, maxItems: 10, autoSearchExact: true, mode: "global",
     onSelect: (item) => {
-      const ident = String(item && (item.ident || item.icao) || "").toUpperCase();
+      const ident = airportSearchCode(item);
       const kind = String(item && (item.type || item.kind) || "").toUpperCase();
       if (!ident) return;
       input.value = ident;
@@ -8942,8 +8977,14 @@ function initChartSearch() {
       loadCharts(ident);
     },
     onExactIcao: (item) => {
-      const ident = String(item && (item.ident || item.icao) || "").toUpperCase();
+      const ident = airportSearchCode(item);
       if (ident) { input.value = ident; loadCharts(ident); }
+    },
+    onAmbiguous: (code, count) => {
+      $("airport-card").classList.add("hidden");
+      closeAirportResourcePanel();
+      setChartContentVisible(true);
+      $("chart-info").innerHTML = `<b>${escHtml(code)}</b> — ${count} aeroportos usam esse código. Escolha o correto na lista.`;
     },
   });
   // Antecipa o clima assim que o ICAO fica completo; o loadCharts reutiliza a
@@ -25193,6 +25234,13 @@ function airportAliasLabel(ap) {
   const rest = codes.aliases.filter((code) => !/^[A-Z]{4}$/.test(code));
   return [sim.length ? "sim " + sim.join("/") : "",
     rest.length ? "alias " + rest.join("/") : ""].filter(Boolean).join(" · ");
+}
+
+// A Pesquisar é a tela de vida real: o código principal é o ICAO atual, não o
+// ident que o simulador ainda usa. SBNV abre Goiânia; SWNV abre a Fazenda Baile.
+function airportSearchCode(item) {
+  const codes = airportDisplayCodes(item);
+  return codes.primary || codes.sim || "";
 }
 
 function renderAirportList(key, results) {

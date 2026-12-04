@@ -442,8 +442,10 @@ O mesmo aeródromo pode ter dois códigos: o **ICAO atual** (vida real/AISWEB) e
 busca encontra pelos dois, mostra o código atual com o alias do simulador e, quando
 o código existe em dois aeródromos diferentes (SWNV também é o ICAO atual da
 Fazenda Baile, no MS), pede que o piloto escolha em vez de trocar um pelo outro.
-No plano, o código do simulador alimenta o FMS/PLN e a navegação; o ICAO atual
-alimenta o FPL ICAO e a ficha de vida real.
+Na **Pesquisar**, `SBNV` abre Goiânia com o METAR de `SBNV`; `SWNV` mostra as duas
+opções, identificando a Fazenda Baile pelo alias `BR-1505` e Goiânia pelo alias
+`sim SWNV`. No plano, o código do simulador alimenta o FMS/PLN e a navegação; o
+ICAO atual alimenta o FPL ICAO e a ficha de vida real.
 
 ## Desempenho da aeronave
 
