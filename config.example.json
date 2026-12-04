@@ -835,6 +835,13 @@
   },
   "map": {
     "aircraft_colors": {},
+    "wind_indicator": {
+      "size": 70,
+      "position": "top-center",
+      "arrow_color": "#ffa000",
+      "label_bg": "#ffa000",
+      "label_color": "#000000"
+    },
     "layers": {
       "airports": false,
       "navaids": false,

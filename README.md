@@ -230,11 +230,15 @@ não há base local. `source: "imported"` força o modo offline.
   começando por **TAS, IAS e GS** em sequência. Os cartões são coloridos por
   categoria e se ajustam à largura; a fita mantém a altura estável e, quando
   precisa rolar, usa uma barra própria que pode ser clicada ou arrastada.
-  Acima dos chips, no topo central do mapa, o indicador de **vento** é fixo e
-  sempre visível: o símbolo preto fica acima da seta laranja, que gira para a
-  direção de origem do vento. À direita, o label laranja mostra a direção em
-  graus magnéticos (`323° M`) e a velocidade (`9 kts`), sem painel ou borda.
-  Sem telemetria, os campos aparecem como `--° M` e `-- kts`.
+  O indicador de **vento** é fixo e sempre visível no Mapa ao Vivo: o símbolo
+  preto fica acima da seta, que gira para a direção de origem do vento. À
+  direita, o label mostra a direção em graus magnéticos (`323° M`) e a
+  velocidade (`9 kts`), sem painel ou borda. Sem telemetria, os campos aparecem
+  como `--° M` e `-- kts`. Por padrão ele usa o compose original em 70% e fica
+  centralizado abaixo dos chips; em **Configurações → Aeronave e gravação →
+  Indicador de vento** é possível ajustar tamanho (45–100%), uma entre seis
+  posições e as cores da seta, do fundo do label e do texto, com prévia e botão
+  para restaurar o padrão.
   Ao passar o mouse sobre a fita, os filtros **NAV, MOTOR, COMBUSTÍVEL e
   AMBIENTE** aparecem **dentro da própria fita**, cobrindo os cartões; **TODAS** é
   o padrão. As categorias podem ser **combinadas**: desmarque **TODAS** e marque,

@@ -682,16 +682,32 @@ main { flex: 1; position: relative; overflow: hidden; }
 .basemap-btn svg { width: 14px; height: 14px; }
 
 /* Indicador de vento do Mapa ao Vivo: símbolo preto acima da seta laranja e
-   label laranja à direita, sem cartão, borda ou fundo externo. */
+   label laranja à direita, sem cartão, borda ou fundo externo. O compose é
+   96×74 e escalado por --wind-scale; a posição é escolhida em Configurações. */
 .map-wind {
+  --wind-scale: .7;
+  --wind-label-bg: #ffa000;
+  --wind-label-color: #000000;
   position: absolute;
-  top: 44px;
-  left: 50%;
   z-index: 600;
+  width: calc(96px * var(--wind-scale));
+  height: calc(74px * var(--wind-scale));
+  pointer-events: none;
+}
+.map-wind[data-position="top-center"] { top: 44px; left: 50%; transform: translateX(-50%); }
+.map-wind[data-position="top-line"] { top: 10px; left: 50%; transform: translateX(-50%); }
+.map-wind[data-position="top-left"] { top: 10px; left: 10px; }
+.map-wind[data-position="top-right"] { top: 44px; right: 10px; }
+.map-wind[data-position="bottom-left"] { bottom: 44px; left: 10px; }
+.map-wind[data-position="bottom-right"] { bottom: 44px; right: 10px; }
+.map-wind__inner {
+  position: absolute;
+  left: 0;
+  top: 0;
   width: 96px;
   height: 74px;
-  pointer-events: none;
-  transform: translateX(-50%);
+  transform: scale(var(--wind-scale));
+  transform-origin: top left;
 }
 .map-wind__symbol {
   position: absolute;
@@ -709,6 +725,7 @@ main { flex: 1; position: relative; overflow: hidden; }
   transform-origin: 50% 50%;
   transform: rotate(0deg);
 }
+.map-wind__arrow img, .map-wind__arrow svg { display: block; width: 100%; height: 100%; }
 .map-wind__label {
   position: absolute;
   left: 51px;
@@ -719,10 +736,18 @@ main { flex: 1; position: relative; overflow: hidden; }
   min-width: 43px;
   height: 30px;
   padding: 0 3px;
-  background: #ffa000;
-  color: #000;
+  background: var(--wind-label-bg);
+  color: var(--wind-label-color);
   font: 700 12px/1.05 Arial, Helvetica, sans-serif;
   white-space: nowrap;
+}
+.map-wind--preview {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  transform: none;
 }
 
 /* Seletor de mapa base: popover único, ancorado nos dois mapas. */
@@ -3799,6 +3824,21 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 .aircraft-preview__box.is-spinning .aircraft-marker { animation: aircraft-preview-spin 3s linear infinite; }
 @keyframes aircraft-preview-spin { to { transform: rotate(360deg); } }
 
+/* Ajustes do indicador de vento nas Configurações. */
+.wind-layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 8px 24px; align-items: start; }
+.wind-col { min-width: 0; }
+.wind-position-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin: 4px 0 10px; }
+.wind-position { padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 10.5px; cursor: pointer; }
+.wind-position:hover { border-color: var(--accent); }
+.wind-position.is-active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: rgba(45,212,191,.1); }
+.wind-palette { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 9px; }
+.wind-swatch { position: relative; width: 25px; height: 25px; padding: 0; border: 1px solid rgba(255,255,255,.28); border-radius: 7px; background: var(--swatch, var(--panel-2)); cursor: pointer; }
+.wind-swatch.is-active { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wind-swatch--custom { border-style: dashed; }
+.wind-swatch--custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.wind-preview__box { min-height: 96px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 9px; background: radial-gradient(circle at 35% 30%, #213041, #101722); }
+#wind-reset { margin-top: 2px; }
+
 /* Fonte da base de navegação: LAN/servidor e fallback importado. */
 .cfg-navsrc__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .cfg-navsrc__status { margin: 3px 0 0; font-size: 12px; font-weight: 600; color: var(--text); }
@@ -4084,6 +4124,7 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
   .cfg-card--half, .cfg-card--full { grid-column: 1 / -1; }
   .aircraft-layout { grid-template-columns: minmax(0, 1fr); }
   .aircraft-model-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wind-layout { grid-template-columns: minmax(0, 1fr); }
   .cfg-terrain-grid { grid-template-columns: minmax(0, 1fr); }
   .cfg-terrain-grid > div:first-child { grid-column: auto; }
   .pf-columns, .pf-field-grid { grid-template-columns: minmax(0, 1fr); }

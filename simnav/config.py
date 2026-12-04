@@ -753,6 +753,16 @@ DEFAULT_CONFIG = {
         "aircraft_color": "#35e0c0",
         "aircraft_colors": {},
         "aircraft_size": 48,
+        # Indicador de vento do mapa ao vivo: fixo por padrão, ajustável na
+        # tela de Configurações. Valores menores que 100 reduzem a escala do
+        # compose original sem alterar os SVGs fornecidos.
+        "wind_indicator": {
+            "size": 70,
+            "position": "top-center",
+            "arrow_color": "#ffa000",
+            "label_bg": "#ffa000",
+            "label_color": "#000000",
+        },
         "simulate_track": False,
         "simulate_track_speed_kt": 480,
         "head_up": False,

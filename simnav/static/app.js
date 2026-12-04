@@ -75,6 +75,38 @@ const AIRCRAFT_DEFAULT_COLOR = "#35e0c0";
 const AIRCRAFT_SIZE_MIN = 24;
 const AIRCRAFT_SIZE_MAX = 96;
 const AIRCRAFT_SIZE_DEFAULT = 48;
+
+// Indicador de vento do mapa ao vivo: compose de 96×74 reduzido por padrão e
+// ajustável em Configurações, sem alterar os SVGs originais.
+const WIND_INDICATOR_SIZE_MIN = 45;
+const WIND_INDICATOR_SIZE_MAX = 100;
+const WIND_INDICATOR_SIZE_DEFAULT = 70;
+const WIND_INDICATOR_POSITIONS = [
+  { id: "top-center", label: "Centro (abaixo dos chips)" },
+  { id: "top-line", label: "Linha dos aeroportos" },
+  { id: "top-left", label: "Superior esquerdo" },
+  { id: "top-right", label: "Superior direito" },
+  { id: "bottom-left", label: "Inferior esquerdo" },
+  { id: "bottom-right", label: "Inferior direito" },
+];
+const WIND_INDICATOR_COLORS = [
+  { value: "#ffa000", label: "Laranja" },
+  { value: "#facc15", label: "Amarelo" },
+  { value: "#dc2626", label: "Vermelho" },
+  { value: "#16a34a", label: "Verde" },
+  { value: "#38bdf8", label: "Azul claro" },
+  { value: "#1e3a8a", label: "Azul escuro" },
+  { value: "#ffffff", label: "Branco" },
+  { value: "#000000", label: "Preto" },
+];
+const WIND_INDICATOR_DEFAULTS = {
+  size: WIND_INDICATOR_SIZE_DEFAULT,
+  position: "top-center",
+  arrowColor: "#ffa000",
+  labelBg: "#ffa000",
+  labelColor: "#000000",
+};
+
 // Velocidade do modo de teste: padrão mais ágil que os 260 kt antigos, com
 // faixa ampla para acelerar ou reduzir sem alterar a rota percorrida.
 const SIM_TRACK_SPEED_MIN = 60;
@@ -1925,6 +1957,29 @@ function aircraftPrefsFromConfig(cfg) {
     simTrackSpeedKt: normalizeSimTrackSpeedKt(mp.simulate_track_speed_kt),
   };
 }
+function normalizeWindColor(value, fallback) {
+  const color = String(value || "").trim();
+  return /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : fallback;
+}
+function normalizeWindSize(value) {
+  const size = Number(value);
+  if (!Number.isFinite(size)) return WIND_INDICATOR_SIZE_DEFAULT;
+  return Math.max(WIND_INDICATOR_SIZE_MIN, Math.min(WIND_INDICATOR_SIZE_MAX, Math.round(size)));
+}
+function normalizeWindPosition(value) {
+  const id = String(value || "").trim();
+  return WIND_INDICATOR_POSITIONS.some((p) => p.id === id) ? id : WIND_INDICATOR_POSITIONS[0].id;
+}
+function windPrefsFromConfig(cfg) {
+  const wi = ((cfg && cfg.map) || {}).wind_indicator || {};
+  return {
+    size: normalizeWindSize(wi.size),
+    position: normalizeWindPosition(wi.position),
+    arrowColor: normalizeWindColor(wi.arrow_color, WIND_INDICATOR_DEFAULTS.arrowColor),
+    labelBg: normalizeWindColor(wi.label_bg, WIND_INDICATOR_DEFAULTS.labelBg),
+    labelColor: normalizeWindColor(wi.label_color, WIND_INDICATOR_DEFAULTS.labelColor),
+  };
+}
 function distanceNm(a, b) {
   const r = 3440.065;
   const p1 = Number(a.lat) * Math.PI / 180;
@@ -2019,6 +2074,7 @@ const state = {
   aircraftIcon: "monomotor",
   aircraftColorByModel: {},
   aircraftSize: AIRCRAFT_SIZE_DEFAULT,
+  windIndicator: Object.assign({}, WIND_INDICATOR_DEFAULTS),
   showScaleReadout: SHOW_SCALE_READOUT,
   aircraftDisplay: null,
   aircraftFrom: null,
@@ -5451,6 +5507,58 @@ function updateMapWindIndicator(dir, speed) {
     : "Vento";
 }
 
+// O SVG original permanece intocável em disco; a cor da seta é aplicada ao
+// caminho já carregado no DOM, preservando o contorno preto do vetor.
+function paintWindArrow(arrow, color) {
+  if (!arrow) return;
+  const target = normalizeWindColor(color, WIND_INDICATOR_DEFAULTS.arrowColor);
+  arrow.querySelectorAll("svg, path").forEach((el) => el.setAttribute("fill", target));
+}
+
+function ensureWindArrowSvg() {
+  document.querySelectorAll("[data-wind-arrow]").forEach((arrow) => {
+    if (arrow.dataset.windSvg === "loaded" || arrow.dataset.windSvg === "loading") return;
+    arrow.dataset.windSvg = "loading";
+    fetch("assets/icons/icone-seta.svg", { cache: "no-store" })
+      .then((response) => response.ok ? response.text() : Promise.reject(new Error(String(response.status))))
+      .then((text) => {
+        arrow.innerHTML = text;
+        arrow.dataset.windSvg = "loaded";
+        paintWindArrow(arrow, state.windIndicator.arrowColor);
+      })
+      .catch(() => { arrow.dataset.windSvg = "error"; });
+  });
+}
+
+function applyWindIndicatorPrefs() {
+  const prefs = state.windIndicator || WIND_INDICATOR_DEFAULTS;
+  document.querySelectorAll(".map-wind").forEach((box) => {
+    box.style.setProperty("--wind-scale", String(normalizeWindSize(prefs.size) / 100));
+    box.style.setProperty("--wind-label-bg", normalizeWindColor(prefs.labelBg, WIND_INDICATOR_DEFAULTS.labelBg));
+    box.style.setProperty("--wind-label-color", normalizeWindColor(prefs.labelColor, WIND_INDICATOR_DEFAULTS.labelColor));
+    if (!box.classList.contains("map-wind--preview")) box.dataset.position = normalizeWindPosition(prefs.position);
+  });
+  document.querySelectorAll("[data-wind-arrow]").forEach((arrow) =>
+    paintWindArrow(arrow, prefs.arrowColor));
+  ensureWindArrowSvg();
+}
+
+function setWindPref(partial, markDirty = true) {
+  const prefs = Object.assign({}, state.windIndicator || WIND_INDICATOR_DEFAULTS);
+  if (partial.size !== undefined && partial.size !== null) prefs.size = normalizeWindSize(partial.size);
+  if (partial.position) prefs.position = normalizeWindPosition(partial.position);
+  if (partial.arrowColor) prefs.arrowColor = normalizeWindColor(partial.arrowColor, WIND_INDICATOR_DEFAULTS.arrowColor);
+  if (partial.labelBg) prefs.labelBg = normalizeWindColor(partial.labelBg, WIND_INDICATOR_DEFAULTS.labelBg);
+  if (partial.labelColor) prefs.labelColor = normalizeWindColor(partial.labelColor, WIND_INDICATOR_DEFAULTS.labelColor);
+  state.windIndicator = prefs;
+  applyWindIndicatorPrefs();
+  renderWindPicker();
+  if (markDirty && typeof cfgSetDirty === "function") {
+    cfgValidate(true);
+    cfgSetDirty(cfgCurrentDiffers());
+  }
+}
+
 function hudSignedAngle(value) {
   const angle = hudNum(value);
   if (angle === null) return "--";
@@ -8756,6 +8864,11 @@ function cfgFieldValues() {
     color: aircraftColorFor(state.aircraftIcon),
     colorByModel: JSON.stringify(normalizeAircraftColorMap(state.aircraftColorByModel)),
     size: normalizeAircraftSize(state.aircraftSize),
+    windSize: normalizeWindSize((state.windIndicator || WIND_INDICATOR_DEFAULTS).size),
+    windPosition: normalizeWindPosition((state.windIndicator || WIND_INDICATOR_DEFAULTS).position),
+    windArrowColor: normalizeWindColor((state.windIndicator || WIND_INDICATOR_DEFAULTS).arrowColor, WIND_INDICATOR_DEFAULTS.arrowColor),
+    windLabelBg: normalizeWindColor((state.windIndicator || WIND_INDICATOR_DEFAULTS).labelBg, WIND_INDICATOR_DEFAULTS.labelBg),
+    windLabelColor: normalizeWindColor((state.windIndicator || WIND_INDICATOR_DEFAULTS).labelColor, WIND_INDICATOR_DEFAULTS.labelColor),
     simTrack: $("cfg-sim-track") ? $("cfg-sim-track").checked : false,
     simSpeed: normalizeSimTrackSpeedKt(
       $("cfg-sim-speed") ? $("cfg-sim-speed").value : state.simTrack.speedKt),
@@ -8912,6 +9025,77 @@ function setAircraftPref(partial, markDirty = true) {
     cfgValidate(true);
     cfgSetDirty(cfgCurrentDiffers());
   }
+}
+
+// ---------------- Ajustes do indicador de vento nas Configurações -----------
+function initWindPicker() {
+  const prefs = state.windIndicator || WIND_INDICATOR_DEFAULTS;
+  const positions = $("wind-position-grid");
+  if (positions) {
+    positions.innerHTML = WIND_INDICATOR_POSITIONS.map((p) =>
+      `<button type="button" class="wind-position" data-wind-position="${p.id}" ` +
+      `aria-pressed="false" title="${p.label}">${p.label}</button>`
+    ).join("");
+    positions.onclick = (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest("[data-wind-position]") : null;
+      if (btn) setWindPref({ position: btn.dataset.windPosition });
+    };
+  }
+  const palettes = [
+    { id: "wind-arrow-palette", input: "wind-arrow-color", field: "arrowColor" },
+    { id: "wind-label-bg-palette", input: "wind-label-bg-color", field: "labelBg" },
+    { id: "wind-label-text-palette", input: "wind-label-text-color", field: "labelColor" },
+  ];
+  palettes.forEach(({ id, input, field }) => {
+    const palette = $(id);
+    if (!palette) return;
+    palette.innerHTML = WIND_INDICATOR_COLORS.map((c) =>
+      `<button type="button" class="wind-swatch" data-wind-color="${c.value}" ` +
+      `data-wind-color-field="${field}" style="--swatch:${c.value}" ` +
+      `title="${c.label}" aria-label="${c.label}" aria-pressed="false"></button>`
+    ).join("") +
+      `<label class="wind-swatch wind-swatch--custom" title="Cor personalizada" ` +
+      `aria-label="Cor personalizada"><input id="${input}" type="color" value="${prefs[field]}"></label>`;
+    palette.onclick = (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest("[data-wind-color]") : null;
+      if (btn) setWindPref({ [btn.dataset.windColorField]: btn.dataset.windColor });
+    };
+    const color = $(input);
+    if (color) color.oninput = (e) => setWindPref({ [field]: e.target.value });
+  });
+  const size = $("wind-size");
+  if (size) size.oninput = (e) => setWindPref({ size: Number(e.target.value) });
+  const reset = $("wind-reset");
+  if (reset) reset.onclick = () => {
+    state.windIndicator = Object.assign({}, WIND_INDICATOR_DEFAULTS);
+    applyWindIndicatorPrefs();
+    renderWindPicker();
+    cfgValidate(true);
+    cfgSetDirty(cfgCurrentDiffers());
+  };
+  renderWindPicker();
+  applyWindIndicatorPrefs();
+}
+
+function renderWindPicker() {
+  const prefs = state.windIndicator || WIND_INDICATOR_DEFAULTS;
+  document.querySelectorAll("[data-wind-position]").forEach((btn) => {
+    const active = btn.dataset.windPosition === prefs.position;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  document.querySelectorAll("[data-wind-color-field]").forEach((btn) => {
+    const active = String(btn.dataset.windColor).toLowerCase() === prefs[btn.dataset.windColorField];
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  [["wind-arrow-color", prefs.arrowColor], ["wind-label-bg-color", prefs.labelBg],
+    ["wind-label-text-color", prefs.labelColor]].forEach(([id, value]) => {
+    const el = $(id);
+    if (el) el.value = value;
+  });
+  if ($("wind-size")) $("wind-size").value = normalizeWindSize(prefs.size);
+  if ($("wind-size-value")) $("wind-size-value").textContent = `${normalizeWindSize(prefs.size)}%`;
 }
 
 // Janelas flutuantes (corredor × seletor do clique) são arrastáveis pelo
@@ -9817,6 +10001,9 @@ async function loadConfig() {
     state.aircraftIcon = aircraft.icon;
     state.aircraftColorByModel = aircraft.colorByModel;
     state.aircraftSize = aircraft.size;
+    state.windIndicator = windPrefsFromConfig(cfg);
+    applyWindIndicatorPrefs();
+    renderWindPicker();
     setSimTrackSpeed(aircraft.simTrackSpeedKt);
     if ($("cfg-sim-track")) $("cfg-sim-track").checked = aircraft.simulateTrack;
     if ($("cfg-wind-source")) $("cfg-wind-source").value = (mp.wind_source === "off" ? "off" : "sim");
@@ -9885,6 +10072,11 @@ async function saveConfig() {
     map: {
       aircraft_icon: v.icon, aircraft_color: v.color,
       aircraft_colors: JSON.parse(v.colorByModel), aircraft_size: v.size,
+      wind_indicator: {
+        size: v.windSize, position: v.windPosition,
+        arrow_color: v.windArrowColor, label_bg: v.windLabelBg,
+        label_color: v.windLabelColor,
+      },
       simulate_track: v.simTrack, simulate_track_speed_kt: v.simSpeed,
       head_up: v.headUp, wind_source: v.windSource || "sim",
       navaid_range_nm: state.navaidRangeNm, zoom_readout: !!v.zoomReadout,
@@ -9933,6 +10125,15 @@ async function saveConfig() {
     state.aircraftIcon = normalizeAircraftModel(v.icon);
     state.aircraftColorByModel = JSON.parse(v.colorByModel);
     state.aircraftSize = normalizeAircraftSize(v.size);
+    state.windIndicator = {
+      size: normalizeWindSize(v.windSize),
+      position: normalizeWindPosition(v.windPosition),
+      arrowColor: normalizeWindColor(v.windArrowColor, WIND_INDICATOR_DEFAULTS.arrowColor),
+      labelBg: normalizeWindColor(v.windLabelBg, WIND_INDICATOR_DEFAULTS.labelBg),
+      labelColor: normalizeWindColor(v.windLabelColor, WIND_INDICATOR_DEFAULTS.labelColor),
+    };
+    applyWindIndicatorPrefs();
+    renderWindPicker();
     if (state.simTrack.enabled !== !!v.simTrack) setSimTrack(!!v.simTrack, undefined, false);
     setSimTrackSpeed(v.simSpeed);
     state.wind.source = v.windSource || "sim";
@@ -13882,6 +14083,7 @@ function initActions() {
   if ($("cfg-recorder-toggle")) $("cfg-recorder-toggle").onclick = toggleFlightRecorder;
   if ($("cfg-recorder-open")) $("cfg-recorder-open").onclick = openRecorderBox;
   initAircraftPicker();
+  initWindPicker();
   initRecorderCard();
   initNavSourceCard();
   bindConfigDirtyWatch();

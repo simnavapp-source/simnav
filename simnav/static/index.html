@@ -23,7 +23,7 @@
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap3">
+  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap4">
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -211,13 +211,15 @@
         </button>
         <button id="map-hud-btn" class="chip" type="button" aria-pressed="false" title="Mostrar fita de telemetria" aria-label="Mostrar fita de telemetria">HUD</button>
       </div>
-      <div id="map-wind" class="map-wind" role="status" aria-label="Vento">
-        <img class="map-wind__symbol" src="assets/icons/icone-vento.svg" alt="">
-        <img class="map-wind__arrow" id="map-wind-arrow" src="assets/icons/icone-seta.svg" alt="">
-        <span class="map-wind__label">
-          <span id="map-wind-dir">--° M</span>
-          <span id="map-wind-speed">-- kts</span>
-        </span>
+      <div id="map-wind" class="map-wind" data-position="top-center" role="status" aria-label="Vento">
+        <div class="map-wind__inner">
+          <img class="map-wind__symbol" src="assets/icons/icone-vento.svg" alt="">
+          <span class="map-wind__arrow" id="map-wind-arrow" data-wind-arrow><img src="assets/icons/icone-seta.svg" alt=""></span>
+          <span class="map-wind__label">
+            <span id="map-wind-dir">--° M</span>
+            <span id="map-wind-speed">-- kts</span>
+          </span>
+        </div>
       </div>
       <div id="navaid-filter-pop" class="airport-filter-pop navaid-filter-pop hidden" role="dialog" aria-label="Filtro de alcance dos VOR/NDB">
         <div class="airport-filter-pop__head">
@@ -1221,6 +1223,40 @@
           </div>
         </section>
 
+        <section class="cfg-card cfg-card--half" id="cfg-card-wind">
+          <h2 class="cfg-card__title">Indicador de vento</h2>
+          <div class="wind-layout">
+            <div class="wind-col">
+              <div class="cfg-field">Posição no mapa</div>
+              <div class="wind-position-grid" id="wind-position-grid" role="group" aria-label="Posição do indicador de vento"></div>
+              <div class="cfg-field">Cor da seta</div>
+              <div class="wind-palette" id="wind-arrow-palette" role="group" aria-label="Cor da seta do vento"></div>
+              <div class="cfg-field">Cor do fundo do label</div>
+              <div class="wind-palette" id="wind-label-bg-palette" role="group" aria-label="Cor do fundo do label de vento"></div>
+              <div class="cfg-field">Cor do texto do label</div>
+              <div class="wind-palette" id="wind-label-text-palette" role="group" aria-label="Cor do texto do label de vento"></div>
+              <div class="aircraft-size-row">
+                <label class="cfg-field" for="wind-size">Tamanho</label>
+                <input id="wind-size" type="range" min="45" max="100" step="5" value="70">
+                <output id="wind-size-value" for="wind-size">70%</output>
+              </div>
+              <button class="btn small" id="wind-reset" type="button">Restaurar padrão</button>
+            </div>
+            <div class="wind-col wind-col--preview">
+              <div class="cfg-field">Pré-visualização</div>
+              <div class="wind-preview__box" id="wind-preview">
+                <div class="map-wind map-wind--preview" id="wind-preview-widget">
+                  <div class="map-wind__inner">
+                    <img class="map-wind__symbol" src="assets/icons/icone-vento.svg" alt="">
+                    <span class="map-wind__arrow" data-wind-arrow><img src="assets/icons/icone-seta.svg" alt=""></span>
+                    <span class="map-wind__label"><span>323° M</span><span>9 kts</span></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section class="cfg-card cfg-card--half cfg-recorder" id="cfg-card-recorder">
           <div class="cfg-recorder__head">
             <img class="cfg-recorder__icon" src="assets/icons/cone_gravador_de_voo_hd.svg" alt="" draggable="false">
@@ -1456,6 +1492,6 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap3"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap4"></script>
 </body>
 </html>
