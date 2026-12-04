@@ -1,4 +1,4 @@
-// Botões de NOTAMs, preview de layout e portal AIS na tela Pesquisar.
+// Botões de NOTAMs e portal AIS na tela Pesquisar.
 // Roda sem navegador: `node tests/airport_resources_ui.test.js`.
 const assert = require("assert");
 const fs = require("fs");
@@ -20,10 +20,11 @@ function ok(condition, message) {
 
 ok(html.includes('id="ap-resource-panel"') && html.includes("ap-resource-panel hidden"),
   "o painel retrátil dos recursos precisa existir e começar oculto");
-ok(html.includes("searchres1"), "cache-bust da nova fase Pesquisar ausente");
-ok(app.includes('addAction("ap-notam-btn"') && app.includes('addAction("ap-diagram-btn"') &&
-  app.includes('addAction("ap-portal-btn"') && app.includes('addAction("ap-show-map"'),
-  "os três botões precisam ficar ao lado de 'Mostrar no mapa'");
+ok(html.includes("searchres2") && !html.includes("searchres1"),
+  "cache-bust do ajuste fino ausente");
+ok(app.includes('addAction("ap-notam-btn"') && app.includes('addAction("ap-portal-btn"') &&
+  app.includes('addAction("ap-show-map"'),
+  "os botões precisam ficar ao lado de 'Mostrar no mapa'");
 ok(app.includes('actions.className = "ap-title-actions"') &&
   app.includes("title.appendChild(actions)"),
   "as ações precisam ser agrupadas no cabeçalho do aeroporto");
@@ -33,19 +34,22 @@ ok(app.includes("function airportResourcesFor") &&
 ok(app.includes("function openAirportNotams") && app.includes("Última NOTAM") &&
   app.includes("n.latest") && app.includes("n.source_url"),
   "o painel de NOTAMs precisa destacar a última NOTAM e sua fonte");
-ok(app.includes("function airportDiagramSvg") && app.includes("ar-d-label") &&
-  app.includes("runwayLabels") && app.includes("_angleDiff"),
-  "o preview precisa desenhar pistas e designações das cabeceiras");
-ok(app.includes("não é carta AIP/ADC oficial"), "o aviso de preview não oficial é obrigatório");
+ok(app.includes('<span class="ap-notam-date">Publicada em ${escHtml(published)}</span>') &&
+  app.indexOf("ap-notam-date") < app.indexOf('latest.number || "NOTAM"'),
+  "a data de publicação precisa vir antes do número da NOTAM");
 ok(app.includes("function openAirportPortal") && app.includes("País da consulta") &&
   app.includes("p.country"), "o portal precisa informar o país da consulta");
+ok(!app.includes("ap-diagram-btn") && !app.includes("function airportDiagramSvg") &&
+  !app.includes("openAirportDiagram") && !css.includes("arp-diagram") &&
+  !resources.includes("fetch_diagram") && !html.includes("searchres1"),
+  "o diagrama da Pesquisar precisa ter sido eliminado por completo");
 ok(resources.includes('"BR": {"name": "AISWEB · DECEA"') &&
   resources.includes('"GB": {"name": "NATS UK AIS"'),
   "o backend precisa mapear Brasil e Reino Unido aos portais oficiais");
 ok(routes.includes('@router.get("/api/airports/{ident}/resources")'),
   "o endpoint de recursos do aeroporto ausente");
-ok(css.includes(".ap-resource-panel.hidden") && css.includes(".arp-diagram .ar-d-runway") &&
+ok(css.includes(".ap-resource-panel.hidden") && css.includes(".ap-notam-date") &&
   css.includes(".ap-title-actions"),
-  "o CSS do painel, do preview e dos botões ausente");
+  "o CSS do painel, da data e dos botões ausente");
 
 console.log(`${checks} checks OK`);

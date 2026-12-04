@@ -1,20 +1,18 @@
 """Recursos complementares do aeroporto na tela Pesquisar.
 
-Três fontes são usadas, sempre com fallback explícito:
+Duas fontes são usadas, sempre com fallback explícito:
 
-* AISWEB/DECEA (oficial do Brasil): NOTAMs e identificação do portal;
-* NOTAM Briefer (dados abertos, derivados do feed FAA): NOTAMs internacionais
-  e diagrama vetorial de pistas/taxiways/pátios a partir do OpenStreetMap;
+* AISWEB/DECEA (oficial do Brasil): NOTAMs;
+* NOTAM Briefer (dados abertos, derivados do feed FAA): NOTAMs internacionais;
 * diretório AIS da EUROCONTROL: portal de países sem mapeamento específico.
 
-O diagrama é apenas uma representação de orientação. Não é carta AIP nem
-substitui a publicação oficial do Estado.
+O layout do aeródromo continua disponível no Mapa ao Vivo e no mapa do plano;
+aqui não há preview duplicado.
 """
 
 from __future__ import annotations
 
 import json
-import math
 import os
 import re
 import threading
@@ -81,7 +79,6 @@ class _Cache:
 _cache = _Cache()
 
 TTL_NOTAM = 600
-TTL_DIAGRAM = 6 * 3600
 TTL_PORTAL = 24 * 3600
 
 
@@ -228,78 +225,6 @@ def fetch_notams(icao: str, country: str = "") -> dict[str, Any]:
     }
 
 
-def _simplify(coords: list[list[float]], tolerance: float = 0.00002) -> list[list[float]]:
-    """Reduz o tamanho da geometria sem alterar visivelmente o layout."""
-    if len(coords) <= 2:
-        return coords
-
-    def distance(point: list[float], start: list[float], end: list[float]) -> float:
-        dx, dy = end[0] - start[0], end[1] - start[1]
-        if abs(dx) < 1e-12 and abs(dy) < 1e-12:
-            return math.hypot(point[0] - start[0], point[1] - start[1])
-        t = max(0.0, min(1.0, ((point[0] - start[0]) * dx + (point[1] - start[1]) * dy) / (dx * dx + dy * dy)))
-        return math.hypot(point[0] - (start[0] + t * dx), point[1] - (start[1] + t * dy))
-
-    def rdp(points: list[list[float]]) -> list[list[float]]:
-        if len(points) <= 2:
-            return points
-        dmax, index = 0.0, 0
-        for i in range(1, len(points) - 1):
-            distance_to_line = distance(points[i], points[0], points[-1])
-            if distance_to_line > dmax:
-                dmax, index = distance_to_line, i
-        if dmax <= tolerance:
-            return [points[0], points[-1]]
-        return rdp(points[:index + 1])[:-1] + rdp(points[index:])
-
-    return rdp(coords)
-
-
-def fetch_diagram(icao: str) -> dict[str, Any]:
-    """Layout vetorial (pistas, taxiways e pátios) do OpenStreetMap."""
-    code = norm_icao(icao)
-    if not code:
-        raise AirportResourceError("ICAO inválido")
-
-    def load() -> dict[str, Any]:
-        raw = json.loads(_http_get(f"{NOTAM_BRIEF_API}/api/airport-diagram/{code}"))
-        features: list[dict[str, Any]] = []
-        for feature in raw.get("features") or []:
-            props = feature.get("properties") or {}
-            kind = str(props.get("aeroway") or "")
-            if kind not in {"runway", "taxiway", "apron"}:
-                continue
-            geometry = feature.get("geometry") or {}
-            geom_type = geometry.get("type")
-            coordinates = geometry.get("coordinates")
-            if geom_type == "LineString" and isinstance(coordinates, list):
-                coordinates = _simplify(coordinates)
-            elif geom_type == "Polygon" and isinstance(coordinates, list):
-                coordinates = [_simplify(ring) for ring in coordinates[:1]]
-            else:
-                continue
-            features.append({
-                "type": "Feature",
-                "properties": {
-                    "aeroway": kind,
-                    "ref": str(props.get("ref") or ""),
-                    "name": str(props.get("name") or ""),
-                    "surface": str(props.get("surface") or ""),
-                    "length": str(props.get("length") or ""),
-                },
-                "geometry": {"type": geom_type, "coordinates": coordinates},
-            })
-        return {
-            "features": features[:1200],
-            "source": "OpenStreetMap via NOTAM Briefer",
-            "source_url": f"{NOTAM_BRIEF_API}/api/airport-diagram/{code}",
-            "attribution": "© OpenStreetMap contributors",
-        }
-
-    result = _cache.get("diagram", code, TTL_DIAGRAM, load)
-    return {"icao": code, **result, "count": len(result["features"])}
-
-
 # Portais oficiais por país (ISO 3166-1 alpha-2). URLs com {icao} são
 # preenchidas com o indicador consultado quando o portal aceita filtro.
 AIS_PORTALS: dict[str, dict[str, str]] = {
@@ -421,18 +346,13 @@ def get_airport_resources(icao: str, country: str = "", include: str = "all") ->
     code = norm_icao(icao)
     if not code:
         raise AirportResourceError("ICAO inválido")
-    wanted = {"notam", "diagram", "portal"} if include not in {"notam", "diagram", "portal"} else {include}
+    wanted = {"notam", "portal"} if include not in {"notam", "portal"} else {include}
     result: dict[str, Any] = {"icao": code, "country": str(country or "").upper()}
     if "notam" in wanted:
         try:
             result["notam"] = fetch_notams(code, country)
         except Exception as exc:  # a tela deve continuar utilizável se uma fonte falhar
             result["notam"] = {"error": str(exc), "icao": code, "total": 0, "items": [], "latest": None}
-    if "diagram" in wanted:
-        try:
-            result["diagram"] = fetch_diagram(code)
-        except Exception as exc:
-            result["diagram"] = {"error": str(exc), "icao": code, "features": [], "count": 0}
     if "portal" in wanted:
         result["portal"] = portal_for(country, code)
     return result

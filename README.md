@@ -323,25 +323,24 @@ não há base local. `source: "imported"` força o modo offline.
   tela** (visualizador PDF embutido, com zoom e troca de página), agrupadas por tipo
   (ADC, SID, STAR, IAC, VAC, ...). Também lista links externos (SkyVector, DECEA/AISWEB, AirNav).
 - **Recursos do aeroporto**: ao lado de **Mostrar no mapa**, o card da Pesquisar
-  oferece **NOTAMs**, **Diagrama** e **Portal AIS**. Os três abrem o mesmo painel
-  retrátil, consultado só após o clique, para manter a ficha enxuta:
-  - **NOTAMs** destaca a **última NOTAM vigente** e mantém as demais em uma lista
-    recolhida. No Brasil a fonte é a API oficial **AISWEB/DECEA**; para aeródromos
-    internacionais, o fallback é o feed público do **NOTAM Briefer** (derivado da
-    FAA), identificado como não oficial na tela.
-  - **Diagrama** é um **preview esquemático** do layout (pistas, taxiways e pátios)
-    com as designações das cabeceiras. Os vetores vêm do OpenStreetMap via
-    NOTAM Briefer; o painel avisa explicitamente que **não é carta AIP/ADC oficial**
-    e aponta a fonte. Para operação, use as cartas oficiais listadas na mesma tela.
+  oferece **NOTAMs** e **Portal AIS**. Os dois abrem o mesmo painel retrátil,
+  consultado só após o clique, para manter a ficha enxuta:
+  - **NOTAMs** destaca a **última NOTAM vigente**, com a **data de publicação como
+    primeira informação**, e mantém as demais em uma lista recolhida. No Brasil a
+    fonte é a API oficial **AISWEB/DECEA**; para aeródromos internacionais, o
+    fallback é o feed público do **NOTAM Briefer** (derivado da FAA), identificado
+    como não oficial na tela.
   - **Portal AIS** informa o país identificado na consulta e abre o portal oficial
     correspondente: **AISWEB/DECEA** no Brasil, **NATS UK AIS** em Heathrow/Reino
     Unido e os demais portais do catálogo local, com fallback para o diretório da
     EUROCONTROL quando o país não tem mapeamento específico.
 
-  O backend expõe `GET /api/airports/{ICAO}/resources?include=notam|diagram|portal`
-  (ou `all`) e cacheia cada fonte por alguns minutos. A chave pública da API AISWEB
-  pode ser sobrescrita em `config.json` (`charts.aisweb.apiKey` / `apiPass`) ou
-  pelas variáveis de ambiente `AISWEB_API_KEY` e `AISWEB_API_PASS`.
+  Não há mais preview de diagrama na Pesquisar: o layout com pistas e taxiways já
+  está disponível em **Mostrar no mapa** e no mapa do planejamento. O backend
+  expõe `GET /api/airports/{ICAO}/resources?include=notam|portal` (ou `all`) e
+  cacheia cada fonte por alguns minutos. A chave pública da API AISWEB pode ser
+  sobrescrita em `config.json` (`charts.aisweb.apiKey` / `apiPass`) ou pelas
+  variáveis de ambiente `AISWEB_API_KEY` e `AISWEB_API_PASS`.
 
 ### Pontos da rota
 

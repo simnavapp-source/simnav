@@ -1328,7 +1328,7 @@ def build_router(state):
 
     @router.get("/api/airports/{ident}/resources")
     def airport_resources_for(ident: str, response: Response, country: str = "", include: str = "all"):
-        """NOTAM, layout esquemático e portal AIS da tela Pesquisar."""
+        """NOTAM e portal AIS da tela Pesquisar."""
         response.headers["Cache-Control"] = "no-store"
         code = airport_resources.norm_icao(ident)
         if not code:

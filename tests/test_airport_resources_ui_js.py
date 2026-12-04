@@ -1,4 +1,4 @@
-"""Valida os botões/painéis de NOTAM, diagrama e portal na tela Pesquisar."""
+"""Valida os botões/painéis de NOTAM e portal na tela Pesquisar."""
 import shutil
 import subprocess
 from pathlib import Path

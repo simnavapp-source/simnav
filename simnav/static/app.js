@@ -8135,10 +8135,8 @@ function renderAirportCard(icao, info, charts) {
         showPointOnMap({ ident: icao, name: name || info.name || "", lat: Number(lat), lon: Number(lon), kind: info.type || "Aeroporto" }));
     }
     const notamBtn = addAction("ap-notam-btn", "NOTAMs", "Última NOTAM vigente", () => openAirportNotams(icao));
-    const diagramBtn = addAction("ap-diagram-btn", "Diagrama", "Preview esquemático do layout do aeródromo", () => openAirportDiagram(icao));
     const portalBtn = addAction("ap-portal-btn", "Portal AIS", "Portal oficial do país da consulta", () => openAirportPortal(icao));
     notamBtn.dataset.resource = "notam";
-    diagramBtn.dataset.resource = "diagram";
     portalBtn.dataset.resource = "portal";
     title.appendChild(actions);
   }
@@ -8228,10 +8226,12 @@ async function openAirportNotams(icao) {
   }
   const latest = n.latest;
   const items = (n.items || []).filter((it) => it !== latest);
+  const published = String(latest?.issued || latest?.validity || "");
   const latestHtml = latest
     ? `<div class="ap-notam-latest">` +
-      `<div class="ap-notam-head"><b>${escHtml(latest.number || "NOTAM")}</b>` +
-      `<span>${escHtml(latest.issued || latest.validity || "")}</span></div>` +
+      `<div class="ap-notam-head">` +
+      (published ? `<span class="ap-notam-date">Publicada em ${escHtml(published)}</span>` : "") + ` ` +
+      `<b>${escHtml(latest.number || "NOTAM")}</b></div>` +
       `<pre>${escHtml(latest.plain_text || latest.text || "")}</pre></div>`
     : `<div class="arp-empty">Nenhuma NOTAM vigente encontrada para ${escHtml(icao)}.</div>`;
   const moreHtml = items.length
@@ -8246,93 +8246,6 @@ async function openAirportNotams(icao) {
   const note = `Fonte: <b>${escHtml(source)}</b> · ${escHtml(official)}${link}`;
   showAirportResourcePanel(airportResourceShell("NOTAMs", `Última NOTAM · ${icao}`, icao,
     latestHtml + moreHtml, note), "notam");
-}
-
-function _angleDiff(a, b) {
-  const d = Math.abs(a - b) % 360;
-  return d > 180 ? 360 - d : d;
-}
-
-function airportDiagramSvg(diagram) {
-  const features = (diagram && diagram.features) || [];
-  if (!features.length) return airportResourceError("nenhum layout vetorial disponível para este aeródromo");
-  const projected = [];
-  let latSum = 0;
-  features.forEach((f) => {
-    const g = f.geometry || {};
-    const coords = g.type === "LineString" ? (g.coordinates || [])
-      : g.type === "Polygon" ? ((g.coordinates || [])[0] || []) : [];
-    coords.forEach((c) => {
-      if (!Array.isArray(c) || c.length < 2) return;
-      projected.push([Number(c[0]), Number(c[1])]);
-      latSum += Number(c[1]);
-    });
-  });
-  if (projected.length < 2) return airportResourceError("geometria insuficiente para montar o preview");
-  const lat0 = latSum / projected.length;
-  const kx = Math.max(0.2, Math.cos(lat0 * Math.PI / 180));
-  const xs = projected.map((c) => c[0] * kx);
-  const ys = projected.map((c) => -c[1]);
-  let minX = Math.min(...xs), maxX = Math.max(...xs);
-  let minY = Math.min(...ys), maxY = Math.max(...ys);
-  const pad = Math.max(maxX - minX, maxY - minY) * 0.12 || 0.001;
-  minX -= pad; maxX += pad; minY -= pad; maxY += pad;
-  const unit = Math.max(maxX - minX, maxY - minY) / 500;
-  const project = (c) => [(Number(c[0]) * kx).toFixed(6), (-Number(c[1])).toFixed(6)];
-  const runwayLabels = (ref, coords) => {
-    const tokens = String(ref || "").split("/").map((s) => s.trim()).filter(Boolean);
-    if (tokens.length < 2 || coords.length < 2) return "";
-    const a = coords[0], b = coords[coords.length - 1];
-    const bearing = (Math.atan2((Number(b[0]) - Number(a[0])) * kx, Number(b[1]) - Number(a[1])) * 180 / Math.PI + 360) % 360;
-    const deg = (t) => (parseInt(t, 10) || 0) * 10;
-    const labels = _angleDiff(bearing, deg(tokens[0])) <= _angleDiff(bearing, deg(tokens[1]))
-      ? [tokens[0], tokens[1]] : [tokens[1], tokens[0]];
-    const pa = project(a), pb = project(b);
-    const dx = Number(pb[0]) - Number(pa[0]), dy = Number(pb[1]) - Number(pa[1]);
-    const len = Math.hypot(dx, dy) || 1;
-    const ux = dx / len, uy = dy / len;
-    const off = unit * 13;
-    return `<text x="${(Number(pa[0]) - ux * off).toFixed(6)}" y="${(Number(pa[1]) - uy * off + unit * 4).toFixed(6)}" class="ar-d-label">${escHtml(labels[0])}</text>` +
-      `<text x="${(Number(pb[0]) + ux * off).toFixed(6)}" y="${(Number(pb[1]) + uy * off + unit * 4).toFixed(6)}" class="ar-d-label">${escHtml(labels[1])}</text>`;
-  };
-  const parts = features.map((f) => {
-    const kind = String((f.properties || {}).aeroway || "");
-    const g = f.geometry || {};
-    const coords = g.type === "LineString" ? (g.coordinates || [])
-      : g.type === "Polygon" ? ((g.coordinates || [])[0] || []) : [];
-    if (coords.length < 2) return "";
-    if (g.type === "Polygon") {
-      return `<polygon points="${coords.map((c) => project(c).join(",")).join(" ")}" class="ar-d-apron"/>`;
-    }
-    return `<polyline points="${coords.map((c) => project(c).join(",")).join(" ")}" class="ar-d-${kind}"/>` +
-      (kind === "runway" ? runwayLabels((f.properties || {}).ref, coords) : "");
-  }).join("");
-  const nx = maxX - unit * 22, ny = minY + unit * 26;
-  const north = `<g class="ar-d-north" transform="translate(${nx.toFixed(6)} ${ny.toFixed(6)})">` +
-    `<path d="M0 ${(-unit * 16).toFixed(6)} L${(unit * 6).toFixed(6)} ${(unit * 5).toFixed(6)} L0 ${(unit * 1).toFixed(6)} L${(-unit * 6).toFixed(6)} ${(unit * 5).toFixed(6)} Z"/>` +
-    `<text x="0" y="${(-unit * 22).toFixed(6)}" text-anchor="middle">N</text></g>`;
-  return `<svg class="arp-diagram" viewBox="${minX.toFixed(6)} ${minY.toFixed(6)} ${(maxX - minX).toFixed(6)} ${(maxY - minY).toFixed(6)}" ` +
-    `preserveAspectRatio="xMidYMid meet" role="img" aria-label="Preview do layout do aeródromo">${parts}${north}</svg>`;
-}
-
-async function openAirportDiagram(icao) {
-  const seq = ++airportResourceSeq;
-  markAirportResourceAction("diagram");
-  showAirportResourcePanel(airportResourceShell("Diagrama", "Carregando...", icao,
-    `<div class="arp-loading">Montando o layout vetorial...</div>`, ""), "diagram");
-  const data = await airportResourcesFor(icao, "diagram");
-  if (seq !== airportResourceSeq || !currentChartIcao(icao)) return;
-  const d = data.diagram || {};
-  if (d.error || data.error) {
-    showAirportResourcePanel(airportResourceShell("Diagrama", "Diagrama", icao,
-      airportResourceError(d.error || data.error), ""), "diagram");
-    return;
-  }
-  const note = `<b>Preview esquemático</b> — não é carta AIP/ADC oficial e não substitui a publicação do Estado. ` +
-    `Use as cartas oficiais para operação. Dados: ${escHtml(d.attribution || d.source || "OpenStreetMap")}` +
-    (d.source_url ? ` · <a href="${escHtml(d.source_url)}" target="_blank" rel="noopener">fonte ${uiIcon("external")}</a>` : "");
-  showAirportResourcePanel(airportResourceShell("Diagrama", `Layout do aeródromo · ${icao}`, icao,
-    airportDiagramSvg(d), note), "diagram");
 }
 
 async function openAirportPortal(icao) {

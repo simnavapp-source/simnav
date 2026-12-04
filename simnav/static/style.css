@@ -1052,9 +1052,9 @@ textarea { resize: vertical; font-family: inherit; }
   background: rgba(8, 14, 24, 0.55);
   padding: 10px 12px;
 }
-.ap-notam-head { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.ap-notam-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 6px; }
+.ap-notam-date { color: var(--muted); font-size: 11px; }
 .ap-notam-head b { color: var(--accent); letter-spacing: .04em; }
-.ap-notam-head span { color: var(--muted); font-size: 11px; }
 .ap-notam-latest pre, .ap-notam-row span {
   margin: 0;
   white-space: pre-wrap;
@@ -1066,23 +1066,6 @@ textarea { resize: vertical; font-family: inherit; }
 .arp-more summary { cursor: pointer; font-size: 12px; color: var(--accent); }
 .ap-notam-row { padding: 7px 0; border-bottom: 1px solid var(--line); }
 .ap-notam-row b { display: block; color: var(--muted); font-size: 11px; }
-.arp-diagram {
-  display: block;
-  width: 100%;
-  height: min(58vh, 460px);
-  border-radius: 10px;
-  background:
-    linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px),
-    #080e18;
-  background-size: 24px 24px;
-}
-.arp-diagram .ar-d-runway { fill: none; stroke: #e5e7eb; stroke-width: 8; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.arp-diagram .ar-d-taxiway { fill: none; stroke: #f59e0b; stroke-width: 2.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.arp-diagram .ar-d-apron { fill: rgba(148, 163, 184, 0.28); stroke: rgba(148, 163, 184, 0.45); stroke-width: 1; }
-.arp-diagram .ar-d-label { fill: #f8fafc; stroke: #080e18; stroke-width: 3; paint-order: stroke; font: 700 12px sans-serif; }
-.arp-diagram .ar-d-north path { fill: #7dd3fc; }
-.arp-diagram .ar-d-north text { fill: #7dd3fc; font: 700 11px sans-serif; }
 .arp-portal-card {
   display: flex;
   flex-direction: column;

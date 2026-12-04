@@ -96,27 +96,12 @@ def test_aisweb_failure_falls_back_to_amenai(monkeypatch):
     assert result["source"] == "NOTAM Briefer (feed FAA)"
 
 
-def test_diagram_keeps_runways_and_labels(monkeypatch):
-    payload = {"features": [
-        {"type": "Feature", "properties": {"aeroway": "runway", "ref": "15/33"},
-         "geometry": {"type": "LineString", "coordinates": [[0, 0], [0.001, 0.001], [0.002, 0.002]]}},
-        {"type": "Feature", "properties": {"aeroway": "building"},
-         "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 0]]]}},
-    ]}
-    monkeypatch.setattr(ar, "_http_get", lambda url: json.dumps(payload))
-    result = ar.fetch_diagram("SBFI")
-    assert result["count"] == 1
-    assert result["features"][0]["properties"]["ref"] == "15/33"
-    assert "OpenStreetMap" in result["attribution"]
-
-
-def test_get_airport_resources_includes_both_feeds(monkeypatch):
+def test_get_airport_resources_includes_notam_and_portal_only(monkeypatch):
     monkeypatch.setattr(ar, "fetch_notams", lambda icao, country: {"icao": icao, "total": 0})
-    monkeypatch.setattr(ar, "fetch_diagram", lambda icao: {"icao": icao, "count": 0})
     result = ar.get_airport_resources("EGLL", "GB")
     assert result["notam"]["total"] == 0
-    assert result["diagram"]["count"] == 0
     assert result["portal"]["name"] == "NATS UK AIS"
+    assert "diagram" not in result
 
 
 def test_resources_endpoint_uses_airport_catalog_country(monkeypatch):
