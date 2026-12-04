@@ -78,10 +78,11 @@ para o simulador quanto para o SimNav. A leitura do `apt.dat` é cacheada em
 
 O MSFS 2020/2024 também é detectado: o app localiza `UserCfg.opt`, a pasta
 `Community`, os pacotes Navigraph e o ciclo AIRAC. O navdata do MSFS vem em
-**BGL**, que o SimNav não lê diretamente; nesse caso o cartão avisa que é preciso
-importar uma base `.dat` (FMS Data/X-Plane) para planejamento preciso na
-simulação. Se nenhum simulador for encontrado, o aviso pede a importação da base
-em **Configurações → Base de navegação**.
+**BGL**, e o SimNav converte esses arquivos para os mesmos `.dat` usados pelo
+X-Plane. O resultado fica em cache local (`cache/msfs/`), sem copiar nem
+redistribuir dados licenciados. Se houver base `.dat` do X-Plane/FMS Data, ela
+tem prioridade; se não houver nenhuma das duas, o aviso pede a importação da
+base em **Configurações → Base de navegação**.
 
 ### Sobrescrever caminhos (exceção)
 
@@ -229,6 +230,9 @@ não há base local. `source: "imported"` força o modo offline.
   começando por **TAS, IAS e GS** em sequência. Os cartões são coloridos por
   categoria e se ajustam à largura; a fita mantém a altura estável e, quando
   precisa rolar, usa uma barra própria que pode ser clicada ou arrastada.
+  Acima dos chips, no topo central do mapa, o indicador de **vento** repete a
+  leitura do HUD (`direção/velocidade`) e gira a seta para a direção de origem
+  do vento; sem telemetria ele fica atenuado com `--`.
   Ao passar o mouse sobre a fita, os filtros **NAV, MOTOR, COMBUSTÍVEL e
   AMBIENTE** aparecem **dentro da própria fita**, cobrindo os cartões; **TODAS** é
   o padrão. As categorias podem ser **combinadas**: desmarque **TODAS** e marque,

@@ -23,6 +23,8 @@ DEFAULT_CONFIG = {
         "xplane_root": None,
         "custom_data_path": None,
         "apt_dat_path": None,
+        # Pacotes Navigraph do MSFS quando não há base .dat instalada.
+        "bgl_paths": [],
         # Caminhos detectados por padrão; true só quando o piloto sobrescreveu
         # algum campo manualmente para uma instalação fora do padrão.
         "manual_paths": False,
@@ -1004,6 +1006,7 @@ def detect_msfs():
         })
     cycle = next((p["cycle"] for p in nav_packages if p["cycle"]), "")
     dat_path = next((p["dat_path"] for p in nav_packages if p["dat_path"]), "")
+    bgl_paths = [p["path"] for p in nav_packages if p["has_bgl"]]
     return {
         "found": bool(versions),
         "versions": versions,
@@ -1011,7 +1014,8 @@ def detect_msfs():
         "navigraph": nav_packages,
         "cycle": cycle,
         "has_dat": bool(dat_path),
-        "has_bgl": any(p["has_bgl"] for p in nav_packages),
+        "has_bgl": bool(bgl_paths),
+        "bgl_paths": bgl_paths,
         "dat_path": dat_path,
     }
 
@@ -1031,6 +1035,16 @@ def discover_simulators(config=None, ignore_config=False):
     saved_apt = "" if ignore_config else _usable_path(nav.get("apt_dat_path"))
     custom = saved_custom or xp["custom_data_path"] or _usable_path(msfs["dat_path"], True)
     apt = saved_apt or xp["apt_dat_path"]
+    try:
+        has_sim_dat = bool(custom and any((Path(custom) / name).is_file()
+                                          for name in SIM_NAV_FILES))
+    except (OSError, TypeError):
+        has_sim_dat = False
+    # A base .dat (X-Plane/FMS Data) tem prioridade. Sem ela, os BGL da
+    # Navigraph no MSFS são convertidos e usados como se fossem .dat. Um
+    # caminho de navdata editado manualmente nunca é substituído por BGL.
+    bgl_paths = [] if has_sim_dat or (manual and saved_custom) else \
+        list(msfs.get("bgl_paths") or [])
     message = ""
     warning = ""
     if xp["found"]:
@@ -1039,13 +1053,16 @@ def discover_simulators(config=None, ignore_config=False):
         label = msfs["versions"][0]["label"] if msfs["versions"] else "MSFS"
         cycle = msfs["cycle"]
         message = f"{label} detectado automaticamente"
-        message += f"; Navigraph AIRAC {cycle} na pasta Community." if cycle else "."
-        if not msfs["has_dat"]:
+        if bgl_paths:
+            message += f"; base BGL da Navigraph convertida automaticamente"
+            message += f" (AIRAC {cycle})." if cycle else "."
+        else:
+            message += f"; Navigraph AIRAC {cycle} na pasta Community." if cycle else "."
+        if not bgl_paths and not msfs["has_dat"]:
             warning = (
-                "O navdata do MSFS/Navigraph na Community está em BGL e não é lido "
-                "diretamente pelo SimNav. Para planejamento preciso na simulação, "
-                "importe uma base de navegação em .dat (FMS Data/X-Plane) ou use "
-                "a pasta Custom Data do X-Plane."
+                "Nenhuma base de navegação legível foi encontrada no MSFS. "
+                "Para planejamento preciso na simulação, importe uma base em .dat "
+                "(FMS Data/X-Plane) em Configurações → Base de navegação."
             )
     else:
         message = (
@@ -1062,6 +1079,7 @@ def discover_simulators(config=None, ignore_config=False):
         "navdata": {
             "custom_data_path": custom,
             "apt_dat_path": apt,
+            "bgl_paths": bgl_paths,
             "manual_paths": manual,
         },
         "message": message,
@@ -1079,6 +1097,7 @@ def resolve_paths(config):
         xp["xplane_root"] or None
     nav["custom_data_path"] = discovered["navdata"]["custom_data_path"] or None
     nav["apt_dat_path"] = discovered["navdata"]["apt_dat_path"] or None
+    nav["bgl_paths"] = list(discovered["navdata"]["bgl_paths"] or [])
     return config
 
 

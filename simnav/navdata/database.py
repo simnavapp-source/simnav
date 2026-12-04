@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from ..flight.geo import haversine_nm
-from . import cifp, parser
+from . import bgl, cifp, parser
 from .models import Airport, Fix, Navaid
 
 
@@ -70,7 +70,8 @@ class NavDatabase:
                 pass
         return airports
 
-    def load(self, custom_data_path=None, apt_dat_path=None, source_kind="simulator"):
+    def load(self, custom_data_path=None, apt_dat_path=None, source_kind="simulator",
+             bgl_path=None):
         started = time.time()
         self.navaids = []
         self.fixes = []
@@ -83,6 +84,18 @@ class NavDatabase:
         self.sources = []
         self.errors = []
         self.custom_data_path = str(custom_data_path) if custom_data_path else None
+        # MSFS/Navigraph entrega navdata em BGL. Convertemos para os mesmos
+        # arquivos .dat usados pelo X-Plane e seguimos pelo mesmo parser.
+        custom_dir = Path(custom_data_path) if custom_data_path else None
+        has_dat = bool(custom_dir and any((custom_dir / name).is_file()
+                                          for name in ("earth_nav.dat", "earth_fix.dat")))
+        if not has_dat and bgl_path:
+            paths = [bgl_path] if isinstance(bgl_path, (str, Path)) else list(bgl_path)
+            converted = bgl.convert_bgls(paths, self.cache_dir / "msfs")
+            if converted:
+                custom_data_path = str(converted)
+                apt_dat_path = str(converted / "apt.dat")
+                self.custom_data_path = str(converted)
         self._procedures_cache = {}
         # Invalida o índice espacial e o cache de consultas após um reload AIRAC.
         self._nav_generation = getattr(self, "_nav_generation", 0) + 1

@@ -60,8 +60,9 @@ class SimulatorDetectionTest(unittest.TestCase):
         self.assertEqual(info["msfs"]["cycle"], "2612")
         self.assertTrue(info["msfs"]["has_bgl"])
         self.assertFalse(info["msfs"]["has_dat"])
-        self.assertIn("BGL", info["warning"])
-        self.assertIn("importe", info["warning"])
+        self.assertEqual(info["navdata"]["bgl_paths"], [str(navdata)])
+        self.assertIn("convertida", info["message"])
+        self.assertEqual(info["warning"], "")
 
     def test_no_simulator_asks_for_navdata_import(self):
         with patch.object(config_mod, "_xplane_dirs", return_value=[]), \
@@ -89,6 +90,28 @@ class SimulatorDetectionTest(unittest.TestCase):
             config_mod.resolve_paths(config)
         self.assertEqual(info["navdata"]["custom_data_path"], str(manual))
         self.assertEqual(config["navdata"]["custom_data_path"], str(manual))
+
+    def test_manual_navdata_path_is_not_replaced_by_bgl(self):
+        cache = self.root / "LocalCache"
+        packages = self.root / "Packages"
+        community = packages / "Community"
+        navdata = community / "navigraph-navdata-base"
+        (navdata / "scenery" / "0000").mkdir(parents=True)
+        (navdata / "scenery" / "0000" / "nav.bgl").write_text("bgl", encoding="utf-8")
+        (cache / "Packages").mkdir(parents=True)
+        (cache / "UserCfg.opt").write_text(
+            'InstalledPackagesPath "' + str(packages).replace("\\", "/") + '"',
+            encoding="utf-8",
+        )
+        manual = self.root / "manual navdata"
+        manual.mkdir()
+        config = {"navdata": {"custom_data_path": str(manual), "manual_paths": True}}
+        versions = [("msfs2024", "MSFS 2024", cache)]
+        with patch.object(config_mod, "_xplane_dirs", return_value=[]), \
+             patch.object(config_mod, "_msfs_local_caches", return_value=versions):
+            info = config_mod.discover_simulators(config)
+        self.assertEqual(info["navdata"]["bgl_paths"], [])
+        self.assertEqual(info["navdata"]["custom_data_path"], str(manual))
 
     def test_explicit_redetect_ignores_saved_paths(self):
         root = self._xplane_root()

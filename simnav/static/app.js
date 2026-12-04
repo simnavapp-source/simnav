@@ -5408,9 +5408,30 @@ function hudTempC(value) {
   return temp === null ? "--" : `${fmt(temp, 0)}°`;
 }
 
+// O SVG da seta fornecido pelo usuário já aponta para ~316°. Subtrair esse
+// ângulo faz a ponta indicar o rumo de origem do vento exibido no HUD.
+const MAP_WIND_ARROW_BASE_DEG = 316;
+
 function hudWind(dir, speed) {
   if (dir === null || speed === null) return "--";
   return `${fmt(dir, 0)}/${fmt(speed, 0)}`;
+}
+
+function updateMapWindIndicator(dir, speed) {
+  const box = $("map-wind");
+  if (!box) return;
+  const noData = dir === null || speed === null;
+  box.classList.toggle("no-data", noData);
+  const label = $("map-wind-label");
+  if (label) label.textContent = hudWind(dir, speed);
+  const arrow = $("map-wind-arrow");
+  if (arrow && !noData) {
+    let rotation = Number(dir) - MAP_WIND_ARROW_BASE_DEG;
+    rotation = ((rotation + 180) % 360 + 360) % 360 - 180;
+    arrow.style.transform = `rotate(${Math.round(rotation)}deg)`;
+  }
+  if (noData) box.title = "Vento";
+  else box.title = `Vento: ${fmt(dir, 0)}° / ${fmt(speed, 0)} kt`;
 }
 
 function hudSignedAngle(value) {
@@ -5806,6 +5827,7 @@ function updateAdvancedHud(s, connected) {
   setText("hud-n1", n1Pct === null ? "--" : fmt(n1Pct, 0) + "%");
   setText("hud-oat", hudTempC(oatC));
   setText("hud-wind", hudWind(windDir, windSpeed));
+  updateMapWindIndicator(windDir, windSpeed);
   setText("hud-qnh", qnhHpa === null ? "--" : fmt(qnhHpa, 0));
   setText("hud-time", hudDuration(updateFlightClock(connected, s) / 1000));
 
@@ -9679,6 +9701,10 @@ function renderSimulatorDetection(info) {
     if (cycle) text += " · AIRAC " + cycle;
     parts.push(text);
   });
+  const bglPaths = (data.navdata && data.navdata.bgl_paths) || [];
+  if (bglPaths.length) {
+    parts.push("Base BGL em uso: " + bglPaths.map((p) => p.split(/[\\/]/).pop()).join(", "));
+  }
   if (!parts.length) parts.push(data.message || "Nenhum simulador instalado foi encontrado.");
   const detail = $("cfg-sim-detect-detail");
   if (detail) detail.innerHTML = parts.map((p) => `<div>${escHtml(p)}</div>`).join("");

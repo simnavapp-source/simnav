@@ -86,11 +86,14 @@ assert.strictEqual(els["cfg-sim-detect-warning"].classes["hidden"], true);
 
 const discovered = {
   found: true,
-  message: "X-Plane detectado automaticamente",
-  warning: "navdata BGL da Community não é lido diretamente",
+  message: "Base BGL da Navigraph convertida automaticamente",
+  warning: "",
   xplane: { xplane_root: "E:\\XPlane", apt_dat_path: "E:\\XPlane\\apt.dat" },
   msfs: { cycle: "2612", versions: [] },
-  navdata: { custom_data_path: "E:\\XPlane\\Custom Data" },
+  navdata: {
+    custom_data_path: "E:\\XPlane\\Custom Data",
+    bgl_paths: ["C:\\Community\\navigraph-navdata-base"],
+  },
 };
 ctx.response = discovered;
 ctx.cfgState.manualNavPaths = true;
@@ -108,7 +111,7 @@ ctx.manualNavPathIds.add("n-root");
   assert.strictEqual(els["n-apt"].value, "E:\\XPlane\\apt.dat");
   assert.strictEqual(ctx.cfgState.manualNavPaths, false);
   assert.strictEqual(ctx.manualNavPathIds.size, 0);
-  assert.ok(els["cfg-sim-detect-warning"].textContent.includes("BGL"));
+  assert.ok(els["cfg-sim-detect-detail"].innerHTML.includes("Base BGL em uso"));
 
   assert.ok(app.includes('manual_paths: v.manualNavPaths'),
     "salvamento deve registrar se os caminhos são manuais");

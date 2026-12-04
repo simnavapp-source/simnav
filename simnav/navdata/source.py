@@ -23,13 +23,19 @@ LOOPBACK = {"127.0.0.1", "::1", "localhost", "0.0.0.0", ""}
 
 def has_simulator_base(nav_section):
     """Há uma base carregável do simulador configurada neste dispositivo?"""
-    custom = (nav_section or {}).get("custom_data_path")
+    section = nav_section or {}
+    custom = section.get("custom_data_path")
     if custom:
         root = Path(custom)
         if any((root / name).is_file() for name in SIM_NAV_FILES):
             return True
-    apt = (nav_section or {}).get("apt_dat_path")
-    return bool(apt and Path(apt).is_file())
+    apt = section.get("apt_dat_path")
+    if apt and Path(apt).is_file():
+        return True
+    bgl_paths = section.get("bgl_paths") or []
+    if isinstance(bgl_paths, (str, Path)):
+        bgl_paths = [bgl_paths]
+    return any(Path(p).is_dir() for p in bgl_paths)
 
 
 def load_effective(navdb, config):
@@ -39,6 +45,7 @@ def load_effective(navdb, config):
     imported_dir = import_dir_for(nav)
     info = imported_state(imported_dir)
     simulator = has_simulator_base(nav)
+    bgl_paths = nav.get("bgl_paths") or []
 
     if mode == "imported":
         if info["present"]:
@@ -47,6 +54,7 @@ def load_effective(navdb, config):
             custom_data_path=nav.get("custom_data_path"),
             apt_dat_path=nav.get("apt_dat_path"),
             source_kind="simulator",
+            bgl_path=bgl_paths,
         )
 
     # auto e lan: a base do simulador/servidor tem precedência. O tablet que
@@ -56,6 +64,7 @@ def load_effective(navdb, config):
             custom_data_path=nav.get("custom_data_path"),
             apt_dat_path=nav.get("apt_dat_path"),
             source_kind="simulator",
+            bgl_path=bgl_paths,
         )
         # Caminho configurado mas nenhum arquivo legível: a base importada
         # ainda pode salvar o planejamento offline.
@@ -68,6 +77,7 @@ def load_effective(navdb, config):
         custom_data_path=nav.get("custom_data_path"),
         apt_dat_path=nav.get("apt_dat_path"),
         source_kind="simulator",
+        bgl_path=bgl_paths,
     )
 
 

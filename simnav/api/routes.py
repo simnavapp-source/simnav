@@ -347,6 +347,7 @@ def build_router(state):
                 "xplane_root": config["navdata"].get("xplane_root"),
                 "custom_data_path": config["navdata"].get("custom_data_path"),
                 "apt_dat_path": config["navdata"].get("apt_dat_path"),
+                "bgl_paths": config["navdata"].get("bgl_paths") or [],
                 "import_dir": str(import_dir_for(config["navdata"])),
             },
         }
