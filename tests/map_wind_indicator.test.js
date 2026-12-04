@@ -1,6 +1,6 @@
 // Indicador visual de vento do Mapa ao Vivo: símbolo acima da seta, seta
 // giratória e label com direção °M e velocidade kts. Layout e ajustes salvos
-// em Configurações (tamanho, posição e cores).
+// em Configurações (tamanho geral e por elemento, posição, deslocamento e cores).
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
@@ -22,14 +22,24 @@ ok(html.includes('id="map-wind-dir"'), "linha de direção ausente");
 ok(html.includes('id="map-wind-speed"'), "linha de velocidade ausente");
 ok(html.includes("assets/icons/icone-vento.svg"), "SVG original do vento ausente");
 ok(html.includes("assets/icons/icone-seta.svg"), "SVG original da seta ausente");
-ok(html.includes("windmap4"), "cache-bust do indicador ausente");
+ok(html.includes("windmap5"), "cache-bust do indicador ausente");
 ok(fs.existsSync(path.join(root, "simnav", "static", "assets", "icons", "icone-vento.svg")),
   "arquivo icone-vento.svg não encontrado");
 ok(fs.existsSync(path.join(root, "simnav", "static", "assets", "icons", "icone-seta.svg")),
   "arquivo icone-seta.svg não encontrado");
 
 const block = css.slice(css.indexOf(".map-wind {"), css.indexOf(".map-wind__label {"));
-ok(block.includes("--wind-scale: .7"), "tamanho padrão reduzido ausente");
+ok(block.includes("--wind-scale: .7"), "tamanho geral padrão ausente");
+ok(block.includes("--wind-symbol-scale: .8") && block.includes("--wind-arrow-scale: 1") &&
+  block.includes("--wind-label-scale: 1"), "tamanhos ajustáveis por elemento ausentes");
+ok(css.includes("transform: scale(var(--wind-symbol-scale))") &&
+  css.includes("transform: scale(var(--wind-arrow-scale))") &&
+  css.includes("font-size: calc(12px * var(--wind-label-scale))"),
+  "símbolo, seta e label não usam escalas independentes");
+ok(css.includes('.map-wind[data-position="top-center"] { top: calc(10px + var(--wind-offset-y))'),
+  "posição central não sobe para a linha dos aeroportos");
+ok(block.includes("--wind-offset-x: 0px") && block.includes("--wind-offset-y: 0px"),
+  "deslocamentos livres ausentes");
 ok(block.includes("width: calc(96px * var(--wind-scale))") &&
   block.includes("height: calc(74px * var(--wind-scale))"),
   "compose original não escala com o ajuste de tamanho");
@@ -47,13 +57,21 @@ ok([".map-wind[data-position=\"top-center\"]", ".map-wind[data-position=\"top-li
 // UI de Configurações e persistência.
 ok(html.includes('id="cfg-card-wind"'), "cartão de ajustes do vento ausente");
 ["wind-position-grid", "wind-arrow-palette", "wind-label-bg-palette",
-  "wind-label-text-palette", "wind-size", "wind-size-value", "wind-reset",
-  "wind-preview"].forEach((id) => ok(html.includes(`id="${id}"`), `controle ${id} ausente`));
+  "wind-label-text-palette", "wind-size", "wind-size-value",
+  "wind-symbol-size", "wind-symbol-size-value",
+  "wind-arrow-size", "wind-arrow-size-value",
+  "wind-label-size", "wind-label-size-value",
+  "wind-offset-x", "wind-offset-x-value", "wind-offset-y", "wind-offset-y-value",
+  "wind-reset", "wind-preview"].forEach((id) =>
+  ok(html.includes(`id="${id}"`), `controle ${id} ausente`));
 ok(app.includes("function initWindPicker()") && app.includes("function renderWindPicker()"),
   "controles do indicador não foram inicializados");
 ok(app.includes("state.windIndicator = windPrefsFromConfig(cfg)"),
   "ajustes não são restaurados da configuração");
-ok(app.includes("wind_indicator: {") && app.includes("arrow_color: v.windArrowColor"),
+ok(app.includes("wind_indicator: {") && app.includes("arrow_color: v.windArrowColor") &&
+  app.includes("offset_x: v.windOffsetX") && app.includes("offset_y: v.windOffsetY") &&
+  app.includes("symbol_size: v.windSymbolSize") && app.includes("arrow_size: v.windArrowSize") &&
+  app.includes("label_size: v.windLabelSize"),
   "ajustes não são salvos em config.json");
 
 const start = app.indexOf("function updateMapWindIndicator(");
@@ -104,29 +122,44 @@ const normStart = app.indexOf("function normalizeWindColor(value, fallback)");
 const normEnd = app.indexOf("function distanceNm(a, b)");
 assert.ok(normStart >= 0 && normEnd > normStart, "normalizadores do vento não encontrados");
 const ctx2 = {
-  WIND_INDICATOR_SIZE_MIN: 45,
+  WIND_INDICATOR_SIZE_MIN: 40,
   WIND_INDICATOR_SIZE_MAX: 100,
   WIND_INDICATOR_SIZE_DEFAULT: 70,
+  WIND_INDICATOR_FINE_MIN: 50,
+  WIND_INDICATOR_FINE_MAX: 150,
+  WIND_INDICATOR_FINE_DEFAULT: 100,
+  WIND_INDICATOR_SYMBOL_DEFAULT: 80,
+  WIND_INDICATOR_OFFSET_MIN: -200,
+  WIND_INDICATOR_OFFSET_MAX: 200,
   WIND_INDICATOR_POSITIONS: [
     { id: "top-center" }, { id: "top-line" }, { id: "top-left" },
     { id: "top-right" }, { id: "bottom-left" }, { id: "bottom-right" },
   ],
   WIND_INDICATOR_DEFAULTS: {
-    size: 70, position: "top-center", arrowColor: "#ffa000",
-    labelBg: "#ffa000", labelColor: "#000000",
+    size: 70, position: "top-center", offsetX: 0, offsetY: 0,
+    symbolSize: 80, arrowSize: 100, labelSize: 100,
+    arrowColor: "#ffa000", labelBg: "#ffa000", labelColor: "#000000",
   },
 };
 vm.createContext(ctx2);
 vm.runInContext(app.slice(normStart, normEnd), ctx2);
-ok(ctx2.normalizeWindSize(250) === 100 && ctx2.normalizeWindSize(20) === 45,
-  "tamanho deve ficar entre 45% e 100%");
+ok(ctx2.normalizeWindSize(250) === 100 && ctx2.normalizeWindSize(20) === 40,
+  "tamanho geral deve ficar entre 40% e 100%");
+ok(ctx2.normalizeWindFineSize(999) === 150 && ctx2.normalizeWindFineSize(10) === 50 &&
+  ctx2.normalizeWindFineSize(undefined, 80) === 80,
+  "tamanhos por elemento devem ficar entre 50% e 150%");
+ok(ctx2.normalizeWindOffset(-999) === -200 && ctx2.normalizeWindOffset(999) === 200,
+  "deslocamento deve ficar entre -200 e 200 px");
 ok(ctx2.normalizeWindPosition("invalida") === "top-center", "posição inválida deve cair no padrão");
 ok(ctx2.normalizeWindColor("zzz", "#ffa000") === "#ffa000", "cor inválida deve cair no padrão");
 const saved = ctx2.windPrefsFromConfig({ map: { wind_indicator: {
-  size: 55, position: "bottom-right", arrow_color: "#FF0000",
-  label_bg: "#00FF00", label_color: "#FFFFFF",
+  size: 70, position: "bottom-right", offset_x: -35, offset_y: 120,
+  symbol_size: 65, arrow_size: 120, label_size: 90,
+  arrow_color: "#FF0000", label_bg: "#00FF00", label_color: "#FFFFFF",
 } } });
-ok(saved.size === 55 && saved.position === "bottom-right" &&
+ok(saved.size === 70 && saved.position === "bottom-right" &&
+  saved.offsetX === -35 && saved.offsetY === 120 &&
+  saved.symbolSize === 65 && saved.arrowSize === 120 && saved.labelSize === 90 &&
   saved.arrowColor === "#ff0000" && saved.labelBg === "#00ff00" &&
   saved.labelColor === "#ffffff", "configuração salva não foi normalizada");
 

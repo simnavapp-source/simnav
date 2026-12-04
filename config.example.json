@@ -838,6 +838,11 @@
     "wind_indicator": {
       "size": 70,
       "position": "top-center",
+      "offset_x": 0,
+      "offset_y": 0,
+      "symbol_size": 80,
+      "arrow_size": 100,
+      "label_size": 100,
       "arrow_color": "#ffa000",
       "label_bg": "#ffa000",
       "label_color": "#000000"

@@ -686,6 +686,11 @@ main { flex: 1; position: relative; overflow: hidden; }
    96×74 e escalado por --wind-scale; a posição é escolhida em Configurações. */
 .map-wind {
   --wind-scale: .7;
+  --wind-symbol-scale: .8;
+  --wind-arrow-scale: 1;
+  --wind-label-scale: 1;
+  --wind-offset-x: 0px;
+  --wind-offset-y: 0px;
   --wind-label-bg: #ffa000;
   --wind-label-color: #000000;
   position: absolute;
@@ -694,12 +699,12 @@ main { flex: 1; position: relative; overflow: hidden; }
   height: calc(74px * var(--wind-scale));
   pointer-events: none;
 }
-.map-wind[data-position="top-center"] { top: 44px; left: 50%; transform: translateX(-50%); }
-.map-wind[data-position="top-line"] { top: 10px; left: 50%; transform: translateX(-50%); }
-.map-wind[data-position="top-left"] { top: 10px; left: 10px; }
-.map-wind[data-position="top-right"] { top: 44px; right: 10px; }
-.map-wind[data-position="bottom-left"] { bottom: 44px; left: 10px; }
-.map-wind[data-position="bottom-right"] { bottom: 44px; right: 10px; }
+.map-wind[data-position="top-center"] { top: calc(10px + var(--wind-offset-y)); left: calc(50% + var(--wind-offset-x)); transform: translateX(-50%); }
+.map-wind[data-position="top-line"] { top: calc(44px + var(--wind-offset-y)); left: calc(50% + var(--wind-offset-x)); transform: translateX(-50%); }
+.map-wind[data-position="top-left"] { top: calc(10px + var(--wind-offset-y)); left: calc(10px + var(--wind-offset-x)); }
+.map-wind[data-position="top-right"] { top: calc(44px + var(--wind-offset-y)); right: calc(10px - var(--wind-offset-x)); }
+.map-wind[data-position="bottom-left"] { bottom: calc(44px - var(--wind-offset-y)); left: calc(10px + var(--wind-offset-x)); }
+.map-wind[data-position="bottom-right"] { bottom: calc(44px - var(--wind-offset-y)); right: calc(10px - var(--wind-offset-x)); }
 .map-wind__inner {
   position: absolute;
   left: 0;
@@ -715,6 +720,8 @@ main { flex: 1; position: relative; overflow: hidden; }
   top: -22px;
   width: 65px;
   height: 65px;
+  transform: scale(var(--wind-symbol-scale));
+  transform-origin: 50% 50%;
 }
 .map-wind__arrow {
   position: absolute;
@@ -725,7 +732,13 @@ main { flex: 1; position: relative; overflow: hidden; }
   transform-origin: 50% 50%;
   transform: rotate(0deg);
 }
-.map-wind__arrow img, .map-wind__arrow svg { display: block; width: 100%; height: 100%; }
+.map-wind__arrow img, .map-wind__arrow svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scale(var(--wind-arrow-scale));
+  transform-origin: 50% 50%;
+}
 .map-wind__label {
   position: absolute;
   left: 51px;
@@ -733,12 +746,15 @@ main { flex: 1; position: relative; overflow: hidden; }
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-width: 43px;
-  height: 30px;
+  min-width: calc(43px * var(--wind-label-scale));
+  height: calc(30px * var(--wind-label-scale));
   padding: 0 3px;
   background: var(--wind-label-bg);
   color: var(--wind-label-color);
-  font: 700 12px/1.05 Arial, Helvetica, sans-serif;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: calc(12px * var(--wind-label-scale));
+  font-weight: 700;
+  line-height: 1.05;
   white-space: nowrap;
 }
 .map-wind--preview {
@@ -3836,6 +3852,7 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 .wind-swatch.is-active { outline: 2px solid var(--accent); outline-offset: 2px; }
 .wind-swatch--custom { border-style: dashed; }
 .wind-swatch--custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.wind-offset-hint { margin: -2px 0 8px; font-size: 10px; line-height: 1.35; color: var(--muted); }
 .wind-preview__box { min-height: 96px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 9px; background: radial-gradient(circle at 35% 30%, #213041, #101722); }
 #wind-reset { margin-top: 2px; }
 

@@ -234,11 +234,14 @@ não há base local. `source: "imported"` força o modo offline.
   preto fica acima da seta, que gira para a direção de origem do vento. À
   direita, o label mostra a direção em graus magnéticos (`323° M`) e a
   velocidade (`9 kts`), sem painel ou borda. Sem telemetria, os campos aparecem
-  como `--° M` e `-- kts`. Por padrão ele usa o compose original em 70% e fica
-  centralizado abaixo dos chips; em **Configurações → Aeronave e gravação →
-  Indicador de vento** é possível ajustar tamanho (45–100%), uma entre seis
-  posições e as cores da seta, do fundo do label e do texto, com prévia e botão
-  para restaurar o padrão.
+  como `--° M` e `-- kts`. Por padrão ele usa o compose original em 70%, com o
+  símbolo do vento em 80%, e fica centralizado na mesma linha dos chips de
+  aeroportos/VOR/aerovias. Em **Configurações → Aeronave e gravação → Indicador
+  de vento** é possível ajustar o tamanho geral (40–100%) e, de forma
+  independente, o tamanho do símbolo, da seta e do texto do label (50–150%), além
+  de uma entre seis posições, deslocamentos horizontais e verticais livres
+  (−200 a 200 px, somados à posição escolhida) e as cores da seta, do fundo do
+  label e do texto, com prévia e botão para restaurar o padrão.
   Ao passar o mouse sobre a fita, os filtros **NAV, MOTOR, COMBUSTÍVEL e
   AMBIENTE** aparecem **dentro da própria fita**, cobrindo os cartões; **TODAS** é
   o padrão. As categorias podem ser **combinadas**: desmarque **TODAS** e marque,

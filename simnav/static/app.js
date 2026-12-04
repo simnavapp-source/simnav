@@ -78,12 +78,18 @@ const AIRCRAFT_SIZE_DEFAULT = 48;
 
 // Indicador de vento do mapa ao vivo: compose de 96×74 reduzido por padrão e
 // ajustável em Configurações, sem alterar os SVGs originais.
-const WIND_INDICATOR_SIZE_MIN = 45;
+const WIND_INDICATOR_SIZE_MIN = 40;
 const WIND_INDICATOR_SIZE_MAX = 100;
 const WIND_INDICATOR_SIZE_DEFAULT = 70;
+const WIND_INDICATOR_FINE_MIN = 50;
+const WIND_INDICATOR_FINE_MAX = 150;
+const WIND_INDICATOR_FINE_DEFAULT = 100;
+const WIND_INDICATOR_SYMBOL_DEFAULT = 80;
+const WIND_INDICATOR_OFFSET_MIN = -200;
+const WIND_INDICATOR_OFFSET_MAX = 200;
 const WIND_INDICATOR_POSITIONS = [
-  { id: "top-center", label: "Centro (abaixo dos chips)" },
-  { id: "top-line", label: "Linha dos aeroportos" },
+  { id: "top-center", label: "Centro (linha dos aeroportos)" },
+  { id: "top-line", label: "Abaixo dos chips" },
   { id: "top-left", label: "Superior esquerdo" },
   { id: "top-right", label: "Superior direito" },
   { id: "bottom-left", label: "Inferior esquerdo" },
@@ -102,6 +108,11 @@ const WIND_INDICATOR_COLORS = [
 const WIND_INDICATOR_DEFAULTS = {
   size: WIND_INDICATOR_SIZE_DEFAULT,
   position: "top-center",
+  offsetX: 0,
+  offsetY: 0,
+  symbolSize: WIND_INDICATOR_SYMBOL_DEFAULT,
+  arrowSize: WIND_INDICATOR_FINE_DEFAULT,
+  labelSize: WIND_INDICATOR_FINE_DEFAULT,
   arrowColor: "#ffa000",
   labelBg: "#ffa000",
   labelColor: "#000000",
@@ -1970,11 +1981,26 @@ function normalizeWindPosition(value) {
   const id = String(value || "").trim();
   return WIND_INDICATOR_POSITIONS.some((p) => p.id === id) ? id : WIND_INDICATOR_POSITIONS[0].id;
 }
+function normalizeWindFineSize(value, fallback = WIND_INDICATOR_FINE_DEFAULT) {
+  const size = Number(value);
+  if (!Number.isFinite(size)) return fallback;
+  return Math.max(WIND_INDICATOR_FINE_MIN, Math.min(WIND_INDICATOR_FINE_MAX, Math.round(size)));
+}
+function normalizeWindOffset(value) {
+  const offset = Number(value);
+  if (!Number.isFinite(offset)) return 0;
+  return Math.max(WIND_INDICATOR_OFFSET_MIN, Math.min(WIND_INDICATOR_OFFSET_MAX, Math.round(offset)));
+}
 function windPrefsFromConfig(cfg) {
   const wi = ((cfg && cfg.map) || {}).wind_indicator || {};
   return {
     size: normalizeWindSize(wi.size),
     position: normalizeWindPosition(wi.position),
+    offsetX: normalizeWindOffset(wi.offset_x),
+    offsetY: normalizeWindOffset(wi.offset_y),
+    symbolSize: normalizeWindFineSize(wi.symbol_size, WIND_INDICATOR_SYMBOL_DEFAULT),
+    arrowSize: normalizeWindFineSize(wi.arrow_size),
+    labelSize: normalizeWindFineSize(wi.label_size),
     arrowColor: normalizeWindColor(wi.arrow_color, WIND_INDICATOR_DEFAULTS.arrowColor),
     labelBg: normalizeWindColor(wi.label_bg, WIND_INDICATOR_DEFAULTS.labelBg),
     labelColor: normalizeWindColor(wi.label_color, WIND_INDICATOR_DEFAULTS.labelColor),
@@ -5534,6 +5560,12 @@ function applyWindIndicatorPrefs() {
   const prefs = state.windIndicator || WIND_INDICATOR_DEFAULTS;
   document.querySelectorAll(".map-wind").forEach((box) => {
     box.style.setProperty("--wind-scale", String(normalizeWindSize(prefs.size) / 100));
+    box.style.setProperty("--wind-symbol-scale",
+      String(normalizeWindFineSize(prefs.symbolSize, WIND_INDICATOR_SYMBOL_DEFAULT) / 100));
+    box.style.setProperty("--wind-arrow-scale", String(normalizeWindFineSize(prefs.arrowSize) / 100));
+    box.style.setProperty("--wind-label-scale", String(normalizeWindFineSize(prefs.labelSize) / 100));
+    box.style.setProperty("--wind-offset-x", `${normalizeWindOffset(prefs.offsetX)}px`);
+    box.style.setProperty("--wind-offset-y", `${normalizeWindOffset(prefs.offsetY)}px`);
     box.style.setProperty("--wind-label-bg", normalizeWindColor(prefs.labelBg, WIND_INDICATOR_DEFAULTS.labelBg));
     box.style.setProperty("--wind-label-color", normalizeWindColor(prefs.labelColor, WIND_INDICATOR_DEFAULTS.labelColor));
     if (!box.classList.contains("map-wind--preview")) box.dataset.position = normalizeWindPosition(prefs.position);
@@ -5547,6 +5579,13 @@ function setWindPref(partial, markDirty = true) {
   const prefs = Object.assign({}, state.windIndicator || WIND_INDICATOR_DEFAULTS);
   if (partial.size !== undefined && partial.size !== null) prefs.size = normalizeWindSize(partial.size);
   if (partial.position) prefs.position = normalizeWindPosition(partial.position);
+  if (partial.offsetX !== undefined && partial.offsetX !== null) prefs.offsetX = normalizeWindOffset(partial.offsetX);
+  if (partial.offsetY !== undefined && partial.offsetY !== null) prefs.offsetY = normalizeWindOffset(partial.offsetY);
+  if (partial.symbolSize !== undefined && partial.symbolSize !== null) {
+    prefs.symbolSize = normalizeWindFineSize(partial.symbolSize, WIND_INDICATOR_SYMBOL_DEFAULT);
+  }
+  if (partial.arrowSize !== undefined && partial.arrowSize !== null) prefs.arrowSize = normalizeWindFineSize(partial.arrowSize);
+  if (partial.labelSize !== undefined && partial.labelSize !== null) prefs.labelSize = normalizeWindFineSize(partial.labelSize);
   if (partial.arrowColor) prefs.arrowColor = normalizeWindColor(partial.arrowColor, WIND_INDICATOR_DEFAULTS.arrowColor);
   if (partial.labelBg) prefs.labelBg = normalizeWindColor(partial.labelBg, WIND_INDICATOR_DEFAULTS.labelBg);
   if (partial.labelColor) prefs.labelColor = normalizeWindColor(partial.labelColor, WIND_INDICATOR_DEFAULTS.labelColor);
@@ -8866,6 +8905,11 @@ function cfgFieldValues() {
     size: normalizeAircraftSize(state.aircraftSize),
     windSize: normalizeWindSize((state.windIndicator || WIND_INDICATOR_DEFAULTS).size),
     windPosition: normalizeWindPosition((state.windIndicator || WIND_INDICATOR_DEFAULTS).position),
+    windOffsetX: normalizeWindOffset((state.windIndicator || WIND_INDICATOR_DEFAULTS).offsetX),
+    windOffsetY: normalizeWindOffset((state.windIndicator || WIND_INDICATOR_DEFAULTS).offsetY),
+    windSymbolSize: normalizeWindFineSize((state.windIndicator || WIND_INDICATOR_DEFAULTS).symbolSize, WIND_INDICATOR_SYMBOL_DEFAULT),
+    windArrowSize: normalizeWindFineSize((state.windIndicator || WIND_INDICATOR_DEFAULTS).arrowSize),
+    windLabelSize: normalizeWindFineSize((state.windIndicator || WIND_INDICATOR_DEFAULTS).labelSize),
     windArrowColor: normalizeWindColor((state.windIndicator || WIND_INDICATOR_DEFAULTS).arrowColor, WIND_INDICATOR_DEFAULTS.arrowColor),
     windLabelBg: normalizeWindColor((state.windIndicator || WIND_INDICATOR_DEFAULTS).labelBg, WIND_INDICATOR_DEFAULTS.labelBg),
     windLabelColor: normalizeWindColor((state.windIndicator || WIND_INDICATOR_DEFAULTS).labelColor, WIND_INDICATOR_DEFAULTS.labelColor),
@@ -9065,6 +9109,15 @@ function initWindPicker() {
   });
   const size = $("wind-size");
   if (size) size.oninput = (e) => setWindPref({ size: Number(e.target.value) });
+  const offsetX = $("wind-offset-x");
+  if (offsetX) offsetX.oninput = (e) => setWindPref({ offsetX: Number(e.target.value) });
+  const offsetY = $("wind-offset-y");
+  if (offsetY) offsetY.oninput = (e) => setWindPref({ offsetY: Number(e.target.value) });
+  [["wind-symbol-size", "symbolSize"], ["wind-arrow-size", "arrowSize"],
+    ["wind-label-size", "labelSize"]].forEach(([id, field]) => {
+    const el = $(id);
+    if (el) el.oninput = (e) => setWindPref({ [field]: Number(e.target.value) });
+  });
   const reset = $("wind-reset");
   if (reset) reset.onclick = () => {
     state.windIndicator = Object.assign({}, WIND_INDICATOR_DEFAULTS);
@@ -9096,6 +9149,18 @@ function renderWindPicker() {
   });
   if ($("wind-size")) $("wind-size").value = normalizeWindSize(prefs.size);
   if ($("wind-size-value")) $("wind-size-value").textContent = `${normalizeWindSize(prefs.size)}%`;
+  if ($("wind-offset-x")) $("wind-offset-x").value = normalizeWindOffset(prefs.offsetX);
+  if ($("wind-offset-x-value")) $("wind-offset-x-value").textContent = `${normalizeWindOffset(prefs.offsetX)} px`;
+  if ($("wind-offset-y")) $("wind-offset-y").value = normalizeWindOffset(prefs.offsetY);
+  if ($("wind-offset-y-value")) $("wind-offset-y-value").textContent = `${normalizeWindOffset(prefs.offsetY)} px`;
+  [["wind-symbol-size", "wind-symbol-size-value", prefs.symbolSize, WIND_INDICATOR_SYMBOL_DEFAULT],
+    ["wind-arrow-size", "wind-arrow-size-value", prefs.arrowSize, WIND_INDICATOR_FINE_DEFAULT],
+    ["wind-label-size", "wind-label-size-value", prefs.labelSize, WIND_INDICATOR_FINE_DEFAULT]]
+    .forEach(([input, output, value, fallback]) => {
+      const size = normalizeWindFineSize(value, fallback);
+      if ($(input)) $(input).value = size;
+      if ($(output)) $(output).textContent = `${size}%`;
+    });
 }
 
 // Janelas flutuantes (corredor × seletor do clique) são arrastáveis pelo
@@ -10074,6 +10139,9 @@ async function saveConfig() {
       aircraft_colors: JSON.parse(v.colorByModel), aircraft_size: v.size,
       wind_indicator: {
         size: v.windSize, position: v.windPosition,
+        offset_x: v.windOffsetX, offset_y: v.windOffsetY,
+        symbol_size: v.windSymbolSize, arrow_size: v.windArrowSize,
+        label_size: v.windLabelSize,
         arrow_color: v.windArrowColor, label_bg: v.windLabelBg,
         label_color: v.windLabelColor,
       },
@@ -10128,6 +10196,11 @@ async function saveConfig() {
     state.windIndicator = {
       size: normalizeWindSize(v.windSize),
       position: normalizeWindPosition(v.windPosition),
+      offsetX: normalizeWindOffset(v.windOffsetX),
+      offsetY: normalizeWindOffset(v.windOffsetY),
+      symbolSize: normalizeWindFineSize(v.windSymbolSize, WIND_INDICATOR_SYMBOL_DEFAULT),
+      arrowSize: normalizeWindFineSize(v.windArrowSize),
+      labelSize: normalizeWindFineSize(v.windLabelSize),
       arrowColor: normalizeWindColor(v.windArrowColor, WIND_INDICATOR_DEFAULTS.arrowColor),
       labelBg: normalizeWindColor(v.windLabelBg, WIND_INDICATOR_DEFAULTS.labelBg),
       labelColor: normalizeWindColor(v.windLabelColor, WIND_INDICATOR_DEFAULTS.labelColor),
