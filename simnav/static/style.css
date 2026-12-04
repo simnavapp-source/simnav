@@ -3585,6 +3585,7 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 }
 .ap-section__tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .ap-section__source { margin-right: auto; font-size: 10px; color: #8a9bb3; }
+.ap-wx-source { margin: 0 0 4px; font-size: 10px; color: #8a9bb3; }
 .ap-section__more, .ap-section__refresh {
   display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0;
   background: transparent; color: #2dd4bf; font: inherit; font-size: 10px; cursor: pointer;
@@ -4636,6 +4637,7 @@ select.plan-field {
 .meteo-result.hidden{display:none!important}
 .meteo-title{font-size:18px;font-weight:700;color:#f8fafc}
 .meteo-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:#94a3b8;font-size:12px}
+.meteo-source{color:#cbd5e1}
 .meteo-age{padding:2px 8px;border-radius:999px;font-weight:700;background:rgba(34,197,94,.15);color:#86efac}
 .meteo-age.amber{background:rgba(245,158,11,.18);color:#fcd34d}
 .meteo-age.red{background:rgba(239,68,68,.18);color:#fca5a5}

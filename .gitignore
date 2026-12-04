@@ -16,3 +16,6 @@ recordings/
 /navdata/
 tests/*.results.json
 tests/*_results.json
+# Chaves e ajustes locais (por exemplo a API Key da REDEMET): nunca versionar.
+/config.local.json
+

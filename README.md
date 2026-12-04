@@ -143,6 +143,13 @@ aeródromo correspondente, e **Abrir METAR** leva ao METAR decodificado. O botã
 tipo de precipitação, CAPE, visibilidade, base/topo das nuvens, neblina, ponto
 de orvalho e nível de congelamento.
 
+No Brasil, o METAR/TAF passa a vir da **REDEMET/DECEA** quando há chave de API
+disponível; fora do Brasil, ou se a REDEMET não responder, o SimNav continua com
+**AWC/NOAA**. O painel mostra `Fonte: REDMET` ou `Fonte: AWC/NOAA`. A chave fica
+fora do repositório: use a variável de ambiente `REDEMET_API_KEY` ou um arquivo
+local `config.local.json` com `weather.redemet.api_key` (o arquivo é ignorado pelo
+Git). Não coloque a chave no `config.json`.
+
 Em **Configurações**, os ajustes ficam em cartões compactos agrupados por
 **Geral**, **Mapa e dados** e **Aeronave e gravação**.
 O Pilot ID do SimBrief fica oculto: o cartão mostra apenas se há um ID salvo e

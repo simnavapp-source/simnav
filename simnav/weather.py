@@ -1,15 +1,20 @@
-"""Aviation weather (METAR/TAF) from aviationweather.gov — keyless, worldwide.
+"""Aviation weather (METAR/TAF).
 
-The API returns JSON arrays with the raw observation plus decoded fields
-(``wdir``, ``wspd``, ``visib``, ``altim``, ``clouds``, ``fltCat`` ...). Results are
-cached for a few minutes because the METAR cycle updates hourly.
+Brazil uses REDEMET/DECEA when an API key is available; everywhere else (and as
+a fallback) the keyless AWC/NOAA feeds are used. AWC returns JSON arrays with
+the raw observation plus decoded fields (``wdir``, ``wspd``, ``visib``,
+``altim``, ``clouds``, ``fltCat`` ...). Results are cached for a few minutes
+because the METAR cycle updates hourly.
 """
 
 import asyncio
+import json
 import math
+import os
 import re
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import List, Optional
 
 import httpx
@@ -23,6 +28,47 @@ NOAA_METAR_URL = "https://tgftp.nws.noaa.gov/data/observations/metar/stations/{i
 
 USER_AGENT = "SimNav/0.1 (flight deck)"
 HEADERS = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+
+# REDMET/DECEA: fonte primária de METAR/TAF no Brasil. Fora do Brasil seguem
+# valendo AWC/NOAA. A chave nunca fica no config versionado: é lida de
+# REDEMET_API_KEY, de config.local.json (ignorado pelo Git) ou, se o usuário
+# insistir, da própria config carregada.
+REDEMET_BASE = "https://api-redemet.decea.mil.br"
+REDEMET_BRAZIL_PREFIXES = ("SB", "SD", "SI", "SJ", "SN", "SS", "SW", "SY")
+REDEMET_LOCAL_CONFIG = "config.local.json"
+
+
+def _local_secrets() -> dict:
+    override = os.environ.get("SIMNAV_LOCAL_CONFIG")
+    candidates = (
+        [Path(override)] if override else
+        [Path(REDEMET_LOCAL_CONFIG), Path(__file__).resolve().parents[1] / REDEMET_LOCAL_CONFIG]
+    )
+    for path in candidates:
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                data = json.load(handle)
+        except Exception:
+            continue
+        return data if isinstance(data, dict) else {}
+    return {}
+
+
+def _redemet_api_key(config: Optional[dict] = None) -> str:
+    cfg = config or {}
+    redemet = (cfg.get("weather") or {}).get("redemet") or {}
+    local = (_local_secrets().get("weather") or {}).get("redemet") or {}
+    return str(
+        os.environ.get("REDEMET_API_KEY")
+        or local.get("api_key")
+        or redemet.get("api_key")
+        or ""
+    ).strip()
+
+
+def _is_brazil_icao(icao: str) -> bool:
+    code = str(icao or "").strip().upper()
+    return len(code) == 4 and code.startswith(REDEMET_BRAZIL_PREFIXES)
 
 
 def _first(payload):
@@ -129,9 +175,10 @@ def parse_metar_raw(raw: str, reference: Optional[datetime] = None) -> Optional[
     visibility = None
 
     for token in text.split():
+        token = token.rstrip("=")
         if token == "RMK":
             break
-        if token in ("METAR", "SPECI", "AUTO", "COR", "NIL"):
+        if token in ("METAR", "SPECI", "AUTO", "COR", "NIL", "="):
             continue
         if _TIME_RE.match(token):
             continue
@@ -333,6 +380,45 @@ async def _metar_sources(client, icao: str, grace: float = 0.35):
     return responses.get("awc"), responses.get("noaa")
 
 
+async def _redemet_get(client, base: str, path: str, icao: str, key: str, timeout: float):
+    if not key:
+        return None
+    url = f"{str(base).rstrip('/')}{path.format(icao=icao)}"
+    try:
+        response = await client.get(
+            url, headers={**HEADERS, "X-Api-Key": key}, timeout=timeout
+        )
+    except Exception:
+        return None
+    return response if _ok(response) else None
+
+
+async def _redemet_metar(client, base: str, icao: str, key: str, timeout: float):
+    response = await _redemet_get(
+        client, base, "/mensagens/metar/{icao}", icao, key, timeout
+    )
+    if response is None:
+        return None
+    try:
+        payload = response.json()
+    except Exception:
+        return None
+    return _redemet_metar_dict(_redemet_latest(payload))
+
+
+async def _redemet_taf(client, base: str, icao: str, key: str, timeout: float):
+    response = await _redemet_get(
+        client, base, "/mensagens/taf/{icao}", icao, key, timeout
+    )
+    if response is None:
+        return None
+    try:
+        payload = response.json()
+    except Exception:
+        return None
+    return _redemet_taf_dict(_redemet_latest(payload))
+
+
 def _qnh(altim):
     if altim is None:
         return None
@@ -373,6 +459,73 @@ def _taf_dict(item) -> Optional[dict]:
         "issue_time": item.get("issueTime"),
         "name": item.get("name"),
         "forecasts": item.get("fcsts") or [],
+        "source": "aviationweather",
+    }
+
+
+def _redemet_datetime(value):
+    if not value:
+        return None
+    text = str(value).strip().replace("T", " ")
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+        try:
+            return datetime.strptime(text, fmt).replace(tzinfo=timezone.utc)
+        except ValueError:
+            pass
+    return None
+
+
+def _redemet_iso(value):
+    stamp = _redemet_datetime(value)
+    return stamp.isoformat().replace("+00:00", "Z") if stamp else (str(value) if value else None)
+
+
+def _redemet_items(payload):
+    if not isinstance(payload, dict) or payload.get("status") is False:
+        return []
+    data = payload.get("data")
+    if isinstance(data, list):
+        return [item for item in data if isinstance(item, dict)]
+    if isinstance(data, dict) and isinstance(data.get("data"), list):
+        return [item for item in data["data"] if isinstance(item, dict)]
+    return []
+
+
+def _redemet_latest(items):
+    best = None
+    best_at = -1.0
+    for item in _redemet_items(items):
+        stamp = _redemet_datetime(item.get("validade_inicial"))
+        if stamp is None:
+            stamp = _redemet_datetime(item.get("recebimento"))
+        when = stamp.timestamp() if stamp else 0.0
+        if best is None or when > best_at:
+            best, best_at = item, when
+    return best
+
+
+def _redemet_metar_dict(item) -> Optional[dict]:
+    raw = str((item or {}).get("mens") or "").strip()
+    if not raw:
+        return None
+    reference = _redemet_datetime(item.get("validade_inicial")) or _redemet_datetime(item.get("recebimento"))
+    metar = parse_metar_raw(raw, reference=reference) or {}
+    metar["source"] = "redemet"
+    metar["obs_time"] = _redemet_iso(item.get("validade_inicial")) or metar.get("obs_time")
+    metar["name"] = item.get("id_localidade") or metar.get("name")
+    return metar
+
+
+def _redemet_taf_dict(item) -> Optional[dict]:
+    raw = str((item or {}).get("mens") or "").strip()
+    if not raw:
+        return None
+    return {
+        "raw": raw,
+        "issue_time": _redemet_iso(item.get("recebimento")) or _redemet_iso(item.get("validade_inicial")),
+        "name": item.get("id_localidade"),
+        "forecasts": [],
+        "source": "redemet",
     }
 
 
@@ -557,6 +710,11 @@ class WeatherClient:
             config.get("taf_cache_seconds", max(self.cache_seconds, 600))
         )
         self.timeout = float(config.get("timeout_s", 12))
+        redemet = config.get("redemet") or {}
+        self.redemet_enabled = bool(redemet.get("enabled", True))
+        self.redemet_base = str(redemet.get("base") or REDEMET_BASE)
+        self.redemet_timeout = float(redemet.get("timeout_s", self.timeout))
+        self.redemet_key = _redemet_api_key(config)
         self._metar_cache: dict = {}
         self._taf_cache: dict = {}
         self._client: Optional[httpx.AsyncClient] = None
@@ -593,9 +751,17 @@ class WeatherClient:
         cache[icao] = (time.time(), result)
         return result
 
+    def _use_redemet(self, icao: str) -> bool:
+        return bool(
+            self.redemet_enabled and self.redemet_key and _is_brazil_icao(icao)
+        )
+
     async def fetch_metar(self, icao: str, force: bool = False) -> dict:
         icao = (icao or "").strip().upper()
-        result = {"icao": icao, "available": False, "metar": None, "error": None}
+        result = {
+            "icao": icao, "available": False, "metar": None, "error": None,
+            "source": "AWC/NOAA",
+        }
         if not self.enabled:
             result["error"] = "disabled"
             return result
@@ -608,6 +774,16 @@ class WeatherClient:
         if cached is not None:
             return cached
         previous = self._metar_cache.get(icao)
+        if self._use_redemet(icao):
+            metar = await _redemet_metar(
+                self._http(), self.redemet_base, icao,
+                self.redemet_key, self.redemet_timeout,
+            )
+            if metar:
+                result["metar"] = metar
+                result["available"] = True
+                result["source"] = "REDMET"
+                return self._store(self._metar_cache, icao, result)
         try:
             metar_resp, noaa_resp = await _metar_sources(self._http(), icao)
         except Exception as exc:
@@ -633,7 +809,10 @@ class WeatherClient:
 
     async def fetch_taf(self, icao: str, force: bool = False) -> dict:
         icao = (icao or "").strip().upper()
-        result = {"icao": icao, "available": False, "taf": None, "error": None}
+        result = {
+            "icao": icao, "available": False, "taf": None, "error": None,
+            "source": "AWC/NOAA",
+        }
         if not self.enabled:
             result["error"] = "disabled"
             return result
@@ -646,6 +825,16 @@ class WeatherClient:
         if cached is not None:
             return cached
         previous = self._taf_cache.get(icao)
+        if self._use_redemet(icao):
+            taf = await _redemet_taf(
+                self._http(), self.redemet_base, icao,
+                self.redemet_key, self.redemet_timeout,
+            )
+            if taf:
+                result["taf"] = taf
+                result["available"] = True
+                result["source"] = "REDMET"
+                return self._store(self._taf_cache, icao, result)
         try:
             taf_resp = await self._http().get(
                 TAF_URL, params={"ids": icao, "format": "json"}
@@ -678,6 +867,7 @@ class WeatherClient:
             "available": bool(metar_data.get("metar") or taf_data.get("taf")),
             "metar": metar_data.get("metar"),
             "taf": taf_data.get("taf"),
+            "source": metar_data.get("source") or taf_data.get("source") or "AWC/NOAA",
             "error": None,
         }
         if not result["available"]:

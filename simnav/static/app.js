@@ -8658,6 +8658,11 @@ function AirportInfoCard(info, opts) {
     : "";
   const metarRaw = metar.raw || (weather.error ? `sem observacao (${weather.error})` : "--");
   const tafRaw = taf.raw || (weather.taf_pending ? "Carregando TAF..." : "--");
+  const metarSourceLabel = weatherSourceName(weather.source || metar.source);
+  const tafSourceLabel = weatherSourceName(taf.source || weather.source || metar.source);
+  const sourceText = tafRaw && tafSourceLabel !== metarSourceLabel
+    ? `METAR ${metarSourceLabel} · TAF ${tafSourceLabel}` : metarSourceLabel;
+  const weatherSourceHtml = `<div class="ap-section__source ap-wx-source">Fonte: ${escHtml(sourceText)}</div>`;
   const sun = airportSunTimes(lat, lon);
   const largest = airportLargestRunway(openRunways);
   const sunLabel = sun ? `${sun.sunrise} / ${sun.sunset} UTC` : "--";
@@ -8739,7 +8744,7 @@ function AirportInfoCard(info, opts) {
       `</button>` +
     `</div>`;
   const weatherHtml =
-    weatherActionsHtml +
+    weatherActionsHtml + weatherSourceHtml +
     `<div class="ap-section${compact ? " ap-section--weather" : ""}"><label>METAR</label><pre${attr("ap-metar")} class="metar${compact ? " metar--clamp" : ""}">${escHtml(metarRaw)}</pre>${tools("metar")}</div>` +
     `<div class="ap-section${compact ? " ap-section--weather" : ""}"><label>TAF</label><pre${attr("ap-taf")} class="metar${compact ? " metar--clamp" : ""}">${escHtml(tafRaw)}</pre>${tools("taf")}</div>`;
   const runwaysHtml = `<div class="ap-section"><label>Pistas</label>` +
@@ -32851,6 +32856,13 @@ function meteoDecode(raw, metar){
   const temps = tempToken ? meteoParseTempToken(tempToken[0]) : {temp: isFinite(Number(metar?.temp_c))?Number(metar.temp_c):null, dew: isFinite(Number(metar?.dewpoint_c))?Number(metar.dewpoint_c):null};
   return {raw:String(raw||""), clouds, cavok, wx, visM, ceilingFt, cat, qnh, wind, temp:temps.temp, dew:temps.dew};
 }
+function weatherSourceName(value){
+  const raw = String(value || "").trim();
+  const key = raw.toLowerCase();
+  if (key === "redemet") return "REDMET";
+  if (key === "aviationweather" || key === "noaa" || key === "awc/noaa") return "AWC/NOAA";
+  return raw || "AWC/NOAA";
+}
 function meteoResultHtml(payload, opts){
   opts = opts || {};
   const includeIds = opts.ids === true;
@@ -32893,12 +32905,16 @@ function meteoResultHtml(payload, opts){
   const tafText = meteoFormatTaf(tafRaw);
   const rwy = meteoBuildRunways(airport, metar, raw, payload?.suggested_runway || payload?.suggested || null);
   const ageLabel = ageMin==null?"--":(ageMin+" min");
+  const sourceLabel = weatherSourceName(payload?.source || metar?.source);
+  const tafSourceLabel = weatherSourceName(taf?.source || payload?.source || metar?.source);
+  const sourceText = tafRaw && tafSourceLabel !== sourceLabel
+    ? `METAR ${sourceLabel} · TAF ${tafSourceLabel}` : sourceLabel;
 
   return `
     <div class="meteo-title-row"${blockId("title")}>
       <div>
         <div class="meteo-title">METAR ${escHtml(icao)}${name}</div>
-        <div class="meteo-meta"><span>${escHtml(local)}</span><span class="meteo-age ${ageCls}">${escHtml(ageLabel)}</span>${refresh ? `<button data-meteo-refresh id="meteo-refresh" class="meteo-copy" type="button">Atualizar</button>` : ""}</div>
+        <div class="meteo-meta"><span>${escHtml(local)}</span><span class="meteo-age ${ageCls}">${escHtml(ageLabel)}</span><span class="meteo-source">Fonte: ${escHtml(sourceText)}</span>${refresh ? `<button data-meteo-refresh id="meteo-refresh" class="meteo-copy" type="button">Atualizar</button>` : ""}</div>
       </div>
     </div>
     <div class="meteo-rawbox"${blockId("metar")}><div class="meteo-rawbox__head"><span class="meteo-rawbox__title">METAR</span><button class="meteo-copy" type="button" data-copy="${escHtml(raw)}">Copiar</button></div><pre class="meteo-raw">${escHtml(raw)}</pre></div>

@@ -742,7 +742,16 @@ DEFAULT_CONFIG = {
     "perfis": [],
     "perfisCfg": {"preferirTocTod": True},
     "airac": {"auto": True},
-    "weather": {"enabled": True, "cache_seconds": 300, "timeout_s": 12},
+    "weather": {
+        "enabled": True,
+        "cache_seconds": 300,
+        "timeout_s": 12,
+        "redemet": {
+            "enabled": True,
+            "base": "https://api-redemet.decea.mil.br",
+            "timeout_s": 10,
+        },
+    },
     "simbrief": {"enabled": True, "username": "", "userid": ""},
     "storage": {"db_path": "simnav.db"},
     # Caixa preta: pasta dos voos gravados e taxa de amostragem. A gravação em
