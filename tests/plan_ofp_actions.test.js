@@ -37,6 +37,11 @@ function assertSourceGuards() {
   assert(app.includes("downloadOfpHtml"), "função de download do OFP ausente");
   assert(app.includes('data-foot="ofp-download"'), "ação de download no rodapé ausente");
   assert(app.includes('data-foot="generate-ofp"'), "geração local do OFP ausente no rodapé");
+  assert(app.includes('data-foot="vatsim-export"') && app.includes('data-foot="ivao-export"'),
+    "ações de VATSIM/IVAO ausentes no rodapé");
+  assert(app.includes('openNetworkFlightPlan("vatsim", plan)') &&
+    app.includes('openNetworkFlightPlan("ivao", plan)'),
+  "cliques de VATSIM/IVAO não estão ligados ao envio");
   assert(app.includes("generator: \"simnav-local\"") && app.includes("p.ofp.plan_html = buildLocalOfpHtml(p);"),
     "o OFP gerado localmente não ficou disponível para download");
   assert(app.includes('data-action="download-ofp"'), "ação de download na prévia ausente");
@@ -276,6 +281,57 @@ async function runChannel(channel) {
         `SimBrief recebeu origem/destino errados: ${simbriefUrl}`);
     });
 
+    await step(channel, "VATSIM e IVAO abrem com o FPL atual", async () => {
+      await seedPlan(page, { origem: "manual" });
+      await page.evaluate(() => {
+        const p = planStore.get();
+        p.flight_number = "NAV123";
+        p.aircraft_icao = "A320";
+        p.aircraft_reg = "PRABC";
+        p.operator = "NAV";
+        p.cruise_fl = 350;
+        p.cruise_alt = 35000;
+        p.etd = "2026-12-03T13:45:00Z";
+        p.ofp = p.ofp || {};
+        p.ofp.times = { est_time_enroute: "02:10:00", endurance: "03:25:00" };
+        p.ofp.aircraft_info = {
+          icaocode: "A320", reg: "PRABC", equip_category: "M",
+          equip_navigation: "SDE2E3FGHIRWY", equip_transponder: "LB1",
+        };
+        p.ofp.atc = { flight_type: "S", flight_rules: "I",
+          section18: "PBN/B2 PER/C RMK/TCAS" };
+        planStore.set(p, { persist: false });
+        renderPlanFooter(p, !!(p.ofp && p.ofp.plan_html));
+        window.__networkOpened = [];
+        window.open = (url) => { window.__networkOpened.push(String(url || "")); return null; };
+      });
+
+      await page.click('[data-foot="vatsim-export"]');
+      const vatsimUrl = await page.evaluate(() => window.__networkOpened.pop() || "");
+      assert(vatsimUrl.startsWith("https://my.vatsim.net/pilots/flightplan?"),
+        `VATSIM não abriu: ${vatsimUrl}`);
+      const vatsim = new URL(vatsimUrl);
+      assert.strictEqual(vatsim.searchParams.get("fuel_time"), "0325");
+      assert(vatsim.searchParams.get("raw").includes("(FPL-NAV123-IS") &&
+        vatsim.searchParams.get("raw").includes("-A320/M-SDE2E3FGHIRWY/LB1"),
+        `FPL da VATSIM incorreto: ${vatsim.searchParams.get("raw")}`);
+
+      await page.click('[data-foot="ivao-export"]');
+      const ivaoUrl = await page.evaluate(() => window.__networkOpened.pop() || "");
+      assert(ivaoUrl.startsWith("https://fpl.ivao.aero/flight-plans/create?flightPlan="),
+        `IVAO não abriu: ${ivaoUrl}`);
+      const payload = JSON.parse(Buffer.from(
+        decodeURIComponent(ivaoUrl.split("flightPlan=")[1]), "base64").toString("utf8"));
+      assert.strictEqual(payload.callsign, "NAV123");
+      assert.strictEqual(payload.aircraftId, "A320");
+      assert.deepStrictEqual(payload.aircraftEquipments,
+        ["S", "D", "E2", "E3", "F", "G", "H", "I", "R", "W", "Y"]);
+      assert.strictEqual(payload.altitudeType, "F");
+      assert.strictEqual(payload.altitude, 350);
+      assert.strictEqual(payload.eet, 7800);
+      assert.strictEqual(payload.endurance, 12300);
+    });
+
     await step(channel, "Regeneração direta sem editar a rota", async () => {
       await seedPlan(page, { origem: "manual" });
       await page.click('[data-foot="generate-ofp"]');
@@ -344,7 +400,7 @@ async function runChannel(channel) {
       });
       await page.evaluate(() => insertWaypointFromSearch("MEUPO", -23.5, -46.6, "user"));
       await page.waitForFunction(() =>
-        (document.getElementById("route-input") || {}).value?.includes("2330.000S04636.000W"),
+        (document.getElementById("route-input") || {}).value?.includes("233000S0463600W"),
       null, { timeout: 10000 });
 
       const outputs = await page.evaluate(() => {
@@ -354,13 +410,13 @@ async function runChannel(channel) {
           input: document.getElementById("route-input").value,
           storedRoute: p.route,
           simbrief: u.searchParams.get("route"),
-          ofp: buildLocalOfpHtml(p).includes("2330.000S04636.000W"),
-          fpl: buildFplText(p).includes("2330.000S04636.000W"),
+          ofp: buildLocalOfpHtml(p).includes("233000S0463600W"),
+          fpl: buildFplText(p).includes("233000S0463600W"),
         };
       });
       assert(!outputs.input.includes("MEUPO"), `apelido local no campo de rota: ${outputs.input}`);
       assert(!outputs.storedRoute.includes("MEUPO"), `apelido local na rota salva: ${outputs.storedRoute}`);
-      assert(outputs.simbrief.includes("2330.000S04636.000W"), `SimBrief sem coordenada: ${outputs.simbrief}`);
+      assert(outputs.simbrief.includes("233000S0463600W"), `SimBrief sem coordenada: ${outputs.simbrief}`);
       assert(!outputs.simbrief.includes("MEUPO"), `SimBrief recebeu apelido local: ${outputs.simbrief}`);
       assert(outputs.ofp && outputs.fpl, "OFP/FPL não receberam a coordenada do ponto local");
     });

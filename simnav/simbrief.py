@@ -329,6 +329,7 @@ def _parse_ofp(data, navlog_fixes):
     origin = data.get("origin") if isinstance(data.get("origin"), dict) else {}
     destination = data.get("destination") if isinstance(data.get("destination"), dict) else {}
     aircraft = data.get("aircraft") if isinstance(data.get("aircraft"), dict) else {}
+    atc = data.get("atc") if isinstance(data.get("atc"), dict) else {}
     fuel = data.get("fuel") if isinstance(data.get("fuel"), dict) else {}
     weights = data.get("weights") if isinstance(data.get("weights"), dict) else {}
     times = data.get("times") if isinstance(data.get("times"), dict) else {}
@@ -356,7 +357,17 @@ def _parse_ofp(data, navlog_fixes):
                                  "metar", "taf", "pos_lat", "pos_long"]),
         "destination": _pick(destination, ["icao_code", "iata_code", "name", "plan_rwy",
                                            "metar", "taf", "pos_lat", "pos_long"]),
-        "aircraft_info": _pick(aircraft, ["icaocode", "icao_code", "base_type", "iata_code", "name", "reg", "engines"]),
+        "aircraft_info": _pick(aircraft, [
+            "icaocode", "icao_code", "base_type", "iata_code", "name", "reg", "engines",
+            # Item 10 da ficha do SimBrief: permite preencher VATSIM/IVAO sem
+            # depender de um perfil local já cadastrado.
+            "equip", "equip_category", "equip_navigation", "equip_transponder",
+        ]),
+        "atc": _pick(atc, [
+            "flightplan_text", "route", "callsign", "flight_type", "flight_rules",
+            "initial_spd", "initial_spd_unit", "initial_alt", "initial_alt_unit",
+            "section18",
+        ]),
         "summary": _pick(general, [
             "release", "flight_number", "is_etops", "cruise_profile", "climb_profile",
             "descent_profile", "alternate_profile", "reserve_profile", "costindex",

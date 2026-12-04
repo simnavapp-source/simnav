@@ -113,6 +113,31 @@ class SimBriefTest(unittest.TestCase):
         dup["data"]["navlog"] = {"fixes": [{"ident": "SBGO"}, {"ident": "SBGO"}]}
         self.assertEqual([w["ident"] for w in parse(dup)["waypoints"]], ["SBGO"])
 
+    def test_network_item10_and_item18_are_exposed(self):
+        payload = make_payload()
+        payload["data"]["aircraft"].update({
+            "reg": "N208UH",
+            "equip": "M-SADE3FGHIJ3J4J7P2RWXY/HB1D1",
+            "equip_category": "M",
+            "equip_navigation": "SADE3FGHIJ3J4J7P2RWXY",
+            "equip_transponder": "HB1D1",
+        })
+        payload["data"]["atc"] = {
+            "callsign": "WIG2784",
+            "flight_type": "S",
+            "flight_rules": "I",
+            "section18": "PBN/A1B1C1D1L1O1S2 DOF/261114 REG/N208UH OPR/WIG PER/C RMK/TCAS",
+        }
+        plan = parse(payload)
+        info = plan["ofp"]["aircraft_info"]
+        self.assertEqual(info["equip_navigation"], "SADE3FGHIJ3J4J7P2RWXY")
+        self.assertEqual(info["equip_transponder"], "HB1D1")
+        self.assertEqual(info["equip_category"], "M")
+        atc = plan["ofp"]["atc"]
+        self.assertEqual(atc["flight_type"], "S")
+        self.assertEqual(atc["flight_rules"], "I")
+        self.assertIn("PBN/A1B1C1D1L1O1S2", atc["section18"])
+
     def test_navlog_legacy_fixes_list(self):
         payload = {"general": {"route": "KJFK DCT BDL"}, "origin": {"icao_id": "KJFK"},
                    "destination": {"icao_id": "KBOS"}, "fixes": [{"ident": "KJFK"},

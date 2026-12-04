@@ -362,6 +362,28 @@ coordenadas no formato `lat,lon` (ex.: `-23.43,-46.47`). Aeroportos do índice m
 pontos de usuário/coordenadas viram `DDMMSSNDDDMMSSE` (segundos inteiros, sem
 ponto decimal); fixos e aerovias publicados mantêm o identificador.
 
+### Envio para VATSIM e IVAO
+
+O rodapé do Plano de Voo oferece **Enviar ao VATSIM** e **Enviar ao IVAO**, ao
+lado do SimBrief. O envio só preenche o formulário da rede: o piloto precisa
+estar logado na VATSIM ou na IVAO para revisar e protocolar o plano.
+
+- **VATSIM**: abre `my.vatsim.net/pilots/flightplan` com o FPL ICAO bruto em
+  `raw` e a autonomia em `fuel_time` (`HHMM`).
+- **IVAO**: abre `fpl.ivao.aero/flight-plans/create` com o objeto JSON da API
+  em base64 no parâmetro `flightPlan` (regras, tipo, aeronave, categoria de
+  turbulência, equipamentos, transponder, origem/destino/alternativa, hora,
+  velocidade/nível, rota, EET, autonomia, POB e item 18).
+
+Os dois lados usam os mesmos dados do plano e do perfil da aeronave: callsign
+(número do voo ou matrícula), regras, tipo de voo, tipo ICAO, categoria de
+turbulência, equipamento/transponder, PBN, performance, matrícula, operador e
+DOF. Rota, EET, autonomia e POB vêm do OFP; sem autonomia o campo é estimado
+pelo combustível e consumo do perfil. Se faltar callsign, tipo de aeronave,
+velocidade ou nível, o envio é bloqueado com a lista do que completar. Campos
+opcionais ausentes usam o default ICAO (`M` para turbulência e `S` para
+equipamento/transponder) e o piloto recebe o aviso para conferir na rede.
+
 ## Fontes de cartas
 
 As cartas são buscadas **ao vivo** (não há banco de cartas no PC) e agregadas por

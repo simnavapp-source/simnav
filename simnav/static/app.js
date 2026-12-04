@@ -22139,6 +22139,419 @@ function simbriefExportUrl(plan) {
   return "https://dispatch.simbrief.com/options/custom?" + params.toString();
 }
 
+// ---------- Envio para redes virtuais (VATSIM / IVAO) ----------
+// A VATSIM recebe o FPL ICAO bruto em `raw` e a autonomia em `fuel_time` (HHMM).
+// A IVAO recebe um objeto JSON em base64 no parâmetro `flightPlan`. As duas redes
+// usam os mesmos dados do plano; quando um campo do item 10/18 não existe no
+// perfil, o envio continua possível com o default ICAO e o piloto é avisado.
+function networkFlightPlanCallsign(plan) {
+  const p = plan || {};
+  const ofp = p.ofp || {};
+  const info = ofp.aircraft_info || {};
+  const candidates = [
+    p.flight_number, ofp.callsign, ofp.flight_number,
+    p.aircraft_reg, info.reg, p.registration,
+  ];
+  for (const candidate of candidates) {
+    const value = String(candidate || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (value) return value;
+  }
+  return "";
+}
+
+function networkFlightRules(plan) {
+  const p = plan || {};
+  const profile = (typeof activeProfileForPlan === "function" ? activeProfileForPlan(p) : null) || {};
+  const sb = profile.simbrief || {};
+  const atc = (p.ofp && p.ofp.atc) || {};
+  const rules = String(p.rules || sb.flight_rules || atc.flight_rules || "").trim().toUpperCase();
+  if (rules === "VFR" || rules === "V") return "V";
+  return "I";
+}
+
+function networkFlightType(plan, profile, ofp) {
+  const sb = (profile && profile.simbrief) || {};
+  const atc = (ofp && ofp.atc) || {};
+  const raw = String(sb.flight_type || (plan && plan.flight_type) || atc.flight_type || "")
+    .trim().toUpperCase();
+  if (/^[SNGMX]$/.test(raw)) return raw;
+  const flight = String((plan && plan.flight_number) || (ofp && (ofp.flight_number || ofp.callsign)) || "").toUpperCase();
+  return /^[A-Z]{2,3}\s*\d{1,5}$/.test(flight) ? "S" : "G";
+}
+
+function networkAircraftType(plan, profile, ofp) {
+  const p = plan || {};
+  const info = (ofp && ofp.aircraft_info) || {};
+  const sb = (profile && profile.simbrief) || {};
+  const candidates = [
+    p.aircraft_icao, info.icaocode, info.base_type, info.icao_code, info.list_type,
+    sb.base_type, profile && profile.icao, p.aircraft_type, p.aircraft, p.tipo,
+  ];
+  for (const candidate of candidates) {
+    const code = typeof normIcaoCode === "function" ? normIcaoCode(candidate) : String(candidate || "").toUpperCase();
+    if (/^[A-Z0-9]{2,4}$/.test(code)) return code;
+  }
+  return "";
+}
+
+function networkWakeCategory(plan, profile) {
+  const sb = (profile && profile.simbrief) || {};
+  const p = plan || {};
+  const info = (p.ofp && p.ofp.aircraft_info) || {};
+  const candidates = [sb.wtc, sb.cat, info.equip_category, p.aircraft_wake, p.wake, p.wtc];
+  for (const candidate of candidates) {
+    const code = String(candidate || "").toUpperCase().replace(/[^A-Z0-9]/g, "").charAt(0);
+    if (/^[LMHJS]$/.test(code)) return code;
+  }
+  return "";
+}
+
+// Separa "SDE2E3FGHIRWXY" em ["S","D","E2","E3",...] como a IVAO espera.
+function splitIcaoEquipmentCode(value) {
+  const text = String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const parts = [];
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (i + 1 < text.length && /\d/.test(text[i + 1])) {
+      parts.push(ch + text[i + 1]);
+      i += 1;
+    } else {
+      parts.push(ch);
+    }
+  }
+  return parts;
+}
+
+function networkEquipment(plan, profile) {
+  const p = plan || {};
+  const sb = (profile && profile.simbrief) || {};
+  const info = (p.ofp && p.ofp.aircraft_info) || {};
+  let equip = String(sb.equip || sb.equipment || info.equip_navigation || info.equip ||
+    p.aircraft_equip || p.equip || "").toUpperCase().replace(/\s+/g, "");
+  let transponder = String(sb.transponder || info.equip_transponder || p.transponder || "")
+    .toUpperCase().replace(/\s+/g, "");
+  // A ficha do SimBrief às vezes traz o item 10 completo ("M-SDFGIRY/S").
+  if (equip.includes("-")) equip = equip.slice(equip.lastIndexOf("-") + 1);
+  if (equip.includes("/")) {
+    const pieces = equip.split("/");
+    equip = pieces[0] || "";
+    if (!transponder) transponder = pieces[1] || "";
+  }
+  return {
+    equip: equip.replace(/[^A-Z0-9]/g, ""),
+    transponder: transponder.replace(/[^A-Z0-9]/g, ""),
+  };
+}
+
+function networkFlightDate(plan) {
+  const p = plan || {};
+  let date = null;
+  const etd = p.etd;
+  if (etd !== undefined && etd !== null && String(etd).trim()) {
+    const text = String(etd).trim();
+    if (/^\d{9,}$/.test(text)) {
+      const numeric = Number(text);
+      date = new Date(text.length <= 10 ? numeric * 1000 : numeric);
+    } else {
+      date = new Date(text);
+    }
+    if (isNaN(date.getTime())) date = null;
+  }
+  if (!date && p.flight_date) {
+    const m = String(p.flight_date).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) date = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  }
+  return date || new Date();
+}
+
+function networkDepartureTime(plan) {
+  const date = networkFlightDate(plan);
+  return {
+    hhmm: String(date.getUTCHours()).padStart(2, "0") + String(date.getUTCMinutes()).padStart(2, "0"),
+    seconds: date.getUTCHours() * 3600 + date.getUTCMinutes() * 60 + date.getUTCSeconds(),
+  };
+}
+
+function networkDateOfFlight(plan) {
+  const date = networkFlightDate(plan);
+  return String(date.getUTCFullYear()).slice(-2) +
+    String(date.getUTCMonth() + 1).padStart(2, "0") +
+    String(date.getUTCDate()).padStart(2, "0");
+}
+
+// Aceita "02:10:00", "130 min", 130 (minutos) e valores em segundos do XML
+// antigo do SimBrief (acima de 10 h trata-se de segundos).
+function networkDurationMinutes(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  if (/^\d+(?:[.,]\d+)?$/.test(text)) {
+    const n = Number(text.replace(",", "."));
+    if (!isFinite(n) || n <= 0) return null;
+    return n > 600 ? n / 60 : n;
+  }
+  let m = text.match(/^(\d+(?:[.,]\d+)?)\s*min$/i);
+  if (m) return Number(m[1].replace(",", "."));
+  m = text.match(/^(\d+):(\d+)(?::(\d+(?:[.,]\d+)?))?$/);
+  if (m) {
+    return Number(m[1]) * 60 + Number(m[2]) +
+      (m[3] ? Number(m[3].replace(",", ".")) / 60 : 0);
+  }
+  return null;
+}
+
+function networkEetMinutes(plan, ofp) {
+  const p = plan || {};
+  const o = ofp || {};
+  const times = o.times || {};
+  const planTimes = p.times || {};
+  let minutes = networkDurationMinutes(times.est_time_enroute);
+  if (minutes == null) minutes = networkDurationMinutes(planTimes.est_time_enroute);
+  if (minutes == null) minutes = networkDurationMinutes(p.block_time);
+  if (minutes == null) minutes = networkDurationMinutes(p.ete_min);
+  if (minutes == null) {
+    const distance = Number(p.total_distance_nm) || Number((o.summary || {}).route_distance) || 0;
+    const tas = Number(typeof effectiveManualTas === "function" ? effectiveManualTas(p) : p.tas) || 0;
+    if (distance > 0 && tas > 0) minutes = distance / tas * 60;
+  }
+  return minutes;
+}
+
+function networkEnduranceMinutes(plan, ofp, profile) {
+  const p = plan || {};
+  const o = ofp || {};
+  const fuel = o.fuel || {};
+  const planTimes = p.times || {};
+  let minutes = networkDurationMinutes((o.times || {}).endurance);
+  if (minutes == null) minutes = networkDurationMinutes(planTimes.endurance);
+  if (minutes == null) {
+    const sb = (profile && profile.simbrief) || {};
+    const cruiseFlow = Number(profile && profile.cruzeiro && profile.cruzeiro.consumoHora);
+    let flow = Number(sb.fuel_flow_kg_h) || (isFinite(cruiseFlow) ? cruiseFlow : 0);
+    if (profile && profile.unidade === "lb") flow *= 0.45359237;
+    const onboard = Number(fuel.plan_ramp) || Number(p.fuel_ramp_kg) ||
+      Number((p.fuel || {}).block_kg) || Number(fuel.plan_takeoff);
+    if (flow > 0 && onboard > 0) minutes = onboard / flow * 60;
+  }
+  return minutes;
+}
+
+function networkSection18Item(text, key) {
+  const source = String(text || "");
+  const token = String(key || "").replace(/[^A-Z]/gi, "").toUpperCase();
+  if (!source || !token) return "";
+  const match = source.match(new RegExp("(?:^|\\s)" + token + "/([^\\s]+)", "i"));
+  return match ? match[1].trim() : "";
+}
+
+function networkSection18(plan, profile) {
+  const p = plan || {};
+  const sb = (profile && profile.simbrief) || {};
+  const info = (p.ofp && p.ofp.aircraft_info) || {};
+  const atc = (p.ofp && p.ofp.atc) || {};
+  const source18 = atc.section18 || p.flight_plan || "";
+  const parts = [];
+  const pbn = typeof normIcaoCode === "function"
+    ? normIcaoCode(sb.pbn || p.pbn || networkSection18Item(source18, "PBN")) : "";
+  if (pbn) parts.push("PBN/" + pbn);
+  parts.push("DOF/" + networkDateOfFlight(p));
+  const reg = String(p.aircraft_reg || info.reg || sb.reg || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (reg) parts.push("REG/" + reg);
+  const opr = String(p.operator || sb.operator || networkSection18Item(source18, "OPR") || "")
+    .toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (opr && opr.length <= 4) parts.push("OPR/" + opr);
+  const per = typeof normIcaoCode === "function"
+    ? normIcaoCode(sb.per || p.per || networkSection18Item(source18, "PER")) : "";
+  if (per) parts.push("PER/" + per);
+  const extraMatch = String(source18 || "").match(/(?:^|\s)RMK\/(.*)$/i);
+  const extra = String(sb.extrarmk || p.extrarmk || (extraMatch ? extraMatch[1] : "") || "")
+    .trim().replace(/^RMK\//i, "");
+  if (extra) parts.push("RMK/" + extra.replace(/\)\s*$/, ""));
+  return parts.join(" ");
+}
+
+function networkSpeedLevel(plan, rules) {
+  const tas = Math.round(Number(typeof effectiveManualTas === "function"
+    ? effectiveManualTas(plan) : (plan || {}).tas) || 0);
+  const fl = Number((plan || {}).cruise_fl || 0);
+  const alt = Number((plan || {}).cruise_alt || (fl > 0 ? fl * 100 : 0));
+  const speed = tas > 0 ? "N" + String(tas).padStart(4, "0") : "";
+  let level = "";
+  if (rules === "V" && alt > 0 && alt < 18000) {
+    level = "A" + String(Math.round(alt / 100)).padStart(3, "0");
+  } else if (fl > 0) {
+    level = "F" + String(Math.round(fl)).padStart(3, "0");
+  } else if (alt > 0) {
+    level = "A" + String(Math.round(alt / 100)).padStart(3, "0");
+  }
+  return { speed, level, tas, fl, alt };
+}
+
+// O campo de rota do FPL não repete origem/destino e não leva SID/STAR.
+function networkRouteForFpl(plan) {
+  const p = plan || {};
+  const dep = String(p.dep_icao || p.dep || "").toUpperCase();
+  const arr = String(p.arr_icao || p.arr || "").toUpperCase();
+  const tokens = String(routeForFlightPlan(p) || "").split(/\s+/).filter(Boolean);
+  const isEndpoint = (token, icao) => icao && token.toUpperCase() === icao;
+  while (tokens.length && (isEndpoint(tokens[0], dep) || /^(SID|STAR)$/i.test(tokens[0]))) tokens.shift();
+  while (tokens.length && (isEndpoint(tokens[tokens.length - 1], arr) ||
+    /^(SID|STAR)$/i.test(tokens[tokens.length - 1]))) tokens.pop();
+  while (tokens.length && /^DCT$/i.test(tokens[0])) tokens.shift();
+  while (tokens.length && /^DCT$/i.test(tokens[tokens.length - 1])) tokens.pop();
+  return tokens.join(" ") || "DCT";
+}
+
+function networkHHMM(minutes) {
+  const total = Math.max(0, Math.round(Number(minutes) || 0));
+  return String(Math.floor(total / 60)).padStart(2, "0") + String(total % 60).padStart(2, "0");
+}
+
+function buildNetworkFlightPlan(plan) {
+  const p = plan || (typeof planStore !== "undefined" && planStore.value) || null;
+  if (!p || !p.dep || !p.arr) return null;
+  const ofp = p.ofp || {};
+  const profile = (typeof activeProfileForPlan === "function" ? activeProfileForPlan(p) : null) || {};
+  const callsign = networkFlightPlanCallsign(p);
+  const dep = String(p.dep_icao || p.dep || "").toUpperCase();
+  const arr = String(p.arr_icao || p.arr || "").toUpperCase();
+  const alt = String(p.alt_icao || p.alt || "").toUpperCase();
+  const alt2 = String((Array.isArray(p.alternates) && p.alternates[1] &&
+    (p.alternates[1].icao || p.alternates[1].ident)) || "").toUpperCase();
+  const rules = networkFlightRules(p);
+  const flightType = networkFlightType(p, profile, ofp);
+  const aircraftId = networkAircraftType(p, profile, ofp);
+  const route = networkRouteForFpl(p);
+  const speedLevel = networkSpeedLevel(p, rules);
+  const eetMinutes = networkEetMinutes(p, ofp);
+  let enduranceMinutes = networkEnduranceMinutes(p, ofp, profile);
+  let wake = networkWakeCategory(p, profile);
+  const equipment = networkEquipment(p, profile);
+  let equip = equipment.equip;
+  let transponder = equipment.transponder;
+  const missing = [];
+  const critical = [];
+
+  if (!callsign) critical.push("callsign (número do voo ou matrícula)");
+  if (!dep || !arr) critical.push("origem/destino");
+  if (!aircraftId) critical.push("tipo de aeronave (perfil ou OFP)");
+  if (!speedLevel.speed) critical.push("velocidade de cruzeiro (TAS)");
+  if (!speedLevel.level) critical.push("nível de cruzeiro");
+  if (!wake) { wake = "M"; missing.push("categoria de turbulência (usando M)"); }
+  if (!equip) { equip = "S"; missing.push("equipamento ICAO (usando S)"); }
+  if (!transponder) { transponder = "S"; missing.push("transponder (usando S)"); }
+  if (eetMinutes == null) missing.push("tempo de voo (EET)");
+  if (enduranceMinutes == null) {
+    enduranceMinutes = eetMinutes;
+    if (eetMinutes != null) missing.push("autonomia (usando EET)");
+  }
+
+  return {
+    plan: p, ofp, profile, callsign, dep, arr, alt, alt2, rules, flightType, aircraftId,
+    route, wake, equip, transponder, missing, critical,
+    tas: speedLevel.tas, fl: speedLevel.fl, altFt: speedLevel.alt,
+    speed: speedLevel.speed, level: speedLevel.level,
+    eetMinutes, enduranceMinutes,
+    departureTime: networkDepartureTime(p),
+    remarks: networkSection18(p, profile),
+    pob: Number(p.pax_count != null ? p.pax_count : (ofp.weights || {}).pax_count),
+  };
+}
+
+function buildVatsimRawFpl(data) {
+  const d = data || {};
+  const lines = [
+    "(FPL-" + d.callsign + "-" + d.rules + d.flightType,
+    "-" + d.aircraftId + "/" + d.wake + "-" + d.equip + "/" + d.transponder,
+    "-" + d.dep + d.departureTime.hhmm,
+    "-" + d.speed + d.level + " " + d.route,
+    "-" + d.arr + networkHHMM(d.eetMinutes) + (d.alt ? " " + d.alt : ""),
+  ];
+  let raw = lines.join(" ");
+  if (d.remarks) raw += " -" + d.remarks;
+  return raw + ")";
+}
+
+function vatsimExportUrl(plan) {
+  const data = buildNetworkFlightPlan(plan);
+  if (!data || data.critical.length) return "";
+  const params = new URLSearchParams();
+  if (data.enduranceMinutes != null && data.enduranceMinutes > 0) {
+    params.set("fuel_time", networkHHMM(data.enduranceMinutes));
+  }
+  params.set("raw", buildVatsimRawFpl(data));
+  return "https://my.vatsim.net/pilots/flightplan?" + params.toString().replace(/\+/g, "%20");
+}
+
+function base64Utf8(text) {
+  const value = String(text);
+  if (typeof TextEncoder !== "undefined") {
+    const bytes = new TextEncoder().encode(value);
+    let binary = "";
+    bytes.forEach((b) => { binary += String.fromCharCode(b); });
+    return btoa(binary);
+  }
+  return btoa(unescape(encodeURIComponent(value)));
+}
+
+function ivaoExportUrl(plan) {
+  const data = buildNetworkFlightPlan(plan);
+  if (!data || data.critical.length) return "";
+  const altitudeType = data.rules === "V" && data.altFt > 0 && data.altFt < 18000
+    ? "A" : (data.fl > 0 ? "F" : (data.altFt > 0 ? "A" : "VFR"));
+  const altitude = altitudeType === "VFR" ? null
+    : (altitudeType === "A" ? Math.round(data.altFt / 100) : Math.round(data.fl));
+  const payload = {
+    callsign: data.callsign,
+    flightRules: data.rules,
+    flightType: data.flightType,
+    aircraftNumber: 1,
+    aircraftId: data.aircraftId,
+    aircraftWakeTurbulence: data.wake,
+    aircraftEquipments: splitIcaoEquipmentCode(data.equip),
+    aircraftTransponderTypes: splitIcaoEquipmentCode(data.transponder),
+    departureId: data.dep,
+    departureTime: data.departureTime.seconds,
+    cruisingSpeedType: "N",
+    cruisingSpeed: data.tas,
+    altitudeType,
+    altitude,
+    route: data.route,
+    arrivalId: data.arr,
+    eet: data.eetMinutes != null ? Math.round(data.eetMinutes * 60) : null,
+    alternativeId: data.alt || null,
+    alternative2Id: data.alt2 || null,
+    remarks: data.remarks || null,
+    endurance: data.enduranceMinutes != null ? Math.round(data.enduranceMinutes * 60) : null,
+    pob: isFinite(data.pob) && data.pob > 0 ? Math.round(data.pob) : null,
+  };
+  return "https://fpl.ivao.aero/flight-plans/create?flightPlan=" +
+    encodeURIComponent(base64Utf8(JSON.stringify(payload)));
+}
+
+function openNetworkFlightPlan(network, plan) {
+  const data = buildNetworkFlightPlan(plan);
+  const label = network === "vatsim" ? "VATSIM" : "IVAO";
+  if (!data) {
+    showActionToast("Não há plano completo para enviar ao " + label + ".", null, { duration: 3000 });
+    return;
+  }
+  if (data.critical.length) {
+    showActionToast("Complete antes de enviar ao " + label + ": " + data.critical.join("; ") + ".",
+      null, { duration: 6000 });
+    return;
+  }
+  const url = network === "vatsim" ? vatsimExportUrl(plan) : ivaoExportUrl(plan);
+  if (!url) {
+    showActionToast("Não foi possível montar o FPL para o " + label + ".", null, { duration: 3000 });
+    return;
+  }
+  window.open(url, "_blank", "noopener");
+  let message = label + " aberto com o plano.";
+  if (data.missing.length) message += " Confira: " + data.missing.join(", ") + ".";
+  showActionToast(message, null, { duration: data.missing.length ? 7000 : 2500 });
+}
+
 
 function cleanRouteForSimbrief(route) {
   return String(route || "").trim().split(/\s+/)
@@ -22922,6 +23335,8 @@ function renderPlanFooter(plan, hasHtml) {
     ? `<button class="plan-foot-secondary" type="button" data-foot="ofp-download">${PLAN_ICON_PDF}Baixar OFP</button>`
     : "";
   const simbriefBtn = `<button class="plan-foot-secondary" type="button" data-foot="simbrief-export" title="Abre o SimBrief com origem, destino, rota e alternativa preenchidos">Enviar ao SimBrief</button>`;
+  const vatsimBtn = `<button class="plan-foot-secondary" type="button" data-foot="vatsim-export" title="Abre o FPL da VATSIM com o plano preenchido; faça login na VATSIM antes">Enviar ao VATSIM</button>`;
+  const ivaoBtn = `<button class="plan-foot-secondary" type="button" data-foot="ivao-export" title="Abre o FPL da IVAO com o plano preenchido; faça login na IVAO antes">Enviar ao IVAO</button>`;
   const exportBtn = `<button class="plan-foot-secondary" type="button" data-foot="export" title="Exporta o plano em JSON, FMS, PLN, FPL ou PLN para GTN 750 (FPL.pln)">Exportar</button>`;
   const printBtn = `<button class="plan-foot-secondary" type="button" data-foot="print-ofp" title="Abre o OFP para impressão ou salvar em PDF">Imprimir OFP</button>`;
   const generateBtn = `<button class="plan-foot-primary" type="button" data-foot="generate-ofp" title="Gera o OFP localmente a partir da rota do plano">` +
@@ -22930,7 +23345,7 @@ function renderPlanFooter(plan, hasHtml) {
   const distText = `OFP ${dist.original} NM` + (dist.withProc != null ? ` · com procedimentos ≈ ${dist.withProc} NM` : "");
   foot.innerHTML =
     `<span class="plan-foot-distance">${escHtml(distText)}</span>` +
-    generateBtn + pdf + htmlDl + printBtn + exportBtn + simbriefBtn;
+    generateBtn + pdf + htmlDl + printBtn + exportBtn + simbriefBtn + vatsimBtn + ivaoBtn;
   const gen = foot.querySelector('[data-foot="generate-ofp"]');
   if (gen) gen.addEventListener("click", async () => {
     const label = gen.textContent;
@@ -22955,6 +23370,10 @@ function renderPlanFooter(plan, hasHtml) {
     window.open(url, "_blank", "noopener");
     showActionToast("SimBrief aberto com os dados do plano.", null, { duration: 2500 });
   });
+  const vatsim = foot.querySelector('[data-foot="vatsim-export"]');
+  if (vatsim) vatsim.addEventListener("click", () => openNetworkFlightPlan("vatsim", plan));
+  const ivao = foot.querySelector('[data-foot="ivao-export"]');
+  if (ivao) ivao.addEventListener("click", () => openNetworkFlightPlan("ivao", plan));
 }
 
 function routeColumns() {
@@ -23822,8 +24241,14 @@ function normalizeFlightPlanShape(plan) {
     const ft = Number(plan.cruise_alt);
     if (isFinite(ft)) plan.cruise_fl = Math.round(ft / 100);
   }
-  if (!plan.rules) plan.rules = plan.origem === "manual"
-    ? ((document.getElementById("route-rules") || {}).value || "IFR") : "IFR";
+  if (!plan.rules) {
+    // O SimBrief informa as regras no ATC flight plan; sem isso um plano VFR
+    // importado seria tratado como IFR pelo default do editor.
+    const atcRules = String(((plan.ofp || {}).atc || {}).flight_rules || "").trim().toUpperCase();
+    plan.rules = atcRules === "V" ? "VFR" : atcRules === "I" ? "IFR"
+      : (plan.origem === "manual"
+        ? ((document.getElementById("route-rules") || {}).value || "IFR") : "IFR");
+  }
   if (plan.tas === undefined) plan.tas = null;
   if (plan.etd === undefined) plan.etd = "";
   if (!plan.editor || typeof plan.editor !== "object") plan.editor = { snap: true, revisoes: 0 };

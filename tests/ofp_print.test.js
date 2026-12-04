@@ -45,9 +45,10 @@ const footerSrc = app.slice(app.indexOf("function renderPlanFooter(plan, hasHtml
   app.indexOf("function routeColumns()"));
 ok(footerSrc.includes('data-foot="generate-ofp"') && footerSrc.includes("Gerar plano de voo") &&
    footerSrc.includes('data-foot="ofp-download"') && footerSrc.includes('data-foot="print-ofp"') &&
-   footerSrc.includes('data-foot="export"') && footerSrc.includes('data-foot="simbrief-export"'),
-  "o rodapé precisa manter geração + download + impressão + exportação + SimBrief");
-ok(footerSrc.includes("generateBtn + pdf + htmlDl + printBtn + exportBtn + simbriefBtn"),
+   footerSrc.includes('data-foot="export"') && footerSrc.includes('data-foot="simbrief-export"') &&
+   footerSrc.includes('data-foot="vatsim-export"') && footerSrc.includes('data-foot="ivao-export"'),
+  "o rodapé precisa manter geração + download + impressão + exportação + SimBrief + VATSIM + IVAO");
+ok(footerSrc.includes("generateBtn + pdf + htmlDl + printBtn + exportBtn + simbriefBtn + vatsimBtn + ivaoBtn"),
   "a ordem das ações do rodapé mudou");
 
 // Executa a função com stubs para validar o HTML gerado.
