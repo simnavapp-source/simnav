@@ -1,4 +1,4 @@
-# Caixa preta: o gravador vive no servidor, grava a telemetria em JSONL e
+# Flight Data Recorder (FDR): o gravador vive no servidor, grava em JSONL e
 # gera KML/CSV/relatório. Este teste cobre o serviço e os endpoints HTTP.
 import json
 import time
@@ -186,6 +186,9 @@ def test_report_reads_nested_metadata_and_airports():
     assert "B738" in report and "PR-GXY" in report and "G3 1234" in report
     assert "Guarulhos" in report and "Congonhas" in report
     assert "Decolagem (UTC)" in report and "Pouso (UTC)" in report
+    assert "Flight Data Recorder (FDR)" in report and "Caixa preta" not in report
+    assert 'class="header-meta"' in report and 'class="airport-grid"' in report
+    assert report.count('class="airport-card"') == 2
     assert "Interrompido" in report
     assert "interrompida antes do pouso" in report
     kml = build_kml(meta, SAMPLES)
@@ -474,7 +477,7 @@ def test_recorder_api(tmp_path: Path):
     report = client.get(f"/api/recorder/flights/{flight_id}/report")
     assert report.status_code == 200
     assert "text/html" in report.headers["content-type"]
-    assert "Caixa preta" in report.text
+    assert "Flight Data Recorder (FDR)" in report.text
 
     missing = client.get("/api/recorder/flights/nao-existe")
     assert missing.status_code == 404

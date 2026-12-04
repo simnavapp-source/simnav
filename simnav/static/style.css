@@ -3989,7 +3989,7 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 .cfg-progress.hidden { display: none; }
 .cfg-card.highlight { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Caixa preta: cartão compacto ao lado do ícone da aeronave. */
+/* Flight Data Recorder: cartão compacto ao lado do ícone da aeronave. */
 .cfg-recorder { display: flex; flex-direction: column; gap: 8px; }
 .cfg-recorder__head { display: flex; align-items: center; gap: 10px; }
 .cfg-recorder__icon { width: 42px; height: 42px; flex: none; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .35)); }
@@ -4014,14 +4014,14 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 .cfg-recorder__flight small { margin-left: auto; color: var(--muted); font-size: 9.5px; white-space: nowrap; }
 @keyframes recorder-pulse { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .55); } 70% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
 
-/* Botão da caixa preta no mapa, abaixo da mira da aeronave. */
+/* Botão do FDR no mapa, abaixo da mira da aeronave. */
 .pm-recorder-btn { position: relative; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 1px solid var(--pm-border, #46617f); border-radius: 5px; background: var(--pm-bg, rgba(18, 27, 42, .94)); cursor: pointer; box-shadow: var(--pm-shadow, 0 4px 14px rgba(0, 0, 0, .35)); }
 .pm-recorder-btn img { width: 19px; height: 19px; display: block; pointer-events: none; }
 .pm-recorder-btn:hover { border-color: #ff9d66; }
 .pm-recorder-btn.is-recording { border-color: #ef4444; box-shadow: 0 0 0 2px rgba(239, 68, 68, .28); }
 .pm-recorder-btn.is-recording::after { content: ""; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: #ef4444; animation: recorder-pulse 1.4s infinite; }
 
-/* Folha "Caixa preta": lista de voos e detalhe do voo gravado. */
+/* Folha "Flight Data Recorder": lista de voos e detalhe do voo gravado. */
 .rec-box { display: flex; flex-direction: column; gap: 12px; }
 .rec-box__hero { display: flex; align-items: center; gap: 12px; }
 .rec-box__icon { width: 46px; height: 46px; flex: none; }

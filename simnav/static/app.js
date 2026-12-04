@@ -10496,7 +10496,7 @@ async function discardConfig() {
   refreshActivePlanTocTod();
 }
 
-// ---------- Caixa preta (gravador de voo) ----------
+// ---------- Flight Data Recorder (FDR) ----------
 const recorderUi = { status: null, poll: null };
 
 function fmtRecorderDuration(seconds) {
@@ -10569,8 +10569,8 @@ function updateRecorderButtons(status) {
     btn.classList.toggle("is-recording", recording);
     btn.setAttribute("aria-pressed", recording ? "true" : "false");
     btn.title = recording
-      ? "Caixa preta gravando — clique para encerrar"
-      : "Iniciar gravação da caixa preta";
+      ? "FDR gravando — clique para encerrar"
+      : "Iniciar gravação do Flight Data Recorder";
   });
 }
 
@@ -10646,7 +10646,7 @@ async function toggleFlightRecorder() {
         body: JSON.stringify({ metadata: recorderMetadata() }),
       });
       await refreshRecorderStatus();
-      showActionToast("Caixa preta iniciada", null, { duration: 1800 });
+      showActionToast("FDR iniciado", null, { duration: 1800 });
     }
   } catch (e) {
     showActionToast("Gravador: " + (e.message || "erro"), null, { duration: 3500 });
@@ -10670,12 +10670,12 @@ function renderRecorderList(flights) {
   return `<div class="rec-box">` +
     `<div class="rec-box__hero">` +
     `<img class="rec-box__icon" src="assets/icons/cone_gravador_de_voo_hd.svg" alt="">` +
-    `<div><div class="rec-box__route">Caixa preta</div>` +
+    `<div><div class="rec-box__route">Flight Data Recorder</div>` +
     `<div class="rec-box__meta">${list.length ? list.length + " voo(s) gravado(s) neste computador" : "Nenhum voo gravado ainda"}</div></div>` +
     `</div>` +
     (list.length
       ? `<div class="rec-box__list">${rows}</div>`
-      : '<div class="rec-box__empty">Inicie a gravação no cartão <b>Gravador de voo</b> ou pelo botão da caixa preta no mapa.</div>') +
+      : '<div class="rec-box__empty">Inicie a gravação no cartão <b>Flight Data Recorder</b> ou pelo botão do FDR no mapa.</div>') +
     `<p class="rec-box__note">Cada voo gera um KML para o Google Earth, um CSV completo e um relatório HTML com cabeçalho, resumo e telemetria.</p>` +
     `</div>`;
 }
@@ -10785,10 +10785,10 @@ function renderRecorderFlight(data) {
 async function openRecorderBox() {
   try {
     const data = await api("/api/recorder/flights");
-    openSheet("recorder-list", "Caixa preta", "Voos gravados neste computador",
+    openSheet("recorder-list", "Flight Data Recorder", "Voos gravados neste computador",
       renderRecorderList((data && data.flights) || []));
   } catch (e) {
-    showActionToast("Não foi possível abrir a caixa preta", null, { duration: 3000 });
+    showActionToast("Não foi possível abrir o Flight Data Recorder", null, { duration: 3000 });
   }
 }
 
@@ -10802,7 +10802,7 @@ async function openRecorderFlight(flightId) {
     const info = meta.metadata || {};
     const subtitle = `${info.dep || "????"} → ${info.arr || "????"} · ` +
       fmtRecorderDate(meta.started_ts);
-    openSheet("recorder-detail", "Caixa preta", subtitle, renderRecorderFlight(data));
+    openSheet("recorder-detail", "Flight Data Recorder", subtitle, renderRecorderFlight(data));
   } catch (e) {
     showActionToast("Gravação não encontrada", null, { duration: 3000 });
   }
@@ -31599,7 +31599,7 @@ function mountRouteMap(containerEl, options = {}) {
       // Mesmo comportamento do mapa principal: arrastar solta o follow.
       // Sem isto, a aeronave virtual mantinha o mapa do Plano preso à mira.
       map.on("dragstart", () => setFollowAircraft(false));
-      // Caixa preta: fica logo abaixo da mira da aeronave. O gravador roda no
+      // FDR: fica logo abaixo da mira da aeronave. O gravador roda no
       // servidor, então fechar a tela não interrompe a gravação.
       if (opts.recorder !== false) {
         const RecorderControl = L.Control.extend({

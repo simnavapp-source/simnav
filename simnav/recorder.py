@@ -1,4 +1,4 @@
-"""Caixa preta do SimNav: grava a telemetria do voo e gera KML/relatório.
+"""Flight Data Recorder (FDR) do SimNav: grava a telemetria e gera KML/relatório.
 
 O gravador é opt-in: só coleta amostras entre ``start()`` e ``stop()``. Cada voo
 fica em uma pasta em ``recordings/`` com o JSONL bruto, um ``meta.json`` e os
@@ -32,7 +32,7 @@ LANDING_STOP_S = 20.0
 RESUME_WINDOW_S = 1800.0
 # Versão dos artefatos gerados. Relatórios antigos são regenerados sob demanda
 # para ganhar origem/destino, aeronave e horários sem perder a gravação.
-ARTIFACTS_VERSION = 4
+ARTIFACTS_VERSION = 5
 
 # Contrato gravado no JSONL. A chave curta mantém o arquivo pequeno em voos
 # longos; o relatório e o CSV usam os mesmos nomes de coluna.
@@ -648,8 +648,6 @@ def build_report_html(meta, samples):
         + _chart_svg(samples, "fuel", "#a15c00", "Combustível a bordo", "kg")
     )
     touchdown = summary.get("touchdown")
-    dep_label = dep + (f" · {summary.get('dep_airport_name')}" if summary.get("dep_airport_name") else "")
-    arr_label = arr + (f" · {summary.get('arr_airport_name')}" if summary.get("arr_airport_name") else "")
     status_label = {
         "recording": "Em andamento",
         "interrupted": "Interrompido",
@@ -662,23 +660,50 @@ def build_report_html(meta, samples):
     landing_label = (
         _utc_short(touchdown.get("ts")) if touchdown and touchdown.get("ts") else "—"
     )
+    # Cabeçalho: identificação da aeronave/voo, separada por uma linha fina.
+    header_rows = [
+        ("Voo", info.get("flight_number")),
+        ("Aeronave", info.get("aircraft_type") or info.get("aircraft_name")),
+        ("Matrícula", info.get("aircraft_reg")),
+        ("Operador", info.get("operator")),
+        ("Fonte", info.get("source")),
+        ("AIRAC", info.get("airac")),
+    ]
+    header_meta_html = "".join(
+        f"<span><small>{html.escape(label)}</small>"
+        f"<b>{html.escape(str(value or '—'))}</b></span>"
+        for label, value in header_rows
+    )
+
+    # Aeroportos lado a lado: origem e destino com seus próprios horários/elevação.
+    def airport_card(role, code, name, time_label, time_value, elevation):
+        return (
+            '<section class="airport-card">'
+            f'<span class="airport-card__role">{html.escape(role)}</span>'
+            f'<div class="airport-card__code">{html.escape(code)}</div>'
+            f'<div class="airport-card__name">{html.escape(name or "—")}</div>'
+            "<dl>"
+            f"<div><dt>{html.escape(time_label)}</dt><dd>{html.escape(str(time_value))}</dd></div>"
+            f"<div><dt>Elevação</dt><dd>{_fmt_num(elevation, 0, ' ft')}</dd></div>"
+            "</dl></section>"
+        )
+
+    airports_html = (
+        '<h2>Aeroportos</h2><div class="airport-grid">' +
+        airport_card("Origem", dep, summary.get("dep_airport_name"),
+                     "Decolagem (UTC)", takeoff_label, summary.get("dep_elevation_ft")) +
+        airport_card("Destino", arr, summary.get("arr_airport_name"),
+                     "Pouso (UTC)", landing_label, summary.get("arr_elevation_ft")) +
+        "</div>"
+    )
+
     info_rows = [
-        ("Voo", html.escape(info.get("flight_number") or "—")),
-        ("Aeronave", html.escape(info.get("aircraft_type") or "—")),
-        ("Matrícula", html.escape(info.get("aircraft_reg") or "—")),
-        ("Operador", html.escape(info.get("operator") or "—")),
-        ("Origem", html.escape(dep_label)),
-        ("Destino", html.escape(arr_label)),
         ("Início do registro (UTC)", html.escape(_utc_short(summary.get("first_ts") or meta.get("started_ts")))),
-        ("Decolagem (UTC)", html.escape(takeoff_label)),
-        ("Pouso (UTC)", html.escape(landing_label)),
         ("Fim do registro (UTC)", html.escape(_utc_short(meta.get("finished_ts")))),
         ("Duração", html.escape(_fmt_duration(summary.get("duration_s")))),
         ("Distância", html.escape(_fmt_num(summary.get("distance_nm"), 1, " NM"))),
         ("Amostras", html.escape(_fmt_num(summary.get("sample_count"), 0))),
         ("Status", html.escape(status_label)),
-        ("Fonte", html.escape(info.get("source") or "—")),
-        ("AIRAC", html.escape(info.get("airac") or "—")),
         ("Gerado em", html.escape(_utc_short(time.time()))),
     ]
     kpis = [
@@ -795,6 +820,26 @@ def build_report_html(meta, samples):
   .sub {{ color: #5b6b7f; font-size: 13px; }}
   .badge {{ padding: 6px 10px; border-radius: 999px; background: #e7f5f1; color: #0b5e53;
             font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }}
+  .header-main {{ min-width: 0; }}
+  .header-meta {{ display: flex; flex-wrap: wrap; margin-top: 12px; padding-top: 10px;
+                  border-top: 1px solid #dbe3ee; }}
+  .header-meta span {{ padding: 0 12px; border-left: 1px solid #e2e8f0; }}
+  .header-meta span:first-child {{ padding-left: 0; border-left: 0; }}
+  .header-meta small {{ display: block; font-size: 9px; font-weight: 800; letter-spacing: .1em;
+                        text-transform: uppercase; color: #7b8a9d; }}
+  .header-meta b {{ display: block; margin-top: 2px; font-size: 12px; color: #25344a; }}
+  .airport-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }}
+  .airport-card {{ border: 1px solid #dbe3ee; border-radius: 10px; padding: 12px 14px;
+                   background: #f8fafc; }}
+  .airport-card__role {{ display: block; font-size: 10px; font-weight: 800; letter-spacing: .12em;
+                         text-transform: uppercase; color: #6a7a8f; }}
+  .airport-card__code {{ margin-top: 2px; font-size: 22px; font-weight: 800; letter-spacing: -.02em;
+                         color: #0f7b6c; }}
+  .airport-card__name {{ color: #5b6b7f; font-size: 12px; }}
+  .airport-card dl {{ display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin: 10px 0 0; }}
+  .airport-card dt {{ font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+                      color: #7b8a9d; }}
+  .airport-card dd {{ margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }}
   h2 {{ margin: 26px 0 10px; font-size: 14px; letter-spacing: .12em; text-transform: uppercase;
         color: #526176; }}
   .info {{ width: 100%; border-collapse: collapse; }}
@@ -821,6 +866,7 @@ def build_report_html(meta, samples):
   .note {{ font-size: 11px; color: #6a7a8f; margin-top: 8px; }}
   footer {{ margin-top: 24px; padding-top: 12px; border-top: 1px solid #e5ebf3; font-size: 11px;
             color: #7b8a9d; display: flex; justify-content: space-between; gap: 16px; }}
+  @media (max-width: 700px) {{ .airport-grid {{ grid-template-columns: 1fr; }} }}
   @media print {{ body {{ background: #fff; padding: 0; }} .sheet {{ border: 0; box-shadow: none; }}
                   .table-wrap {{ max-height: none; }} }}
 </style>
@@ -828,16 +874,15 @@ def build_report_html(meta, samples):
 <body>
 <div class="sheet">
   <header>
-    <div>
-      <div class="brand">SimNav · Caixa preta</div>
+    <div class="header-main">
+      <div class="brand">SimNav · Flight Data Recorder (FDR)</div>
       <h1>{html.escape(title)}</h1>
-      <div class="sub">{html.escape(info.get('aircraft_type') or 'Aeronave')} ·
-        {html.escape(info.get('aircraft_reg') or 'sem matrícula')} ·
-        {html.escape(_utc_short(meta.get('started_ts')))}</div>
+      <div class="header-meta">{header_meta_html}</div>
     </div>
-    <span class="badge">Relatório de voo</span>
+    <span class="badge">Relatório de voo · FDR</span>
   </header>
-  <h2>Identificação</h2>
+  {airports_html}
+  <h2>Registro</h2>
   <table class="info"><tbody>{info_html}</tbody></table>
   <h2>Resumo</h2>
   <div class="kpis">{kpi_html}</div>
@@ -848,7 +893,7 @@ def build_report_html(meta, samples):
   <div class="table-wrap">{table_html}</div>
   <p class="note">{html.escape(note)}</p>
   <footer>
-    <span>SimNav · caixa preta do voo</span>
+    <span>SimNav · Flight Data Recorder (FDR)</span>
     <span>Gerado em {html.escape(_utc_short(time.time()))}</span>
   </footer>
 </div>

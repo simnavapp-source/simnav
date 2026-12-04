@@ -93,7 +93,7 @@ function assertSourceGuards() {
   assert(!app.includes('"#/gravador"'), "a rota #/gravador precisa sair do ROUTE_MAP");
   assert(html.includes("cone_gravador_de_voo_hd.svg") &&
     fs.existsSync(path.join(iconDir, "cone_gravador_de_voo_hd.svg")),
-    "o SVG do gravador deve ser usado pela caixa preta nas Configurações");
+    "o SVG do gravador deve ser usado pelo FDR nas Configurações");
 
   for (const old of ["inicio.png", "icone-mapa.png", "pesquisar.png", "icone-plano-voo.png",
     "dados_de_voo.png", "icone-clima.png", "icone-gravador.png", "config.png"]) {

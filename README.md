@@ -161,16 +161,17 @@ para a tela cheia (espelho). A **Régua de zoom** tem um cartão próprio. Salva
 preferências que não mudam os caminhos do navdata é imediato, sem recarregar a
 base.
 
-A **caixa preta** fica ao lado do ícone da aeronave e também como botão no mapa,
-abaixo da mira de centralizar. A gravação é opt-in: o botão inicia e encerra a
-coleta no servidor, que continua gravando mesmo se a tela for fechada. A cada
-segundo são registrados posição, altitude, velocidades, atitude, combustível,
-motor, temperatura, vento e QNH. Ao encerrar, o voo gera um **KML** para o Google
-Earth (trajetória com horários e altitudes), um **CSV** completo e um
-**relatório HTML** com cabeçalho (origem e destino com nomes, horas de
-decolagem/pouso, aeronave, matrícula, fonte e AIRAC), resumo, perfis e tabela de
-telemetria. Os arquivos ficam em `recordings/` e podem ser abertos em
-**Configurações → Abrir caixa preta**.
+O **Flight Data Recorder (FDR)** fica ao lado do ícone da aeronave e também como
+botão no mapa, abaixo da mira de centralizar. A gravação é opt-in: o botão inicia
+e encerra a coleta no servidor, que continua gravando mesmo se a tela for
+fechada. A cada segundo são registrados posição, altitude, velocidades, atitude,
+combustível, motor, temperatura, vento e QNH. Ao encerrar, o voo gera um **KML**
+para o Google Earth (trajetória com horários e altitudes), um **CSV** completo e
+um **relatório HTML**. No relatório, o cabeçalho traz voo, aeronave, matrícula,
+operador, fonte e AIRAC separados por uma linha; origem e destino aparecem lado a
+lado em cartões próprios, com horário de decolagem/pouso e elevação. Depois vêm
+resumo, perfis e tabela de telemetria. Os arquivos ficam em `recordings/` e podem
+ser abertos em **Configurações → Abrir FDR**.
 
 O relatório também registra o **toque no solo**: horário UTC, aeroporto de
 destino (ou o aeroporto mais próximo do ponto de toque), pista provável pelo
