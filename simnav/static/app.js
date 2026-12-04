@@ -4506,6 +4506,21 @@ function trueWindFromTelemetry(s) {
   return { dir, spd };
 }
 
+// O label do mapamostra o vento em graus magnéticos. O X-Plane já entrega
+// magnético; o MSFS entrega verdadeiro, então usamos a declinação deduzida da
+// telemetria (verdadeiro - magnético) para converter sem depender de rede.
+function magneticWindFromTelemetry(s) {
+  let dir = validTelemetryHeading(s.wind_direction_deg);
+  if (dir === null || (typeof s.source === "string" && s.source.startsWith("xplane"))) {
+    return dir;
+  }
+  const mag = validTelemetryHeading(s.heading_mag_deg);
+  const tru = validTelemetryHeading(s.heading_true_deg);
+  if (mag === null || tru === null) return dir;
+  const declination = ((tru - mag + 540) % 360) - 180;
+  return normalizeHeading(dir - declination);
+}
+
 function distanceToLegNm(p, a, b) {
   const da = distanceNm(p, a);
   const db = distanceNm(p, b);
@@ -5408,8 +5423,8 @@ function hudTempC(value) {
   return temp === null ? "--" : `${fmt(temp, 0)}°`;
 }
 
-// O SVG da seta fornecido pelo usuário já aponta para ~316°. Subtrair esse
-// ângulo faz a ponta indicar o rumo de origem do vento exibido no HUD.
+// O SVG original da seta aponta para ~316°. Subtrair esse ângulo faz a ponta
+// indicar a direção de origem do vento recebida pela telemetria.
 const MAP_WIND_ARROW_BASE_DEG = 316;
 
 function hudWind(dir, speed) {
@@ -5420,18 +5435,20 @@ function hudWind(dir, speed) {
 function updateMapWindIndicator(dir, speed) {
   const box = $("map-wind");
   if (!box) return;
-  const noData = dir === null || speed === null;
-  box.classList.toggle("no-data", noData);
-  const label = $("map-wind-label");
-  if (label) label.textContent = hudWind(dir, speed);
+  const hasData = dir !== null && speed !== null;
+  const dirEl = $("map-wind-dir");
+  if (dirEl) dirEl.textContent = hasData ? `${fmt(dir, 0)}° M` : "--° M";
+  const speedEl = $("map-wind-speed");
+  if (speedEl) speedEl.textContent = hasData ? `${fmt(speed, 0)} kts` : "-- kts";
   const arrow = $("map-wind-arrow");
-  if (arrow && !noData) {
-    let rotation = Number(dir) - MAP_WIND_ARROW_BASE_DEG;
+  if (arrow) {
+    let rotation = hasData ? Number(dir) - MAP_WIND_ARROW_BASE_DEG : 0;
     rotation = ((rotation + 180) % 360 + 360) % 360 - 180;
     arrow.style.transform = `rotate(${Math.round(rotation)}deg)`;
   }
-  if (noData) box.title = "Vento";
-  else box.title = `Vento: ${fmt(dir, 0)}° / ${fmt(speed, 0)} kt`;
+  box.title = hasData
+    ? `Vento: ${fmt(dir, 0)}° M / ${fmt(speed, 0)} kts`
+    : "Vento";
 }
 
 function hudSignedAngle(value) {
@@ -5754,6 +5771,7 @@ function updateAdvancedHud(s, connected) {
   const n1Pct = rawN1 !== null && rawN1 > 0 ? rawN1 : null;
   const oatC = hudNum(s.outside_temp_c);
   const windDir = validTelemetryHeading(s.wind_direction_deg);
+  const windDirMag = magneticWindFromTelemetry(s);
   const windSpeed = hudNum(s.wind_speed_kt);
   const qnhHpa = hudNum(s.qnh_hpa);
 
@@ -5827,7 +5845,7 @@ function updateAdvancedHud(s, connected) {
   setText("hud-n1", n1Pct === null ? "--" : fmt(n1Pct, 0) + "%");
   setText("hud-oat", hudTempC(oatC));
   setText("hud-wind", hudWind(windDir, windSpeed));
-  updateMapWindIndicator(windDir, windSpeed);
+  updateMapWindIndicator(windDirMag, windSpeed);
   setText("hud-qnh", qnhHpa === null ? "--" : fmt(qnhHpa, 0));
   setText("hud-time", hudDuration(updateFlightClock(connected, s) / 1000));
 

@@ -681,35 +681,49 @@ main { flex: 1; position: relative; overflow: hidden; }
 .basemap-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; padding: 6px 8px; }
 .basemap-btn svg { width: 14px; height: 14px; }
 
-/* Indicador visual do vento no mapa ao vivo. A seta giratória usa o mesmo
-   valor do HUD; o ícone de linhas permanece fixo como referência. */
+/* Indicador de vento do Mapa ao Vivo: símbolo preto acima da seta laranja e
+   label laranja à direita, sem cartão, borda ou fundo externo. */
 .map-wind {
   position: absolute;
   top: 44px;
   left: 50%;
   z-index: 600;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 9px 4px 5px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: var(--glass);
-  backdrop-filter: blur(16px);
-  box-shadow: var(--shadow);
-  color: var(--text);
+  width: 96px;
+  height: 74px;
   pointer-events: none;
   transform: translateX(-50%);
-  transition: opacity .2s;
 }
-.map-wind.no-data { opacity: .55; }
-.map-wind__dial { position: relative; width: 34px; height: 34px; flex: none; }
-.map-wind__dial img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.map-wind__lines { filter: brightness(0) invert(1); opacity: .78; }
-.map-wind__arrow { transform-origin: 50% 50%; transform: rotate(-4deg); }
-.map-wind__text { display: flex; flex-direction: column; line-height: 1.05; white-space: nowrap; }
-.map-wind__text small { font-size: 8px; font-weight: 800; letter-spacing: .1em; color: var(--muted); }
-.map-wind__text b { font: 700 13px var(--mono); color: #fbbf24; }
+.map-wind__symbol {
+  position: absolute;
+  left: 27px;
+  top: -22px;
+  width: 65px;
+  height: 65px;
+}
+.map-wind__arrow {
+  position: absolute;
+  left: 2px;
+  top: 16px;
+  width: 54px;
+  height: 54px;
+  transform-origin: 50% 50%;
+  transform: rotate(0deg);
+}
+.map-wind__label {
+  position: absolute;
+  left: 51px;
+  top: 35px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 43px;
+  height: 30px;
+  padding: 0 3px;
+  background: #ffa000;
+  color: #000;
+  font: 700 12px/1.05 Arial, Helvetica, sans-serif;
+  white-space: nowrap;
+}
 
 /* Seletor de mapa base: popover único, ancorado nos dois mapas. */
 .basemap-popover {

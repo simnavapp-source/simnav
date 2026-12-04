@@ -23,7 +23,7 @@
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap2">
+  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap3">
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -211,12 +211,13 @@
         </button>
         <button id="map-hud-btn" class="chip" type="button" aria-pressed="false" title="Mostrar fita de telemetria" aria-label="Mostrar fita de telemetria">HUD</button>
       </div>
-      <div id="map-wind" class="map-wind no-data" role="status" title="Vento: direção e velocidade">
-        <span class="map-wind__dial" aria-hidden="true">
-          <img class="map-wind__lines" src="assets/icons/wind-map.svg" alt="">
-          <img class="map-wind__arrow" id="map-wind-arrow" src="assets/icons/wind-arrow-map.svg" alt="">
+      <div id="map-wind" class="map-wind" role="status" aria-label="Vento">
+        <img class="map-wind__symbol" src="assets/icons/icone-vento.svg" alt="">
+        <img class="map-wind__arrow" id="map-wind-arrow" src="assets/icons/icone-seta.svg" alt="">
+        <span class="map-wind__label">
+          <span id="map-wind-dir">--° M</span>
+          <span id="map-wind-speed">-- kts</span>
         </span>
-        <span class="map-wind__text"><small>WIND</small><b id="map-wind-label">--</b></span>
       </div>
       <div id="navaid-filter-pop" class="airport-filter-pop navaid-filter-pop hidden" role="dialog" aria-label="Filtro de alcance dos VOR/NDB">
         <div class="airport-filter-pop__head">
@@ -1455,6 +1456,6 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap2"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap3"></script>
 </body>
 </html>

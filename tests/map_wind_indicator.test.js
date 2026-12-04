@@ -1,4 +1,5 @@
-// Indicador visual de vento no mapa ao vivo: mesma leitura do HUD e seta girada.
+// Indicador visual de vento do Mapa ao Vivo: símbolo acima da seta, seta
+// giratória e label laranja com direção °M e velocidade kts.
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
@@ -11,17 +12,28 @@ const css = fs.readFileSync(path.join(root, "simnav", "static", "style.css"), "u
 
 let checks = 0;
 function ok(cond, msg) { assert.ok(cond, msg); checks += 1; }
-ok(html.includes('id="map-wind"'), "indicador de vento ausente no mapa ao vivo");
+
+ok((html.match(/id="map-wind"/g) || []).length === 1,
+  "indicador deve existir apenas no mapa ao vivo");
 ok(html.includes('id="map-wind-arrow"'), "seta giratória ausente");
-ok(html.includes('id="map-wind-label"'), "label do vento ausente");
-ok(html.includes("assets/icons/wind-map.svg"), "ícone fixo de vento ausente");
-ok(html.includes("assets/icons/wind-arrow-map.svg"), "ícone da seta ausente");
-ok(html.includes("windmap2"), "cache-bust do indicador ausente");
-ok(css.includes(".map-wind__arrow { transform-origin"), "rotação da seta ausente no CSS");
-ok(fs.existsSync(path.join(root, "simnav", "static", "assets", "icons", "wind-map.svg")),
-  "arquivo wind-map.svg não encontrado");
-ok(fs.existsSync(path.join(root, "simnav", "static", "assets", "icons", "wind-arrow-map.svg")),
-  "arquivo wind-arrow-map.svg não encontrado");
+ok(html.includes('id="map-wind-dir"'), "linha de direção ausente");
+ok(html.includes('id="map-wind-speed"'), "linha de velocidade ausente");
+ok(html.includes("assets/icons/icone-vento.svg"), "SVG original do vento ausente");
+ok(html.includes("assets/icons/icone-seta.svg"), "SVG original da seta ausente");
+ok(html.includes("windmap3"), "cache-bust do indicador ausente");
+ok(fs.existsSync(path.join(root, "simnav", "static", "assets", "icons", "icone-vento.svg")),
+  "arquivo icone-vento.svg não encontrado");
+ok(fs.existsSync(path.join(root, "simnav", "static", "assets", "icons", "icone-seta.svg")),
+  "arquivo icone-seta.svg não encontrado");
+
+const block = css.slice(css.indexOf(".map-wind {"), css.indexOf(".map-wind__label {"));
+ok(block.includes("width: 96px") && block.includes("height: 74px"),
+  "dimensões do indicador fora da referência");
+ok(!block.includes("background") && !block.includes("border") && !block.includes("box-shadow"),
+  "indicador não pode ter cartão, borda ou fundo");
+ok(css.includes("background: #ffa000"), "fundo laranja do label ausente");
+ok(css.includes("left: 51px") && css.includes("top: 35px"),
+  "label não está à direita da seta");
 
 const start = app.indexOf("function updateMapWindIndicator(");
 assert.ok(start >= 0, "função updateMapWindIndicator não encontrada");
@@ -29,31 +41,41 @@ let end = app.indexOf("\n}", start);
 assert.ok(end > start, "função updateMapWindIndicator não foi fechada");
 const fn = app.slice(start, end + 2);
 
-const classes = {};
 function element() {
-  return { classList: { toggle: (n, on) => { classes[n] = !!on; } }, style: {}, textContent: "", title: "" };
+  return { style: {}, textContent: "", title: "" };
 }
-const els = { "map-wind": element(), "map-wind-arrow": element(), "map-wind-label": element() };
+const els = {
+  "map-wind": element(),
+  "map-wind-arrow": element(),
+  "map-wind-dir": element(),
+  "map-wind-speed": element(),
+};
 const ctx = {
   MAP_WIND_ARROW_BASE_DEG: 316,
   fmt: (v) => String(Math.round(Number(v))),
-  hudWind: (d, s) => (d === null || s === null ? "--" : `${d}/${s}`),
   $: (id) => els[id] || null,
 };
 vm.createContext(ctx);
 vm.runInContext(fn, ctx);
 
-ctx.updateMapWindIndicator(312, 15);
-ok(els["map-wind-label"].textContent === "312/15", "label não usa o valor do HUD");
-ok(els["map-wind-arrow"].style.transform === "rotate(-4deg)",
-  `seta não aponta para 312°: ${els["map-wind-arrow"].style.transform}`);
-ok(classes["no-data"] === false, "indicador marcado sem dados com vento válido");
-ok(els["map-wind"].title === "Vento: 312° / 15 kt", "tooltip do vento incorreto");
+ctx.updateMapWindIndicator(323, 9);
+ok(els["map-wind-dir"].textContent === "323° M", "direção deve usar °M");
+ok(els["map-wind-speed"].textContent === "9 kts", "velocidade deve usar kts");
+ok(els["map-wind-arrow"].style.transform === "rotate(7deg)",
+  `seta não aponta para 323°: ${els["map-wind-arrow"].style.transform}`);
+ok(els["map-wind"].title === "Vento: 323° M / 9 kts", "tooltip do vento incorreto");
 
 ctx.updateMapWindIndicator(null, null);
-ok(els["map-wind-label"].textContent === "--", "sem telemetria o label deve ser --");
-ok(classes["no-data"] === true, "sem telemetria o indicador deve ficar atenuado");
-ok(app.includes("updateMapWindIndicator(windDir, windSpeed)"),
+ok(els["map-wind-dir"].textContent === "--° M", "sem telemetria a direção deve ser --° M");
+ok(els["map-wind-speed"].textContent === "-- kts", "sem telemetria a velocidade deve ser -- kts");
+ok(els["map-wind-arrow"].style.transform === "rotate(0deg)",
+  "sem telemetria a seta deve voltar à orientação neutra");
+ok(app.includes("updateMapWindIndicator(windDirMag, windSpeed)"),
   "indicador não é atualizado junto com o HUD");
+ok(app.includes("function magneticWindFromTelemetry(s)") &&
+  app.includes("const windDirMag = magneticWindFromTelemetry(s)"),
+  "direção do indicador não é convertida para magnética");
+ok(!html.includes("map-wind-btn") && !app.includes("toggleMapWind"),
+  "indicador não pode ter botão de ativar/desativar");
 
 console.log(`map_wind_indicator: ok (${checks} verificações)`);
