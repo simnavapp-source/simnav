@@ -259,7 +259,7 @@ ok(app.includes("simulate_track: state.simTrack.enabled") &&
 // manual a posição real prevalece; a animação continua suave.
 ok(app.includes("const ROUTE_AIRCRAFT_SNAP_NM = 2.5") &&
   app.includes("const ROUTE_AIRCRAFT_SNAP_MAX_HDG_DIFF = 55") &&
-  app.includes("state.lastTelemetry && state.lastTelemetry.on_ground") &&
+  app.includes("if (s.on_ground) return out;") &&
   app.includes("offNm > ROUTE_AIRCRAFT_SNAP_NM") &&
   app.includes("diff > ROUTE_AIRCRAFT_SNAP_MAX_HDG_DIFF") &&
   app.includes("state.aircraftCorrectionTarget = {") &&
@@ -271,6 +271,15 @@ ok(app.includes("const ROUTE_AIRCRAFT_SNAP_NM = 2.5") &&
   !app.includes("state.aircraftCorrection = { lat: dLat, lon: dLon }") &&
   !app.includes("t * t * (3 - 2 * t)"),
   "a aeronave precisa ficar na magenta e animar sem reiniciar a correção no pacote");
+ok(app.includes("function aircraftRouteAlignment(map, d)") &&
+  app.includes("Array.isArray(p) ? p[0]") &&
+  app.includes("firstFinite(s.track_deg, s.heading_true_deg, s.heading_mag_deg,") &&
+  app.includes("function routeAlignmentForRotation()") &&
+  app.includes("alignment.aligned && typeof crabHeadingForRoute === \"function\"") &&
+  app.includes("const realHeading = simMode ? fallback") &&
+  app.includes("firstFinite(s.track_deg, s.heading_true_deg, s.heading_mag_deg, fallback)") &&
+  !app.includes("const crab = typeof crabHeadingForRoute === \"function\" ? crabHeadingForRoute() : null;"),
+  "rotação e snap só podem usar a correção de deriva quando a aeronave está na rota");
 ok(app.includes("v.lat += (AIRCRAFT_BETA * dLat) / dt") &&
   app.includes("v.lon += (AIRCRAFT_BETA * dLon) / dt") &&
   app.includes("Math.min(5, (now - measAt) / 1000)") &&

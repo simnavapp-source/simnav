@@ -69,6 +69,13 @@ function routeMap() {
   };
 }
 
+// O app desenha a magenta com pares [lat, lon], não com objetos LatLng.
+function arrayRouteMap() {
+  const map = routeMap();
+  map._simnavRouteLatLngs = [[0, 0], [0, 1]];
+  return map;
+}
+
 ok(snap.ROUTE_AIRCRAFT_SNAP_NM === 2.5, "limite de snap deve ser curto");
 ok(snap.ROUTE_AIRCRAFT_SNAP_MAX_HDG_DIFF === 55, "tolerância de proa deve ser explícita");
 
@@ -77,6 +84,11 @@ let d = { lat: 0.01, lon: 0.5, heading: 90 };
 let out = snap.aircraftMarkerLatLng(routeMap(), d);
 ok(Math.abs(out.lat) < 1e-9 && Math.abs(out.lon - 0.5) < 1e-9,
   "aeronave alinhada deveria ser ancorada na magenta");
+
+// A geometria real do app usa [lat, lon]: a checagem de proa não pode se perder.
+out = snap.aircraftMarkerLatLng(arrayRouteMap(), { lat: 0.01, lon: 0.5, heading: 0 });
+ok(out.lat === 0.01 && out.lon === 0.5,
+  "proa incompatível deve liberar também na magenta em pares [lat, lon]");
 
 // Em solo (taxi/pátio): posição real, sem voltar para o aeroporto.
 context.state.lastTelemetry.on_ground = true;
@@ -96,6 +108,14 @@ out = snap.aircraftMarkerLatLng(routeMap(), { lat: 0.01, lon: 0.5, heading: 0 })
 ok(out.lat === 0.01 && out.lon === 0.5, "proa incompatível deveria liberar a aeronave");
 out = snap.aircraftMarkerLatLng(routeMap(), { lat: 0.01, lon: 0.5, heading: 270 });
 ok(out.lat === 0.01 && out.lon === 0.5, "downwind oposto deveria liberar a aeronave");
+
+// Virada real do circuito: o track cru libera mesmo com a proa exibida
+// (suavizada) ainda alinhada à magenta.
+context.state.lastTelemetry.track_deg = 0;
+out = snap.aircraftMarkerLatLng(routeMap(), { lat: 0.01, lon: 0.5, heading: 90 });
+ok(out.lat === 0.01 && out.lon === 0.5,
+  "track real em desvio deveria liberar a aeronave antes da proa suavizada");
+delete context.state.lastTelemetry.track_deg;
 
 // Desvio manual maior que o limite: não puxa de volta para a rota.
 out = snap.aircraftMarkerLatLng(routeMap(), { lat: 0.1, lon: 0.5, heading: 90 });

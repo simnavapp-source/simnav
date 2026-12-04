@@ -2443,12 +2443,27 @@ function setMarkerRotation(marker, deg) {
   if (inner) inner.style.transform = `rotate(${normalizeHeading(deg)}deg)`;
 }
 
+function routeAlignmentForRotation() {
+  const d = state.aircraftDisplay;
+  if (!d || (state.simTrack && state.simTrack.enabled)) return { aligned: false };
+  const map = state.map && state.map._simnavRouteLatLngs ? state.map
+    : (typeof routeMap !== "undefined" && routeMap && routeMap._simnavRouteLatLngs ? routeMap : null);
+  return map ? aircraftRouteAlignment(map, d) : { aligned: false };
+}
+
 function updateAircraftIconRotation() {
   const fallback = state.aircraftDisplay ? state.aircraftDisplay.heading : state.headingDeg;
   // O nariz do ícone mostra o heading a voar para permanecer na rota: heading
-  // verdadeiro + correção de deriva (WCA) calculada com o vento do simulador.
-  const crab = typeof crabHeadingForRoute === "function" ? crabHeadingForRoute() : null;
-  const heading = crab === null ? fallback : crab;
+  // verdadeiro + correção de deriva (WCA). Fora da rota (circuito/desvio manual)
+  // vale o heading real — senão o avião parecia "não obedecer" à virada.
+  const alignment = routeAlignmentForRotation();
+  const crab = alignment.aligned && typeof crabHeadingForRoute === "function"
+    ? crabHeadingForRoute() : null;
+  const simMode = state.simTrack && state.simTrack.enabled;
+  const s = state.lastTelemetry || {};
+  const realHeading = simMode ? fallback
+    : firstFinite(s.track_deg, s.heading_true_deg, s.heading_mag_deg, fallback);
+  const heading = crab === null ? realHeading : crab;
   setMarkerRotation(state.aircraft, heading);
   setMarkerRotation(state.planAircraft, heading);
   monitorAircraftMaps().forEach((map) => {
@@ -2774,38 +2789,59 @@ function projectedRouteForSnap(map) {
 function aircraftMarkerLatLng(map, d) {
   const lat = Number(d && d.lat), lon = Number(d && d.lon);
   const raw = { lat, lon };
-  if (!isFiniteCoord(lat, lon)) return raw;
-  if (state.lastTelemetry && state.lastTelemetry.on_ground) return raw;
-  const speed = Number(state.lastTelemetry && state.lastTelemetry.groundspeed_kt);
-  if (Number.isFinite(speed) && speed < 25) return raw;
+  const route = aircraftRouteAlignment(map, d);
+  if (!route || !route.aligned) return raw;
+  return { lat: route.snapped.lat, lon: route.snapped.lng };
+}
+
+// Estado real de aderência à magenta. A proa crua da telemetria decide a
+// liberação: a proa exibida é suavizada e, ao desacoplar o piloto automático
+// para entrar no circuito, demorava alguns pacotes para sair da linha.
+function aircraftRouteAlignment(map, d) {
+  const lat = Number(d && d.lat), lon = Number(d && d.lon);
+  const out = { aligned: false, offNm: NaN, hdgDiff: NaN, snapped: null };
+  if (!isFiniteCoord(lat, lon)) return out;
+  if (state.simTrack && state.simTrack.enabled) return out;
+  const s = state.lastTelemetry || {};
+  if (s.on_ground) return out;
+  const speed = Number(s.groundspeed_kt);
+  if (Number.isFinite(speed) && speed < 25) return out;
   const projected = projectedRouteForSnap(map);
-  if (!projected || !map.project || !map.unproject) return raw;
+  if (!projected || !map.project || !map.unproject) return out;
   const zoom = map.getZoom();
   const q = map.project([lat, lon], zoom);
   const best = closestPointOnScreenPath(projected, q);
-  if (!best) return raw;
+  if (!best) return out;
   const snapped = map.unproject(L.point(best.x, best.y), zoom);
   const offNm = _haversineNm(lat, lon, snapped.lat, snapped.lng);
-  if (!Number.isFinite(offNm) || offNm > ROUTE_AIRCRAFT_SNAP_NM) return raw;
+  out.snapped = snapped;
+  out.offNm = offNm;
+  if (!Number.isFinite(offNm) || offNm > ROUTE_AIRCRAFT_SNAP_NM) return out;
   const poly = map._simnavRouteLatLngs;
   const i = Number(best.segIndex);
   const a = poly && i >= 0 && i < poly.length - 1 ? poly[i] : null;
   const b = poly && i >= 0 && i < poly.length - 1 ? poly[i + 1] : null;
   if (a && b) {
-    const aLat = typeof a.lat === "function" ? a.lat() : a.lat;
-    const aLon = typeof a.lng === "function" ? a.lng() : (a.lon ?? a.lng);
-    const bLat = typeof b.lat === "function" ? b.lat() : b.lat;
-    const bLon = typeof b.lng === "function" ? b.lng() : (b.lon ?? b.lng);
+    // A magenta real é guardada como pares [lat, lon]; o teste e alguns mapas
+    // usam objetos {lat,lon}/LatLng. Sem tratar array, a proa nunca era testada
+    // e o ícone ficava preso à rota mesmo depois da virada manual.
+    const latOf = (p) => Array.isArray(p) ? p[0]
+      : (typeof p.lat === "function" ? p.lat() : p.lat);
+    const lonOf = (p) => Array.isArray(p) ? p[1]
+      : (typeof p.lng === "function" ? p.lng() : (p.lon ?? p.lng));
+    const aLat = latOf(a), aLon = lonOf(a);
+    const bLat = latOf(b), bLon = lonOf(b);
     const routeBrg = _bearingDeg(aLat, aLon, bLat, bLon);
-    const hdg = firstFinite(d && d.heading, state.lastTelemetry && state.lastTelemetry.track_deg,
-      state.lastTelemetry && state.lastTelemetry.heading_true_deg,
-      state.lastTelemetry && state.lastTelemetry.heading_mag_deg);
+    const hdg = firstFinite(s.track_deg, s.heading_true_deg, s.heading_mag_deg,
+      d && d.heading, state.headingDeg);
     if (hdg !== null && Number.isFinite(routeBrg)) {
       const diff = Math.abs(shortestArcDeg(hdg, routeBrg));
-      if (diff > ROUTE_AIRCRAFT_SNAP_MAX_HDG_DIFF) return raw;
+      out.hdgDiff = diff;
+      if (diff > ROUTE_AIRCRAFT_SNAP_MAX_HDG_DIFF) return out;
     }
   }
-  return { lat: snapped.lat, lon: snapped.lng };
+  out.aligned = true;
+  return out;
 }
 
 function positionAircraftMarkers(shownMain) {

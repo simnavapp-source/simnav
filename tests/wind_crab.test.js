@@ -94,7 +94,8 @@ context.state.wind.source = "off";
 ok(crabHeadingForRoute() === null, "fonte desligada ainda gera crab");
 
 // ---------- integração com o marcador e a interface ----------
-ok(app.includes("crabHeadingForRoute()") && app.includes("const heading = crab === null ? fallback : crab"),
+ok(app.includes("crabHeadingForRoute()") &&
+  app.includes("const heading = crab === null ? realHeading : crab"),
   "ícone da aeronave não usa o heading com correção de deriva");
 ok(!app.includes("aircraft-track__needle") && !app.includes("setTrackNeedleRotation") &&
   !css.includes("has-track-needle"), "seta de ground track ainda presente");

@@ -221,10 +221,12 @@ Configuração relacionada em `config.json`:
 não há base local. `source: "imported"` força o modo offline.
 
 - **Mapa**: posição da aeronave em tempo real, com rota traçada. O ícone fica
-  ancorado na linha magenta somente em voo, perto do trecho e com proa
-  compatível; ao sair da rota, entrar no circuito de tráfego ou tocar o solo,
-  ele volta à posição real da telemetria. Botão *Seguir* volta a centralizar na
-  aeronave. A fita de telemetria começa **oculta**; o botão
+  ancorado na linha magenta somente em voo, perto do trecho e com o **track real**
+  compatível — é um ajuste visual para o zoom, não uma fixação da aeronave. Ao
+  desacoplar o piloto automático, virar para o circuito, sair da rota ou tocar o
+  solo, a posição e a rotação do ícone voltam de imediato à telemetria, sem
+  esperar a proa suavizada. Botão *Seguir* volta a centralizar na aeronave.
+  A fita de telemetria começa **oculta**; o botão
   **HUD**, junto aos chips do topo (aeroportos, camadas e 3D), mostra ou esconde a
   fita. Dentro dela, o botão **+** abre a telemetria avançada em uma única linha,
   começando por **TAS, IAS e GS** em sequência. Os cartões são coloridos por

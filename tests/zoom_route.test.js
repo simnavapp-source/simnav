@@ -122,7 +122,7 @@ ok(app.includes("while (left > 0 && dl < 10)") && app.includes("while (right < s
 ok(app.includes("function aircraftMarkerLatLng(map, d)") &&
   app.includes("const ROUTE_AIRCRAFT_SNAP_NM = 2.5") &&
   app.includes("const ROUTE_AIRCRAFT_SNAP_MAX_HDG_DIFF = 55") &&
-  app.includes("state.lastTelemetry.on_ground") &&
+  app.includes("if (s.on_ground) return out;") &&
   app.includes("closestPointOnScreenPath(projected, q)") &&
   app.includes("offNm > ROUTE_AIRCRAFT_SNAP_NM") &&
   app.includes("diff > ROUTE_AIRCRAFT_SNAP_MAX_HDG_DIFF") &&
