@@ -9,5 +9,6 @@ Pillow>=10
 sqlalchemy[asyncio]>=2.0
 aiosqlite>=0.20
 psycopg[binary]>=3.1
+boto3>=1.34
 # Optional (Windows only, for Microsoft Flight Simulator):
 # SimConnect>=0.4.30

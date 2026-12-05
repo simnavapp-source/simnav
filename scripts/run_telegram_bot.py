@@ -181,6 +181,7 @@ class TelegramBot:
         self.pending: Dict[int, Dict[str, Any]] = {}
         self.pending_files: Dict[int, List[Tuple[str, str, bytes]]] = {}
         self.chat_store = None  # preenchido pelo modo webhook, quando há banco
+        self.storage = None  # armazenamento de anexos (webhook)
         self.state = self._load_state()
         self.offset = self.state.get("last_update_id", 0) + 1 or None
         env = dict(os.environ)
@@ -506,6 +507,14 @@ class TelegramBot:
             message.get(key) for key in ("photo", "document", "video")
         )
         if not text and not has_file:
+            return
+        pending = self.pending.get(chat_id) or {}
+        if (
+            has_file
+            and pending.get("action") == "appchat_reply"
+            and self._is_admin(chat_id)
+        ):
+            await self.handle_appchat_file(chat_id, message)
             return
         if text:
             if text.startswith("/"):
@@ -1103,6 +1112,72 @@ class TelegramBot:
                 chat_id,
                 f"📎 Anexo recebido ({len(files)}). Envie outro ou use /concluir.",
             )
+
+    async def handle_appchat_file(
+        self, chat_id: int, message: Dict[str, Any]
+    ) -> None:
+        """Resposta do atendente com anexo para o chat do app."""
+        pending = self.pending.get(chat_id) or {}
+        conversation_id = pending.get("conversation_id") or ""
+        if not self.chat_store or not conversation_id:
+            await self.send(chat_id, "Chat do app indisponível.")
+            return
+        if not getattr(self, "storage", None):
+            await self.send(chat_id, "Armazenamento de anexos não configurado.")
+            return
+        try:
+            upload = await self._extract_upload(message)
+        except Exception as exc:  # noqa: BLE001
+            await self.send(
+                chat_id,
+                f"Não consegui baixar o anexo: {exc.__class__.__name__}. "
+                "Tente enviar de novo.",
+            )
+            return
+        if not upload:
+            await self.send(chat_id, "Anexo não reconhecido.")
+            return
+        name, ctype, data = upload
+        if len(data) > MAX_FILE_BYTES:
+            await self.send(
+                chat_id,
+                f"Anexo muito grande. O limite é "
+                f"{MAX_FILE_BYTES // (1024 * 1024)} MB.",
+            )
+            return
+        conversation = await self.chat_store.get(conversation_id)
+        if not conversation:
+            await self.send(chat_id, "Conversa não encontrada.")
+            return
+        caption = (message.get("caption") or "").strip()[:1000]
+        key = self.storage.build_key(conversation.id, name)
+        try:
+            await self.storage.put(key, data, ctype)
+        except Exception as exc:  # noqa: BLE001
+            await self.send(
+                chat_id,
+                f"Não consegui salvar o anexo: {exc.__class__.__name__}.",
+            )
+            return
+        meta = {
+            "attachments": [
+                {
+                    "key": key,
+                    "filename": name,
+                    "content_type": ctype,
+                    "size": len(data),
+                }
+            ]
+        }
+        await self.chat_store.add_message(
+            conversation.id, "admin", caption, meta=meta
+        )
+        await self.chat_store.set_status(conversation.id, "respondido")
+        self.pending.pop(chat_id, None)
+        await self.send(
+            chat_id,
+            f"Anexo enviado para a conversa {conversation.protocol}.",
+        )
 
     async def _extract_upload(
         self, message: Dict[str, Any]

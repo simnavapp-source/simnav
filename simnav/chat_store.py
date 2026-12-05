@@ -250,9 +250,11 @@ def serialize_conversation(conversation: Conversation) -> Dict[str, Any]:
 
 
 def serialize_message(message: ChatMessage) -> Dict[str, Any]:
+    meta = message.meta or {}
     return {
         "id": message.id,
         "direction": message.direction,
         "body": message.body,
         "created_at": _iso(message.created_at),
+        "attachments": meta.get("attachments") or [],
     }

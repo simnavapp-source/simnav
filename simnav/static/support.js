@@ -145,14 +145,22 @@
     els.chatProtocol = el("p", { class: "support-hint", text: "" });
     els.chatInput = el("textarea", { placeholder: "Escreva sua mensagem para o suporte…", rows: "2" });
     els.chatSend = el("button", { class: "btn primary", type: "button", text: "Enviar" });
+    els.chatAttach = el("button", { class: "btn small", type: "button", text: "Anexar arquivo" });
+    els.chatFile = el("input", {
+      type: "file",
+      hidden: "",
+      multiple: "",
+      accept: "image/*,video/*,.pdf,.txt,.log,.csv,.json,.zip,.kml",
+    });
     els.chatStatus = el("div", { class: "support-status" });
 
     var chatPane = el("section", { class: "support-pane", "data-pane": "chat", hidden: "" }, [
       els.chatProtocol,
       els.chatLog,
+      el("div", { class: "support-actions" }, [els.chatAttach, els.chatFile]),
       el("div", { class: "support-ask-row" }, [els.chatInput, els.chatSend]),
       els.chatStatus,
-      el("p", { class: "support-hint", text: "Converse com o suporte sem abrir o Telegram. A resposta da equipe aparece aqui mesmo." }),
+      el("p", { class: "support-hint", text: "Converse com o suporte sem abrir o Telegram. Imagens, vídeos e arquivos vão direto para a equipe. Limite de 20 MB por arquivo." }),
     ]);
 
     els.tabTelegram = el("button", { class: "support-tab is-active", type: "button", text: "Telegram", "data-tab": "telegram" });
@@ -208,6 +216,8 @@
         chatSend();
       }
     });
+    els.chatAttach.addEventListener("click", function () { els.chatFile.click(); });
+    els.chatFile.addEventListener("change", chatUploadFiles);
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && overlay.classList.contains("is-open")) close();
     });
@@ -415,12 +425,104 @@
     return node;
   }
 
+  function chatAttachmentNode(att) {
+    var url = att.url || "";
+    var ctype = att.content_type || "";
+    if (ctype.indexOf("image/") === 0 && url) {
+      return el("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, [
+        el("img", {
+          class: "support-attach-img",
+          src: url,
+          alt: att.filename || "imagem",
+        }),
+      ]);
+    }
+    var label =
+      (att.filename || "arquivo") +
+      (att.size ? " (" + formatBytes(att.size) + ")" : "");
+    return el("a", {
+      class: "support-attach-file",
+      href: url || "#",
+      target: "_blank",
+      rel: "noopener noreferrer",
+      text: label,
+    });
+  }
+
+  function chatRenderMessage(message, kind) {
+    var node = el("div", {
+      class: "support-msg support-msg--" + (kind || "bot"),
+    });
+    var body = (message.body || "").trim();
+    if (body) node.appendChild(document.createTextNode(body));
+    (message.attachments || []).forEach(function (att) {
+      node.appendChild(chatAttachmentNode(att));
+    });
+    els.chatLog.appendChild(node);
+    els.chatLog.scrollTop = els.chatLog.scrollHeight;
+    return node;
+  }
+
   function chatAppend(message) {
     if (!message) return;
     if (message.id && message.id <= chatLastId) return;
     var kind = message.direction === "user" ? "user" : "bot";
-    chatBubble(message.body, kind);
+    chatRenderMessage(message, kind);
     if (message.id && message.id > chatLastId) chatLastId = message.id;
+  }
+
+  async function chatUploadFiles() {
+    var files = Array.prototype.slice.call(els.chatFile.files || []);
+    els.chatFile.value = "";
+    if (!files.length) return;
+    var limit = 20 * 1024 * 1024;
+    try {
+      var conv = await chatEnsureConversation();
+      for (var i = 0; i < files.length; i++) {
+        var file = files[i];
+        if (file.size > limit) {
+          setStatus(
+            els.chatStatus,
+            "“" + file.name + "” passa de 20 MB.",
+            "err"
+          );
+          continue;
+        }
+        setStatus(els.chatStatus, "Enviando " + file.name + "…", "warn");
+        var form = new FormData();
+        form.append("file", file, file.name);
+        var response = await fetch(
+          CHAT_BASE + "/api/chat/conversations/" + conv.id + "/attachments",
+          {
+            method: "POST",
+            headers: { Authorization: "Bearer " + conv.token },
+            body: form,
+          }
+        );
+        if (response.status === 401) {
+          chatSetStored(null);
+          chatConv = null;
+          throw new Error("Conversa expirada. Tente enviar de novo.");
+        }
+        var data = await response.json().catch(function () { return {}; });
+        if (!response.ok) {
+          throw new Error(data.detail || "Falha ao enviar o anexo.");
+        }
+        chatAppend(data.message);
+        setStatus(
+          els.chatStatus,
+          data.notified ? "Anexo enviado ao suporte." : "Anexo enviado.",
+          data.notified ? "ok" : "warn"
+        );
+      }
+    } catch (err) {
+      setStatus(
+        els.chatStatus,
+        err.message || "Não foi possível enviar o anexo.",
+        "err"
+      );
+    }
+    chatPoll();
   }
 
   async function chatLoadHistory() {

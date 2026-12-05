@@ -66,6 +66,30 @@ Como funciona:
   grupo é gravada como mensagem `admin` e aparece no app.
 - Quem não tem o token do dispositivo não consegue ler a conversa.
 
+### Anexos (imagens, vídeos e arquivos)
+
+A aba **Conversar** aceita anexos de até **20 MB** por arquivo. O app envia o
+arquivo para `POST /api/chat/conversations/<id>/attachments`; o backend guarda
+em um bucket S3-compatível e repassa ao grupo (foto, vídeo ou documento). O
+atendente também pode responder com anexo pelo botão **Responder no app**.
+
+Recomendado: **Backblaze B2** (10 GB grátis, sem cartão, API S3). O Cloudflare
+R2 também funciona, mas exige cartão para ativar o R2.
+
+Variáveis do bucket (definidas no Render, nunca no repositório):
+
+| Variável | Exemplo |
+|---|---|
+| `OBJECT_STORAGE_ENDPOINT` | `https://s3.us-west-004.backblazeb2.com` |
+| `OBJECT_STORAGE_REGION` | `us-west-004` |
+| `OBJECT_STORAGE_BUCKET` | `simnav-chat` |
+| `OBJECT_STORAGE_KEY_ID` | keyID da Application Key |
+| `OBJECT_STORAGE_APP_KEY` | applicationKey (segredo) |
+| `OBJECT_STORAGE_PREFIX` | `chat` (opcional) |
+
+Sem as variáveis, os anexos vão para o disco local — bom para teste, mas no
+Render free o disco é efêmero (some no restart). Em produção use o bucket.
+
 Configuração do banco (produção):
 
 1. Crie um PostgreSQL gratuito. O recomendado é o **Aiven Free** (1 GB, sem
@@ -268,6 +292,12 @@ suficiente na documentação.
 | `SIMNAV_WEBHOOK_SECRET` | gerado | segredo validado no cabeçalho do webhook |
 | `SIMNAV_BOT_STATE_FILE` | `recordings/support/bot_state.json` | estado do bot no modo webhook |
 | `DATABASE_URL` | SQLite local | Postgres do chat do app (Aiven/Neon/Supabase) |
+| `OBJECT_STORAGE_ENDPOINT` | — | endpoint S3 do bucket (B2/R2) |
+| `OBJECT_STORAGE_REGION` | `us-east-1` | região do bucket |
+| `OBJECT_STORAGE_BUCKET` | — | nome do bucket de anexos |
+| `OBJECT_STORAGE_KEY_ID` | — | chave de acesso do bucket |
+| `OBJECT_STORAGE_APP_KEY` | — | segredo do bucket |
+| `OBJECT_STORAGE_PREFIX` | `chat` | prefixo das chaves no bucket |
 | `SIMNAV_SUPPORT_RELAY_URL` | — | relay central (substitui o envio direto) |
 | `SIMNAV_GEMINI_API_KEY` | — | chave do Google AI Studio |
 | `SIMNAV_GEMINI_MODEL` | `gemini-3.5-flash-lite` | modelo Gemini |
@@ -288,7 +318,9 @@ No backend do bot (Render), para o chat do app:
   `protocolo`.
 - `GET /api/chat/conversations/<id>` — dados da conversa (exige token).
 - `POST /api/chat/conversations/<id>/messages` — envia mensagem do usuário.
+- `POST /api/chat/conversations/<id>/attachments` — envia anexo (multipart `file`).
 - `GET /api/chat/conversations/<id>/messages?after=<id>` — lista mensagens.
+- `GET /api/chat/files/<key>` — serve anexo local (quando não há bucket).
 
 ## Testes
 

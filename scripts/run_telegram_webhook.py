@@ -30,11 +30,14 @@ import argparse
 import asyncio
 import base64
 import hashlib
+import json
+import mimetypes
 import os
 import re
 import secrets
 import sys
 import time
+import uuid
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -42,7 +45,7 @@ from typing import Any, Dict, Optional
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -63,6 +66,9 @@ from simnav.chat_store import (  # noqa: E402
     serialize_conversation,
     serialize_message,
 )
+from simnav.storage import Storage  # noqa: E402
+
+MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
 
 
 _SECRET_RE = re.compile(r"^[A-Za-z0-9_-]{16,256}$")
@@ -118,6 +124,7 @@ def create_app(
     webhook_url: Optional[str] = None,
     set_webhook: bool = True,
     chat_store: Optional[ChatStore] = None,
+    storage: Optional[Storage] = None,
 ) -> FastAPI:
     # O chat do app é opcional: se o banco estiver indisponível (por exemplo, o
     # Aiven free desligado por inatividade), o bot do Telegram continua no ar.
@@ -155,6 +162,8 @@ def create_app(
                 "mas ninguém será notificado.",
                 flush=True,
             )
+
+        bot.storage = storage
 
         if chat_store:
             try:
@@ -245,6 +254,75 @@ def create_app(
             raise HTTPException(status_code=401, detail="conversa inválida")
         return conversation
 
+    def _reply_keyboard(conversation) -> Dict[str, Any]:
+        return {
+            "inline_keyboard": [
+                [
+                    {
+                        "text": "Responder no app",
+                        "callback_data": f"appchat:{conversation.id}",
+                    }
+                ]
+            ]
+        }
+
+    async def _serialize_chat_message(message) -> Dict[str, Any]:
+        data = serialize_message(message)
+        attachments = data.get("attachments") or []
+        if attachments and storage:
+            enriched = []
+            for att in attachments:
+                item = dict(att)
+                key = item.get("key")
+                if key:
+                    try:
+                        item["url"] = await storage.url(key)
+                    except Exception:  # noqa: BLE001
+                        item["url"] = ""
+                enriched.append(item)
+            data["attachments"] = enriched
+        return data
+
+    async def _mark_telegram(message, result) -> None:
+        if result and result.get("message_id"):
+            try:
+                await chat_store.set_telegram_message_id(
+                    message.id, int(result["message_id"])
+                )
+            except Exception:  # noqa: BLE001
+                pass
+
+    async def _notify_chat_file(conversation, message, data, name, ctype) -> bool:
+        if not bot.support_chat_id:
+            return False
+        caption = (
+            "🛟 Suporte SimNav — anexo no app\n"
+            f"Protocolo: {conversation.protocol}\n"
+            f"Usuário: {conversation.label or 'app'}\n"
+            f"Arquivo: {name}"
+        )
+        method, field = "sendDocument", "document"
+        if ctype.startswith("image/"):
+            method, field = "sendPhoto", "photo"
+        elif ctype.startswith("video/"):
+            method, field = "sendVideo", "video"
+        payload: Dict[str, Any] = {
+            "chat_id": bot.support_chat_id,
+            "caption": caption[:1000],
+            "reply_markup": json.dumps(_reply_keyboard(conversation)),
+        }
+        try:
+            result = await bot.api(method, payload, files={field: (name, data, ctype)})
+        except Exception as exc:  # noqa: BLE001
+            print(
+                "[chat] falha ao notificar anexo: "
+                f"{exc.__class__.__name__}: {exc}",
+                flush=True,
+            )
+            return False
+        await _mark_telegram(message, result)
+        return True
+
     async def _notify_chat(conversation, message) -> bool:
         if not bot.support_chat_id:
             return False
@@ -298,6 +376,7 @@ def create_app(
                 "ok": True,
                 "service": "simnav-bot",
                 "chat": chat_ready["ok"],
+                "storage": bool(storage and storage.enabled),
             }
         )
 
@@ -343,7 +422,7 @@ def create_app(
         notified = await _notify_chat(conversation, message)
         return JSONResponse(
             {
-                "message": serialize_message(message),
+                "message": await _serialize_chat_message(message),
                 "notified": notified,
             }
         )
@@ -361,7 +440,9 @@ def create_app(
         return JSONResponse(
             {
                 "conversation": serialize_conversation(conversation),
-                "messages": [serialize_message(item) for item in messages],
+                "messages": [
+                    await _serialize_chat_message(item) for item in messages
+                ],
             }
         )
 
@@ -369,6 +450,78 @@ def create_app(
     async def chat_conversation(conversation_id: str, request: Request) -> JSONResponse:
         conversation = await _chat_auth(conversation_id, request)
         return JSONResponse(serialize_conversation(conversation))
+
+    @app.post("/api/chat/conversations/{conversation_id}/attachments")
+    async def chat_attach(conversation_id: str, request: Request) -> JSONResponse:
+        conversation = await _chat_auth(conversation_id, request)
+        if conversation.status == "fechado":
+            raise HTTPException(status_code=409, detail="conversa encerrada")
+        if not storage:
+            raise HTTPException(status_code=503, detail="anexos indisponíveis")
+        if not _chat_allow("chat-send:" + conversation_id, 60, 60):
+            raise HTTPException(status_code=429, detail="muitos anexos; aguarde")
+        try:
+            form = await request.form()
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=400, detail="envio inválido") from exc
+        upload = form.get("file")
+        if upload is None or not hasattr(upload, "read"):
+            raise HTTPException(status_code=400, detail="arquivo ausente")
+        data = await upload.read()
+        if not data:
+            raise HTTPException(status_code=400, detail="arquivo vazio")
+        limit_mb = MAX_ATTACHMENT_BYTES // (1024 * 1024)
+        if len(data) > MAX_ATTACHMENT_BYTES:
+            raise HTTPException(
+                status_code=413, detail=f"arquivo acima de {limit_mb} MB"
+            )
+        name = getattr(upload, "filename", None) or "arquivo"
+        ctype = (
+            getattr(upload, "content_type", None)
+            or mimetypes.guess_type(name)[0]
+            or "application/octet-stream"
+        )
+        caption = str(form.get("caption") or "").strip()[:1000]
+        key = storage.build_key(conversation.id, name)
+        try:
+            await storage.put(key, data, ctype)
+        except Exception as exc:  # noqa: BLE001
+            print(
+                f"[chat] falha ao salvar anexo: {exc.__class__.__name__}: {exc}",
+                flush=True,
+            )
+            raise HTTPException(
+                status_code=502, detail="não foi possível salvar o anexo"
+            ) from exc
+        meta = {
+            "attachments": [
+                {
+                    "key": key,
+                    "filename": name,
+                    "content_type": ctype,
+                    "size": len(data),
+                }
+            ]
+        }
+        message = await chat_store.add_message(
+            conversation.id, "user", caption, meta=meta
+        )
+        notified = await _notify_chat_file(conversation, message, data, name, ctype)
+        return JSONResponse(
+            {
+                "message": await _serialize_chat_message(message),
+                "notified": notified,
+            }
+        )
+
+    @app.get("/api/chat/files/{key:path}")
+    async def chat_file(key: str) -> FileResponse:
+        if not storage:
+            raise HTTPException(status_code=404, detail="arquivo não encontrado")
+        path = storage.local_path(key)
+        if not path:
+            raise HTTPException(status_code=404, detail="arquivo não encontrado")
+        return FileResponse(path)
 
     @app.post("/telegram")
     async def telegram(request: Request) -> JSONResponse:
@@ -462,13 +615,19 @@ def main() -> int:
     secret = _telegram_secret(args.webhook_secret or secrets.token_urlsafe(32))
     bot = _build_bot(args)
     chat_store = ChatStore(args.database_url)
+    storage = Storage()
     print(f"[chat] banco: {chat_store.database_url.split('@')[-1]}", flush=True)
+    print(
+        f"[chat] anexos: {'bucket ' + storage.bucket if storage.enabled else 'disco local'}",
+        flush=True,
+    )
     app = create_app(
         bot,
         webhook_secret=secret,
         webhook_url=args.webhook_url,
         set_webhook=not args.no_set_webhook,
         chat_store=chat_store,
+        storage=storage,
     )
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
     return 0
