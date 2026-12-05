@@ -153,6 +153,23 @@ continuam funcionando, mas relatos criados no app rodando em outro PC precisam d
 um relay central (`SIMNAV_SUPPORT_RELAY_URL`) ou de rodar o bot na mesma máquina
 do app.
 
+### Relatos criados pelo app
+
+Quando o bot está no Render (webhook), ele não enxerga a pasta local do app. Para
+os relatos do botão **Relatar pelo app** chegarem ao grupo, rode na máquina do
+app um vigia local:
+
+```powershell
+python scripts/run_telegram_bot.py --watch-only
+```
+
+O `--watch-only` **não usa getUpdates**, então não conflita com o webhook do
+Render. Ele só observa `recordings/support/reports/` e encaminha os relatos novos.
+
+Alternativa: configurar o servidor do app com `SIMNAV_TELEGRAM_BOT_TOKEN` e
+`SIMNAV_TELEGRAM_CHAT_ID` para o próprio app enviar ao Telegram (exige reiniciar
+o servidor do app). Nesse caso o vigia local não é necessário.
+
 ## IA de dúvidas de uso
 
 A IA usa **RAG lexical** sobre `docs/AJUDA_SIMNAV.md`: a pergunta é comparada
