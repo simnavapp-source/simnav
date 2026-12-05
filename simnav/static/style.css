@@ -3840,7 +3840,8 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 /* ---------- Configurações compactas ---------- */
 #view-settings.cfg-page { position: relative; inset: auto; height: 100dvh; min-height: 0; display: none; flex-direction: column; overflow: hidden; padding: 0; }
 #view-settings.cfg-page.active { display: flex; }
-.cfg-head { flex: none; min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid var(--border); }
+.cfg-head { flex: none; min-height: 92px; display: flex; align-items: stretch; gap: 12px; padding: 0 0 0 24px; border-bottom: 1px solid var(--border); }
+.cfg-head > .cfg-back, .cfg-head > h1 { align-self: center; }
 .cfg-head h1 { margin: 0; font-size: 16px; font-weight: 800; color: var(--text); }
 .cfg-back { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; }
 .cfg-back:hover { color: var(--text); border-color: var(--border); }
@@ -4034,10 +4035,10 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 .cfg-progress.hidden { display: none; }
 .cfg-card.highlight { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Flight Data Recorder: cartão compacto ao lado do ícone da aeronave. */
-.cfg-recorder { display: flex; flex-direction: column; gap: 8px; }
-.cfg-recorder__head { display: flex; align-items: center; gap: 10px; }
-.cfg-recorder__icon { width: 42px; height: 42px; flex: none; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .35)); }
+/* Flight Data Recorder: cartão largo com ícone em destaque. */
+.cfg-recorder { display: flex; flex-direction: column; gap: 10px; }
+.cfg-recorder__head { display: flex; align-items: center; gap: 14px; }
+.cfg-recorder__icon { width: 64px; height: 64px; flex: none; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .35)); }
 .cfg-recorder__titles { flex: 1 1 auto; min-width: 0; }
 .cfg-recorder__titles .cfg-card__title { margin: 0; }
 .cfg-recorder__state { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 11px; font-weight: 600; color: var(--muted); }
@@ -4046,32 +4047,27 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 .cfg-recorder.is-recording .cfg-recorder__state { color: #fca5a5; }
 .cfg-recorder__badge { flex: none; padding: 3px 8px; border-radius: 999px; background: rgba(138, 155, 179, .14); color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .cfg-recorder__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.cfg-recorder.cfg-card--full .cfg-recorder__stats { max-width: 560px; }
-@media (min-width: 1121px) {
-  .cfg-recorder.cfg-card--full {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 10px 28px;
-    align-items: start;
-  }
-  .cfg-recorder.cfg-card--full .cfg-recorder__head { grid-column: 1; grid-row: 1; }
-  .cfg-recorder.cfg-card--full .cfg-recorder__stats { grid-column: 1; grid-row: 2; max-width: none; }
-  .cfg-recorder.cfg-card--full .cfg-row { grid-column: 1; grid-row: 3; }
-  .cfg-recorder.cfg-card--full .cfg-help { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
-  .cfg-recorder.cfg-card--full .cfg-recorder__recent { grid-column: 2; grid-row: 3; }
-  .cfg-recorder.cfg-card--full .cfg-error { grid-column: 1 / -1; }
-}
 .cfg-recorder__stats > div { min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel-2); }
 .cfg-recorder__stats span { display: block; font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .cfg-recorder__stats b { display: block; margin-top: 2px; font-size: 15px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cfg-recorder__toggle.is-recording { border-color: rgba(239, 68, 68, .65); background: rgba(239, 68, 68, .14); color: #fecaca; }
-.cfg-recorder__recent { display: flex; flex-direction: column; gap: 4px; }
-.cfg-recorder__recent:empty { display: none; }
-.cfg-recorder__recent-title { margin: 1px 0 1px; font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.cfg-recorder__flight { width: 100%; display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 10.5px; text-align: left; cursor: pointer; }
-.cfg-recorder__flight:hover { border-color: var(--accent); }
-.cfg-recorder__flight b { font-size: 11px; }
-.cfg-recorder__flight small { margin-left: auto; color: var(--muted); font-size: 9.5px; white-space: nowrap; }
+@media (min-width: 1121px) {
+  .cfg-recorder.cfg-card--full {
+    display: grid;
+    grid-template-columns: minmax(270px, 1fr) minmax(0, 1.2fr) auto;
+    grid-template-areas:
+      "rec-head rec-stats rec-actions"
+      "rec-help rec-help rec-help";
+    gap: 14px 26px;
+    align-items: center;
+  }
+  .cfg-recorder.cfg-card--full .cfg-recorder__head { grid-area: rec-head; }
+  .cfg-recorder.cfg-card--full .cfg-recorder__icon { width: 96px; height: 96px; }
+  .cfg-recorder.cfg-card--full .cfg-recorder__stats { grid-area: rec-stats; max-width: none; }
+  .cfg-recorder.cfg-card--full .cfg-row { grid-area: rec-actions; flex-direction: column; align-items: stretch; min-width: 156px; margin: 0; }
+  .cfg-recorder.cfg-card--full .cfg-help { grid-area: rec-help; margin: 0; }
+  .cfg-recorder.cfg-card--full .cfg-error { grid-column: 1 / -1; }
+}
 @keyframes recorder-pulse { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .55); } 70% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
 
 /* Botão do FDR no mapa, abaixo da mira da aeronave. */

@@ -24,12 +24,12 @@ function ok(condition, message) {
 ok(fs.existsSync(path.join(root, "simnav", "recorder.py")),
   "módulo simnav/recorder.py não existe");
 ok(html.includes('id="cfg-card-recorder"') && html.includes('id="cfg-recorder-toggle"') &&
-  html.includes('id="cfg-recorder-open"') && html.includes('id="cfg-recorder-recent"'),
-  "cartão do FDR ausente nas Configurações");
+  html.includes('id="cfg-recorder-open"') && !html.includes('id="cfg-recorder-recent"'),
+  "cartão do FDR ausente ou ainda lista os últimos voos (redundante com Abrir FDR)");
 ok(html.includes('id="cfg-card-recorder"') &&
   html.indexOf('id="cfg-card-recorder"') > html.indexOf('id="cfg-card-aeronave"') &&
   html.indexOf('id="cfg-card-recorder"') < html.indexOf('id="cfg-advanced"'),
-  "FDR deve ficar ao lado do ícone da aeronave, antes do Avançado");
+  "FDR deve ficar depois do ícone da aeronave e antes do Avançado");
 ok(html.includes('class="cfg-cat">Aeronave e gravação') &&
   html.includes("cone_gravador_de_voo_hd.svg"),
   "categoria/cartão não usam o ícone guardado do gravador");

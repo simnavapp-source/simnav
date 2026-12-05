@@ -10597,21 +10597,6 @@ function updateRecorderButtons(status) {
   });
 }
 
-function renderRecorderRecent(recent) {
-  const box = $("cfg-recorder-recent");
-  if (!box) return;
-  const flights = (recent || []).slice(0, 3);
-  box.innerHTML = flights.length
-    ? '<div class="cfg-recorder__recent-title">Últimos voos</div>' +
-      flights.map((flight) =>
-        `<button type="button" class="cfg-recorder__flight" data-recorder-flight="${escHtml(flight.id)}">` +
-        `<b>${escHtml(flight.dep || "????")} → ${escHtml(flight.arr || "????")}</b>` +
-        `<span>${escHtml(fmtRecorderDate(flight.started_ts))}</span>` +
-        `<small>${escHtml(fmtRecorderDuration(flight.duration_s))}</small></button>`
-      ).join("")
-    : "";
-}
-
 function renderRecorderCard(status) {
   const card = $("cfg-card-recorder");
   if (!card) return;
@@ -10634,7 +10619,6 @@ function renderRecorderCard(status) {
     toggle.textContent = recording ? "Encerrar gravação" : "Iniciar gravação";
     toggle.classList.toggle("is-recording", recording);
   }
-  renderRecorderRecent(status && status.recent);
   const error = document.querySelector('[data-error="recorder"]');
   if (error) error.textContent = (status && status.error) || "";
 }
@@ -10853,15 +10837,6 @@ async function deleteRecorderFlight(flightId) {
 }
 
 function initRecorderCard() {
-  const recent = $("cfg-recorder-recent");
-  if (recent && !recent.dataset.bound) {
-    recent.dataset.bound = "1";
-    recent.addEventListener("click", (event) => {
-      const btn = event.target && event.target.closest
-        ? event.target.closest("[data-recorder-flight]") : null;
-      if (btn) openRecorderFlight(btn.getAttribute("data-recorder-flight"));
-    });
-  }
   if (!recorderUi.poll) {
     recorderUi.poll = setInterval(() => {
       const active = !!(recorderUi.status && recorderUi.status.recording);
