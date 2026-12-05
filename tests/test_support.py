@@ -100,6 +100,27 @@ def test_guardrail_refuses_code_and_allows_usage(tmp_path):
     assert usage["answer"] == "resposta de teste"
 
 
+def test_ask_sends_full_help_doc_when_retrieval_misses(tmp_path):
+    service = SupportService(
+        env={
+            "SIMNAV_SUPPORT_DIR": str(tmp_path),
+            "SIMNAV_GEMINI_API_KEY": "chave-de-teste",
+        }
+    )
+    captured = {}
+
+    async def fake(prompt):
+        captured["prompt"] = prompt
+        return "resposta de teste"
+
+    service._ask_gemini = fake
+    result = run(service.ask("zzzz pergunta sem palavra conhecida"))
+    assert result["provider"] == "gemini"
+    # Mesmo sem casamento lexical, o modelo recebe a documentação inteira.
+    assert "Como o assistente Alex encontra as respostas" in captured["prompt"]
+    assert "Flight Data Recorder (FDR)" in captured["prompt"]
+
+
 def test_api_report_and_ask(tmp_path, monkeypatch):
     monkeypatch.setenv("SIMNAV_SUPPORT_DIR", str(tmp_path))
     app = FastAPI()

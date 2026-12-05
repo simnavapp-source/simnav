@@ -37,6 +37,11 @@ MAX_FILE_BYTES = 25 * 1024 * 1024
 MAX_TOTAL_BYTES = 50 * 1024 * 1024
 MAX_QUESTION_CHARS = 2000
 MAX_MESSAGE_CHARS = 6000
+# A documentação de ajuda é pequena; enviar o texto inteiro ao modelo evita que
+# uma pergunta com sinônimos ("caixa preta", "replay", "prefile") não encontre a
+# seção certa por diferença de palavra. Se o documento crescer muito, o RAG
+# lexical continua selecionando os melhores trechos.
+MAX_CONTEXT_CHARS = 24000
 
 HELP_DOC = Path(__file__).resolve().parents[1] / "docs" / "AJUDA_SIMNAV.md"
 
@@ -147,6 +152,7 @@ class SupportService:
         self.groq_model = _env(self.env, "SIMNAV_GROQ_MODEL", "llama-3.1-8b-instant")
         self.timeout_s = float(_env(self.env, "SIMNAV_SUPPORT_TIMEOUT_S", "25"))
         self._sections: Optional[List[Dict[str, Any]]] = None
+        self._doc_text: Optional[str] = None
         self._rate: Dict[str, List[float]] = {}
 
     # ------------------------------------------------------------------ status
@@ -332,13 +338,18 @@ class SupportService:
             return response.status_code < 400
 
     # ---------------------------------------------------------------------- IA
+    def _help_text(self) -> str:
+        if self._doc_text is None:
+            try:
+                self._doc_text = self.help_doc.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                self._doc_text = ""
+        return self._doc_text
+
     def _load_sections(self) -> List[Dict[str, Any]]:
         if self._sections is not None:
             return self._sections
-        try:
-            raw = self.help_doc.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            raw = ""
+        raw = self._help_text()
         sections = _split_sections(raw)
         for section in sections:
             section["tokens"] = set(_tokens(section["title"] + " " + section["body"]))
@@ -370,8 +381,13 @@ class SupportService:
         screen: str = "",
         route: str = "",
         history: Optional[List[Dict[str, str]]] = None,
+        context_text: Optional[str] = None,
     ) -> str:
-        if sections:
+        if context_text is not None:
+            context = context_text.strip()
+            if len(context) > MAX_CONTEXT_CHARS:
+                context = context[:MAX_CONTEXT_CHARS] + "\n\n[documentação truncada]"
+        elif sections:
             context = "\n\n".join(f"## {s['title']}\n{s['body']}" for s in sections)
         else:
             context = "(nenhum trecho da documentação corresponde à pergunta)"
@@ -418,6 +434,7 @@ class SupportService:
             }
 
         sections = self.retrieve(question + (" " + screen if screen else ""))
+        doc = self._help_text()
         if _STRONG_CODE_TERMS.search(question):
             return {
                 "available": True,
@@ -437,7 +454,7 @@ class SupportService:
                     "provider": "guardrail",
                 }
 
-        if not sections:
+        if not sections and not doc.strip():
             where = f" sobre a tela {screen}" if screen else ""
             return {
                 "available": True,
@@ -449,7 +466,14 @@ class SupportService:
                 "provider": None,
             }
 
-        prompt = self._build_prompt(question, sections, screen=screen, route=route, history=history)
+        # Com poucos KB, o documento inteiro é o melhor "retrieval": o modelo vê
+        # também seções que o casamento de palavras não ranqueou. Acima do
+        # limite, usa os trechos mais bem pontuados para não estourar o prompt.
+        context_text = doc if doc and len(doc) <= MAX_CONTEXT_CHARS else None
+        prompt = self._build_prompt(
+            question, sections, screen=screen, route=route, history=history,
+            context_text=context_text,
+        )
         sources = [{"title": s["title"], "score": s["score"]} for s in sections]
         errors = []
 

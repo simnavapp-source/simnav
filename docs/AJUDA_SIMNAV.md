@@ -134,10 +134,71 @@ horizontal/vertical. **Restaurar padrão** volta aos valores originais.
 O **FDR** grava posição, altitude, velocidades, atitude, combustível, motor e
 vento a cada segundo. Nada é gravado sem você iniciar.
 
-- Use **Iniciar gravação** para começar e **Parar** para encerrar.
+- Use **Iniciar gravação** para começar e **Encerrar gravação** para parar.
 - Ao encerrar, o FDR gera KML para Google Earth, CSV e o relatório do voo.
 - **Abrir FDR** lista os voos gravados e mostra os detalhes.
 - O botão do FDR também aparece no mapa, abaixo da mira da aeronave.
+
+### Replay do voo (mapa)
+
+Ao abrir um voo gravado, o FDR mostra um **replay no mapa**, parecido com o
+FlightRadar24: o avião percorre a rota gravada e você acompanha hora UTC,
+altitude, GS, IAS, razão vertical (VS), proa, combustível e o percentual do voo.
+
+- Use **▶/❚❚** para reproduzir ou pausar.
+- Arraste a **linha do tempo** para voltar ou avançar no voo.
+- Escolha a velocidade de reprodução (1x, 5x, 20x, 60x ou 120x).
+- **Seguir** mantém o mapa centralizado no avião; arraste o mapa para soltar.
+- A linha do trajeto muda de cor conforme a altitude (verde no solo, amarelo na
+  subida, laranja no médio e magenta no cruzeiro).
+
+### KML no Google Earth (3D)
+
+O KML gerado usa altitude absoluta e desenha a trajetória em 3D, com uma
+**cortina vertical até o solo** e trechos coloridos por altitude. Também inclui
+pontos a cada ~5 minutos com hora UTC, altitude, GS, IAS, VS e proa. Assim o
+voo tem volume, em vez de aparecer como uma linha reta colada no chão.
+
+### Relatório do voo
+
+O relatório HTML (botão **Abrir relatório**) tem cabeçalho, aeroportos,
+resumo, pouso, **mapa da trajetória** com pontos e legenda de altitude, gráficos
+de altitude/velocidade/combustível e a tabela de telemetria. Ao imprimir ou
+salvar em PDF, o mapa da trajetória também sai na folha.
+
+## Exportar o plano para VATSIM ou IVAO
+
+No rodapé do **Plano de Voo** há botões para enviar o plano às redes. O SimNav
+monta o FPL a partir da rota, aeronave, nível de cruzeiro, TAS e autonomia do
+plano.
+
+- **VATSIM**: abre o formulário de prefile do myVATSIM com o FPL bruto e também
+  com altitude em pés, TAS e autonomia. Confira os campos no site antes de
+  enviar.
+- **IVAO**: abre o formulário da IVAO com os dados do plano.
+- Se faltar algum dado obrigatório (por exemplo, nível de cruzeiro ou TAS), o
+  SimNav avisa antes de abrir o site.
+
+## Introdução (vídeo) e som
+
+A vinheta de abertura tem trilha de áudio (o som do avião passando). Alguns
+navegadores bloqueiam som automático até o primeiro clique. Nesse caso o vídeo
+começa sem som e aparece o botão **Ativar som** no canto inferior esquerdo;
+clicar em qualquer área da vinheta também libera o áudio. O botão **Pular
+introdução** encerra o vídeo na hora.
+
+## Como o assistente Alex encontra as respostas
+
+O **Alex** é o assistente do botão **?**. Ele consulta esta documentação de
+ajuda (`AJUDA_SIMNAV.md`) e usa a tela em que você está como contexto. Não
+pesquisa na internet, não lê o código-fonte e não inventa telas ou botões.
+
+- Perguntas de **uso** têm prioridade: onde fica um botão, como gravar, como
+  exportar, o que significa um campo.
+- Perguntas de **código, arquitetura ou banco de dados** são recusadas.
+- Se a resposta não estiver documentada, ele orienta abrir **Configurações →
+  Suporte**. Nesse caso, a melhoria vem de acrescentar o assunto aqui na
+  documentação, com as mesmas palavras que os pilotos usam.
 
 ## Configurações avançadas
 
@@ -205,3 +266,35 @@ Use **Restaurar padrão** no indicador de vento e confira a pré-visualização 
 Abra **Configurações → Suporte** e escreva na conversa. Descreva o problema com
 detalhes e anexe prints, vídeos ou arquivos se precisar (até 20 MB por arquivo).
 A equipe responde na própria conversa do app.
+
+### O som da introdução não toca
+
+O navegador pode ter bloqueado o áudio automático. Clique em **Ativar som** no
+canto inferior esquerdo da vinheta ou clique em qualquer área do vídeo. Nas
+próximas aberturas o SimNav tenta tocar com som novamente.
+
+### O KML aparece como uma linha reta no chão
+
+Baixe o KML de novo pelo FDR depois de encerrar a gravação. A versão atual usa
+altitude absoluta, cortina vertical e cores por altitude; o Google Earth precisa
+estar com o terreno/edifícios 3D ativados para dar a sensação de volume.
+
+### O replay do FDR não aparece
+
+O replay precisa de pelo menos duas posições válidas gravadas e de conexão com o
+simulador durante o voo. Abra **Abrir FDR**, escolha o voo e use **▶** para
+reproduzir. Se o mapa ficar em branco, confira a internet (as imagens do mapa
+vêm do OpenStreetMap) e tente reabrir o voo.
+
+### O Alex não soube responder
+
+O Alex só responde com base na documentação de ajuda. Se a sua dúvida for de uso
+e ele não encontrou, reformule com as palavras da tela (por exemplo, “FDR”,
+“KML”, “VATSIM”, “indicador de vento”). Se continuar sem resposta, envie a
+pergunta pelo **Suporte** para que o assunto seja documentado.
+
+### O VATSIM acusa altitude ou velocidade de cruzeiro
+
+Use o botão de exportação do **Plano de Voo** depois de preencher nível de
+cruzeiro e TAS no plano. O link atual envia altitude em pés, TAS, autonomia e o
+FPL bruto; confira esses campos no myVATSIM antes de confirmar o prefile.

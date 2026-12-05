@@ -71,12 +71,18 @@ def test_summary_and_kml():
     assert kml.count("<gx:coord>") == 2
     assert "-47.100000 -15.100000 1066.8" in kml
     assert "SBGR" in kml and "SBSP" in kml
+    # gx:Track precisa de gx:altitudeMode; antes o Google Earth colava no solo.
+    assert "<gx:altitudeMode>absolute</gx:altitudeMode>" in kml
+    assert 'id="simnavCurtain"' in kml and "<Polygon>" in kml
+    assert 'id="simnavBand0"' in kml and "<Folder>" in kml
 
     report = build_report_html(meta, SAMPLES)
     assert "<!DOCTYPE html>" in report
     assert "SBGR" in report and "SBSP" in report
     assert "Perfil de altitude" in report
     assert "3\u00a0500" in report
+    assert "Trajetória" in report and 'class="route-map"' in report
+    assert "<svg" in report
 
     csv_text = build_csv(SAMPLES)
     lines = csv_text.splitlines()

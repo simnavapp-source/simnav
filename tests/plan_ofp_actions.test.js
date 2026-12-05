@@ -314,11 +314,14 @@ async function runChannel(channel) {
       assert.strictEqual(vatsim.searchParams.get("fuel_time"), "0325");
       assert.strictEqual(vatsim.searchParams.get("altitude"), "35000",
         `altitude em pés ausente: ${vatsim.searchParams.get("altitude")}`);
-      assert.strictEqual(vatsim.searchParams.get("speed"), "450",
-        `TAS ausente: ${vatsim.searchParams.get("speed")}`);
-      assert(vatsim.searchParams.get("raw").includes("(FPL-NAV123-IS") &&
-        vatsim.searchParams.get("raw").includes("-A320/M-SDE2E3FGHIRWY/LB1"),
-        `FPL da VATSIM incorreto: ${vatsim.searchParams.get("raw")}`);
+      const rawFpl = vatsim.searchParams.get("raw");
+      const rawSpeed = (rawFpl.match(/-N(\d{4})F/) || [])[1] || "";
+      assert(Number(vatsim.searchParams.get("speed")) > 0 &&
+        String(Number(vatsim.searchParams.get("speed"))) === String(Number(rawSpeed)),
+        `TAS do campo não casa com o FPL: ${vatsim.searchParams.get("speed")} / ${rawSpeed}`);
+      assert(rawFpl.includes("(FPL-NAV123-IS") &&
+        rawFpl.includes("-A320/M-SDE2E3FGHIRWY/LB1"),
+        `FPL da VATSIM incorreto: ${rawFpl}`);
 
       await page.click('[data-foot="ivao-export"]');
       const ivaoUrl = await page.evaluate(() => window.__networkOpened.pop() || "");

@@ -32,7 +32,30 @@ LANDING_STOP_S = 20.0
 RESUME_WINDOW_S = 1800.0
 # Versão dos artefatos gerados. Relatórios antigos são regenerados sob demanda
 # para ganhar origem/destino, aeronave e horários sem perder a gravação.
-ARTIFACTS_VERSION = 5
+ARTIFACTS_VERSION = 6
+
+# Faixas de altitude usadas no KML e no mapa do relatório. A cor de cada faixa
+# ajuda a enxergar a dimensão vertical do voo, como em um replay 3D: verde perto
+# do solo, amarelo/laranja em subida e magenta no nível de cruzeiro.
+# (limite inferior, limite superior, cor KML AABBGGRR, cor HTML, rótulo)
+ALTITUDE_BANDS = (
+    (0.0, 1000.0, "ffb7e76e", "#6ee7b7", "0-1.000 ft"),
+    (1000.0, 5000.0, "ff80de4a", "#4ade80", "1.000-5.000 ft"),
+    (5000.0, 10000.0, "ff15ccfa", "#facc15", "5.000-10.000 ft"),
+    (10000.0, 20000.0, "ff3c92fb", "#fb923c", "10.000-20.000 ft"),
+    (20000.0, 30000.0, "ff7171f8", "#f87171", "20.000-30.000 ft"),
+    (30000.0, None, "fff979e8", "#e879f9", "acima de 30.000 ft"),
+)
+
+
+def altitude_band_index(alt_ft):
+    altitude = finite_number(alt_ft)
+    if altitude is None:
+        altitude = 0.0
+    for index, (low, high, *_rest) in enumerate(ALTITUDE_BANDS):
+        if high is None or altitude < high:
+            return index if altitude >= low else max(0, index - 1)
+    return len(ALTITUDE_BANDS) - 1
 
 # Contrato gravado no JSONL. A chave curta mantém o arquivo pequeno em voos
 # longos; o relatório e o CSV usam os mesmos nomes de coluna.
@@ -484,6 +507,7 @@ def build_kml(meta, samples):
     summary = meta.get("summary") or build_summary(samples, meta)
     name = f"{info.get('dep') or '????'} → {info.get('arr') or '????'}"
     rows = [s for s in samples if valid_position(s.get("lat"), s.get("lon"))]
+    track_rows = downsample(rows, 1800)
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<kml xmlns="http://www.opengis.net/kml/2.2" '
@@ -495,46 +519,151 @@ def build_kml(meta, samples):
         f"{html.escape(info.get('aircraft_reg') or '')} · "
         f"{html.escape(_utc_short(meta.get('started_ts')))}</description>",
         '  <Style id="simnavTrack">',
-        "    <LineStyle><color>ff0ce035</color><width>3</width></LineStyle>",
+        "    <LineStyle><color>ff0ce035</color><width>2</width></LineStyle>",
+        "  </Style>",
+        '  <Style id="simnavCurtain">',
+        "    <LineStyle><color>00bfd42d</color><width>1</width></LineStyle>",
+        "    <PolyStyle><color>44bfd42d</color></PolyStyle>",
         "  </Style>",
         '  <Style id="simnavStart"><IconStyle><color>ff4cd964</color>'
         '<scale>0.9</scale></IconStyle></Style>',
         '  <Style id="simnavEnd"><IconStyle><color>ffff3b30</color>'
         '<scale>0.9</scale></IconStyle></Style>',
+        '  <Style id="simnavTimeDot"><IconStyle><color>ffffffff</color>'
+        '<scale>0.55</scale></IconStyle></Style>',
     ]
+    for index, (_low, _high, kml_color, _html_color, label) in enumerate(ALTITUDE_BANDS):
+        lines.append(f'  <Style id="simnavBand{index}">')
+        lines.append(
+            f"    <LineStyle><color>{kml_color}</color><width>4</width></LineStyle>"
+        )
+        lines.append("  </Style>")
+
+    def altitude_m(sample):
+        altitude = finite_number(sample.get("alt"))
+        return (altitude * M_PER_FT) if altitude is not None else 0.0
+
+    def coord(sample, meters=None):
+        return "{:.6f},{:.6f},{:.1f}".format(
+            float(sample["lon"]), float(sample["lat"]),
+            altitude_m(sample) if meters is None else meters,
+        )
+
     if rows:
+        # gx:Track guarda a animação no tempo. O elemento correto para altitude
+        # absoluta em gx:Track é gx:altitudeMode; usar <altitudeMode> fazia o
+        # Google Earth desenhar tudo colado no solo (uma "risca verde").
         lines.append("  <Placemark>")
         lines.append(f"    <name>Trajetória · {html.escape(name)}</name>")
         lines.append("    <styleUrl>#simnavTrack</styleUrl>")
         lines.append("    <gx:Track>")
-        lines.append("      <altitudeMode>absolute</altitudeMode>")
+        lines.append("      <gx:altitudeMode>absolute</gx:altitudeMode>")
+        lines.append("      <gx:interpolate>1</gx:interpolate>")
         for sample in rows:
             lines.append(f"      <when>{_utc_iso(sample.get('t'))}</when>")
         for sample in rows:
-            altitude = finite_number(sample.get("alt"))
-            altitude_m = (altitude * M_PER_FT) if altitude is not None else 0.0
             lines.append(
                 "      <gx:coord>{:.6f} {:.6f} {:.1f}</gx:coord>".format(
-                    float(sample["lon"]), float(sample["lat"]), altitude_m
+                    float(sample["lon"]), float(sample["lat"]), altitude_m(sample)
                 )
             )
         lines.append("    </gx:Track>")
         lines.append("  </Placemark>")
 
+    # Linhas coloridas por faixa de altitude: dão a leitura "3D" do perfil
+    # mesmo em visualizações que ignoram a animação do gx:Track.
+    if len(track_rows) >= 2:
+        segments = []
+        current_band = altitude_band_index(track_rows[0].get("alt"))
+        segment = [track_rows[0]]
+        for sample in track_rows[1:]:
+            band = altitude_band_index(sample.get("alt"))
+            segment.append(sample)
+            if band != current_band:
+                segments.append((current_band, segment))
+                segment = [sample]
+                current_band = band
+        if len(segment) >= 2:
+            segments.append((current_band, segment))
+        for band, segment in segments:
+            if len(segment) < 2:
+                continue
+            lines.append("  <Placemark>")
+            lines.append(f"    <name>Altitude · {ALTITUDE_BANDS[band][4]}</name>")
+            lines.append(f"    <styleUrl>#simnavBand{band}</styleUrl>")
+            lines.append("    <LineString>")
+            lines.append("      <tessellate>1</tessellate>")
+            lines.append("      <altitudeMode>absolute</altitudeMode>")
+            lines.append(
+                "      <coordinates>"
+                + " ".join(coord(sample) for sample in segment)
+                + "</coordinates>"
+            )
+            lines.append("    </LineString>")
+            lines.append("  </Placemark>")
+
+        # Cortina vertical até o solo: é o que dá a sensação de volume do
+        # Volanta no Google Earth, sem depender de tiles ou de um modelo 3D.
+        curtain = downsample(track_rows, 500)
+        if len(curtain) >= 2:
+            ring = [coord(sample) for sample in curtain]
+            ring.extend(coord(sample, 0.0) for sample in reversed(curtain))
+            lines.append("  <Placemark>")
+            lines.append("    <name>Cortina de altitude</name>")
+            lines.append("    <styleUrl>#simnavCurtain</styleUrl>")
+            lines.append("    <Polygon>")
+            lines.append("      <tessellate>1</tessellate>")
+            lines.append("      <altitudeMode>absolute</altitudeMode>")
+            lines.append("      <outerBoundaryIs><LinearRing><coordinates>")
+            lines.append("        " + " ".join(ring))
+            lines.append("      </coordinates></LinearRing></outerBoundaryIs>")
+            lines.append("    </Polygon>")
+            lines.append("  </Placemark>")
+
+    # Pontos de referência a cada ~5 minutos, com hora, altitude e velocidades.
+    if rows:
+        lines.append("  <Folder>")
+        lines.append("    <name>Pontos do voo</name>")
+        last_mark = None
+        marks = 0
+        for sample in rows:
+            moment = finite_number(sample.get("t"))
+            if last_mark is not None and moment is not None and moment - last_mark < 300:
+                continue
+            if marks >= 24:
+                break
+            last_mark = moment
+            marks += 1
+            altitude_ft = finite_number(sample.get("alt"))
+            clock = _utc_iso(sample.get("t"))[11:16]
+            altitude_label = _fmt_num(altitude_ft, 0, " ft")
+            lines.append("    <Placemark>")
+            lines.append(
+                f"      <name>{html.escape(clock)} UTC · {html.escape(altitude_label)}</name>"
+            )
+            lines.append(
+                "      <description>"
+                f"GS {html.escape(_fmt_num(sample.get('gs'), 0, ' kt'))} · "
+                f"IAS {html.escape(_fmt_num(sample.get('ias'), 0, ' kt'))} · "
+                f"VS {html.escape(_fmt_num(sample.get('vs'), 0, ' fpm'))} · "
+                f"proa {html.escape(_fmt_num(sample.get('hdg'), 0, '°'))}"
+                "</description>"
+            )
+            lines.append("      <styleUrl>#simnavTimeDot</styleUrl>")
+            lines.append("      <Point><altitudeMode>absolute</altitudeMode>")
+            lines.append(f"        <coordinates>{coord(sample)}</coordinates>")
+            lines.append("      </Point>")
+            lines.append("    </Placemark>")
+        lines.append("  </Folder>")
+
     def endpoint(sample, label, style):
         if not sample:
             return
-        altitude = finite_number(sample.get("alt"))
-        altitude_m = (altitude * M_PER_FT) if altitude is not None else 0.0
         lines.append("  <Placemark>")
         lines.append(f"    <name>{html.escape(label)}</name>")
         lines.append(f"    <styleUrl>#{style}</styleUrl>")
         lines.append("    <Point><altitudeMode>absolute</altitudeMode>")
-        lines.append(
-            "      <coordinates>{:.6f},{:.6f},{:.1f}</coordinates>".format(
-                float(sample["lon"]), float(sample["lat"]), altitude_m
-            )
-        )
+        lines.append(f"      <coordinates>{coord(sample)}</coordinates>")
         lines.append("    </Point>")
         lines.append("  </Placemark>")
 
@@ -618,6 +747,187 @@ def _chart_svg(samples, key, color, label, unit):
     )
 
 
+def _route_svg(samples, info):
+    """Mapa esquemático da trajetória para o relatório impresso.
+
+    O relatório é um arquivo autônomo (abre sem internet), por isso o mapa é um
+    SVG desenhado a partir das coordenadas gravadas, sem tiles externos. A cor
+    de cada trecho segue a mesma faixa de altitude usada no KML.
+    """
+    rows = [s for s in samples if valid_position(s.get("lat"), s.get("lon"))]
+    if len(rows) < 2:
+        return ""
+    rows = downsample(rows, 700)
+    lats = [float(s["lat"]) for s in rows]
+    lons = [float(s["lon"]) for s in rows]
+    lat0 = (min(lats) + max(lats)) / 2.0
+    factor = max(0.05, math.cos(math.radians(lat0)))
+    us = [lon * factor for lon in lons]
+    vs = list(lats)
+    width, height, pad = 920, 470, 54
+    span_u = max(max(us) - min(us), 1e-9)
+    span_v = max(max(vs) - min(vs), 1e-9)
+    avail_w, avail_h = width - pad * 2, height - pad * 2
+    scale = min(avail_w / span_u, avail_h / span_v)
+    offset_x = pad + (avail_w - span_u * scale) / 2.0
+    offset_y = pad + (avail_h - span_v * scale) / 2.0
+
+    def point(sample):
+        u = float(sample["lon"]) * factor
+        v = float(sample["lat"])
+        return (
+            offset_x + (u - min(us)) * scale,
+            offset_y + (max(vs) - v) * scale,
+        )
+
+    def polyline(samples_in_segment, color, weight=3.2, dash=""):
+        coords = " ".join(f"{x:.1f},{y:.1f}" for x, y in (point(s) for s in samples_in_segment))
+        extra = f' stroke-dasharray="{dash}"' if dash else ""
+        return (
+            f'<polyline points="{coords}" fill="none" stroke="{color}" '
+            f'stroke-width="{weight}" stroke-linecap="round" '
+            f'stroke-linejoin="round"{extra}/>'
+        )
+
+    parts = [
+        f'<svg viewBox="0 0 {width} {height}" role="img" '
+        f'aria-label="Trajetória do voo {html.escape(info.get("dep") or "????")} '
+        f'para {html.escape(info.get("arr") or "????")}">',
+        f'<rect x="0" y="0" width="{width}" height="{height}" rx="12" fill="#f8fbff"/>',
+    ]
+    # Grade discreta, só para dar noção de escala.
+    for step in range(1, 6):
+        gx = pad + step * avail_w / 6.0
+        gy = pad + step * avail_h / 6.0
+        parts.append(
+            f'<line x1="{gx:.1f}" y1="{pad}" x2="{gx:.1f}" y2="{height - pad}" '
+            'stroke="#e6edf5" stroke-width="1"/>'
+        )
+        parts.append(
+            f'<line x1="{pad}" y1="{gy:.1f}" x2="{width - pad}" y2="{gy:.1f}" '
+            'stroke="#e6edf5" stroke-width="1"/>'
+        )
+    # Sombra clara por baixo e trechos coloridos por altitude por cima.
+    parts.append(polyline(rows, "#ffffff", weight=7))
+    segments = []
+    current_band = altitude_band_index(rows[0].get("alt"))
+    segment = [rows[0]]
+    for sample in rows[1:]:
+        band = altitude_band_index(sample.get("alt"))
+        segment.append(sample)
+        if band != current_band:
+            segments.append((current_band, segment))
+            segment = [sample]
+            current_band = band
+    if len(segment) >= 2:
+        segments.append((current_band, segment))
+    for band, segment in segments:
+        if len(segment) >= 2:
+            parts.append(polyline(segment, ALTITUDE_BANDS[band][3]))
+
+    # Pontos a cada ~10% do voo, com hora UTC e altitude.
+    marks = 10
+    mark_indexes = sorted({round(i * (len(rows) - 1) / marks) for i in range(marks + 1)})
+    for index in mark_indexes:
+        sample = rows[index]
+        x, y = point(sample)
+        clock = _utc_iso(sample.get("t"))[11:16]
+        altitude = finite_number(sample.get("alt"))
+        label = clock + (f" · {altitude / 1000:.1f}k" if altitude is not None else "")
+        parts.append(
+            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3.4" fill="#ffffff" '
+            'stroke="#33445a" stroke-width="1.4"/>'
+        )
+        anchor = "start" if x < width * 0.2 else "end" if x > width * 0.8 else "middle"
+        dx = 6 if anchor == "start" else -6 if anchor == "end" else 0
+        parts.append(
+            f'<text x="{x + dx:.1f}" y="{y - 8:.1f}" text-anchor="{anchor}" '
+            'font-size="10" font-weight="700" fill="#526176">'
+            f'{html.escape(label)}</text>'
+        )
+
+    # Origem e destino.
+    x0, y0 = point(rows[0])
+    x1, y1 = point(rows[-1])
+    dep = info.get("dep") or "????"
+    arr = info.get("arr") or "????"
+    parts.append(
+        f'<circle cx="{x0:.1f}" cy="{y0:.1f}" r="7" fill="#22c55e" '
+        'stroke="#ffffff" stroke-width="2.5"/>'
+    )
+    parts.append(
+        f'<text x="{x0 + 11:.1f}" y="{y0 + 4:.1f}" font-size="12" font-weight="800" '
+        f'fill="#0b5e53">{html.escape(dep)}</text>'
+    )
+    parts.append(
+        f'<circle cx="{x1:.1f}" cy="{y1:.1f}" r="7" fill="#ef4444" '
+        'stroke="#ffffff" stroke-width="2.5"/>'
+    )
+    parts.append(
+        f'<text x="{x1 + 11:.1f}" y="{y1 + 4:.1f}" font-size="12" font-weight="800" '
+        f'fill="#b42318">{html.escape(arr)}</text>'
+    )
+
+    # Norte e escala.
+    nx, ny = width - 44, 30
+    parts.append(
+        f'<path d="M{nx} {ny + 20} L{nx} {ny} L{nx - 5} {ny + 7} M{nx} {ny} '
+        f'L{nx + 5} {ny + 7}" fill="none" stroke="#526176" stroke-width="1.8" '
+        'stroke-linecap="round" stroke-linejoin="round"/>'
+    )
+    parts.append(
+        f'<text x="{nx}" y="{ny + 34}" text-anchor="middle" font-size="10" '
+        'font-weight="800" fill="#526176">N</text>'
+    )
+    px_per_nm = scale / 60.0
+    distance = 5
+    for candidate in (5, 10, 20, 30, 50, 75, 100, 150, 200, 300, 500, 750):
+        if candidate * px_per_nm <= 190:
+            distance = candidate
+    bar_px = max(24.0, distance * px_per_nm)
+    bar_x, bar_y = 26, height - 28
+    parts.append(
+        f'<line x1="{bar_x}" y1="{bar_y}" x2="{bar_x + bar_px:.1f}" y2="{bar_y}" '
+        'stroke="#33445a" stroke-width="2"/>'
+    )
+    parts.append(
+        f'<line x1="{bar_x}" y1="{bar_y - 4}" x2="{bar_x}" y2="{bar_y + 4}" '
+        'stroke="#33445a" stroke-width="2"/>'
+    )
+    parts.append(
+        f'<line x1="{bar_x + bar_px:.1f}" y1="{bar_y - 4}" '
+        f'x2="{bar_x + bar_px:.1f}" y2="{bar_y + 4}" stroke="#33445a" stroke-width="2"/>'
+    )
+    parts.append(
+        f'<text x="{bar_x + bar_px / 2:.1f}" y="{bar_y - 8}" text-anchor="middle" '
+        f'font-size="10" font-weight="700" fill="#526176">{distance} NM</text>'
+    )
+
+    # Legenda de altitude.
+    legend_w, legend_h = 196, 22 + len(ALTITUDE_BANDS) * 15
+    lx, ly = width - legend_w - 18, height - legend_h - 18
+    parts.append(
+        f'<rect x="{lx}" y="{ly}" width="{legend_w}" height="{legend_h}" rx="8" '
+        'fill="#ffffff" fill-opacity="0.88" stroke="#dbe3ee"/>'
+    )
+    parts.append(
+        f'<text x="{lx + 10}" y="{ly + 15}" font-size="9" font-weight="800" '
+        'letter-spacing=".08em" fill="#6a7a8f">ALTITUDE</text>'
+    )
+    for index, (_low, _high, _kml, color, label) in enumerate(ALTITUDE_BANDS):
+        row_y = ly + 28 + index * 15
+        parts.append(
+            f'<rect x="{lx + 10}" y="{row_y - 7}" width="10" height="8" rx="2" '
+            f'fill="{color}"/>'
+        )
+        parts.append(
+            f'<text x="{lx + 26}" y="{row_y}" font-size="9.5" fill="#33445a">'
+            f'{html.escape(label)}</text>'
+        )
+    parts.append("</svg>")
+    return "".join(parts)
+
+
 def build_report_html(meta, samples):
     meta = meta or {}
     info = _flight_meta(meta)
@@ -646,6 +956,11 @@ def build_report_html(meta, samples):
         _chart_svg(samples, "alt", "#0f7b6c", "Perfil de altitude", "ft")
         + _chart_svg(samples, "gs", "#2557a7", "Velocidade de solo", "kt")
         + _chart_svg(samples, "fuel", "#a15c00", "Combustível a bordo", "kg")
+    )
+    route_svg = _route_svg(samples, info)
+    route_html = (
+        '<h2>Trajetória</h2><figure class="route-map">' + route_svg + "</figure>"
+        if route_svg else ""
     )
     touchdown = summary.get("touchdown")
     status_label = {
@@ -855,6 +1170,9 @@ def build_report_html(meta, samples):
   .chart figcaption {{ font-size: 12px; font-weight: 700; color: #33445a; margin-bottom: 4px; }}
   .chart figcaption span {{ color: #7b8a9d; font-weight: 600; }}
   .chart svg {{ width: 100%; height: auto; display: block; }}
+  .route-map {{ margin: 0; border: 1px solid #dbe3ee; border-radius: 12px; overflow: hidden;
+                background: #f8fbff; break-inside: avoid; }}
+  .route-map svg {{ width: 100%; height: auto; display: block; }}
   .table-wrap {{ max-height: 520px; overflow: auto; border: 1px solid #dbe3ee; border-radius: 10px; }}
   table.data {{ width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }}
   table.data th {{ position: sticky; top: 0; background: #eef3f9; text-align: right; padding: 7px 9px;
@@ -886,6 +1204,7 @@ def build_report_html(meta, samples):
   <table class="info"><tbody>{info_html}</tbody></table>
   <h2>Resumo</h2>
   <div class="kpis">{kpi_html}</div>
+  {route_html}
   {landing_html}
   <h2>Perfis</h2>
   <div class="charts">{charts}</div>

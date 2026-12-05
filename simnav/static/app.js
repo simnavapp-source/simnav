@@ -10702,6 +10702,7 @@ function renderRecorderFlight(data) {
   const dep = info.dep || "????";
   const arr = info.arr || "????";
   const encode = (value) => encodeURIComponent(value);
+  const playbackHtml = renderRecorderPlayback(data);
   const kpis = [
     ["Duração", fmtRecorderDuration(summary.duration_s)],
     ["Distância", recNum(summary.distance_nm, 1) + " NM"],
@@ -10756,21 +10757,23 @@ function renderRecorderFlight(data) {
       `<a href="/api/recorder/flights/${encode(id)}/csv" download>Baixar CSV</a>` +
       `<button type="button" class="danger" data-action="recorder-delete" data-flight="${escHtml(id)}">Excluir</button>` +
       `</div>`;
-  const rows = samples.map((sample) =>
+  const tableSamples = recorderTableSamples(samples, 500);
+  const rows = tableSamples.map((sample) =>
     `<tr><td>${escHtml(fmtRecorderClock(sample.t))}</td>` +
     `<td>${recNum(sample.alt, 0)}</td><td>${recNum(sample.agl, 0)}</td>` +
     `<td>${recNum(sample.ias, 0)}</td><td>${recNum(sample.gs, 0)}</td>` +
     `<td>${recNum(sample.vs, 0)}</td><td>${recNum(sample.hdg, 0)}</td>` +
     `<td>${recNum(sample.fuel, 0)}</td><td>${recNum(sample.ff, 0)}</td></tr>`
   ).join("");
-  const table = samples.length
+  const table = tableSamples.length
     ? `<div class="rec-box__tablewrap"><table class="rec-box__table"><thead><tr>` +
       `<th>UTC</th><th>Alt MSL</th><th>AGL</th><th>IAS</th><th>GS</th><th>VS</th>` +
       `<th>Proa</th><th>Comb.</th><th>Consumo</th></tr></thead><tbody>${rows}</tbody></table></div>`
     : '<div class="rec-box__empty">Nenhuma amostra de posição foi gravada. Verifique a conexão com o simulador e grave novamente.</div>';
   const total = Number(data && data.total_samples) || samples.length;
-  const shownNote = samples.length && total > samples.length
-    ? `<p class="rec-box__note">Mostrando ${samples.length} de ${total} amostras. O CSV e o KML mantêm todos os pontos.</p>`
+  const shownNote = tableSamples.length && total > tableSamples.length
+    ? `<p class="rec-box__note">Mostrando ${tableSamples.length} de ${total} amostras na tabela. ` +
+      `O replay usa ${samples.length} pontos e o CSV e o KML mantêm todos os pontos.</p>`
     : "";
   const interruptedNote = meta.status === "interrupted" && touchdown
     ? `<p class="rec-box__note">Gravação interrompida: o combustível usado e o resumo cobrem somente o trecho gravado.</p>`
@@ -10786,12 +10789,312 @@ function renderRecorderFlight(data) {
     `<span class="rec-box__badge">${recording ? "Gravando"
       : meta.status === "interrupted" ? "Interrompido" : "Voo gravado"}</span>` +
     `</div>` +
+    playbackHtml +
     `<div class="rec-box__kpis">${kpiHtml}</div>` +
     landingHtml +
     actions +
     `<div class="rec-box__foot"><span>Início ${escHtml(fmtRecorderDate(meta.started_ts))}</span>` +
     `<span>Fim ${escHtml(fmtRecorderDate(meta.finished_ts))}</span></div>` +
     interruptedNote + table + shownNote + `</div>`;
+}
+
+// ---------- Replay do FDR no mapa ----------
+// Mesmo espírito do FlightRadar: o avião percorre a rota gravada sobre o mapa,
+// com linha do tempo, velocidade de reprodução e leitura de altitude/velocidade.
+// A cor do traço segue a altitude para dar a dimensão vertical do voo.
+const RECORDER_ALT_BANDS = [
+  { max: 1000, color: "#6ee7b7", label: "0-1.000 ft" },
+  { max: 5000, color: "#4ade80", label: "1.000-5.000 ft" },
+  { max: 10000, color: "#facc15", label: "5.000-10.000 ft" },
+  { max: 20000, color: "#fb923c", label: "10.000-20.000 ft" },
+  { max: 30000, color: "#f87171", label: "20.000-30.000 ft" },
+  { max: Infinity, color: "#e879f9", label: "acima de 30.000 ft" },
+];
+const RECORDER_PLANE_SVG =
+  '<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true">' +
+  '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" ' +
+  'fill="#2dd4bf" stroke="#062c2b" stroke-width="1" stroke-linejoin="round"/></svg>';
+const recorderPlayback = {
+  map: null, marker: null, trail: null, samples: [], index: 0,
+  playing: false, speed: 60, follow: true, timer: null, lastTrailIndex: -1,
+};
+
+function recorderTableSamples(samples, limit = 500) {
+  const list = Array.isArray(samples) ? samples : [];
+  if (list.length <= limit) return list;
+  const out = [];
+  const step = (list.length - 1) / (limit - 1);
+  for (let i = 0; i < limit; i += 1) out.push(list[Math.round(i * step)]);
+  return out;
+}
+
+function recorderAltitudeColor(value) {
+  const altitude = Number(value);
+  if (!Number.isFinite(altitude)) return RECORDER_ALT_BANDS[0].color;
+  for (const band of RECORDER_ALT_BANDS) {
+    if (altitude < band.max) return band.color;
+  }
+  return RECORDER_ALT_BANDS[RECORDER_ALT_BANDS.length - 1].color;
+}
+
+function recorderPlaybackSamples(samples) {
+  if (!Array.isArray(samples)) return [];
+  return samples.map((sample) => {
+    const lat = Number(sample && sample.lat);
+    const lon = Number(sample && sample.lon);
+    const t = Number(sample && sample.t);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+    if (!Number.isFinite(t)) return null;
+    return Object.assign({}, sample, { lat, lon, t });
+  }).filter(Boolean);
+}
+
+function renderRecorderPlayback(data) {
+  const samples = recorderPlaybackSamples(data && data.samples);
+  if (samples.length < 2) return "";
+  const legend = RECORDER_ALT_BANDS.map((band) =>
+    `<span><i style="background:${band.color}"></i>${escHtml(band.label)}</span>`
+  ).join("");
+  return `<section class="rec-play" aria-label="Replay do voo gravado">` +
+    `<div class="rec-play__map" id="rec-play-map"></div>` +
+    `<div class="rec-play__bar">` +
+    `<button type="button" class="rec-play__toggle" id="rec-play-toggle" aria-label="Reproduzir" title="Reproduzir">▶</button>` +
+    `<input type="range" class="rec-play__range" id="rec-play-range" min="0" max="${samples.length - 1}" value="0" step="1" aria-label="Posição do replay">` +
+    `<select id="rec-play-speed" class="rec-play__speed" aria-label="Velocidade do replay">` +
+    `<option value="1">1x</option><option value="5">5x</option>` +
+    `<option value="20">20x</option><option value="60" selected>60x</option>` +
+    `<option value="120">120x</option></select>` +
+    `<label class="rec-play__follow"><input type="checkbox" id="rec-play-follow" checked> Seguir</label>` +
+    `</div>` +
+    `<div class="rec-play__readout">` +
+    `<div class="rec-play__cell"><span>UTC</span><b id="rec-play-time">--:--:--</b></div>` +
+    `<div class="rec-play__cell"><span>Altitude</span><b id="rec-play-alt">--</b></div>` +
+    `<div class="rec-play__cell"><span>GS</span><b id="rec-play-gs">--</b></div>` +
+    `<div class="rec-play__cell"><span>IAS</span><b id="rec-play-ias">--</b></div>` +
+    `<div class="rec-play__cell"><span>VS</span><b id="rec-play-vs">--</b></div>` +
+    `<div class="rec-play__cell"><span>Proa</span><b id="rec-play-hdg">--</b></div>` +
+    `<div class="rec-play__cell"><span>Combustível</span><b id="rec-play-fuel">--</b></div>` +
+    `<div class="rec-play__cell"><span>Voo</span><b id="rec-play-progress">0%</b></div>` +
+    `</div>` +
+    `<div class="rec-play__legend">${legend}</div>` +
+    `</section>`;
+}
+
+function recorderPlaybackBearing(a, b) {
+  const lat1 = Number(a && a.lat) * Math.PI / 180;
+  const lat2 = Number(b && b.lat) * Math.PI / 180;
+  const dLon = (Number(b && b.lon) - Number(a && a.lon)) * Math.PI / 180;
+  if (!Number.isFinite(lat1) || !Number.isFinite(lat2) || !Number.isFinite(dLon)) return 0;
+  const y = Math.sin(dLon) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) -
+    Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+  const bearing = Math.atan2(y, x) * 180 / Math.PI;
+  return (bearing + 360) % 360;
+}
+
+function recorderPlaybackStop() {
+  if (recorderPlayback.timer) {
+    clearInterval(recorderPlayback.timer);
+    recorderPlayback.timer = null;
+  }
+  recorderPlayback.playing = false;
+  const button = document.getElementById("rec-play-toggle");
+  if (button) {
+    button.textContent = "▶";
+    button.setAttribute("aria-label", "Reproduzir");
+    button.title = "Reproduzir";
+  }
+}
+
+function recorderPlaybackToggle() {
+  const total = recorderPlayback.samples.length;
+  if (!recorderPlayback.map || total < 2) return;
+  if (recorderPlayback.playing) {
+    recorderPlaybackStop();
+    return;
+  }
+  if (recorderPlayback.index >= total - 1) recorderPlayback.index = 0;
+  recorderPlayback.playing = true;
+  recorderPlayback.lastTrailIndex = -1;
+  recorderPlayback.timer = setInterval(recorderPlaybackTick, 100);
+  const button = document.getElementById("rec-play-toggle");
+  if (button) {
+    button.textContent = "❚❚";
+    button.setAttribute("aria-label", "Pausar");
+    button.title = "Pausar";
+  }
+}
+
+function recorderDestroyPlayback() {
+  recorderPlaybackStop();
+  if (recorderPlayback.map) {
+    try { recorderPlayback.map.remove(); } catch (e) {}
+  }
+  recorderPlayback.map = null;
+  recorderPlayback.marker = null;
+  recorderPlayback.trail = null;
+  recorderPlayback.samples = [];
+  recorderPlayback.index = 0;
+  recorderPlayback.lastTrailIndex = -1;
+  recorderPlayback.follow = true;
+}
+
+function recorderPlaybackTick() {
+  const samples = recorderPlayback.samples;
+  const total = samples.length;
+  if (!recorderPlayback.playing || total < 2) return;
+  const index = Math.max(0, Math.min(total - 2, Math.floor(recorderPlayback.index)));
+  const delta = Math.max(0.2, Math.min(90, samples[index + 1].t - samples[index].t || 1));
+  recorderPlayback.index += recorderPlayback.speed * 0.1 / delta;
+  if (recorderPlayback.index >= total - 1) {
+    recorderPlayback.index = total - 1;
+    recorderPlaybackRender();
+    recorderPlaybackStop();
+    return;
+  }
+  recorderPlaybackRender();
+}
+
+function recorderPlaybackRender() {
+  const samples = recorderPlayback.samples;
+  const total = samples.length;
+  if (!recorderPlayback.map || !recorderPlayback.marker || total < 2) return;
+  const position = Math.max(0, Math.min(total - 1, recorderPlayback.index));
+  const index = Math.max(0, Math.min(total - 2, Math.floor(position)));
+  const fraction = position - index;
+  const a = samples[index];
+  const b = samples[index + 1] || a;
+  const lat = a.lat + (b.lat - a.lat) * fraction;
+  const lon = a.lon + (b.lon - a.lon) * fraction;
+  recorderPlayback.marker.setLatLng([lat, lon]);
+  const heading = Number.isFinite(Number(a.hdg))
+    ? Number(a.hdg) : recorderPlaybackBearing(a, b);
+  const element = recorderPlayback.marker.getElement();
+  const rotator = element && element.querySelector(".rec-play__plane-rot");
+  if (rotator) rotator.style.transform = `rotate(${heading || 0}deg)`;
+  if (recorderPlayback.follow && recorderPlayback.playing) {
+    recorderPlayback.map.panTo([lat, lon], { animate: false });
+  }
+  const floorIndex = Math.floor(position);
+  if (recorderPlayback.trail && floorIndex !== recorderPlayback.lastTrailIndex) {
+    recorderPlayback.lastTrailIndex = floorIndex;
+    recorderPlayback.trail.setLatLngs(
+      samples.slice(0, floorIndex + 1).map((sample) => [sample.lat, sample.lon])
+    );
+  }
+  const setText = (id, value) => {
+    const node = document.getElementById(id);
+    if (node) node.textContent = value;
+  };
+  setText("rec-play-time", fmtRecorderClock(a.t));
+  setText("rec-play-alt", recNum(a.alt, 0) + " ft");
+  setText("rec-play-gs", recNum(a.gs, 0) + " kt");
+  setText("rec-play-ias", recNum(a.ias, 0) + " kt");
+  setText("rec-play-vs", recNum(a.vs, 0) + " fpm");
+  setText("rec-play-hdg", recNum(a.hdg, 0) + "°");
+  setText("rec-play-fuel", recNum(a.fuel, 0) + " kg");
+  setText("rec-play-progress", Math.round(position / (total - 1) * 100) + "%");
+  const range = document.getElementById("rec-play-range");
+  if (range) range.value = String(floorIndex);
+}
+
+function initRecorderPlayback(data) {
+  recorderDestroyPlayback();
+  const mapElement = document.getElementById("rec-play-map");
+  const samples = recorderPlaybackSamples(data && data.samples);
+  if (!mapElement || samples.length < 2 || typeof L === "undefined") return;
+  const info = ((data && data.meta && data.meta.metadata) || {});
+  const map = L.map(mapElement, {
+    zoomControl: true,
+    attributionControl: true,
+    preferCanvas: true,
+    worldCopyJump: true,
+  });
+  map.attributionControl.setPrefix(false);
+  L.tileLayer(BASEMAPS.osm_dark.url, {
+    maxZoom: 19,
+    maxNativeZoom: 19,
+    className: "rec-play__tiles",
+    attribution: OSM_ATTRIBUTION,
+  }).addTo(map);
+  const latlngs = samples.map((sample) => [sample.lat, sample.lon]);
+  L.polyline(latlngs, { color: "#94a3b8", weight: 6, opacity: 0.22 }).addTo(map);
+  // Trechos coloridos por altitude: o mesmo critério do KML e do relatório.
+  let bandColor = recorderAltitudeColor(samples[0].alt);
+  let run = [latlngs[0]];
+  for (let i = 1; i < samples.length; i += 1) {
+    const nextColor = recorderAltitudeColor(samples[i].alt);
+    run.push(latlngs[i]);
+    if (nextColor !== bandColor || i === samples.length - 1) {
+      if (run.length >= 2) {
+        L.polyline(run, { color: bandColor, weight: 4, opacity: 0.95 }).addTo(map);
+      }
+      run = [latlngs[i]];
+      bandColor = nextColor;
+    }
+  }
+  const dep = info.dep || "Origem";
+  const arr = info.arr || "Destino";
+  L.circleMarker(latlngs[0], {
+    radius: 6, color: "#22c55e", fillColor: "#22c55e", fillOpacity: 1, weight: 2,
+  }).addTo(map).bindTooltip("Origem · " + dep, { direction: "top" });
+  L.circleMarker(latlngs[latlngs.length - 1], {
+    radius: 6, color: "#ef4444", fillColor: "#ef4444", fillOpacity: 1, weight: 2,
+  }).addTo(map).bindTooltip("Destino · " + arr, { direction: "top" });
+  recorderPlayback.trail = L.polyline([], {
+    color: "#ffffff", weight: 2, opacity: 0.8, dashArray: "3 6",
+  }).addTo(map);
+  const icon = L.divIcon({
+    className: "rec-play__plane",
+    html: `<span class="rec-play__plane-rot">${RECORDER_PLANE_SVG}</span>`,
+    iconSize: [34, 34],
+    iconAnchor: [17, 17],
+  });
+  recorderPlayback.map = map;
+  recorderPlayback.samples = samples;
+  recorderPlayback.index = 0;
+  recorderPlayback.marker = L.marker(latlngs[0], {
+    icon, zIndexOffset: 1000, keyboard: false,
+  }).addTo(map);
+  const fit = () => {
+    try { map.fitBounds(L.latLngBounds(latlngs), { padding: [26, 26] }); }
+    catch (e) { try { map.setView(latlngs[0], 8); } catch (e2) {} }
+  };
+  fit();
+  const toggle = document.getElementById("rec-play-toggle");
+  if (toggle) toggle.addEventListener("click", recorderPlaybackToggle);
+  const range = document.getElementById("rec-play-range");
+  if (range) range.addEventListener("input", () => {
+    recorderPlaybackStop();
+    recorderPlayback.index = Number(range.value) || 0;
+    recorderPlayback.lastTrailIndex = -1;
+    recorderPlaybackRender();
+  });
+  const speed = document.getElementById("rec-play-speed");
+  if (speed) {
+    recorderPlayback.speed = Number(speed.value) || 60;
+    speed.addEventListener("change", () => {
+      recorderPlayback.speed = Number(speed.value) || 60;
+    });
+  }
+  const follow = document.getElementById("rec-play-follow");
+  if (follow) {
+    recorderPlayback.follow = follow.checked;
+    follow.addEventListener("change", () => {
+      recorderPlayback.follow = follow.checked;
+    });
+  }
+  map.on("dragstart", () => {
+    recorderPlayback.follow = false;
+    const box = document.getElementById("rec-play-follow");
+    if (box) box.checked = false;
+  });
+  recorderPlaybackRender();
+  setTimeout(() => {
+    try { map.invalidateSize(); } catch (e) {}
+    fit();
+  }, 40);
 }
 
 async function openRecorderBox() {
@@ -10808,13 +11111,17 @@ async function openRecorderFlight(flightId) {
   if (!flightId) return;
   try {
     const data = await api(
-      `/api/recorder/flights/${encodeURIComponent(flightId)}?max_samples=600`
+      `/api/recorder/flights/${encodeURIComponent(flightId)}?max_samples=2000`
     );
     const meta = (data && data.meta) || {};
     const info = meta.metadata || {};
     const subtitle = `${info.dep || "????"} → ${info.arr || "????"} · ` +
       fmtRecorderDate(meta.started_ts);
     openSheet("recorder-detail", "Flight Data Recorder", subtitle, renderRecorderFlight(data));
+    // O mapa precisa do DOM já inserido na folha para calcular o tamanho.
+    setTimeout(() => {
+      if (ofpSheetMode === "recorder-detail") initRecorderPlayback(data);
+    }, 0);
   } catch (e) {
     showActionToast("Gravação não encontrada", null, { duration: 3000 });
   }
@@ -18079,6 +18386,7 @@ function renderOfpSheet(sectionsHtml) {
 function openSheet(mode, title, subtitle, html) {
   const sheet = document.getElementById("ofp-sheet");
   if (!sheet) return;
+  if (typeof recorderDestroyPlayback === "function") recorderDestroyPlayback();
   ofpSheetMode = mode;
   const t = document.getElementById("ofp-sheet-title");
   if (t) t.textContent = title || "";
@@ -18106,6 +18414,7 @@ function openOfpSheet() {
 function closeOfpSheet() {
   const sheet = document.getElementById("ofp-sheet");
   if (!sheet) return;
+  if (typeof recorderDestroyPlayback === "function") recorderDestroyPlayback();
   ofpSheetOpen = false;
   ofpSheetMode = "";
   // Descarta o rascunho da folha (perfil ou OFP): nada é salvo só por navegar,
@@ -33777,6 +34086,7 @@ function initIntro() {
   introState.overlay = overlay;
   introState.video = video;
   const skip = document.getElementById("intro-skip");
+  const soundBtn = document.getElementById("intro-sound");
   // Testes automatizados não ficam presos no vídeo. ?no-intro=1 desliga a
   // introdução; ?force-intro=1 força o vídeo mesmo em navegador automatizado.
   const forceIntro = /(?:[?&])force-intro=1(?:&|$)/.test(location.search);
@@ -33794,19 +34104,67 @@ function initIntro() {
   video.addEventListener("ended", endOnce, { once: true });
   video.addEventListener("error", endOnce, { once: true });
   if (skip) skip.addEventListener("click", introFinish);
+  if (soundBtn) soundBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    enableIntroSound();
+  });
+  // A vinheta tem som (o avião passando). Navegadores bloqueiam autoplay com
+  // áudio até haver um gesto; clicar na área do vídeo também libera o som.
+  if (overlay) overlay.addEventListener("click", (event) => {
+    if (event.target === overlay || event.target === video) enableIntroSound();
+  });
   // Se o autoplay for bloqueado, a duração do vídeo ainda conta como introdução.
   const fallbackEnd = () => {
     if (introState.videoEnded) return;
     const seconds = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 3.5;
     setTimeout(endOnce, Math.round(seconds * 1000) + 150);
   };
-  const tryPlay = () => {
-    if (typeof video.play !== "function") { fallbackEnd(); return; }
-    const p = video.play();
+  function hideIntroSound() {
+    if (soundBtn) soundBtn.hidden = true;
+  }
+  function enableIntroSound() {
+    if (introState.finished) return;
+    try {
+      video.muted = false;
+      video.volume = 1;
+      localStorage.setItem("simnav:intro-sound", "on");
+    } catch (e) {}
+    hideIntroSound();
+    if (video.paused && typeof video.play === "function") {
+      const p = video.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    }
+  }
+  const playIntroMuted = () => {
+    try { video.muted = true; } catch (e) {}
+    let p = null;
+    try { p = video.play(); } catch (e) { p = null; }
     if (p && typeof p.catch === "function") p.catch(fallbackEnd);
+    else if (!p) fallbackEnd();
+    return p;
   };
-  if (video.readyState >= 2) tryPlay();
-  else video.addEventListener("canplay", tryPlay, { once: true });
+  const startIntroPlayback = () => {
+    if (typeof video.play !== "function") { fallbackEnd(); return; }
+    let attempt = null;
+    try {
+      video.muted = false;
+      video.volume = 1;
+      attempt = video.play();
+    } catch (e) { attempt = null; }
+    if (!attempt || typeof attempt.then !== "function") {
+      if (!attempt) playIntroMuted();
+      return;
+    }
+    attempt.then(() => {
+      hideIntroSound();
+    }).catch(() => {
+      // Som bloqueado: o vídeo começa mudo e o botão "Ativar som" aparece.
+      if (soundBtn && !introState.finished) soundBtn.hidden = false;
+      playIntroMuted();
+    });
+  };
+  if (video.readyState >= 2) startIntroPlayback();
+  else video.addEventListener("canplay", startIntroPlayback, { once: true });
   // Arquivo/codec ausente ou erro de rede não podem prender a tela para sempre.
   introState.safetyTimer = setTimeout(introFinish, INTRO_MAX_WAIT_MS);
 }
