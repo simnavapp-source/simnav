@@ -1202,6 +1202,14 @@ def main() -> int:
     )
     parser.add_argument("--poll-timeout", type=int, default=30)
     parser.add_argument(
+        "--watch-only",
+        action="store_true",
+        help=(
+            "Só vigia relatos locais e os encaminha ao suporte; não usa "
+            "getUpdates (compatível com o modo webhook no Render)."
+        ),
+    )
+    parser.add_argument(
         "--once",
         action="store_true",
         help="Processa os updates pendentes uma vez e sai (para teste).",
@@ -1252,6 +1260,17 @@ def main() -> int:
                 )
             )
             await bot.client.aclose()
+            return
+        if args.watch_only:
+            print(
+                "[bot] modo vigia local: encaminhando relatos do app "
+                "(sem getUpdates)",
+                flush=True,
+            )
+            try:
+                await bot.watch_reports()
+            finally:
+                await bot.client.aclose()
             return
         if (await bot.api("getWebhookInfo", {}) or {}).get("url"):
             print(
