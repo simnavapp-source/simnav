@@ -26,7 +26,10 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
+import hashlib
 import os
+import re
 import secrets
 import sys
 from contextlib import asynccontextmanager, suppress
@@ -51,6 +54,24 @@ from run_telegram_bot import (  # noqa: E402
     _read_secret_file,
     _read_token,
 )
+
+
+_SECRET_RE = re.compile(r"^[A-Za-z0-9_-]{16,256}$")
+
+
+def _telegram_secret(raw: str) -> str:
+    """Garante o formato aceito pelo Telegram (A-Z a-z 0-9 _ -).
+
+    O ``generateValue`` do Render gera base64, que pode conter ``+``, ``/`` e
+    ``=``. O Telegram recusa esses caracteres com HTTP 400, então derivamos um
+    segredo URL-safe determinístico a partir do valor configurado.
+    """
+    raw = (raw or "").strip()
+    if raw and _SECRET_RE.match(raw):
+        return raw
+    material = raw or secrets.token_urlsafe(32)
+    digest = hashlib.sha256(material.encode("utf-8")).digest()
+    return base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
 
 
 def _build_bot(args: argparse.Namespace) -> TelegramBot:
@@ -244,7 +265,7 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
     args = parser.parse_args()
 
-    secret = args.webhook_secret or secrets.token_urlsafe(32)
+    secret = _telegram_secret(args.webhook_secret or secrets.token_urlsafe(32))
     bot = _build_bot(args)
     app = create_app(
         bot,

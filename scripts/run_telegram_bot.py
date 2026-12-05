@@ -274,11 +274,25 @@ class TelegramBot:
         files: Optional[Dict[str, Any]] = None,
     ) -> Any:
         url = f"{self.api_base}/bot{self.token}/{method}"
-        if files is not None:
-            response = await self.client.post(url, data=payload, files=files)
-        else:
-            response = await self.client.post(url, json=payload or {})
-        response.raise_for_status()
+        try:
+            if files is not None:
+                response = await self.client.post(url, data=payload, files=files)
+            else:
+                response = await self.client.post(url, json=payload or {})
+        except httpx.HTTPError as exc:
+            # Nunca propague a URL: ela contém o token do bot.
+            raise RuntimeError(
+                f"falha de rede ao chamar {method}: {exc.__class__.__name__}"
+            ) from None
+        if response.status_code >= 400:
+            detail = ""
+            try:
+                detail = (response.json() or {}).get("description") or ""
+            except Exception:  # noqa: BLE001
+                detail = (response.text or "")[:200]
+            raise RuntimeError(
+                f"Telegram recusou {method}: HTTP {response.status_code} {detail}".strip()
+            )
         data = response.json()
         if not data.get("ok"):
             raise RuntimeError(
