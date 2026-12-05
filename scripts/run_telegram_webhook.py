@@ -311,14 +311,25 @@ def create_app(
             "caption": caption[:1000],
             "reply_markup": json.dumps(_reply_keyboard(conversation)),
         }
-        try:
-            result = await bot.api(method, payload, files={field: (name, data, ctype)})
-        except Exception as exc:  # noqa: BLE001
-            print(
-                "[chat] falha ao notificar anexo: "
-                f"{exc.__class__.__name__}: {exc}",
-                flush=True,
-            )
+        attempts = [(method, field)]
+        if method != "sendDocument":
+            # Se o Telegram recusar a imagem/vídeo (ex.: formato), envia como
+            # documento para o anexo não se perder.
+            attempts.append(("sendDocument", "document"))
+        result = None
+        for attempt_method, attempt_field in attempts:
+            try:
+                result = await bot.api(
+                    attempt_method, payload, files={attempt_field: (name, data, ctype)}
+                )
+                break
+            except Exception as exc:  # noqa: BLE001
+                print(
+                    f"[chat] falha em {attempt_method}: "
+                    f"{exc.__class__.__name__}: {exc}",
+                    flush=True,
+                )
+        if result is None:
             return False
         await _mark_telegram(message, result)
         return True
