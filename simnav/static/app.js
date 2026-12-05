@@ -122,7 +122,7 @@ const WIND_INDICATOR_DEFAULTS = {
 // Velocidade do modo de teste: padrão mais ágil que os 260 kt antigos, com
 // faixa ampla para acelerar ou reduzir sem alterar a rota percorrida.
 const SIM_TRACK_SPEED_MIN = 60;
-const SIM_TRACK_SPEED_MAX = 1200;
+const SIM_TRACK_SPEED_MAX = 12000;
 const SIM_TRACK_SPEED_STEP = 10;
 const SIM_TRACK_SPEED_DEFAULT = 480;
 // Régua diagnóstica do mapa: ligada por padrão e opcional em Configurações.

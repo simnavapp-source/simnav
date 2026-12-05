@@ -118,7 +118,8 @@ ok(api.aircraftPrefsFromConfig({ map: { aircraft_icon: "heavy", aircraft_size: 5
   "tamanho persistido fora da faixa não foi corrigido");
 ok(api.normalizeSimTrackSpeedKt(undefined) === 480 &&
    api.normalizeSimTrackSpeedKt("700") === 700 &&
-   api.normalizeSimTrackSpeedKt(5000) === 1200 &&
+   api.normalizeSimTrackSpeedKt(5000) === 5000 &&
+   api.normalizeSimTrackSpeedKt(50000) === 12000 &&
    api.normalizeSimTrackSpeedKt(-3) === 60,
   "velocidade do modo de teste precisa ter padrão ágil e faixa segura");
 ok(api.aircraftPrefsFromConfig({ map: { simulate_track_speed_kt: 900 } }).simTrackSpeedKt === 900,
@@ -184,7 +185,7 @@ ok(html.includes('id="cfg-sim-track"') && html.includes("Modo de teste"),
   "modo de teste não está em Configurações → Avançado");
 ok(html.includes('id="cfg-sim-speed"') && html.includes('id="cfg-sim-speed-out"') &&
    html.includes('data-error="simSpeed"') && html.includes("Velocidade do teste") &&
-   /min="60" max="1200" step="10" value="480"/.test(html),
+   /min="60" max="12000" step="10" value="480"/.test(html),
   "controle de velocidade do modo de teste ausente em Configurações → Avançado");
 ok(!html.includes('id="m-icon"'), "select antigo de ícone ainda presente");
 ok(css.includes(".aircraft-model.is-active") && css.includes(".aircraft-swatch.is-active") &&
