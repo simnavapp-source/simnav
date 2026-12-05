@@ -119,6 +119,10 @@ def create_app(
     set_webhook: bool = True,
     chat_store: Optional[ChatStore] = None,
 ) -> FastAPI:
+    # O chat do app é opcional: se o banco estiver indisponível (por exemplo, o
+    # Aiven free desligado por inatividade), o bot do Telegram continua no ar.
+    chat_ready = {"ok": False}
+
     async def process_update(update: Dict[str, Any]) -> None:
         try:
             await bot.handle_update(update)
@@ -153,9 +157,19 @@ def create_app(
             )
 
         if chat_store:
-            await chat_store.init()
-            bot.chat_store = chat_store
-            print("[bot] banco do chat inicializado", flush=True)
+            try:
+                await chat_store.init()
+                bot.chat_store = chat_store
+                chat_ready["ok"] = True
+                print("[bot] banco do chat inicializado", flush=True)
+            except Exception as exc:  # noqa: BLE001 - chat não derruba o bot
+                chat_ready["ok"] = False
+                bot.chat_store = None
+                print(
+                    "[chat] banco indisponível no start: "
+                    f"{exc.__class__.__name__}: {exc}",
+                    flush=True,
+                )
 
         watcher = asyncio.create_task(bot.watch_reports())
 
@@ -189,7 +203,8 @@ def create_app(
                 await watcher
             await bot.client.aclose()
             if chat_store:
-                await chat_store.close()
+                with suppress(Exception):
+                    await chat_store.close()
 
     app = FastAPI(title="SimNav Telegram Bot", lifespan=lifespan)
     app.add_middleware(
@@ -223,7 +238,7 @@ def create_app(
         return ""
 
     async def _chat_auth(conversation_id: str, request: Request):
-        if not chat_store:
+        if not chat_store or not chat_ready["ok"]:
             raise HTTPException(status_code=503, detail="chat indisponível")
         conversation = await chat_store.authenticate(conversation_id, _bearer(request))
         if not conversation:
@@ -282,13 +297,13 @@ def create_app(
             {
                 "ok": True,
                 "service": "simnav-bot",
-                "chat": bool(chat_store),
+                "chat": chat_ready["ok"],
             }
         )
 
     @app.post("/api/chat/conversations")
     async def chat_create(request: Request) -> JSONResponse:
-        if not chat_store:
+        if not chat_store or not chat_ready["ok"]:
             raise HTTPException(status_code=503, detail="chat indisponível")
         if not _chat_allow("chat-create:" + _client_ip(request), 20, 3600):
             raise HTTPException(status_code=429, detail="muitas conversas; tente mais tarde")
