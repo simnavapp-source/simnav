@@ -3,6 +3,11 @@
     "host": "0.0.0.0",
     "port": 8000
   },
+  "updates": {
+    "manifest_url": "",
+    "channel": "stable",
+    "check_on_start": false
+  },
   "telemetry": {
     "source": "auto",
     "mock": false

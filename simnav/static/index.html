@@ -23,10 +23,10 @@
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;cfgfold1&amp;supporttile1&amp;savebtn1&amp;fdrgrid1&amp;fdrbig1&amp;supportbig1&amp;fdrplay1&amp;intro2">
+  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;cfgfold1&amp;supporttile1&amp;savebtn1&amp;fdrgrid1&amp;fdrbig1&amp;supportbig1&amp;fdrplay1&amp;intro2&amp;updatecard1">
   <link rel="icon" href="data:,">
 <link rel="stylesheet" href="support.css?v=20261205j">
-<link rel="stylesheet" href="help.css?v=20261205l">
+<link rel="stylesheet" href="help.css?v=20261205m">
 </head>
 <body>
 
@@ -1125,6 +1125,16 @@
           <p class="cfg-help">Mostra o nome das seções ao lado dos ícones no menu lateral.</p>
         </section>
 
+        <section class="cfg-card" id="cfg-card-updates">
+          <h2 class="cfg-card__title">Atualizações</h2>
+          <div class="cfg-update-row">
+            <span class="cfg-update-version">Versão <b id="cfg-app-version">—</b></span>
+            <button id="cfg-update-check" class="btn small" type="button">Verificar atualizações</button>
+          </div>
+          <p class="cfg-help" id="cfg-update-status">Verifica se há uma versão nova disponível.</p>
+          <div id="cfg-update-release" class="cfg-update-release hidden" aria-live="polite"></div>
+        </section>
+
         <h2 class="cfg-cat">Mapa e dados</h2>
         <section class="cfg-card" id="cfg-card-regua">
           <h2 class="cfg-card__title">Régua de zoom</h2>
@@ -1432,20 +1442,11 @@
       <footer class="cfg-foot">
         <span id="cfg-save-state" class="cfg-save-state">Tudo salvo</span>
         <button id="cfg-discard" class="cfg-action" type="button" aria-label="Descartar alterações">
-          <svg class="cfg-action__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 4h11l5 5v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/>
-            <path d="M8 4v6h7V4"/>
-            <rect x="8" y="14" width="8" height="6" rx="1"/>
-            <path d="M13.5 13.5l5 5M18.5 13.5l-5 5" stroke="#ef4444" stroke-width="2.4"/>
-          </svg>
+          <img class="cfg-action__icon" src="assets/icons/icone_discard.png" alt="" draggable="false">
           <span>Descartar</span>
         </button>
         <button id="cfg-save" class="cfg-action cfg-action--primary" type="button" aria-label="Salvar alterações">
-          <svg class="cfg-action__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 4h11l5 5v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/>
-            <path d="M8 4v6h7V4"/>
-            <rect x="8" y="14" width="8" height="6" rx="1"/>
-          </svg>
+          <img class="cfg-action__icon" src="assets/icons/icone_save.png" alt="" draggable="false">
           <span id="cfg-save-label">Salvar</span>
         </button>
       </footer>
@@ -1577,8 +1578,8 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;redes1&amp;treno3&amp;simspeed10x&amp;saveinstant1&amp;support2&amp;fdrclean1&amp;fdrplay1&amp;intro2"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;redes1&amp;treno3&amp;simspeed10x&amp;saveinstant1&amp;support2&amp;fdrclean1&amp;fdrplay1&amp;intro2&amp;updates1"></script>
 <script src="support.js?v=20261205j"></script>
-<script src="help.js?v=20261205l"></script>
+<script src="help.js?v=20261205m"></script>
 </body>
 </html>

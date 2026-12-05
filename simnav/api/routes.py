@@ -20,6 +20,7 @@ from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 from .. import airport_resources
+from .. import updates
 from ..charts import pdfutil
 from ..charts.base import DEFAULT_HEADERS
 from ..config import discover_simulators, resolve_paths, save_config
@@ -353,6 +354,14 @@ def build_router(state):
                 "import_dir": str(import_dir_for(config["navdata"])),
             },
         }
+
+    @router.get("/api/app/version")
+    def app_version():
+        return updates.version_info()
+
+    @router.get("/api/app/update")
+    def app_update(force: bool = False):
+        return updates.check_update(config, force=force)
 
     @router.get("/api/telemetry")
     def telemetry_state():

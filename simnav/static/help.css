@@ -33,6 +33,10 @@
 .help-fab:active { transform: scale(.97); }
 .help-fab:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
+/* Em Configurações o rodapé Salvar/Descartar fica fixo embaixo; sobe o "?"
+   para não cobrir o botão Salvar. */
+.help-fab--raised { bottom: calc(clamp(14px, 2.4vw, 26px) + 86px); }
+
 .help-overlay {
   position: fixed;
   inset: 0;
@@ -221,6 +225,7 @@
 
 @media (max-width: 640px) {
   .help-fab { right: 14px; bottom: 14px; width: 46px; height: 46px; }
+  .help-fab--raised { bottom: calc(14px + 72px); }
   .help-fab__icon { width: 34px; height: 34px; }
   .help-overlay { padding: 0; align-items: stretch; }
   .help-modal { width: 100%; max-height: none; height: 100dvh; border-radius: 0; border-left: 0; border-right: 0; }

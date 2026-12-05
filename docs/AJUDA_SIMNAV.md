@@ -220,6 +220,16 @@ Em **Configurações → Avançado**:
 - **Diagnóstico da conexão**: registra eventos e mostra valores brutos de
   telemetria. Use apenas quando precisar investigar.
 
+## Atualizações
+
+Em **Configurações** há o cartão **Atualizações**. Ele mostra a **versão** do
+SimNav em uso e o botão **Verificar atualizações**. Quando existe uma versão mais
+nova no servidor de atualizações, o cartão mostra a versão nova, as notas e um
+link **Baixar instalador** (no Android, **Baixar APK**). O app não troca os
+arquivos sozinho: ele avisa e o piloto baixa o instalador. Se o build ainda não
+tiver servidor configurado, o cartão informa que a verificação não está
+configurada.
+
 ## Suporte
 
 Na tela **Configurações** há o cartão **Suporte** com uma conversa direta com a

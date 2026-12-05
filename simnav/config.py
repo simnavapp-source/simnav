@@ -8,6 +8,11 @@ from pathlib import Path
 
 DEFAULT_CONFIG = {
     "server": {"host": "0.0.0.0", "port": 8000},
+    "updates": {
+        "manifest_url": "",
+        "channel": "stable",
+        "check_on_start": False,
+    },
     "telemetry": {"source": "auto", "mock": False, "debug": False},
     "xplane": {
         "enabled": True,

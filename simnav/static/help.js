@@ -265,6 +265,14 @@
     if (!els.tips.hidden) renderTips(info);
   }
 
+  // Na tela de Configurações o rodapé com Salvar/Descartar ocupa o canto
+  // inferior direito. Sobe o botão de ajuda para não cobrir o Salvar.
+  function updateFabRaised() {
+    if (!fab) return;
+    var raised = routeKey() === "#/config";
+    fab.classList.toggle("help-fab--raised", raised);
+  }
+
   function clearChat() {
     els.chat.innerHTML = "";
     els.tips.innerHTML = "";
@@ -404,9 +412,11 @@
       el("img", { class: "help-fab__icon", src: HELP_ICON, alt: "" }),
     ]);
     document.body.appendChild(fab);
+    updateFabRaised();
 
     if (typeof MutationObserver !== "undefined") {
       var observer = new MutationObserver(function () {
+        updateFabRaised();
         if (overlay && overlay.classList.contains("is-open")) syncScreen();
       });
       document.querySelectorAll(".view").forEach(function (view) {
