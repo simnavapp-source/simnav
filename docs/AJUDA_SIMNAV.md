@@ -162,9 +162,15 @@ voo tem volume, em vez de aparecer como uma linha reta colada no chão.
 ### Relatório do voo
 
 O relatório HTML (botão **Abrir relatório**) tem cabeçalho, aeroportos,
-resumo, pouso, **mapa da trajetória** com pontos e legenda de altitude, gráficos
-de altitude/velocidade/combustível e a tabela de telemetria. Ao imprimir ou
-salvar em PDF, o mapa da trajetória também sai na folha.
+cartões de **Registro** (início, fim, duração, distância, amostras e status),
+resumo, um cartão visual de **Pouso** (razão vertical, IAS/GS, vento, QNH e
+demais dados do toque), **mapa da trajetória** com pontos e legenda de altitude,
+gráficos de altitude/velocidade/combustível e a tabela de telemetria. Ao imprimir
+ou salvar em PDF, o mapa da trajetória também sai na folha.
+
+Na seção **Telemetria** há a caixa **Ocultar na impressão** e o botão
+**Imprimir / PDF**. A telemetria continua visível na tela, mas com a caixa marcada
+ela não aparece no PDF/impressão. A escolha fica salva no navegador.
 
 ## Exportar o plano para VATSIM ou IVAO
 
@@ -183,9 +189,10 @@ plano.
 
 A vinheta de abertura tem trilha de áudio (o som do avião passando). Alguns
 navegadores bloqueiam som automático até o primeiro clique. Nesse caso o vídeo
-começa sem som e aparece o botão **Ativar som** no canto inferior esquerdo;
-clicar em qualquer área da vinheta também libera o áudio. O botão **Pular
-introdução** encerra o vídeo na hora.
+começa sem som e aparece o botão **Ativar som** na parte de baixo da vinheta;
+clicar em qualquer área da vinheta ou teclar também libera o áudio. A introdução
+não tem mais o botão **Pular**: ela faz parte da identidade do app e roda até o
+fim antes de abrir a tela inicial.
 
 ## Como o assistente Alex encontra as respostas
 
@@ -269,9 +276,11 @@ A equipe responde na própria conversa do app.
 
 ### O som da introdução não toca
 
-O navegador pode ter bloqueado o áudio automático. Clique em **Ativar som** no
-canto inferior esquerdo da vinheta ou clique em qualquer área do vídeo. Nas
-próximas aberturas o SimNav tenta tocar com som novamente.
+O navegador pode ter bloqueado o áudio automático. Clique em **Ativar som** na
+parte de baixo da vinheta, ou clique em qualquer área do vídeo/tecle durante a
+abertura. Em navegadores que exigem gesto, o som só entra depois desse primeiro
+toque; em aplicativos empacotados (Android/desktop) ele toca direto. Nas próximas
+aberturas o SimNav tenta tocar com som novamente.
 
 ### O KML aparece como uma linha reta no chão
 

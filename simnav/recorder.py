@@ -32,7 +32,7 @@ LANDING_STOP_S = 20.0
 RESUME_WINDOW_S = 1800.0
 # Versão dos artefatos gerados. Relatórios antigos são regenerados sob demanda
 # para ganhar origem/destino, aeronave e horários sem perder a gravação.
-ARTIFACTS_VERSION = 6
+ARTIFACTS_VERSION = 7
 
 # Faixas de altitude usadas no KML e no mapa do relatório. A cor de cada faixa
 # ajuda a enxergar a dimensão vertical do voo, como em um replay 3D: verde perto
@@ -1012,15 +1012,28 @@ def build_report_html(meta, samples):
         "</div>"
     )
 
-    info_rows = [
-        ("Início do registro (UTC)", html.escape(_utc_short(summary.get("first_ts") or meta.get("started_ts")))),
-        ("Fim do registro (UTC)", html.escape(_utc_short(meta.get("finished_ts")))),
-        ("Duração", html.escape(_fmt_duration(summary.get("duration_s")))),
-        ("Distância", html.escape(_fmt_num(summary.get("distance_nm"), 1, " NM"))),
-        ("Amostras", html.escape(_fmt_num(summary.get("sample_count"), 0))),
-        ("Status", html.escape(status_label)),
-        ("Gerado em", html.escape(_utc_short(time.time()))),
+    record_icons = {
+        "start": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z"/></svg>',
+        "end": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4m0 0h11l-2 4 2 4H5"/></svg>',
+        "clock": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+        "route": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 17c4-1 2-5 6-6 1-.3 2-1 3-2"/></svg>',
+        "samples": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg>',
+        "status": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
+    }
+    record_items = [
+        ("start", "Início do registro (UTC)", _utc_short(summary.get("first_ts") or meta.get("started_ts"))),
+        ("end", "Fim do registro (UTC)", _utc_short(meta.get("finished_ts"))),
+        ("clock", "Duração", _fmt_duration(summary.get("duration_s"))),
+        ("route", "Distância", _fmt_num(summary.get("distance_nm"), 1, " NM")),
+        ("samples", "Amostras", _fmt_num(summary.get("sample_count"), 0)),
+        ("status", "Status", status_label),
     ]
+    record_html = '<div class="record-grid">' + "".join(
+        f'<div class="record-card"><span class="record-card__icon">{record_icons[kind]}</span>'
+        f'<div><span class="record-card__label">{html.escape(label)}</span>'
+        f'<b>{html.escape(value)}</b></div></div>'
+        for kind, label, value in record_items
+    ) + "</div>"
     kpis = [
         ("Altitude máxima", _fmt_num(summary.get("max_alt_ft"), 0, " ft")),
         ("Altitude mínima", _fmt_num(summary.get("min_alt_ft"), 0, " ft")),
@@ -1041,48 +1054,73 @@ def build_report_html(meta, samples):
         f'<div class="kpi"><span>{html.escape(label)}</span><b>{value}</b></div>'
         for label, value in kpis
     )
-    info_html = "".join(
-        f"<tr><th>{html.escape(label)}</th><td>{value}</td></tr>"
-        for label, value in info_rows
-    )
     touchdown = summary.get("touchdown")
     landing_html = ""
     if touchdown:
         airport = touchdown.get("airport") or "—"
         airport_name = touchdown.get("airport_name") or ""
-        wind_dir = _fmt_num(touchdown.get("wind_dir_deg"), 0, "°")
-        wind_speed = _fmt_num(touchdown.get("wind_speed_kt"), 0, " kt")
+        ident = str(touchdown.get("ident") or "").strip()
+        when = (
+            _utc_iso(touchdown.get("ts"))[11:16]
+            if touchdown.get("ts") else str(touchdown.get("at") or "")
+        )
         lat = finite_number(touchdown.get("lat"))
         lon = finite_number(touchdown.get("lon"))
         position = (
             f"{lat:.5f}, {lon:.5f}" if lat is not None and lon is not None else "—"
         )
-        landing_rows = [
-            ("Toque no solo (UTC)", html.escape(
-                _utc_short(touchdown.get("ts")) if touchdown.get("ts")
-                else (touchdown.get("at") or "—"))),
-            ("Aeroporto", html.escape(airport + (f" · {airport_name}" if airport_name else ""))),
-            ("Pista provável", html.escape(touchdown.get("ident") or "—")),
-            ("Razão vertical no toque", _fmt_num(touchdown.get("vs_fpm"), 0, " fpm")),
-            ("Vento no toque", html.escape(f"{wind_dir} / {wind_speed}")),
-            ("IAS / GS no toque", html.escape(
-                _fmt_num(touchdown.get("ias_kt"), 0, " kt") + " / " +
-                _fmt_num(touchdown.get("gs_kt"), 0, " kt"))),
-            ("Proa / arfagem / banco", html.escape(
-                _fmt_num(touchdown.get("heading_deg"), 0, "°") + " / " +
-                _fmt_num(touchdown.get("pitch_deg"), 1, "°") + " / " +
-                _fmt_num(touchdown.get("roll_deg"), 1, "°"))),
+
+        def landing_metric(label, value, unit="", accent=False):
+            css = "landing-metric landing-metric--accent" if accent else "landing-metric"
+            suffix = f"<small>{html.escape(unit)}</small>" if unit else ""
+            return (
+                f'<div class="{css}"><span>{html.escape(label)}</span>'
+                f"<b>{html.escape(value)}{suffix}</b></div>"
+            )
+
+        primary = (
+            landing_metric("Razão vertical", _fmt_num(touchdown.get("vs_fpm"), 0),
+                           "fpm", True)
+            + landing_metric("IAS / GS", _fmt_num(touchdown.get("ias_kt"), 0) + " / " +
+                             _fmt_num(touchdown.get("gs_kt"), 0), "kt")
+            + landing_metric("Vento", _fmt_num(touchdown.get("wind_dir_deg"), 0) + "° / " +
+                             _fmt_num(touchdown.get("wind_speed_kt"), 0), "kt")
+            + landing_metric("QNH", _fmt_num(touchdown.get("qnh_hpa"), 0), "hPa")
+        )
+        secondary_items = [
+            ("Toque no solo", _utc_short(touchdown.get("ts")) if touchdown.get("ts")
+             else str(touchdown.get("at") or "—")),
+            ("Pista provável", ident or "—"),
+            ("Proa / arfagem / banco",
+             _fmt_num(touchdown.get("heading_deg"), 0, "°") + " / " +
+             _fmt_num(touchdown.get("pitch_deg"), 1, "°") + " / " +
+             _fmt_num(touchdown.get("roll_deg"), 1, "°")),
             ("Maior fator de carga", _fmt_num(touchdown.get("max_g"), 2, " g")),
-            ("QNH no toque", _fmt_num(touchdown.get("qnh_hpa"), 0, " hPa")),
             ("Temperatura no toque", _fmt_num(touchdown.get("oat_c"), 1, " °C")),
-            ("Posição do toque", html.escape(position)),
+            ("Posição do toque", position),
         ]
+        secondary_html = "".join(
+            f"<div><span>{html.escape(label)}</span><b>{html.escape(value)}</b></div>"
+            for label, value in secondary_items
+        )
+        chips = []
+        if ident:
+            chips.append(f'<span class="landing-chip">Pista {html.escape(ident)}</span>')
+        if when:
+            chips.append(f'<span class="landing-chip landing-chip--time">{html.escape(when)} UTC</span>')
+        airport_name_html = (
+            f'<span>{html.escape(airport_name)}</span>' if airport_name else ""
+        )
         landing_html = (
-            '<h2>Pouso</h2><table class="info"><tbody>' +
-            "".join(
-                f"<tr><th>{html.escape(label)}</th><td>{value}</td></tr>"
-                for label, value in landing_rows
-            ) + "</tbody></table>"
+            '<section class="landing-card">'
+            '<div class="landing-card__head"><div>'
+            '<span class="landing-card__eyebrow">Pouso registrado</span>'
+            f'<div class="landing-card__airport">{html.escape(airport)}'
+            f'{airport_name_html}</div></div>'
+            f'<div class="landing-card__chips">{"".join(chips)}</div></div>'
+            f'<div class="landing-card__metrics">{primary}</div>'
+            f'<div class="landing-card__grid">{secondary_html}</div>'
+            "</section>"
         )
     else:
         reason = (
@@ -1091,9 +1129,13 @@ def build_report_html(meta, samples):
             else "O pouso ainda não foi registrado nesta gravação."
         )
         landing_html = (
-            '<h2>Pouso</h2><p class="note">' + html.escape(reason) +
-            " Os dados de toque aparecem aqui quando a aeronave é detectada no solo."
-            "</p>"
+            '<section class="landing-card landing-card--empty">'
+            '<div class="landing-card__head"><div>'
+            '<span class="landing-card__eyebrow">Pouso</span>'
+            '<div class="landing-card__airport">Não registrado</div></div></div>'
+            f'<p class="note">{html.escape(reason)} '
+            "Os dados de toque aparecem aqui quando a aeronave é detectada no solo.</p>"
+            "</section>"
         )
     table_html = (
         "<table><thead><tr><th>UTC</th><th>Alt MSL (ft)</th><th>AGL (ft)</th>"
@@ -1160,6 +1202,64 @@ def build_report_html(meta, samples):
   .info {{ width: 100%; border-collapse: collapse; }}
   .info th {{ text-align: left; font-weight: 600; color: #5b6b7f; padding: 5px 12px 5px 0; width: 150px; }}
   .info td {{ padding: 5px 0; font-variant-numeric: tabular-nums; }}
+  .record-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }}
+  .record-card {{ display: flex; align-items: center; gap: 10px; padding: 11px 13px;
+                  border: 1px solid #dbe3ee; border-radius: 10px;
+                  background: linear-gradient(180deg, #fbfdff, #f5f9fd); }}
+  .record-card__icon {{ width: 32px; height: 32px; flex: none; display: grid; place-items: center;
+                        border-radius: 9px; background: #e7f5f1; color: #0f7b6c; }}
+  .record-card__icon svg {{ width: 17px; height: 17px; }}
+  .record-card__label {{ display: block; font-size: 9px; font-weight: 800; letter-spacing: .08em;
+                         text-transform: uppercase; color: #7b8a9d; }}
+  .record-card b {{ display: block; margin-top: 2px; font-size: 14px; color: #25344a;
+                    font-variant-numeric: tabular-nums; }}
+  .landing-card {{ margin-top: 24px; padding: 16px 18px; border: 1px solid #f0cfcf; border-radius: 14px;
+                   background: linear-gradient(135deg, #fff8f8, #ffffff 60%); break-inside: avoid;
+                   box-shadow: 0 10px 28px rgba(180, 35, 24, .06); }}
+  .landing-card__head {{ display: flex; justify-content: space-between; align-items: flex-start;
+                         gap: 16px; padding-bottom: 12px; border-bottom: 1px solid #f6dede; }}
+  .landing-card__eyebrow {{ display: block; font-size: 9px; font-weight: 800; letter-spacing: .14em;
+                            text-transform: uppercase; color: #b42318; }}
+  .landing-card__airport {{ margin-top: 3px; font-size: 26px; font-weight: 800; letter-spacing: -.03em;
+                            color: #1d2733; }}
+  .landing-card__airport span {{ margin-left: 8px; font-size: 12px; font-weight: 600;
+                                 letter-spacing: normal; color: #6a7a8f; }}
+  .landing-card__chips {{ display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }}
+  .landing-chip {{ padding: 4px 9px; border-radius: 999px; background: #fee4e2; color: #b42318;
+                   font-size: 10px; font-weight: 800; white-space: nowrap; }}
+  .landing-chip--time {{ background: #eef3f9; color: #526176; }}
+  .landing-card__metrics {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+                            gap: 10px; margin-top: 14px; }}
+  .landing-metric {{ padding: 10px 12px; border: 1px solid #f2dada; border-radius: 10px;
+                     background: #ffffff; }}
+  .landing-metric span {{ display: block; font-size: 9px; font-weight: 800; letter-spacing: .08em;
+                          text-transform: uppercase; color: #a16a6a; }}
+  .landing-metric b {{ display: block; margin-top: 3px; font-size: 21px; color: #25344a;
+                       font-variant-numeric: tabular-nums; }}
+  .landing-metric small {{ margin-left: 3px; font-size: 10px; font-weight: 700; color: #7b8a9d; }}
+  .landing-metric--accent {{ border-color: transparent;
+                             background: linear-gradient(135deg, #b42318, #e5534b); }}
+  .landing-metric--accent span {{ color: #ffe0dd; }}
+  .landing-metric--accent b {{ color: #ffffff; }}
+  .landing-metric--accent small {{ color: #ffe0dd; }}
+  .landing-card__grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+                         gap: 8px 16px; margin-top: 12px; }}
+  .landing-card__grid div {{ min-width: 0; padding-top: 7px; border-top: 1px solid #f7e7e7; }}
+  .landing-card__grid span {{ display: block; font-size: 9px; font-weight: 800; letter-spacing: .07em;
+                              text-transform: uppercase; color: #7b8a9d; }}
+  .landing-card__grid b {{ display: block; margin-top: 2px; font-size: 12px; color: #33445a;
+                           font-variant-numeric: tabular-nums; }}
+  .landing-card--empty {{ border-color: #dbe3ee; background: #f8fafc; box-shadow: none; }}
+  .telemetry-head {{ display: flex; align-items: center; justify-content: space-between; gap: 12px;
+                     flex-wrap: wrap; }}
+  .telemetry-tools {{ display: flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 600;
+                      letter-spacing: normal; text-transform: none; color: #526176; }}
+  .telemetry-tools label {{ display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }}
+  .telemetry-tools input {{ accent-color: #0f7b6c; }}
+  .telemetry-tools button {{ padding: 5px 10px; border: 1px solid #cfd9e5; border-radius: 7px;
+                             background: #fff; color: #33445a; font: inherit; font-weight: 700;
+                             cursor: pointer; }}
+  .telemetry-tools button:hover {{ border-color: #0f7b6c; color: #0f7b6c; }}
   .kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }}
   .kpi {{ border: 1px solid #dbe3ee; border-radius: 10px; padding: 10px 12px; background: #f8fafc; }}
   .kpi span {{ display: block; font-size: 10px; font-weight: 700; letter-spacing: .08em;
@@ -1186,7 +1286,8 @@ def build_report_html(meta, samples):
             color: #7b8a9d; display: flex; justify-content: space-between; gap: 16px; }}
   @media (max-width: 700px) {{ .airport-grid {{ grid-template-columns: 1fr; }} }}
   @media print {{ body {{ background: #fff; padding: 0; }} .sheet {{ border: 0; box-shadow: none; }}
-                  .table-wrap {{ max-height: none; }} }}
+                  .table-wrap {{ max-height: none; }} .telemetry-tools {{ display: none; }}
+                  body.print-hide-telemetry .telemetry-block {{ display: none; }} }}
 </style>
 </head>
 <body>
@@ -1201,21 +1302,42 @@ def build_report_html(meta, samples):
   </header>
   {airports_html}
   <h2>Registro</h2>
-  <table class="info"><tbody>{info_html}</tbody></table>
+  {record_html}
   <h2>Resumo</h2>
   <div class="kpis">{kpi_html}</div>
   {route_html}
   {landing_html}
   <h2>Perfis</h2>
   <div class="charts">{charts}</div>
-  <h2>Telemetria</h2>
-  <div class="table-wrap">{table_html}</div>
-  <p class="note">{html.escape(note)}</p>
+  <div class="telemetry-block">
+    <h2 class="telemetry-head" id="telemetry-title">Telemetria
+      <span class="telemetry-tools">
+        <label><input type="checkbox" id="hide-telemetry"> Ocultar na impressão</label>
+        <button type="button" onclick="window.print()">Imprimir / PDF</button>
+      </span>
+    </h2>
+    <div class="table-wrap">{table_html}</div>
+    <p class="note">{html.escape(note)}</p>
+  </div>
   <footer>
     <span>SimNav · Flight Data Recorder (FDR)</span>
     <span>Gerado em {html.escape(_utc_short(time.time()))}</span>
   </footer>
 </div>
+<script>
+(function () {{
+  var box = document.getElementById("hide-telemetry");
+  if (!box) return;
+  var key = "simnav:fdr-hide-telemetry";
+  try {{ box.checked = localStorage.getItem(key) === "1"; }} catch (e) {{}}
+  function sync() {{
+    document.body.classList.toggle("print-hide-telemetry", box.checked);
+    try {{ localStorage.setItem(key, box.checked ? "1" : "0"); }} catch (e) {{}}
+  }}
+  box.addEventListener("change", sync);
+  sync();
+}})();
+</script>
 </body>
 </html>
 """

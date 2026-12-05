@@ -1,5 +1,5 @@
 // Introdução em vídeo: cobre o primeiro carregamento, mantém o app carregando
-// por baixo e revela a tela atual quando o vídeo termina (ou ao pular).
+// por baixo e revela a tela atual quando o vídeo termina.
 //
 // Uso: SIMNAV_CHANNELS=chrome node tests/intro_video.test.js
 const assert = require("assert");
@@ -31,6 +31,8 @@ function assertSources() {
   assert(html.includes('id="intro-overlay"') && html.includes('id="intro-video"'),
     "overlay da introdução ausente no HTML");
   assert(html.includes("assets/intro/intro.mp4"), "vídeo da introdução não é referenciado");
+  assert(!html.includes('id="intro-skip"'), "o botao Pular introducao deveria ter sido removido");
+  assert(html.includes('id="intro-sound"'), "fallback Ativar som ausente");
   assert(html.includes("intro-running"), "classe inicial da introdução ausente");
   assert(app.includes("function initIntro()") && app.includes("function warmRouteViewForIntro()"),
     "controle da introdução/rota ausente no app.js");
@@ -64,7 +66,7 @@ async function runChannel(channel) {
     const intro = await page.evaluate(() => {
       const overlay = document.getElementById("intro-overlay");
       const video = document.getElementById("intro-video");
-      const skip = document.getElementById("intro-skip");
+      const sound = document.getElementById("intro-sound");
       const r = overlay.getBoundingClientRect();
       const rail = [...document.querySelectorAll(".rail-nav .rail-btn")]
         .map((b) => b.getAttribute("aria-label"));
@@ -76,7 +78,8 @@ async function runChannel(channel) {
           playsInline: video.playsInline,
           paused: video.paused,
         } : null,
-        skip: skip ? skip.textContent.trim() : "",
+        skip: !!document.getElementById("intro-skip"),
+        sound: sound ? { hidden: sound.hidden, text: sound.textContent.trim() } : null,
         rail,
         railVisibility: getComputedStyle(document.querySelector(".rail")).visibility,
         mainVisibility: getComputedStyle(document.querySelector("main")).visibility,
@@ -86,16 +89,18 @@ async function runChannel(channel) {
 
     assert(intro.video, "elemento de vídeo ausente");
     assert(intro.video.src.includes("assets/intro/intro.mp4"), `vídeo inesperado: ${intro.video.src}`);
-    assert(intro.video.muted, "o vídeo precisa começar silenciado para o autoplay funcionar");
+    assert(intro.video.muted === false || (intro.sound && !intro.sound.hidden),
+      "o video deve tentar com som ou mostrar o fallback Ativar som");
     assert(intro.video.playsInline, "o vídeo precisa de playsinline");
-    assert(intro.skip, "botão Pular introdução ausente");
+    assert.strictEqual(intro.skip, false, "o botao Pular introducao deveria ter sido removido");
+    assert(intro.sound && intro.sound.text === "Ativar som", "fallback Ativar som ausente");
     assert.deepStrictEqual(intro.rail, RAIL, `ordem da rail: ${intro.rail}`);
     assert.strictEqual(intro.railVisibility, "hidden", "a rail não deveria aparecer sobre o vídeo");
     assert.strictEqual(intro.mainVisibility, "hidden", "o conteúdo não deveria aparecer sobre o vídeo");
     assert(intro.overlay.w === intro.viewport.w && intro.overlay.h === intro.viewport.h,
       `overlay não cobre a tela: ${JSON.stringify(intro.overlay)} vs ${JSON.stringify(intro.viewport)}`);
 
-    await page.evaluate(() => document.getElementById("intro-skip").click());
+    await page.evaluate(() => introFinish());
     await page.waitForFunction(() => !document.documentElement.classList.contains("intro-running"),
       null, { timeout: 3000 });
     await page.waitForFunction(() => typeof cfgState !== "undefined" && cfgState.loaded === true,
@@ -115,7 +120,7 @@ async function runChannel(channel) {
     await page.goto(URL + "&deep=1#/config", { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.documentElement.classList.contains("intro-running"),
       null, { timeout: 15000 });
-    await page.evaluate(() => document.getElementById("intro-skip").click());
+    await page.evaluate(() => introFinish());
     await page.waitForFunction(() => !document.documentElement.classList.contains("intro-running"),
       null, { timeout: 3000 });
     const deep = await page.evaluate(() => ({

@@ -31,8 +31,7 @@
 <body>
 
   <div class="intro-overlay" id="intro-overlay" aria-label="Introdução do SimNav">
-    <video class="intro-video" id="intro-video" src="assets/intro/intro.mp4" playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
-    <button class="intro-skip" id="intro-skip" type="button">Pular introdução</button>
+    <video class="intro-video" id="intro-video" src="assets/intro/intro.mp4" autoplay playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
     <button class="intro-sound" id="intro-sound" type="button" hidden>Ativar som</button>
   </div>
 
@@ -1338,14 +1337,14 @@
             </div>
             <span class="cfg-recorder__badge">FDR</span>
           </div>
+          <div class="cfg-row">
+            <button id="cfg-recorder-toggle" class="btn small cfg-recorder__toggle" type="button">Iniciar gravação</button>
+            <button id="cfg-recorder-open" class="btn small" type="button">Abrir FDR</button>
+          </div>
           <div class="cfg-recorder__stats">
             <div><span>Duração</span><b id="cfg-recorder-time">00:00</b></div>
             <div><span>Amostras</span><b id="cfg-recorder-samples">0</b></div>
             <div><span>Tamanho</span><b id="cfg-recorder-size">0 B</b></div>
-          </div>
-          <div class="cfg-row">
-            <button id="cfg-recorder-toggle" class="btn small cfg-recorder__toggle" type="button">Iniciar gravação</button>
-            <button id="cfg-recorder-open" class="btn small" type="button">Abrir FDR</button>
           </div>
           <p class="cfg-help">O FDR grava posição, altitude, velocidades, atitude, combustível, motor e vento a cada segundo. Ao encerrar, gera o KML para Google Earth, o CSV e o relatório do voo. Nada é gravado sem você iniciar.</p>
           <div class="cfg-error" data-error="recorder"></div>

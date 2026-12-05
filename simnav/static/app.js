@@ -34085,7 +34085,6 @@ function initIntro() {
   const video = document.getElementById("intro-video");
   introState.overlay = overlay;
   introState.video = video;
-  const skip = document.getElementById("intro-skip");
   const soundBtn = document.getElementById("intro-sound");
   // Testes automatizados não ficam presos no vídeo. ?no-intro=1 desliga a
   // introdução; ?force-intro=1 força o vídeo mesmo em navegador automatizado.
@@ -34103,16 +34102,21 @@ function initIntro() {
   const endOnce = () => introMarkVideoEnded();
   video.addEventListener("ended", endOnce, { once: true });
   video.addEventListener("error", endOnce, { once: true });
-  if (skip) skip.addEventListener("click", introFinish);
   if (soundBtn) soundBtn.addEventListener("click", (event) => {
     event.stopPropagation();
     enableIntroSound();
   });
   // A vinheta tem som (o avião passando). Navegadores bloqueiam autoplay com
-  // áudio até haver um gesto; clicar na área do vídeo também libera o som.
+  // áudio até haver um gesto; qualquer clique/tecla durante a abertura libera
+  // o som. Clicar na área do vídeo também funciona.
   if (overlay) overlay.addEventListener("click", (event) => {
     if (event.target === overlay || event.target === video) enableIntroSound();
   });
+  const unlockIntroSound = () => {
+    if (!introState.finished) enableIntroSound();
+  };
+  document.addEventListener("pointerdown", unlockIntroSound, { capture: true, once: true });
+  document.addEventListener("keydown", unlockIntroSound, { capture: true, once: true });
   // Se o autoplay for bloqueado, a duração do vídeo ainda conta como introdução.
   const fallbackEnd = () => {
     if (introState.videoEnded) return;

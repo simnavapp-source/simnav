@@ -4054,17 +4054,18 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 @media (min-width: 1121px) {
   .cfg-recorder.cfg-card--full {
     display: grid;
-    grid-template-columns: minmax(270px, 1fr) minmax(0, 1.2fr) auto;
+    grid-template-columns: minmax(270px, 1fr) minmax(0, 1.2fr);
     grid-template-areas:
-      "rec-head rec-stats rec-actions"
-      "rec-help rec-help rec-help";
-    gap: 14px 26px;
+      "rec-head rec-stats"
+      "rec-actions rec-stats"
+      "rec-help rec-help";
+    gap: 10px 26px;
     align-items: center;
   }
   .cfg-recorder.cfg-card--full .cfg-recorder__head { grid-area: rec-head; }
   .cfg-recorder.cfg-card--full .cfg-recorder__icon { width: 96px; height: 96px; }
   .cfg-recorder.cfg-card--full .cfg-recorder__stats { grid-area: rec-stats; max-width: none; }
-  .cfg-recorder.cfg-card--full .cfg-row { grid-area: rec-actions; flex-direction: column; align-items: stretch; min-width: 156px; margin: 0; }
+  .cfg-recorder.cfg-card--full .cfg-row { grid-area: rec-actions; flex-direction: row; align-items: center; justify-content: flex-start; min-width: 0; margin: 0; }
   .cfg-recorder.cfg-card--full .cfg-help { grid-area: rec-help; margin: 0; }
   .cfg-recorder.cfg-card--full .cfg-error { grid-column: 1 / -1; }
 }
@@ -4873,10 +4874,11 @@ html:not(.intro-running) .intro-overlay,
   background: #000;
   pointer-events: none;
 }
-.intro-skip,
 .intro-sound {
   position: absolute;
+  left: 50%;
   bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
   padding: 9px 16px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, .4);
@@ -4890,11 +4892,7 @@ html:not(.intro-running) .intro-overlay,
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
-.intro-skip { right: max(18px, env(safe-area-inset-right)); }
-.intro-sound { left: max(18px, env(safe-area-inset-left)); }
 .intro-sound[hidden] { display: none; }
-.intro-skip:hover,
-.intro-skip:focus-visible,
 .intro-sound:hover,
 .intro-sound:focus-visible { opacity: 1; border-color: rgba(255, 255, 255, .8); outline: none; }
 @media (prefers-reduced-motion: reduce) {

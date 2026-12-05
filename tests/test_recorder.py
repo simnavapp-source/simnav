@@ -83,6 +83,7 @@ def test_summary_and_kml():
     assert "3\u00a0500" in report
     assert "Trajetória" in report and 'class="route-map"' in report
     assert "<svg" in report
+    assert 'class="record-grid"' in report and 'id="hide-telemetry"' in report
 
     csv_text = build_csv(SAMPLES)
     lines = csv_text.splitlines()
@@ -151,7 +152,8 @@ def test_touchdown_details():
     assert "Pouso" in kml and "SBSP" in kml
     assert "VS -650 fpm" in kml
     report = build_report_html(meta, TOUCHDOWN_SAMPLES)
-    assert "Pouso" in report and "Razão vertical no toque" in report
+    assert "Pouso" in report and "Razão vertical" in report
+    assert 'class="landing-card"' in report and 'id="hide-telemetry"' in report
     assert "SBSP" in report
     csv_text = build_csv(TOUCHDOWN_SAMPLES)
     assert csv_text.strip().splitlines()[-1].endswith(",1,1")
