@@ -1,10 +1,14 @@
-# Suporte e IA de ajuda
+# Suporte
 
-O SimNav tem um cartão **Suporte** em **Configurações** com três frentes:
+O SimNav tem um cartão **Suporte** em **Configurações** com uma janela de
+conversa direta com a equipe:
 
-1. **Conversar** — chat interno com o suporte, sem precisar de Telegram.
-2. **Relato/sugestão** com anexos (prints, vídeos, logs, arquivos).
-3. **Dúvida de uso** respondida por IA, restrita à documentação de ajuda.
+1. **Conversar** — chat interno com o suporte, com anexos (prints, vídeos, logs
+   e arquivos).
+
+O Telegram deixou de ser uma aba do app: ele continua apenas como canal interno
+da equipe de atendimento. A IA de dúvidas de uso será integrada diretamente nas
+telas do SimNav (botão de ajuda), fora da janela de suporte.
 
 Os segredos ficam em **variáveis de ambiente**, nunca no código nem no
 `config.json` versionado.
@@ -46,7 +50,7 @@ bot. O app nunca vê o token. O relay também pode manter o mapeamento
 
 ## Chat de suporte dentro do app
 
-A aba **Conversar** do cartão Suporte permite falar com o atendimento sem abrir
+A janela do cartão **Suporte** permite falar com o atendimento sem abrir
 o Telegram. O usuário digita no app; a mensagem vai para o backend no Render,
 que guarda no Postgres (Aiven) e avisa o grupo **SimNav Suporte** no Telegram.
 O atendente responde pelo botão **Responder no app** (ou `/reply <protocolo>`)
@@ -60,7 +64,7 @@ Como funciona:
 - Envio: `POST /api/chat/conversations/<id>/messages` com
   `Authorization: Bearer <token>`.
 - Leitura: `GET /api/chat/conversations/<id>/messages?after=<id>` (o app consulta
-  a cada 5 s enquanto a aba **Conversar** está aberta).
+  a cada 5 s enquanto a janela de suporte está aberta).
 - Cada mensagem nova do usuário gera um aviso no grupo com o botão
   **Responder no app** (`callback_data = appchat:<id>`). A resposta digitada no
   grupo é gravada como mensagem `admin` e aparece no app.
@@ -68,7 +72,7 @@ Como funciona:
 
 ### Anexos (imagens, vídeos e arquivos)
 
-A aba **Conversar** aceita anexos de até **20 MB** por arquivo. O app envia o
+A janela de suporte aceita anexos de até **20 MB** por arquivo. O app envia o
 arquivo para `POST /api/chat/conversations/<id>/attachments`; o backend guarda
 em um bucket S3-compatível e repassa ao grupo (foto, vídeo ou documento). O
 atendente também pode responder com anexo pelo botão **Responder no app**.
@@ -113,11 +117,12 @@ Para uso contínuo sem esse risco, o plano **Developer (~US$ 5/mês)** não desl
 por inatividade. Alternativa gratuita: um monitor externo (ex.: GitHub Actions
 ou cron-job.org) fazendo uma consulta ao banco de tempos em tempos.
 
-## Bot do Telegram (comandos)
+## Bot do Telegram (canal interno da equipe)
 
-No app, o cartão **Suporte** abre a aba **Telegram** com o link
-`https://t.me/simnav_bot?start=app`. O usuário fala direto com o bot no privado;
-o grupo de suporte funciona como a caixa de entrada do atendente.
+A janela **Suporte** do app não usa Telegram. O bot continua existindo como
+canal interno: o grupo de suporte funciona como a caixa de entrada do atendente
+e o bot atende no privado quem preferir falar por lá
+(`https://t.me/simnav_bot?start=app`).
 
 Além de receber relatos, o bot pode atender no Telegram em modo **long polling**
 (sem servidor público):
@@ -223,10 +228,12 @@ continuam funcionando, mas relatos criados no app rodando em outro PC precisam d
 um relay central (`SIMNAV_SUPPORT_RELAY_URL`) ou de rodar o bot na mesma máquina
 do app.
 
-### Relatos criados pelo app
+### Relatos antigos criados pelo app
 
-Quando o bot está no Render (webhook), ele não enxerga a pasta local do app. Para
-os relatos do botão **Relatar pelo app** chegarem ao grupo, rode na máquina do
+O app não tem mais o botão de relato: o atendimento acontece na janela
+**Conversar**. O endpoint `/api/support/report` continua existindo para
+compatibilidade. Quando o bot está no Render (webhook), ele não enxerga a pasta
+local do app; para esses relatos antigos chegarem ao grupo, rode na máquina do
 app um vigia local:
 
 ```powershell
@@ -240,7 +247,10 @@ Alternativa: configurar o servidor do app com `SIMNAV_TELEGRAM_BOT_TOKEN` e
 `SIMNAV_TELEGRAM_CHAT_ID` para o próprio app enviar ao Telegram (exige reiniciar
 o servidor do app). Nesse caso o vigia local não é necessário.
 
-## IA de dúvidas de uso
+## IA de dúvidas de uso (planejada nas telas)
+
+No suporte do app a IA foi removida; ela será adicionada nas próprias telas do
+SimNav (botão de ajuda). O bot do Telegram continua com `/duvida`.
 
 A IA usa **RAG lexical** sobre `docs/AJUDA_SIMNAV.md`: a pergunta é comparada
 com as seções do documento e só esses trechos vão para o modelo. Se nada casar,
@@ -267,8 +277,8 @@ $env:SIMNAV_GROQ_API_KEY = "sua-chave"
 $env:SIMNAV_GROQ_MODEL   = "llama-3.1-8b-instant"
 ```
 
-Se o Gemini falhar, o app tenta a Groq. Sem nenhuma chave, a aba de IA mostra
-“IA não configurada” e o relato continua funcionando.
+Se o Gemini falhar, o app tenta a Groq. Sem nenhuma chave, o recurso de ajuda
+informa que a IA não está configurada; o chat com a equipe continua funcionando.
 
 ### Restrição de escopo
 
