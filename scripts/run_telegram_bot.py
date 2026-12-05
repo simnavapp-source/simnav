@@ -38,6 +38,7 @@ import asyncio
 import json
 import mimetypes
 import os
+import re
 import sys
 import time
 from contextlib import suppress
@@ -61,6 +62,7 @@ from simnav.support import (  # noqa: E402
 DEFAULT_STATE = ROOT / "recordings" / "support" / "bot_state.json"
 HELP_DOC = ROOT / "docs" / "AJUDA_SIMNAV.md"
 MAX_TELEGRAM_TEXT = 3900
+_PROTOCOL_RE = re.compile(r"^\d{8}-\d{6}-[0-9a-fA-F]{6}$")
 
 WELCOME = """🛩️ SimNav — suporte
 
@@ -119,6 +121,10 @@ def _user_label(user: Dict[str, Any]) -> str:
     if username:
         return f"@{username}"
     return name or "usuário do Telegram"
+
+
+def _looks_like_protocol(value: str) -> bool:
+    return bool(_PROTOCOL_RE.match((value or "").strip()))
 
 
 def _kind_from_choice(value: str) -> Optional[str]:
@@ -499,9 +505,10 @@ class TelegramBot:
         print(f"[bot] /{command} de chat_id={chat_id}", flush=True)
 
         if command == "start":
-            if args:
+            if _looks_like_protocol(args):
                 await self.cmd_bind(chat_id, args, user)
             else:
+                # Inclui o deep link do app (t.me/simnav_bot?start=app).
                 self.pending.pop(chat_id, None)
                 self.pending_files.pop(chat_id, None)
                 await self.send(chat_id, WELCOME)

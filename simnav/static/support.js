@@ -8,6 +8,7 @@
   var ENDPOINT_ASK = "/api/support/ask";
   var PROVIDER_LABELS = { gemini: "Gemini (gratuito)", groq: "Groq (gratuito)" };
   var BOT_USERNAME = "simnav_bot";
+  var TELEGRAM_BOT_URL = "https://t.me/" + BOT_USERNAME + "?start=app";
 
   var overlay = null;
   var els = {};
@@ -77,7 +78,24 @@
     els.contact = el("input", { type: "text", placeholder: "Opcional: @usuario no Telegram ou e-mail" });
     els.diagnostics = el("input", { type: "checkbox", checked: "" });
 
-    var reportPane = el("section", { class: "support-pane", "data-pane": "report" }, [
+    els.telegramLink = el("a", {
+      class: "btn primary support-telegram__open",
+      href: TELEGRAM_BOT_URL,
+      target: "_blank",
+      rel: "noopener noreferrer",
+      text: "Abrir @simnav_bot no Telegram",
+    });
+    var telegramPane = el("section", { class: "support-pane", "data-pane": "telegram" }, [
+      el("p", { class: "support-intro", text: "Fale direto com o suporte pelo Telegram. O bot faz o pré-atendimento, abre um protocolo e a resposta chega no seu privado." }),
+      el("div", { class: "support-telegram" }, [
+        el("img", { class: "support-telegram__icon", src: "assets/icons/suporte.png", alt: "" }),
+        els.telegramLink,
+      ]),
+      el("p", { class: "support-hint", text: "Você precisa de uma conta no Telegram. Se o aplicativo não estiver instalado, o link abre a versão web." }),
+      el("p", { class: "support-hint", text: "O atendimento é privado: você não vê os relatos de outras pessoas. Para acompanhar um protocolo, envie /protocolo <número> ao bot." }),
+    ]);
+
+    var reportPane = el("section", { class: "support-pane", "data-pane": "report", hidden: "" }, [
       el("p", { class: "support-intro", text: "Relate um problema, envie uma sugestão ou tire dúvidas de uso. Você pode anexar prints, vídeos e arquivos." }),
       el("label", { class: "support-field" }, [
         el("span", { text: "Tipo" }), els.kind,
@@ -111,8 +129,9 @@
       el("p", { class: "support-hint", text: "A IA responde somente dúvidas de uso com base na documentação do SimNav. Ela não explica código nem implementação. Se não souber, abra um relato para falar com uma pessoa." }),
     ]);
 
-    els.tabReport = el("button", { class: "support-tab is-active", type: "button", text: "Relatar problema", "data-tab": "report" });
-    els.tabAi = el("button", { class: "support-tab", type: "button", text: "Dúvida de uso (IA)", "data-tab": "ai" });
+    els.tabTelegram = el("button", { class: "support-tab is-active", type: "button", text: "Telegram", "data-tab": "telegram" });
+    els.tabReport = el("button", { class: "support-tab", type: "button", text: "Relatar pelo app", "data-tab": "report" });
+    els.tabAi = el("button", { class: "support-tab", type: "button", text: "Dúvida (IA)", "data-tab": "ai" });
 
     els.close = el("button", { class: "support-modal__close", type: "button", "aria-label": "Fechar", text: "×" });
 
@@ -125,13 +144,14 @@
         ]),
         els.close,
       ]),
-      el("div", { class: "support-tabs" }, [els.tabReport, els.tabAi]),
-      el("div", { class: "support-body" }, [reportPane, aiPane]),
+      el("div", { class: "support-tabs" }, [els.tabTelegram, els.tabReport, els.tabAi]),
+      el("div", { class: "support-body" }, [telegramPane, reportPane, aiPane]),
     ]);
 
     overlay = el("div", { class: "support-overlay", "aria-hidden": "true" }, [modal]);
     document.body.appendChild(overlay);
 
+    els.telegramPane = telegramPane;
     els.reportPane = reportPane;
     els.aiPane = aiPane;
 
@@ -142,6 +162,7 @@
     overlay.addEventListener("mousedown", function (event) {
       if (event.target === overlay) close();
     });
+    els.tabTelegram.addEventListener("click", function () { setTab("telegram"); });
     els.tabReport.addEventListener("click", function () { setTab("report"); });
     els.tabAi.addEventListener("click", function () { setTab("ai"); });
     els.ask.addEventListener("click", ask);
@@ -273,12 +294,23 @@
   }
 
   function setTab(name) {
-    var isReport = name === "report";
-    els.tabReport.classList.toggle("is-active", isReport);
-    els.tabAi.classList.toggle("is-active", !isReport);
-    els.reportPane.hidden = !isReport;
-    els.aiPane.hidden = isReport;
-    if (!isReport) setTimeout(function () { els.question.focus(); }, 30);
+    var tabs = {
+      telegram: els.tabTelegram,
+      report: els.tabReport,
+      ai: els.tabAi,
+    };
+    var panes = {
+      telegram: els.telegramPane,
+      report: els.reportPane,
+      ai: els.aiPane,
+    };
+    Object.keys(tabs).forEach(function (key) {
+      tabs[key].classList.toggle("is-active", key === name);
+      panes[key].hidden = key !== name;
+    });
+    if (name === "ai") setTimeout(function () { els.question.focus(); }, 30);
+    if (name === "report") setTimeout(function () { els.message.focus(); }, 30);
+    if (name === "telegram") setTimeout(function () { els.telegramLink.focus(); }, 30);
   }
 
   async function loadStatus() {
@@ -301,9 +333,8 @@
     lastFocus = document.activeElement;
     overlay.classList.add("is-open");
     overlay.setAttribute("aria-hidden", "false");
-    setTab("report");
+    setTab("telegram");
     loadStatus();
-    setTimeout(function () { els.message.focus(); }, 40);
   }
 
   function close() {

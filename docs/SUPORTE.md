@@ -45,6 +45,10 @@ bot. O app nunca vê o token. O relay também pode manter o mapeamento
 
 ## Bot do Telegram (comandos)
 
+No app, o cartão **Suporte** abre a aba **Telegram** com o link
+`https://t.me/simnav_bot?start=app`. O usuário fala direto com o bot no privado;
+o grupo de suporte funciona como a caixa de entrada do atendente.
+
 Além de receber relatos, o bot pode atender no Telegram em modo **long polling**
 (sem servidor público):
 
