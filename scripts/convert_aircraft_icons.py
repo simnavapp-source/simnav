@@ -1,6 +1,6 @@
 """Legado: os ícones da aeronave não são mais convertidos em SVG.
 
-Os nove modelos finais são silhuetas chatas (uma cor sólida aplicada ao canal
+Os modelos finais são silhuetas chatas (uma cor sólida aplicada ao canal
 alfa, sem halo, contorno, sombra ou acentos) geradas por::
 
     python tools/build_aircraft_icons.py

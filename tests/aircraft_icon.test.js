@@ -1,4 +1,4 @@
-// Ícone de aeronave: registro dos 9 modelos, silhueta chata pré-colorida em
+// Ícone de aeronave: registro dos 10 modelos, silhueta chata pré-colorida em
 // cache, pivot, rotação pelo menor arco, interpolação e persistência.
 // Roda sem navegador:
 //   node tests/aircraft_icon.test.js
@@ -43,8 +43,8 @@ vm.runInNewContext(
 const api = context.__api;
 
 // Catálogo único, pivôs e compatibilidade com os ids antigos do config.json.
-ok(api.AIRCRAFT_MODELS.length === 9, "devem existir exatamente 9 modelos");
-ok(new Set(api.AIRCRAFT_MODELS.map((m) => m.id)).size === 9, "ids de modelos duplicados");
+ok(api.AIRCRAFT_MODELS.length === 10, "devem existir exatamente 10 modelos");
+ok(new Set(api.AIRCRAFT_MODELS.map((m) => m.id)).size === 10, "ids de modelos duplicados");
 ok(api.AIRCRAFT_MODELS.every((m) => m.name && m.path.endsWith(".png") && m.baseSize >= 24),
   "registro de modelo incompleto");
 ok(api.AIRCRAFT_MODELS.every((m) => !("tintDarkAccents" in m)),
@@ -56,6 +56,8 @@ ok(api.AIRCRAFT_MODELS.every((m) => Number.isFinite(m.pivotX) && Number.isFinite
   ok(api.normalizeAircraftModel(old) !== old, `id antigo ${old} não foi migrado`);
 });
 ok(api.normalizeAircraftModel("comercial") === "regional", "id antigo 'comercial' não migrou");
+ok(api.normalizeAircraftModel("trenó") === "treno" && api.normalizeAircraftModel("treno") === "treno",
+  "trenó natalino não foi registrado");
 ok(api.normalizeAircraftModel("executivo") === "executiva", "id antigo 'executivo' não migrou");
 ok(api.normalizeAircraftModel("jato exec 2") === "executiva2", "novo jato executivo leve ausente");
 ok(api.normalizeAircraftModel("exec2") === "executiva2", "alias do executivo leve falhou");
@@ -66,7 +68,7 @@ const executiva = api.AIRCRAFT_MODELS.find((m) => m.id === "executiva");
 const executiva2 = api.AIRCRAFT_MODELS.find((m) => m.id === "executiva2");
 ok(executiva.file === "JATO EXEC 1" && executiva2.file === "JATO EXEC 2" &&
   executiva2.path.endsWith("/executiva2.png"),
-  "executiva e executiva leve não são arquivos distintos do conjunto de 9 ícones");
+  "executiva e executiva leve não são arquivos distintos do conjunto de ícones");
 ok(api.normalizeAircraftModel("inexistente") === "monomotor", "fallback de modelo ausente");
 ok(api.normalizeAircraftModel("BIMOTOR") === "bimotor", "modelo por nome de arquivo falhou");
 ok(api.normalizeAircraftColor("#ff0000") === "#ff0000", "cor válida rejeitada");
@@ -151,7 +153,7 @@ ok(fs.existsSync(path.join(iconDir, "preview.png")), "folha de prévia ausente")
 ok(fs.existsSync(path.join(iconDir, "manifest.json")), "manifest de saída ausente");
 const outManifest = JSON.parse(fs.readFileSync(path.join(iconDir, "manifest.json"), "utf8"));
 ok(outManifest.style === "flat-silhouette", "manifest não declara silhueta chata");
-ok(outManifest.models.length === 9, "manifest de saída não tem 9 modelos");
+ok(outManifest.models.length === 10, "manifest de saída não tem 10 modelos");
 ok(outManifest.models.every((m) => Number.isFinite(m.pivotX) && Number.isFinite(m.pivotY) &&
   m.pivotX > 0.3 && m.pivotX < 0.7 && m.pivotY > 0.2 && m.pivotY < 0.8),
   "pivôs do manifest fora da faixa esperada");
@@ -213,7 +215,7 @@ ok(app.includes("function renderAircraftPicker()") && app.includes("applyAircraf
   app.includes("initAircraftPicker();"), "atualização imediata do ícone ausente");
 ok(app.includes("ensureAircraftIcons()") &&
   app.includes("AIRCRAFT_MODELS.map((m) => neutralAircraftUrl(m.id))"),
-  "miniaturas neutras dos 9 modelos não são pré-carregadas");
+  "miniaturas neutras dos 10 modelos não são pré-carregadas");
 
 // Cor por modelo: miniaturas fixas, paleta/prévia/marcador só no modelo ativo.
 const pickerSnippet = snippetBetween("function renderAircraftPicker()", "function setAircraftPref(");

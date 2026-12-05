@@ -286,6 +286,40 @@
         "largest_component": 114785,
         "alpha_partial": 5880
       }
+    },
+    {
+      "id": "treno",
+      "name": "Trenó (Natal)",
+      "file": "TRENÓ.png",
+      "aliases": [
+        "trenó",
+        "treno",
+        "natal",
+        "sleigh",
+        "santa"
+      ],
+      "pivotX": 0.5,
+      "pivotY": 0.5,
+      "sourceStats": {
+        "source_size": [
+          1760,
+          3040
+        ],
+        "source_bbox": [
+          474,
+          149,
+          1382,
+          2998
+        ],
+        "canvas_side": 3078,
+        "offset": [
+          1084,
+          114
+        ],
+        "components": 172,
+        "largest_component": 361539,
+        "alpha_partial": 63453
+      }
     }
   ]
 }

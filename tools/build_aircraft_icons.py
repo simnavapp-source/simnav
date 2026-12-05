@@ -10,7 +10,7 @@ Pipeline deliberadamente simples (sem halo, contorno, sombra ou detalhes):
 4. exporta 256/512 px em ``base/`` e ``base512/``;
 5. calcula o pivô na linha/coluna mais larga da silhueta (raiz das asas ou
    cubo do rotor) e grava em ``manifest.json``;
-6. gera ``fallback.png`` e a folha ``preview.png`` (9 modelos × 5 cores).
+6. gera ``fallback.png`` e a folha ``preview.png`` (modelos × 5 cores).
 
 O aplicativo recoloriza o canal alfa com a cor escolhida; não existem mais
 mapas de tint, acentos escuros nem halo branco.

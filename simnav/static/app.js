@@ -56,6 +56,7 @@ const AIRCRAFT_MODELS = [
   { id: "linha_aerea", name: "Linha aérea", file: "LINHA AEREA", path: "/assets/aircraft-icons/base/linha_aerea.png", baseSize: 48, pivotX: 0.5010, pivotY: 0.5121, aliases: ["linha aérea", "airliner"] },
   { id: "heavy", name: "Jato pesado", file: "HEAVY", path: "/assets/aircraft-icons/base/heavy.png", baseSize: 48, pivotX: 0.5005, pivotY: 0.4642, aliases: ["widebody", "pesado"] },
   { id: "helicoptero", name: "Helicóptero", file: "ASA ROTATIVA", path: "/assets/aircraft-icons/base/helicoptero.png", baseSize: 48, pivotX: 0.5006, pivotY: 0.2381, aliases: ["heli", "asa rotativa", "asa_rotativa"] },
+  { id: "treno", name: "Trenó (Natal)", file: "TRENÓ", path: "/assets/aircraft-icons/base/treno.png", baseSize: 48, pivotX: 0.5000, pivotY: 0.5000, aliases: ["trenó", "treno", "natal", "sleigh", "santa"] },
 ];
 
 // Cache-bust das silhuetas: sem versionar a URL, o navegador pode reaproveitar
