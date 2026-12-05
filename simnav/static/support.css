@@ -185,11 +185,17 @@
   height: 26px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(45, 212, 191, .55);
+  overflow: hidden;
+  border: 1px solid rgba(45, 212, 191, .38);
   border-radius: 50%;
-  background: linear-gradient(160deg, rgba(45, 212, 191, .9), rgba(18, 108, 100, .92));
-  color: #06201c;
+  background: rgba(45, 212, 191, .1);
   box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+}
+.support-avatar__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .support-attach-img {
   display: block;
