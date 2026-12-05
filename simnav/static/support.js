@@ -77,6 +77,7 @@
     els.diagnostics = el("input", { type: "checkbox", checked: "" });
 
     var reportPane = el("section", { class: "support-pane", "data-pane": "report" }, [
+      el("p", { class: "support-intro", text: "Relate um problema, envie uma sugestão ou tire dúvidas de uso. Você pode anexar prints, vídeos e arquivos." }),
       el("label", { class: "support-field" }, [
         el("span", { text: "Tipo" }), els.kind,
       ]),

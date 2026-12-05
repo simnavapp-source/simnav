@@ -10380,6 +10380,14 @@ async function loadConfig() {
 
 async function saveConfig() {
   if (!cfgValidate(true)) return false;
+  const saveBtn = $("cfg-save");
+  const saveLabel = $("cfg-save-label");
+  if (saveBtn && saveBtn.classList.contains("is-saving")) return false;
+  if (saveBtn) {
+    saveBtn.classList.add("is-saving");
+    saveBtn.disabled = true;
+  }
+  if (saveLabel) saveLabel.textContent = "Salvando";
   const v = cfgFieldValues();
   const payload = {
     telemetry: { source: v.source, debug: v.telemetryDebug },
@@ -10471,19 +10479,33 @@ async function saveConfig() {
     updateSimbriefIdUi();
     cfgSetDirty(false);
     showActionToast("Configurações salvas", null, { duration: 1800 });
+    // O salvamento em si terminou. Recargas secundárias (AIRAC/navdata) seguem
+    // em segundo plano para não segurar o botão nem a saída da tela.
     if (pathsChanged) {
-      await reloadNavdata("paths");
+      if (prog) prog.classList.remove("hidden");
+      safeFeatureAsync(
+        "reloadAfterSave", null,
+        () => reloadNavdata("paths"),
+        "Recarga da navdata indisponível após salvar"
+      );
     } else {
-      await checkAirac(false);
+      safeFeatureAsync(
+        "checkAiracAfterSave", null,
+        () => checkAirac(false),
+        "Verificação do AIRAC indisponível após salvar"
+      );
       refreshActivePlanTocTod();
     }
-    if (prog) prog.classList.add("hidden");
     return true;
   } catch (e) {
     const prog = $("cfg-airac-progress");
     if (prog) prog.classList.add("hidden");
     showActionToast("Erro ao salvar: " + e.message, null, { duration: 3500 });
     return false;
+  } finally {
+    if (saveBtn) saveBtn.classList.remove("is-saving");
+    if (saveLabel) saveLabel.textContent = "Salvar";
+    cfgSetDirty(cfgState.dirty);
   }
 }
 

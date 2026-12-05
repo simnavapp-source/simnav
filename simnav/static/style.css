@@ -3840,7 +3840,7 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 /* ---------- Configurações compactas ---------- */
 #view-settings.cfg-page { position: relative; inset: auto; height: 100dvh; min-height: 0; display: none; flex-direction: column; overflow: hidden; padding: 0; }
 #view-settings.cfg-page.active { display: flex; }
-.cfg-head { flex: none; height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid var(--border); }
+.cfg-head { flex: none; min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid var(--border); }
 .cfg-head h1 { margin: 0; font-size: 16px; font-weight: 800; color: var(--text); }
 .cfg-back { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; }
 .cfg-back:hover { color: var(--text); border-color: var(--border); }
@@ -3887,12 +3887,50 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 .cfg-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .cfg-row .btn { height: 30px; padding: 0 10px; font-size: 11px; }
 .cfg-linkbtn { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 10px; cursor: pointer; }
-.cfg-foot { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 24px; border-top: 1px solid var(--border); background: var(--panel); }
+.cfg-foot { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 12px; padding: 9px 24px; border-top: 1px solid var(--border); background: var(--panel); }
 .cfg-save-state { flex: 1 1 auto; font-size: 11px; color: var(--muted); }
 .cfg-save-state.dirty { color: #fbbf24; }
-#cfg-save { height: 44px; min-width: 128px; border: 0; border-radius: 10px; background: var(--accent); color: #06201c; font-weight: 800; }
-#cfg-save:disabled { opacity: .5; cursor: not-allowed; }
-#cfg-discard { height: 44px; }
+
+/* Botões de ação do rodapé: ícone em cima, nome embaixo. */
+.cfg-action {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 88px;
+  height: 58px;
+  padding: 5px 12px 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .02em;
+  cursor: pointer;
+  transition: transform .12s ease, border-color .12s ease, background .12s ease;
+}
+.cfg-action:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); }
+.cfg-action:disabled { opacity: .45; cursor: not-allowed; }
+.cfg-action__icon { width: 26px; height: 26px; }
+.cfg-action--primary { border-color: var(--accent); background: var(--accent); color: #06201c; }
+.cfg-action--primary:hover:not(:disabled) { border-color: #7ee7d4; background: #5ae7d1; }
+.cfg-action.is-saving { cursor: progress; }
+.cfg-action.is-saving .cfg-action__icon { animation: cfg-action-pulse 1s ease-in-out infinite; }
+@keyframes cfg-action-pulse { 50% { opacity: .4; } }
+
+/* Seções recolhíveis dos cards de configuração. */
+.cfg-fold { margin: 8px 0 0; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-2); overflow: hidden; }
+.cfg-fold > summary { display: flex; align-items: center; gap: 8px; padding: 8px 10px; color: var(--text); font-size: 11px; font-weight: 700; cursor: pointer; list-style: none; user-select: none; }
+.cfg-fold > summary::-webkit-details-marker { display: none; }
+.cfg-fold > summary:hover { color: var(--accent); }
+.cfg-fold__title { min-width: 0; }
+.cfg-fold__chev { flex: none; margin-left: auto; width: 14px; height: 14px; color: var(--muted); transition: transform .15s ease; }
+.cfg-fold[open] .cfg-fold__chev { transform: rotate(90deg); }
+.cfg-fold__body { padding: 2px 10px 10px; border-top: 1px solid var(--border); }
+.cfg-fold__body .cfg-field:first-child { margin-top: 7px; }
 #cfg-advanced > summary { cursor: pointer; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 #cfg-advanced[open] > summary { margin-bottom: 10px; }
 .cfg-sim-detect { margin: 0 0 10px; padding: 8px 10px; border: 1px solid rgba(53,224,192,.25); border-radius: 9px; background: rgba(53,224,192,.07); font-size: 11px; line-height: 1.4; }
@@ -3905,8 +3943,13 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 .cfg-auto-tag { margin-left: 4px; padding: 1px 5px; border-radius: 999px; background: rgba(53,224,192,.14); color: #7ee7d4; font-size: 9px; font-weight: 700; letter-spacing: .02em; }
 
 /* Seletor visual do ícone de aeronave nas Configurações. */
-.aircraft-layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 8px 24px; align-items: start; }
+.cfg-aircraft, .cfg-wind { display: flex; flex-direction: column; }
+.cfg-aircraft .aircraft-layout, .cfg-wind .wind-layout { flex: 1 1 auto; }
+.aircraft-layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 8px 24px; align-items: stretch; }
 .aircraft-col { min-width: 0; }
+.aircraft-col--preview { display: flex; flex-direction: column; min-height: 0; }
+.aircraft-col--preview .aircraft-preview { flex: 1 1 auto; }
+.aircraft-col--preview .aircraft-preview__box { min-height: 118px; }
 .aircraft-picker { margin: 0 0 8px; }
 .aircraft-model-current { width: 100%; max-width: 360px; display: flex; align-items: center; gap: 9px; padding: 5px 9px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .aircraft-model-current:hover, .aircraft-model-current[aria-expanded="true"] { border-color: var(--accent); }
@@ -3945,8 +3988,10 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 @keyframes aircraft-preview-spin { to { transform: rotate(360deg); } }
 
 /* Ajustes do indicador de vento nas Configurações. */
-.wind-layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 8px 24px; align-items: start; }
+.wind-layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 8px 24px; align-items: stretch; }
 .wind-col { min-width: 0; }
+.wind-col--preview { display: flex; flex-direction: column; min-height: 0; }
+.wind-col--preview .wind-preview__box { flex: 1 1 auto; min-height: 118px; }
 .wind-position-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin: 4px 0 10px; }
 .wind-position { padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 10.5px; cursor: pointer; }
 .wind-position:hover { border-color: var(--accent); }
@@ -4001,6 +4046,21 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 .cfg-recorder.is-recording .cfg-recorder__state { color: #fca5a5; }
 .cfg-recorder__badge { flex: none; padding: 3px 8px; border-radius: 999px; background: rgba(138, 155, 179, .14); color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .cfg-recorder__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.cfg-recorder.cfg-card--full .cfg-recorder__stats { max-width: 560px; }
+@media (min-width: 1121px) {
+  .cfg-recorder.cfg-card--full {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 28px;
+    align-items: start;
+  }
+  .cfg-recorder.cfg-card--full .cfg-recorder__head { grid-column: 1; grid-row: 1; }
+  .cfg-recorder.cfg-card--full .cfg-recorder__stats { grid-column: 1; grid-row: 2; max-width: none; }
+  .cfg-recorder.cfg-card--full .cfg-row { grid-column: 1; grid-row: 3; }
+  .cfg-recorder.cfg-card--full .cfg-help { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
+  .cfg-recorder.cfg-card--full .cfg-recorder__recent { grid-column: 2; grid-row: 3; }
+  .cfg-recorder.cfg-card--full .cfg-error { grid-column: 1 / -1; }
+}
 .cfg-recorder__stats > div { min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel-2); }
 .cfg-recorder__stats span { display: block; font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .cfg-recorder__stats b { display: block; margin-top: 2px; font-size: 15px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -4229,7 +4289,8 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
   .cfg-card select, .cfg-card input[type="text"], .cfg-card input[type="color"] { height: 27px; }
   .airac-main { font-size: 18px; }
   .cfg-foot { padding-top: 6px; padding-bottom: 6px; }
-  #cfg-save, #cfg-discard { height: 38px; }
+  .cfg-action { height: 48px; min-width: 80px; }
+  .cfg-action__icon { width: 22px; height: 22px; }
 }
 
 @media (max-width: 1120px) and (min-aspect-ratio: 1/1) {
