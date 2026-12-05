@@ -180,6 +180,7 @@ class TelegramBot:
         self.offset: Optional[int] = None
         self.pending: Dict[int, Dict[str, Any]] = {}
         self.pending_files: Dict[int, List[Tuple[str, str, bytes]]] = {}
+        self.chat_store = None  # preenchido pelo modo webhook, quando há banco
         self.state = self._load_state()
         self.offset = self.state.get("last_update_id", 0) + 1 or None
         env = dict(os.environ)
@@ -536,7 +537,42 @@ class TelegramBot:
                         {"callback_query_id": callback_id, "text": text},
                     )
 
-        if chat_id is None or not data.startswith("reply:"):
+        if chat_id is None:
+            await answer("Ação desconhecida.")
+            return
+        if not (
+            self._is_admin(int(chat_id))
+            or (user_id is not None and self._is_admin(int(user_id)))
+        ):
+            await answer("Somente o suporte pode responder.")
+            return
+
+        if data.startswith("appchat:"):
+            conversation_id = data.split(":", 1)[1].strip()
+            if not conversation_id or not self.chat_store:
+                await answer("Chat do app indisponível.")
+                return
+            conversation = await self.chat_store.get(conversation_id)
+            if not conversation:
+                await answer("Conversa não encontrada.")
+                return
+            if conversation.status == "fechado":
+                await answer("Conversa encerrada.")
+                return
+            self.pending[int(chat_id)] = {
+                "action": "appchat_reply",
+                "conversation_id": conversation.id,
+                "protocol": conversation.protocol,
+            }
+            await answer("Digite a resposta no grupo.")
+            await self.send(
+                int(chat_id),
+                f"✍️ Digite a resposta para a conversa {conversation.protocol}.\n"
+                "Ela aparecerá no chat do app. Para cancelar, use /cancelar.",
+            )
+            return
+
+        if not data.startswith("reply:"):
             await answer("Ação desconhecida.")
             return
         parts = data.split(":")
@@ -545,12 +581,6 @@ class TelegramBot:
             return
         protocol_id = parts[1]
         target_chat = int(parts[2])
-        if not (
-            self._is_admin(int(chat_id))
-            or (user_id is not None and self._is_admin(int(user_id)))
-        ):
-            await answer("Somente o suporte pode responder.")
-            return
 
         self.pending[int(chat_id)] = {
             "action": "admin_reply",
@@ -801,7 +831,20 @@ class TelegramBot:
         if not protocol_id or not text.strip():
             await self.send(chat_id, "Uso: /reply <protocolo> <texto>")
             return
-        info = self._protocol(protocol_id.strip())
+        protocol_id = protocol_id.strip()
+        info = self._protocol(protocol_id)
+        if (not info or not info.get("chat_id")) and self.chat_store:
+            conversation = await self.chat_store.get_by_protocol(protocol_id)
+            if conversation:
+                await self.chat_store.add_message(
+                    conversation.id, "admin", text.strip()
+                )
+                await self.chat_store.set_status(conversation.id, "respondido")
+                await self.send(
+                    chat_id,
+                    f"Resposta enviada para a conversa no app {protocol_id}.",
+                )
+                return
         if not info or not info.get("chat_id"):
             await self.send(
                 chat_id,
@@ -873,6 +916,25 @@ class TelegramBot:
         chat: Dict[str, Any],
     ) -> None:
         pending = self.pending.get(chat_id)
+        if pending and pending.get("action") == "appchat_reply":
+            self.pending.pop(chat_id, None)
+            conversation_id = pending.get("conversation_id") or ""
+            if not self.chat_store:
+                await self.send(chat_id, "Chat do app indisponível.")
+                return
+            conversation = await self.chat_store.get(conversation_id)
+            if not conversation:
+                await self.send(chat_id, "Conversa não encontrada.")
+                return
+            await self.chat_store.add_message(
+                conversation.id, "admin", text.strip()
+            )
+            await self.chat_store.set_status(conversation.id, "respondido")
+            await self.send(
+                chat_id,
+                f"Resposta enviada para a conversa {conversation.protocol}.",
+            )
+            return
         if pending and pending.get("action") == "admin_reply":
             self.pending.pop(chat_id, None)
             protocol_id = pending.get("protocol") or ""

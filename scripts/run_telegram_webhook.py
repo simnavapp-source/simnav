@@ -13,6 +13,8 @@ Variáveis principais no Render:
     SIMNAV_GEMINI_API_KEY       chave do Gemini para /duvida
     SIMNAV_WEBHOOK_SECRET       segredo do webhook (o render.yaml gera um)
     SIMNAV_SUPPORT_DIR          pasta de relatos (opcional)
+    DATABASE_URL                Postgres do chat (Neon) ou SQLite local
+
 
 O URL público é lido de ``SIMNAV_WEBHOOK_URL`` ou de ``RENDER_EXTERNAL_URL``
 (fornecido automaticamente pelo Render). O bot registra o webhook sozinho ao
@@ -32,12 +34,14 @@ import os
 import re
 import secrets
 import sys
+import time
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any, Dict, Optional
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,6 +57,11 @@ from run_telegram_bot import (  # noqa: E402
     _parse_ids,
     _read_secret_file,
     _read_token,
+)
+from simnav.chat_store import (  # noqa: E402
+    ChatStore,
+    serialize_conversation,
+    serialize_message,
 )
 
 
@@ -108,6 +117,7 @@ def create_app(
     webhook_secret: Optional[str] = None,
     webhook_url: Optional[str] = None,
     set_webhook: bool = True,
+    chat_store: Optional[ChatStore] = None,
 ) -> FastAPI:
     async def process_update(update: Dict[str, Any]) -> None:
         try:
@@ -142,6 +152,11 @@ def create_app(
                 flush=True,
             )
 
+        if chat_store:
+            await chat_store.init()
+            bot.chat_store = chat_store
+            print("[bot] banco do chat inicializado", flush=True)
+
         watcher = asyncio.create_task(bot.watch_reports())
 
         if set_webhook:
@@ -173,8 +188,89 @@ def create_app(
             with suppress(asyncio.CancelledError):
                 await watcher
             await bot.client.aclose()
+            if chat_store:
+                await chat_store.close()
 
     app = FastAPI(title="SimNav Telegram Bot", lifespan=lifespan)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    _chat_events: Dict[str, list] = {}
+
+    def _chat_allow(key: str, limit: int, window_s: float) -> bool:
+        now = time.time()
+        bucket = _chat_events.setdefault(key, [])
+        bucket[:] = [stamp for stamp in bucket if now - stamp < window_s]
+        if len(bucket) >= limit:
+            return False
+        bucket.append(now)
+        return True
+
+    def _client_ip(request: Request) -> str:
+        forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        if forwarded:
+            return forwarded
+        return request.client.host if request.client else "?"
+
+    def _bearer(request: Request) -> str:
+        value = (request.headers.get("authorization") or "").strip()
+        if value.lower().startswith("bearer "):
+            return value[7:].strip()
+        return ""
+
+    async def _chat_auth(conversation_id: str, request: Request):
+        if not chat_store:
+            raise HTTPException(status_code=503, detail="chat indisponível")
+        conversation = await chat_store.authenticate(conversation_id, _bearer(request))
+        if not conversation:
+            raise HTTPException(status_code=401, detail="conversa inválida")
+        return conversation
+
+    async def _notify_chat(conversation, message) -> bool:
+        if not bot.support_chat_id:
+            return False
+        body = (message.body or "").strip()
+        text = (
+            "🛟 Suporte SimNav — conversa no app\n"
+            f"Protocolo: {conversation.protocol}\n"
+            f"Usuário: {conversation.label or 'app'}\n\n"
+            f"{body[:3300]}"
+        )
+        payload: Dict[str, Any] = {
+            "chat_id": bot.support_chat_id,
+            "text": text[:3900],
+            "reply_markup": {
+                "inline_keyboard": [
+                    [
+                        {
+                            "text": "Responder no app",
+                            "callback_data": f"appchat:{conversation.id}",
+                        }
+                    ]
+                ]
+            },
+        }
+        try:
+            result = await bot.api("sendMessage", payload)
+        except Exception as exc:  # noqa: BLE001
+            print(
+                f"[chat] falha ao notificar Telegram: "
+                f"{exc.__class__.__name__}: {exc}",
+                flush=True,
+            )
+            return False
+        if result and result.get("message_id"):
+            try:
+                await chat_store.set_telegram_message_id(
+                    message.id, int(result["message_id"])
+                )
+            except Exception:  # noqa: BLE001
+                pass
+        return True
 
     @app.get("/", response_class=PlainTextResponse)
     async def root() -> str:
@@ -182,7 +278,82 @@ def create_app(
 
     @app.get("/health")
     async def health() -> JSONResponse:
-        return JSONResponse({"ok": True, "service": "simnav-bot"})
+        return JSONResponse(
+            {
+                "ok": True,
+                "service": "simnav-bot",
+                "chat": bool(chat_store),
+            }
+        )
+
+    @app.post("/api/chat/conversations")
+    async def chat_create(request: Request) -> JSONResponse:
+        if not chat_store:
+            raise HTTPException(status_code=503, detail="chat indisponível")
+        if not _chat_allow("chat-create:" + _client_ip(request), 20, 3600):
+            raise HTTPException(status_code=429, detail="muitas conversas; tente mais tarde")
+        try:
+            payload = await request.json()
+        except Exception:  # noqa: BLE001
+            payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
+        label = str(payload.get("label") or "")[:160]
+        meta = payload.get("meta")
+        if not isinstance(meta, dict):
+            meta = {}
+        conversation, token = await chat_store.create_conversation(
+            label=label, meta=meta
+        )
+        data = serialize_conversation(conversation)
+        data["token"] = token
+        return JSONResponse(data)
+
+    @app.post("/api/chat/conversations/{conversation_id}/messages")
+    async def chat_send(conversation_id: str, request: Request) -> JSONResponse:
+        conversation = await _chat_auth(conversation_id, request)
+        if conversation.status == "fechado":
+            raise HTTPException(status_code=409, detail="conversa encerrada")
+        if not _chat_allow("chat-send:" + conversation_id, 60, 60):
+            raise HTTPException(status_code=429, detail="muitas mensagens; aguarde")
+        try:
+            payload = await request.json()
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=400, detail="JSON inválido") from exc
+        text = str((payload or {}).get("text") or "").strip()
+        if not text:
+            raise HTTPException(status_code=400, detail="mensagem vazia")
+        text = text[:4000]
+        message = await chat_store.add_message(conversation.id, "user", text)
+        notified = await _notify_chat(conversation, message)
+        return JSONResponse(
+            {
+                "message": serialize_message(message),
+                "notified": notified,
+            }
+        )
+
+    @app.get("/api/chat/conversations/{conversation_id}/messages")
+    async def chat_messages(conversation_id: str, request: Request) -> JSONResponse:
+        conversation = await _chat_auth(conversation_id, request)
+        try:
+            after = int(request.query_params.get("after") or 0)
+        except ValueError:
+            after = 0
+        messages = await chat_store.list_messages(
+            conversation.id, after_id=after, limit=200
+        )
+        return JSONResponse(
+            {
+                "conversation": serialize_conversation(conversation),
+                "messages": [serialize_message(item) for item in messages],
+            }
+        )
+
+    @app.get("/api/chat/conversations/{conversation_id}")
+    async def chat_conversation(conversation_id: str, request: Request) -> JSONResponse:
+        conversation = await _chat_auth(conversation_id, request)
+        return JSONResponse(serialize_conversation(conversation))
 
     @app.post("/telegram")
     async def telegram(request: Request) -> JSONResponse:
@@ -243,6 +414,14 @@ def main() -> int:
         help="Arquivo de estado do bot (padrão: recordings/support/bot_state.json).",
     )
     parser.add_argument(
+        "--database-url",
+        default=os.environ.get("DATABASE_URL"),
+        help=(
+            "URL do banco do chat (Postgres). Sem ela, usa SQLite em "
+            "recordings/support/chat.db."
+        ),
+    )
+    parser.add_argument(
         "--api-base",
         default=os.environ.get("SIMNAV_TELEGRAM_API_BASE", "https://api.telegram.org"),
     )
@@ -267,11 +446,14 @@ def main() -> int:
 
     secret = _telegram_secret(args.webhook_secret or secrets.token_urlsafe(32))
     bot = _build_bot(args)
+    chat_store = ChatStore(args.database_url)
+    print(f"[chat] banco: {chat_store.database_url.split('@')[-1]}", flush=True)
     app = create_app(
         bot,
         webhook_secret=secret,
         webhook_url=args.webhook_url,
         set_webhook=not args.no_set_webhook,
+        chat_store=chat_store,
     )
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
     return 0

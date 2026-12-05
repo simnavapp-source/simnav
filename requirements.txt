@@ -6,5 +6,8 @@ python-multipart>=0.0.9
 websockets>=13.0
 pypdf>=4.0
 Pillow>=10
+sqlalchemy[asyncio]>=2.0
+aiosqlite>=0.20
+psycopg[binary]>=3.1
 # Optional (Windows only, for Microsoft Flight Simulator):
 # SimConnect>=0.4.30

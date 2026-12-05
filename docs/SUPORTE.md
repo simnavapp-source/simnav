@@ -1,9 +1,10 @@
 # Suporte e IA de ajuda
 
-O SimNav tem um cartão **Suporte** em **Configurações** com duas frentes:
+O SimNav tem um cartão **Suporte** em **Configurações** com três frentes:
 
-1. **Relato/sugestão** com anexos (prints, vídeos, logs, arquivos).
-2. **Dúvida de uso** respondida por IA, restrita à documentação de ajuda.
+1. **Conversar** — chat interno com o suporte, sem precisar de Telegram.
+2. **Relato/sugestão** com anexos (prints, vídeos, logs, arquivos).
+3. **Dúvida de uso** respondida por IA, restrita à documentação de ajuda.
 
 Os segredos ficam em **variáveis de ambiente**, nunca no código nem no
 `config.json` versionado.
@@ -42,6 +43,45 @@ O relay recebe o mesmo `multipart/form-data` e é o único que conhece o token d
 bot. O app nunca vê o token. O relay também pode manter o mapeamento
 `protocolo -> chat_id` para o atendimento continuar no DM do usuário
 (`/start <protocolo>` no bot e `/reply <protocolo> <texto>` no grupo).
+
+## Chat de suporte dentro do app
+
+A aba **Conversar** do cartão Suporte permite falar com o atendimento sem abrir
+o Telegram. O usuário digita no app; a mensagem vai para o backend no Render,
+que guarda no Postgres (Aiven) e avisa o grupo **SimNav Suporte** no Telegram.
+O atendente responde pelo botão **Responder no app** (ou `/reply <protocolo>`)
+e a resposta aparece na conversa do app em poucos segundos.
+
+Como funciona:
+
+- O app cria a conversa em `POST /api/chat/conversations` e guarda no navegador
+  (`localStorage`) apenas o `id` e um token secreto. O banco guarda o hash do
+  token, não o token.
+- Envio: `POST /api/chat/conversations/<id>/messages` com
+  `Authorization: Bearer <token>`.
+- Leitura: `GET /api/chat/conversations/<id>/messages?after=<id>` (o app consulta
+  a cada 5 s enquanto a aba **Conversar** está aberta).
+- Cada mensagem nova do usuário gera um aviso no grupo com o botão
+  **Responder no app** (`callback_data = appchat:<id>`). A resposta digitada no
+  grupo é gravada como mensagem `admin` e aparece no app.
+- Quem não tem o token do dispositivo não consegue ler a conversa.
+
+Configuração do banco (produção):
+
+1. Crie um PostgreSQL gratuito. O recomendado é o **Aiven Free** (1 GB, sem
+   prazo e sem cartão): https://aiven.io/free-postgresql-database
+2. Copie a **Service URI** (`postgres://...?...sslmode=require`).
+3. No Render, defina `DATABASE_URL` com essa URI (é segredo: só no painel).
+4. Sem `DATABASE_URL`, o bot usa SQLite em `recordings/support/chat.db` — bom
+   para teste local; no Render free o disco é efêmero.
+
+O navegador fala com o backend em `https://simnav-bot.onrender.com` (constante
+`CHAT_BASE` em `simnav/static/support.js`; pode ser sobrescrita por
+`window.SIMNAV_CHAT_BASE`).
+
+Observação: ao rodar o modo webhook com Postgres no **Windows**, o psycopg
+assíncrono precisa de um loop `Selector` (use WSL ou ajuste o event loop). No
+Render (Linux) funciona normalmente.
 
 ## Bot do Telegram (comandos)
 
@@ -221,6 +261,7 @@ suficiente na documentação.
 | `SIMNAV_WEBHOOK_URL` | `RENDER_EXTERNAL_URL` | URL pública do modo webhook |
 | `SIMNAV_WEBHOOK_SECRET` | gerado | segredo validado no cabeçalho do webhook |
 | `SIMNAV_BOT_STATE_FILE` | `recordings/support/bot_state.json` | estado do bot no modo webhook |
+| `DATABASE_URL` | SQLite local | Postgres do chat do app (Aiven/Neon/Supabase) |
 | `SIMNAV_SUPPORT_RELAY_URL` | — | relay central (substitui o envio direto) |
 | `SIMNAV_GEMINI_API_KEY` | — | chave do Google AI Studio |
 | `SIMNAV_GEMINI_MODEL` | `gemini-3.5-flash-lite` | modelo Gemini |
@@ -234,6 +275,14 @@ suficiente na documentação.
 - `POST /api/support/report` — multipart com `kind`, `message`, `contact`,
   `include_diagnostics`, `context` e `files`.
 - `POST /api/support/ask` — JSON `{ "question": "...", "history": [...] }`.
+
+No backend do bot (Render), para o chat do app:
+
+- `POST /api/chat/conversations` — cria a conversa e devolve `id`, `token` e
+  `protocolo`.
+- `GET /api/chat/conversations/<id>` — dados da conversa (exige token).
+- `POST /api/chat/conversations/<id>/messages` — envia mensagem do usuário.
+- `GET /api/chat/conversations/<id>/messages?after=<id>` — lista mensagens.
 
 ## Testes
 

@@ -10,11 +10,23 @@
   var BOT_USERNAME = "simnav_bot";
   var TELEGRAM_BOT_URL = "https://t.me/" + BOT_USERNAME + "?start=app";
 
+  /* Chat de suporte dentro do app. O backend fica no Render e usa o mesmo bot
+     do Telegram; o usuário conversa aqui sem precisar abrir o Telegram. */
+  var CHAT_BASE =
+    (typeof window !== "undefined" && window.SIMNAV_CHAT_BASE) ||
+    "https://simnav-bot.onrender.com";
+  var CHAT_STORAGE_KEY = "simnav_chat_conversation";
+  var CHAT_POLL_MS = 5000;
+
   var overlay = null;
   var els = {};
   var statusInfo = null;
   var chatHistory = [];
   var lastFocus = null;
+  var chatConv = null;
+  var chatLastId = 0;
+  var chatPollTimer = null;
+  var chatSending = false;
 
   function el(tag, attrs, children) {
     var node = document.createElement(tag);
@@ -129,7 +141,22 @@
       el("p", { class: "support-hint", text: "A IA responde somente dúvidas de uso com base na documentação do SimNav. Ela não explica código nem implementação. Se não souber, abra um relato para falar com uma pessoa." }),
     ]);
 
+    els.chatLog = el("div", { class: "support-chat", role: "log", "aria-live": "polite" });
+    els.chatProtocol = el("p", { class: "support-hint", text: "" });
+    els.chatInput = el("textarea", { placeholder: "Escreva sua mensagem para o suporte…", rows: "2" });
+    els.chatSend = el("button", { class: "btn primary", type: "button", text: "Enviar" });
+    els.chatStatus = el("div", { class: "support-status" });
+
+    var chatPane = el("section", { class: "support-pane", "data-pane": "chat", hidden: "" }, [
+      els.chatProtocol,
+      els.chatLog,
+      el("div", { class: "support-ask-row" }, [els.chatInput, els.chatSend]),
+      els.chatStatus,
+      el("p", { class: "support-hint", text: "Converse com o suporte sem abrir o Telegram. A resposta da equipe aparece aqui mesmo." }),
+    ]);
+
     els.tabTelegram = el("button", { class: "support-tab is-active", type: "button", text: "Telegram", "data-tab": "telegram" });
+    els.tabChat = el("button", { class: "support-tab", type: "button", text: "Conversar", "data-tab": "chat" });
     els.tabReport = el("button", { class: "support-tab", type: "button", text: "Relatar pelo app", "data-tab": "report" });
     els.tabAi = el("button", { class: "support-tab", type: "button", text: "Dúvida (IA)", "data-tab": "ai" });
 
@@ -144,14 +171,15 @@
         ]),
         els.close,
       ]),
-      el("div", { class: "support-tabs" }, [els.tabTelegram, els.tabReport, els.tabAi]),
-      el("div", { class: "support-body" }, [telegramPane, reportPane, aiPane]),
+      el("div", { class: "support-tabs" }, [els.tabTelegram, els.tabChat, els.tabReport, els.tabAi]),
+      el("div", { class: "support-body" }, [telegramPane, chatPane, reportPane, aiPane]),
     ]);
 
     overlay = el("div", { class: "support-overlay", "aria-hidden": "true" }, [modal]);
     document.body.appendChild(overlay);
 
     els.telegramPane = telegramPane;
+    els.chatPane = chatPane;
     els.reportPane = reportPane;
     els.aiPane = aiPane;
 
@@ -163,6 +191,7 @@
       if (event.target === overlay) close();
     });
     els.tabTelegram.addEventListener("click", function () { setTab("telegram"); });
+    els.tabChat.addEventListener("click", function () { setTab("chat"); });
     els.tabReport.addEventListener("click", function () { setTab("report"); });
     els.tabAi.addEventListener("click", function () { setTab("ai"); });
     els.ask.addEventListener("click", ask);
@@ -170,6 +199,13 @@
       if (event.key === "Enter" && !event.shiftKey) {
         event.preventDefault();
         ask();
+      }
+    });
+    els.chatSend.addEventListener("click", chatSend);
+    els.chatInput.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        chatSend();
       }
     });
     document.addEventListener("keydown", function (event) {
@@ -296,11 +332,13 @@
   function setTab(name) {
     var tabs = {
       telegram: els.tabTelegram,
+      chat: els.tabChat,
       report: els.tabReport,
       ai: els.tabAi,
     };
     var panes = {
       telegram: els.telegramPane,
+      chat: els.chatPane,
       report: els.reportPane,
       ai: els.aiPane,
     };
@@ -308,9 +346,210 @@
       tabs[key].classList.toggle("is-active", key === name);
       panes[key].hidden = key !== name;
     });
+    if (name === "chat") {
+      chatActivate();
+    } else {
+      chatStopPolling();
+    }
     if (name === "ai") setTimeout(function () { els.question.focus(); }, 30);
     if (name === "report") setTimeout(function () { els.message.focus(); }, 30);
+    if (name === "chat") setTimeout(function () { els.chatInput.focus(); }, 30);
     if (name === "telegram") setTimeout(function () { els.telegramLink.focus(); }, 30);
+  }
+
+  /* -------------------------------------------------------- chat do app */
+
+  function chatGetStored() {
+    try {
+      return JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY) || "null");
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function chatSetStored(value) {
+    try {
+      if (value) localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(value));
+      else localStorage.removeItem(CHAT_STORAGE_KEY);
+    } catch (err) { /* armazenamento indisponível */ }
+  }
+
+  async function chatEnsureConversation() {
+    if (chatConv && chatConv.id && chatConv.token) return chatConv;
+    var stored = chatGetStored();
+    if (stored && stored.id && stored.token) {
+      chatConv = stored;
+      return chatConv;
+    }
+    var response = await fetch(CHAT_BASE + "/api/chat/conversations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        label: "app",
+        meta: {
+          user_agent: navigator.userAgent || "",
+          route: location.hash || "#/",
+        },
+      }),
+    });
+    if (!response.ok) {
+      throw new Error(
+        response.status === 503
+          ? "O chat do suporte ainda não está disponível."
+          : "Não foi possível abrir a conversa."
+      );
+    }
+    var data = await response.json();
+    chatConv = { id: data.id, token: data.token, protocol: data.protocol };
+    chatSetStored(chatConv);
+    return chatConv;
+  }
+
+  function chatBubble(text, kind) {
+    var node = el("div", {
+      class: "support-msg support-msg--" + (kind || "bot"),
+      text: text,
+    });
+    els.chatLog.appendChild(node);
+    els.chatLog.scrollTop = els.chatLog.scrollHeight;
+    return node;
+  }
+
+  function chatAppend(message) {
+    if (!message) return;
+    if (message.id && message.id <= chatLastId) return;
+    var kind = message.direction === "user" ? "user" : "bot";
+    chatBubble(message.body, kind);
+    if (message.id && message.id > chatLastId) chatLastId = message.id;
+  }
+
+  async function chatLoadHistory() {
+    if (!chatConv) return;
+    var response = await fetch(
+      CHAT_BASE + "/api/chat/conversations/" + chatConv.id + "/messages?after=0",
+      { headers: { Authorization: "Bearer " + chatConv.token } }
+    );
+    if (response.status === 401) {
+      chatSetStored(null);
+      chatConv = null;
+      throw new Error("Conversa expirada. Abra a aba novamente.");
+    }
+    if (!response.ok) return;
+    var data = await response.json().catch(function () { return {}; });
+    els.chatLog.innerHTML = "";
+    chatLastId = 0;
+    (data.messages || []).forEach(chatAppend);
+    if (!data.messages || !data.messages.length) {
+      chatBubble(
+        "Olá! Escreva sua mensagem para falar com o suporte do SimNav. Você não precisa do Telegram.",
+        "bot"
+      );
+    }
+  }
+
+  async function chatActivate() {
+    if (!chatConv) {
+      setStatus(els.chatStatus, "Conectando ao suporte…", "warn");
+    }
+    try {
+      var conv = await chatEnsureConversation();
+      els.chatProtocol.textContent =
+        "Atendimento interno · protocolo " + conv.protocol;
+      await chatLoadHistory();
+      setStatus(els.chatStatus, "", "");
+      chatStartPolling();
+    } catch (err) {
+      setStatus(
+        els.chatStatus,
+        err.message || "Chat indisponível.",
+        "err"
+      );
+    }
+  }
+
+  async function chatSend() {
+    var text = (els.chatInput.value || "").trim();
+    if (!text || chatSending) return;
+    chatSending = true;
+    els.chatSend.disabled = true;
+    setStatus(els.chatStatus, "Enviando…", "warn");
+    try {
+      var conv = await chatEnsureConversation();
+      var response = await fetch(
+        CHAT_BASE + "/api/chat/conversations/" + conv.id + "/messages",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + conv.token,
+          },
+          body: JSON.stringify({ text: text }),
+        }
+      );
+      if (response.status === 401) {
+        chatSetStored(null);
+        chatConv = null;
+        throw new Error("Conversa expirada. Envie a mensagem novamente.");
+      }
+      var data = await response.json().catch(function () { return {}; });
+      if (!response.ok) throw new Error(data.detail || "Falha ao enviar.");
+      els.chatInput.value = "";
+      chatAppend(data.message);
+      setStatus(
+        els.chatStatus,
+        data.notified
+          ? "Enviado ao suporte."
+          : "Enviado. O suporte verá assim que possível.",
+        data.notified ? "ok" : "warn"
+      );
+      chatPoll();
+    } catch (err) {
+      setStatus(
+        els.chatStatus,
+        err.message || "Não foi possível enviar.",
+        "err"
+      );
+    } finally {
+      chatSending = false;
+      els.chatSend.disabled = false;
+      els.chatInput.focus();
+    }
+  }
+
+  async function chatPoll() {
+    if (!chatConv || !chatConv.id) return;
+    if (!overlay || !overlay.classList.contains("is-open")) return;
+    if (els.chatPane && els.chatPane.hidden) return;
+    try {
+      var response = await fetch(
+        CHAT_BASE +
+          "/api/chat/conversations/" +
+          chatConv.id +
+          "/messages?after=" +
+          chatLastId,
+        { headers: { Authorization: "Bearer " + chatConv.token } }
+      );
+      if (response.status === 401) {
+        chatSetStored(null);
+        chatConv = null;
+        return;
+      }
+      if (!response.ok) return;
+      var data = await response.json().catch(function () { return {}; });
+      (data.messages || []).forEach(chatAppend);
+    } catch (err) { /* tenta de novo no próximo ciclo */ }
+  }
+
+  function chatStartPolling() {
+    chatStopPolling();
+    chatPollTimer = setInterval(chatPoll, CHAT_POLL_MS);
+  }
+
+  function chatStopPolling() {
+    if (chatPollTimer) {
+      clearInterval(chatPollTimer);
+      chatPollTimer = null;
+    }
   }
 
   async function loadStatus() {
@@ -339,6 +578,7 @@
 
   function close() {
     if (!overlay) return;
+    chatStopPolling();
     overlay.classList.remove("is-open");
     overlay.setAttribute("aria-hidden", "true");
     if (lastFocus && lastFocus.focus) lastFocus.focus();
