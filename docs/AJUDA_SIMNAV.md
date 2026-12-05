@@ -1,0 +1,201 @@
+# Ajuda do SimNav
+
+Este documento é a base de conhecimento do assistente de ajuda do SimNav.
+Ele explica **como usar** o aplicativo. O assistente não responde perguntas
+sobre código-fonte, implementação interna ou arquitetura.
+
+## Visão geral do SimNav
+
+O SimNav é um aplicativo para planejar e acompanhar voos em simuladores como
+X-Plane e Microsoft Flight Simulator. Ele recebe a posição da aeronave, monta o
+plano de voo, mostra cartas e dados meteorológicos, calcula estimativas de
+combustível e relevo, e pode gravar o voo em uma caixa preta (FDR).
+
+As telas principais são: Início, Mapa, Plano de Voo, Painel de Voo, METEO,
+Configurações e Suporte.
+
+## Conectar o simulador
+
+Abra **Configurações → Geral → Simulador de voo** e escolha a conexão:
+
+- **Automática**: reconhece X-Plane (Web API/UDP) e MSFS (SimConnect).
+- **X-Plane (Web API)** ou **X-Plane (UDP)**: force um dos modos do X-Plane.
+- **MSFS (SimConnect)**: para Microsoft Flight Simulator.
+- **Simulador interno (teste)**: aeronave virtual, sem simulador.
+
+A conexão automática é a recomendada. Se a aeronave não aparecer no mapa,
+confira se o simulador está aberto e voando, e use o diagnóstico em
+**Configurações → Avançado → Diagnóstico da conexão**.
+
+## Importar o OFP do SimBrief
+
+Em **Configurações → Geral → SimBrief**, clique em **Definir Pilot ID** e
+informe o seu Pilot ID do SimBrief. Depois de salvo, o ID não fica visível na
+tela. O SimNav importa o último OFP gerado para montar o plano de voo.
+
+Se o OFP não aparecer, confira se você gerou um OFP no site do SimBrief e se o
+Pilot ID está correto.
+
+## Perfis de aeronave
+
+Em **Configurações → Geral → Aeronaves → Perfis de aeronave**, você pode criar,
+editar e escolher perfis. O perfil guarda dados como pesos, combustível,
+velocidades de subida/cruzeiro/descida e consumo. Esses dados alimentam as
+estimativas de tempo, combustível e alternativas.
+
+A opção **Preferir TOC/TOD do perfil** usa os pontos de subida e descida do
+perfil quando disponíveis. A estimativa é simples: velocidades e razões médias,
+sem degraus de subida nem efeito de peso/ISA.
+
+## Mapa
+
+O mapa mostra a aeronave, aeroportos, navaids, fixes e aerovias conforme as
+camadas ativas. Use a busca para localizar aeroportos, navaids ou fixes.
+
+- **Régua de zoom**: em **Configurações → Mapa e dados → Régua de zoom**, você
+  liga ou desliga a exibição de ZOOM, escala e tamanho do ícone no topo do mapa.
+- **Rumo e vento**: o ícone da aeronave gira conforme o rumo. O indicador de
+  vento pode ser ajustado em **Configurações → Aeronave e gravação →
+  Indicador de vento**.
+- **Head-up**: em **Configurações → Avançado**, a opção Head-up mantém a
+  aeronave no topo do mapa. Arraste o mapa para soltar o seguimento.
+- **Modo de teste**: em **Configurações → Avançado**, a aeronave virtual
+  percorre o plano ativo sem simulador. A velocidade é ajustável ao vivo.
+
+## Plano de Voo
+
+Na tela **Plano de Voo** você monta a rota, adiciona waypoints, aerovias e
+procedimentos (SID, STAR e aproximação), e acompanha as estimativas.
+
+- **Rota**: adicione origens, destinos e waypoints na ordem do voo. O plano
+  pode ser salvo, exportado e importado.
+- **Aerovias**: expanda aerovias para incluir os fixes intermediários.
+- **Procedimentos**: escolha SID/STAR/aproximação por aeroporto. O overlay mostra
+  o procedimento no mapa.
+- **Combustível**: o resumo considera táxi, subida, cruzeiro, descida, reserva e
+  contingência, conforme o perfil de aeronave.
+- **Relevo**: a análise de relevo estima altitudes mínimas na faixa lateral do
+  plano. Não substitui MORA/MEA oficiais.
+- **OFP**: o painel de detalhes mostra o OFP importado e permite imprimir.
+
+## Painel de Voo
+
+O **Painel de Voo** mostra widgets configuráveis, como dados do voo, METAR,
+cartas e mapas auxiliares. Em **Configurações → Mapa e dados → Painel de Voo**
+você escolhe o perfil de layout, edita os widgets ou abre o painel em tela
+cheia (útil para um segundo monitor).
+
+## METEO
+
+A tela **METEO** reúne METAR/TAF, pesquisas de clima e camadas do Windy. Os
+dados são consultados pela internet. Se uma consulta falhar, tente novamente;
+o app não altera o plano por causa de falha de rede.
+
+## Base de navegação
+
+Em **Configurações → Mapa e dados → Base de navegação** o app mostra a fonte em
+uso, o ciclo AIRAC, a validade e a base importada.
+
+- O SimNav usa a base do servidor na rede (PC) quando disponível.
+- Se o servidor não estiver acessível, usa a base importada no dispositivo.
+- A importação é manual: você seleciona os arquivos que já possui e licencia.
+- A base importada vale por um ciclo AIRAC (28 dias). Quando vence, o app avisa.
+- Arquivos aceitos: `earth_nav.dat`, `earth_fix.dat`, `earth_awy.dat`,
+  `apt.dat`, a pasta `CIFP` ou um `.zip` com eles.
+
+O SimNav não fornece, vende, baixa ou redistribui bases de navegação. O usuário
+é responsável por possuir a licença de uso.
+
+## AIRAC
+
+O cartão **AIRAC** mostra o ciclo atual e as datas. A opção **Verificar e
+recarregar automaticamente** detecta uma base nova no simulador e recarrega
+sozinha. Use **Verificar agora** para forçar a checagem e **Recarregar** para
+aplicar a base.
+
+Se o ciclo estiver vencido, conecte-se ao servidor da rede ou importe uma base
+atualizada em **Base de navegação**.
+
+## Ícone da aeronave
+
+Em **Configurações → Aeronave e gravação → Ícone da aeronave** você escolhe o
+modelo, a cor e o tamanho do ícone no mapa. A cor vale somente para o modelo
+selecionado; cada modelo mantém a sua. Use **Girar prévia** para testar a
+rotação e veja a pré-visualização sobre fundo claro e escuro.
+
+## Indicador de vento
+
+Em **Configurações → Aeronave e gravação → Indicador de vento** você ajusta a
+posição no mapa, as cores da seta e do label, os tamanhos e os deslocamentos
+horizontal/vertical. **Restaurar padrão** volta aos valores originais.
+
+## Flight Data Recorder (FDR)
+
+O **FDR** grava posição, altitude, velocidades, atitude, combustível, motor e
+vento a cada segundo. Nada é gravado sem você iniciar.
+
+- Use **Iniciar gravação** para começar e **Parar** para encerrar.
+- Ao encerrar, o FDR gera KML para Google Earth, CSV e o relatório do voo.
+- **Abrir FDR** lista os voos gravados e mostra os detalhes.
+- O botão do FDR também aparece no mapa, abaixo da mira da aeronave.
+
+## Configurações avançadas
+
+Em **Configurações → Avançado**:
+
+- **Detecção de simuladores**: mostra X-Plane/MSFS encontrados e os caminhos
+  detectados. Os campos de caminho são preenchidos sozinhos; edite apenas em
+  instalações fora do padrão. **Detectar novamente** volta ao automático.
+- **Copiar diagnóstico**: copia um resumo técnico para colar no suporte.
+- **Fonte do vento**: usa o vento do simulador para calcular a correção de
+  deriva (WCA) com TAS, ou desliga a correção.
+- **Diagnóstico da conexão**: registra eventos e mostra valores brutos de
+  telemetria. Use apenas quando precisar investigar.
+
+## Suporte
+
+Na tela **Configurações** há o cartão **Suporte**. Por ele você pode:
+
+- **Relatar um problema**: descreva o que aconteceu, anexe prints, vídeos ou
+  arquivos e, se quiser, inclua o diagnóstico.
+- **Enviar uma sugestão**.
+- **Tirar dúvidas de uso com a IA**: o assistente responde apenas com base nesta
+  documentação e não responde perguntas sobre código ou implementação.
+
+O relato é salvo localmente e enviado ao atendimento quando o Telegram está
+configurado. Guarde o número de protocolo mostrado na tela.
+
+## Perguntas frequentes
+
+### A aeronave não aparece no mapa
+
+Confira se o simulador está aberto e em voo, se a conexão em Configurações está
+em **Automática** e se o diagnóstico da conexão não mostra erro. No modo de
+teste, a aeronave virtual só se move quando o modo de teste está ligado.
+
+### O plano não mostra as cartas
+
+As cartas dependem de internet e do provedor do país. Tente novamente; se o
+provedor estiver fora do ar, o app avisa. Você também pode abrir o portal do
+provedor pelo próprio cartão da carta.
+
+### O SimBrief não importa
+
+Gere um OFP no SimBrief e confira o Pilot ID em Configurações. O SimNav usa o
+último OFP disponível.
+
+### Aparece aviso de AIRAC vencido
+
+A base importada vale por 28 dias. Conecte-se ao servidor da rede ou importe
+uma base atualizada em **Base de navegação** e use **Recarregar**.
+
+### O ícone ou o vento ficaram estranhos
+
+Use **Restaurar padrão** no indicador de vento e confira a pré-visualização do
+ícone da aeronave. O tamanho e a cor são salvos por modelo.
+
+### Como falo com uma pessoa?
+
+Abra **Configurações → Suporte → Relatar problema** e envie a mensagem. Se você
+tiver Telegram, informe seu contato no campo apropriado para o atendimento
+continuar por lá.

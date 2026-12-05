@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from . import __version__
 from .airports import AirportDatabase
 from .api.routes import build_router
+from .api.support_routes import build_support_router
 from .charts import ChartService
 from .navdata import NavDatabase
 from .navdata.source import load_effective
@@ -69,12 +70,16 @@ def create_app(config):
         # app.js/style.css mudam com cada correção; evitar que um navegador
         # (ou tablet) continue usando uma versão antiga depois do reload.
         response = await call_next(request)
-        if request.url.path in {"/", "/index.html", "/app.js", "/style.css"}:
+        if request.url.path in {
+            "/", "/index.html", "/app.js", "/style.css",
+            "/support.js", "/support.css",
+        }:
             response.headers["Cache-Control"] = "no-store"
         return response
 
     app.state.simnav = state
     app.include_router(build_router(state))
+    app.include_router(build_support_router(state))
     if STATIC_DIR.is_dir():
         app.mount("/", StaticFiles(directory=str(STATIC_DIR), html=True), name="static")
     return app
