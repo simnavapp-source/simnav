@@ -159,13 +159,33 @@
   }
 
   function chatBubble(text, kind) {
-    var node = el("div", {
+    var bubble = el("div", {
       class: "support-msg support-msg--" + (kind || "bot"),
       text: text,
     });
-    els.chatLog.appendChild(node);
+    return chatAppendRow(bubble, kind);
+  }
+
+  function chatAvatarNode() {
+    var wrap = el("span", { class: "support-avatar", "aria-hidden": "true" });
+    wrap.innerHTML =
+      '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">' +
+      '<path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/>' +
+      "</svg>";
+    return wrap;
+  }
+
+  function chatAppendRow(bubble, kind) {
+    var row = bubble;
+    if ((kind || "bot") === "bot") {
+      row = el("div", { class: "support-row support-row--bot" }, [
+        chatAvatarNode(),
+        bubble,
+      ]);
+    }
+    els.chatLog.appendChild(row);
     els.chatLog.scrollTop = els.chatLog.scrollHeight;
-    return node;
+    return row;
   }
 
   function chatAttachmentNode(att) {
@@ -201,9 +221,7 @@
     (message.attachments || []).forEach(function (att) {
       node.appendChild(chatAttachmentNode(att));
     });
-    els.chatLog.appendChild(node);
-    els.chatLog.scrollTop = els.chatLog.scrollHeight;
-    return node;
+    return chatAppendRow(node, kind);
   }
 
   function chatAppend(message) {

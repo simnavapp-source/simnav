@@ -161,6 +161,36 @@
   font-weight: 600;
 }
 .support-msg--err { border-color: rgba(239, 68, 68, .45); background: rgba(239, 68, 68, .08); color: #fca5a5; }
+
+/* Resposta do suporte: avatar à esquerda e bolha destacada */
+.support-row--bot {
+  display: flex;
+  align-items: flex-end;
+  gap: 7px;
+  align-self: flex-start;
+  max-width: 94%;
+}
+.support-row--bot .support-msg {
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-width: 0;
+}
+.support-row--bot .support-msg--bot {
+  border-color: rgba(45, 212, 191, .38);
+  background: linear-gradient(180deg, rgba(45, 212, 191, .13), rgba(45, 212, 191, .05));
+}
+.support-avatar {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(45, 212, 191, .55);
+  border-radius: 50%;
+  background: linear-gradient(160deg, rgba(45, 212, 191, .9), rgba(18, 108, 100, .92));
+  color: #06201c;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+}
 .support-attach-img {
   display: block;
   max-width: 100%;
