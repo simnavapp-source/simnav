@@ -279,10 +279,29 @@ class SupportService:
     async def _forward_telegram(self, meta: Dict[str, Any], files: List[Tuple[str, str, bytes]]) -> bool:
         base = _env(self.env, "SIMNAV_TELEGRAM_API_BASE", "https://api.telegram.org")
         url = f"{base.rstrip('/')}/bot{self.telegram_token}"
+        payload: Dict[str, Any] = {
+            "chat_id": self.telegram_chat,
+            "text": self._report_text(meta),
+        }
+        context = meta.get("context") or {}
+        target_chat = context.get("chat_id")
+        if context.get("source") == "telegram" and target_chat:
+            # Botão que permite responder mesmo depois de um restart do bot,
+            # sem depender do estado local (útil no plano free do Render).
+            payload["reply_markup"] = {
+                "inline_keyboard": [
+                    [
+                        {
+                            "text": "Responder ao usuário",
+                            "callback_data": f"reply:{meta['id']}:{target_chat}",
+                        }
+                    ]
+                ]
+            }
         async with httpx.AsyncClient(timeout=self.timeout_s) as client:
             response = await client.post(
                 f"{url}/sendMessage",
-                json={"chat_id": self.telegram_chat, "text": self._report_text(meta)},
+                json=payload,
             )
             if response.status_code >= 400:
                 return False

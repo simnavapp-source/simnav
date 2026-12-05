@@ -98,12 +98,26 @@ Quem responde é o processo `run_telegram_bot.py`, que precisa estar rodando em
 algum computador com internet. Se o seu outro bot continua respondendo com o PC
 desligado, é porque ele está hospedado numa VPS/serviço de nuvem, não no Telegram.
 
-Como este bot usa **long polling**, ele não precisa de IP público, domínio nem
-porta aberta: basta saída HTTPS para `api.telegram.org`.
+O bot tem dois modos:
+
+- **Long polling** (`run_telegram_bot.py`): não precisa de IP público, domínio
+  nem porta aberta; basta saída HTTPS para `api.telegram.org`.
+- **Webhook** (`run_telegram_webhook.py`): o Telegram entrega as mensagens numa
+  URL HTTPS. É o modo indicado para o **Render**, inclusive no plano free, porque
+  a própria mensagem acorda o serviço.
 
 Opções, da mais recomendada para a mais simples:
 
-1. **VPS ou servidor sempre ligado** (igual ao outro bot): copie o projeto,
+1. **Render (webhook)**: crie um repositório no GitHub só com o bot e conecte ao
+   Render como **Blueprint** (`render.yaml`). O Render executa
+   `python scripts/run_telegram_webhook.py`, fornece `RENDER_EXTERNAL_URL` e o
+   bot registra o webhook sozinho. No plano free o serviço hiberna após 15 min
+   e o disco é efêmero; por isso o aviso no grupo tem o botão
+   **Responder ao usuário**, que carrega o `chat_id` na própria mensagem e
+   continua funcionando após um restart. Para histórico persistente, use um
+   disco no plano pago.
+
+2. **VPS ou servidor sempre ligado** (igual ao outro bot): copie o projeto,
    instale `requirements.txt` e rode o runner como serviço. Exemplo com
    `systemd`:
 
@@ -125,12 +139,12 @@ Opções, da mais recomendada para a mais simples:
    WantedBy=multi-user.target
    ```
 
-2. **PC/mini-servidor sempre ligado** com o bot iniciando junto com o Windows.
+3. **PC/mini-servidor sempre ligado** com o bot iniciando junto com o Windows.
    Use o **Agendador de Tarefas** com gatilho “Ao iniciar o computador” e
    “Executar estando o usuário conectado ou não”. O PC precisa continuar ligado
    e com internet.
 
-3. **Só enquanto esta sessão estiver aberta** (como agora): útil para testar,
+4. **Só enquanto esta sessão estiver aberta** (como agora): útil para testar,
    mas o bot para quando o PC desliga.
 
 Atenção: o vigia de relatos lê a pasta `recordings/support/reports/` **da máquina
@@ -187,6 +201,9 @@ suficiente na documentação.
 | `SIMNAV_SUPPORT_CHAT_ID` | — | chat/grupo que recebe relatos no bot (alternativa) |
 | `SIMNAV_TELEGRAM_ADMIN_IDS` | — | IDs de admin do bot, separados por vírgula |
 | `SIMNAV_TELEGRAM_API_BASE` | `https://api.telegram.org` | base da API |
+| `SIMNAV_WEBHOOK_URL` | `RENDER_EXTERNAL_URL` | URL pública do modo webhook |
+| `SIMNAV_WEBHOOK_SECRET` | gerado | segredo validado no cabeçalho do webhook |
+| `SIMNAV_BOT_STATE_FILE` | `recordings/support/bot_state.json` | estado do bot no modo webhook |
 | `SIMNAV_SUPPORT_RELAY_URL` | — | relay central (substitui o envio direto) |
 | `SIMNAV_GEMINI_API_KEY` | — | chave do Google AI Studio |
 | `SIMNAV_GEMINI_MODEL` | `gemini-3.5-flash-lite` | modelo Gemini |

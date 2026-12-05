@@ -184,7 +184,9 @@ class TelegramBot:
         self.offset = self.state.get("last_update_id", 0) + 1 or None
         env = dict(os.environ)
         env["SIMNAV_TELEGRAM_BOT_TOKEN"] = token
-        env["SIMNAV_SUPPORT_DIR"] = str(ROOT / "recordings" / "support")
+        env.setdefault(
+            "SIMNAV_SUPPORT_DIR", str(ROOT / "recordings" / "support")
+        )
         if support_chat_id:
             env["SIMNAV_TELEGRAM_CHAT_ID"] = str(support_chat_id)
         self.support = SupportService(env=env)
@@ -427,7 +429,7 @@ class TelegramBot:
                         {
                             "offset": self.offset,
                             "timeout": self.poll_timeout,
-                            "allowed_updates": ["message"],
+                            "allowed_updates": ["message", "callback_query"],
                         },
                     )
                 except Exception as exc:  # noqa: BLE001 - manter o bot vivo
@@ -473,6 +475,10 @@ class TelegramBot:
         await self.client.aclose()
 
     async def handle_update(self, update: Dict[str, Any]) -> None:
+        callback = update.get("callback_query")
+        if callback:
+            await self.handle_callback(callback)
+            return
         message = update.get("message") or {}
         chat = message.get("chat") or {}
         chat_id = chat.get("id")
@@ -493,6 +499,56 @@ class TelegramBot:
                 await self.handle_text(chat_id, text, user, chat)
         if has_file:
             await self.handle_file(chat_id, message, user)
+
+    async def handle_callback(self, callback: Dict[str, Any]) -> None:
+        """Trata o botão "Responder ao usuário" da mensagem de relato.
+
+        O callback carrega protocolo e chat_id, então a resposta funciona mesmo
+        se o estado local tiver sido perdido num restart (plano free do Render).
+        """
+        callback_id = callback.get("id")
+        data = (callback.get("data") or "").strip()
+        message = callback.get("message") or {}
+        chat = message.get("chat") or {}
+        chat_id = chat.get("id")
+        from_user = callback.get("from") or {}
+        user_id = from_user.get("id")
+
+        async def answer(text: str) -> None:
+            if callback_id:
+                with suppress(Exception):
+                    await self.api(
+                        "answerCallbackQuery",
+                        {"callback_query_id": callback_id, "text": text},
+                    )
+
+        if chat_id is None or not data.startswith("reply:"):
+            await answer("Ação desconhecida.")
+            return
+        parts = data.split(":")
+        if len(parts) != 3 or not parts[1] or not parts[2].lstrip("-").isdigit():
+            await answer("Ação inválida.")
+            return
+        protocol_id = parts[1]
+        target_chat = int(parts[2])
+        if not (
+            self._is_admin(int(chat_id))
+            or (user_id is not None and self._is_admin(int(user_id)))
+        ):
+            await answer("Somente o suporte pode responder.")
+            return
+
+        self.pending[int(chat_id)] = {
+            "action": "admin_reply",
+            "protocol": protocol_id,
+            "target": target_chat,
+        }
+        await answer("Digite a resposta no grupo.")
+        await self.send(
+            int(chat_id),
+            f"✍️ Digite a resposta para o protocolo {protocol_id}.\n"
+            "Ela será enviada somente ao usuário. Para cancelar, use /cancelar.",
+        )
 
     async def handle_command(
         self,
@@ -803,6 +859,33 @@ class TelegramBot:
         chat: Dict[str, Any],
     ) -> None:
         pending = self.pending.get(chat_id)
+        if pending and pending.get("action") == "admin_reply":
+            self.pending.pop(chat_id, None)
+            protocol_id = pending.get("protocol") or ""
+            target = pending.get("target")
+            if not target:
+                await self.send(chat_id, "Não encontrei o destinatário. Tente pelo botão novamente.")
+                return
+            try:
+                await self.send(
+                    int(target),
+                    f"🛟 Suporte SimNav — protocolo {protocol_id}\n\n{text.strip()}",
+                )
+            except Exception as exc:  # noqa: BLE001
+                await self.send(
+                    chat_id,
+                    f"Não consegui enviar a resposta: {exc.__class__.__name__}. "
+                    "Tente novamente pelo botão.",
+                )
+                return
+            info = self._protocol(protocol_id)
+            if info:
+                info["status"] = "respondido"
+                info["last_reply"] = text.strip()
+                info["replied_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+                self._save_state()
+            await self.send(chat_id, f"Resposta enviada ao protocolo {protocol_id}.")
+            return
         if (
             text.strip().lower() == "concluir"
             and pending
