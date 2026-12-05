@@ -83,6 +83,12 @@ Observação: ao rodar o modo webhook com Postgres no **Windows**, o psycopg
 assíncrono precisa de um loop `Selector` (use WSL ou ajuste o event loop). No
 Render (Linux) funciona normalmente.
 
+Atenção (Aiven Free): o serviço pode ser **desligado automaticamente após longa
+inatividade**. A Aiven avisa por e-mail e você religa em **Actions → Power on**.
+Para uso contínuo sem esse risco, o plano **Developer (~US$ 5/mês)** não desliga
+por inatividade. Alternativa gratuita: um monitor externo (ex.: GitHub Actions
+ou cron-job.org) fazendo uma consulta ao banco de tempos em tempos.
+
 ## Bot do Telegram (comandos)
 
 No app, o cartão **Suporte** abre a aba **Telegram** com o link
