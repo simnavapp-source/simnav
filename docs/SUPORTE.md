@@ -81,6 +81,64 @@ O runner também vigia `recordings/support/reports/` e encaminha ao chat de supo
 os relatos salvos pelo app, mesmo quando o servidor do app está rodando sem as
 variáveis do Telegram.
 
+As chaves também podem vir de arquivo, sem expor no histórico do terminal:
+
+```powershell
+python scripts/run_telegram_bot.py `
+  --token-file "C:\caminho\bot_token.txt" `
+  --gemini-key-file "C:\caminho\gemini_key.txt" `
+  --support-chat-id -5369725104 `
+  --admin-ids -5369725104
+```
+
+## Deixar o bot sempre ligado
+
+O Telegram **não hospeda** o código do bot: ele só entrega e recebe mensagens.
+Quem responde é o processo `run_telegram_bot.py`, que precisa estar rodando em
+algum computador com internet. Se o seu outro bot continua respondendo com o PC
+desligado, é porque ele está hospedado numa VPS/serviço de nuvem, não no Telegram.
+
+Como este bot usa **long polling**, ele não precisa de IP público, domínio nem
+porta aberta: basta saída HTTPS para `api.telegram.org`.
+
+Opções, da mais recomendada para a mais simples:
+
+1. **VPS ou servidor sempre ligado** (igual ao outro bot): copie o projeto,
+   instale `requirements.txt` e rode o runner como serviço. Exemplo com
+   `systemd`:
+
+   ```ini
+   [Unit]
+   Description=SimNav Telegram Bot
+   After=network-online.target
+
+   [Service]
+   WorkingDirectory=/opt/simnav
+   Environment=SIMNAV_TELEGRAM_BOT_TOKEN=...
+   Environment=SIMNAV_SUPPORT_CHAT_ID=-5369725104
+   Environment=SIMNAV_GEMINI_API_KEY=...
+   ExecStart=/usr/bin/python3 scripts/run_telegram_bot.py
+   Restart=always
+   RestartSec=5
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+2. **PC/mini-servidor sempre ligado** com o bot iniciando junto com o Windows.
+   Use o **Agendador de Tarefas** com gatilho “Ao iniciar o computador” e
+   “Executar estando o usuário conectado ou não”. O PC precisa continuar ligado
+   e com internet.
+
+3. **Só enquanto esta sessão estiver aberta** (como agora): útil para testar,
+   mas o bot para quando o PC desliga.
+
+Atenção: o vigia de relatos lê a pasta `recordings/support/reports/` **da máquina
+onde o bot roda**. Se o bot for para a nuvem, relatos criados pelo Telegram
+continuam funcionando, mas relatos criados no app rodando em outro PC precisam de
+um relay central (`SIMNAV_SUPPORT_RELAY_URL`) ou de rodar o bot na mesma máquina
+do app.
+
 ## IA de dúvidas de uso
 
 A IA usa **RAG lexical** sobre `docs/AJUDA_SIMNAV.md`: a pergunta é comparada
@@ -95,7 +153,7 @@ ela responde que não encontrou e sugere o suporte humano.
 ```powershell
 $env:SIMNAV_GEMINI_API_KEY = "sua-chave"
 # opcional: ajuste o modelo disponível na sua conta
-$env:SIMNAV_GEMINI_MODEL   = "gemini-2.5-flash"
+$env:SIMNAV_GEMINI_MODEL   = "gemini-3.5-flash-lite"
 ```
 
 O free tier tem cota (não é ilimitado) e pode usar dados para melhorar o
@@ -131,7 +189,7 @@ suficiente na documentação.
 | `SIMNAV_TELEGRAM_API_BASE` | `https://api.telegram.org` | base da API |
 | `SIMNAV_SUPPORT_RELAY_URL` | — | relay central (substitui o envio direto) |
 | `SIMNAV_GEMINI_API_KEY` | — | chave do Google AI Studio |
-| `SIMNAV_GEMINI_MODEL` | `gemini-2.5-flash` | modelo Gemini |
+| `SIMNAV_GEMINI_MODEL` | `gemini-3.5-flash-lite` | modelo Gemini |
 | `SIMNAV_GROQ_API_KEY` | — | chave da Groq |
 | `SIMNAV_GROQ_MODEL` | `llama-3.1-8b-instant` | modelo Groq |
 | `SIMNAV_SUPPORT_TIMEOUT_S` | `25` | timeout das chamadas externas |

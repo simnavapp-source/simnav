@@ -23,7 +23,9 @@ Comandos de administração (somente para admin/support chat):
     /ping
 
 Uso:
-    python scripts/run_telegram_bot.py --token-file E:\\opencode-temp\\simnav_bot_token.txt
+    python scripts/run_telegram_bot.py --token-file E:\\opencode-temp\\simnav_bot_token.txt \\
+        --gemini-key-file E:\\opencode-temp\\simnav_gemini_key.txt \\
+        --support-chat-id -5369725104 --admin-ids -5369725104
 
 O token também pode vir de ``SIMNAV_TELEGRAM_BOT_TOKEN``. O chat de suporte vem
 de ``SIMNAV_SUPPORT_CHAT_ID`` ou ``SIMNAV_TELEGRAM_CHAT_ID``. Os admins vêm de
@@ -1043,6 +1045,18 @@ def _parse_ids(value: str) -> List[int]:
     return ids
 
 
+def _read_secret_file(path: Optional[str], label: str) -> str:
+    if not path:
+        return ""
+    file_path = Path(path)
+    if not file_path.is_file():
+        raise SystemExit(f"Arquivo da chave {label} não encontrado: {file_path}")
+    value = file_path.read_text(encoding="utf-8").strip()
+    if not value:
+        raise SystemExit(f"Arquivo da chave {label} está vazio: {file_path}")
+    return value
+
+
 def _read_token(token_file: Optional[str]) -> str:
     if token_file:
         path = Path(token_file)
@@ -1061,6 +1075,14 @@ def _read_token(token_file: Optional[str]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Bot de suporte do SimNav no Telegram.")
     parser.add_argument("--token-file", help="Arquivo com o token do bot.")
+    parser.add_argument(
+        "--gemini-key-file",
+        help="Arquivo com a chave do Gemini (ativa o /duvida).",
+    )
+    parser.add_argument(
+        "--groq-key-file",
+        help="Arquivo com a chave da Groq (fallback da IA).",
+    )
     parser.add_argument(
         "--support-chat-id",
         default=os.environ.get("SIMNAV_SUPPORT_CHAT_ID")
@@ -1095,6 +1117,12 @@ def main() -> int:
     args = parser.parse_args()
 
     token = _read_token(args.token_file)
+    gemini_key = _read_secret_file(args.gemini_key_file, "Gemini")
+    if gemini_key:
+        os.environ["SIMNAV_GEMINI_API_KEY"] = gemini_key
+    groq_key = _read_secret_file(args.groq_key_file, "Groq")
+    if groq_key:
+        os.environ["SIMNAV_GROQ_API_KEY"] = groq_key
     support_chat_id = int(args.support_chat_id) if args.support_chat_id else None
     admin_ids = _parse_ids(args.admin_ids)
     if not admin_ids and support_chat_id:

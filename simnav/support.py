@@ -15,7 +15,7 @@ Segredos vêm SEMPRE de variáveis de ambiente, nunca do código nem do
     SIMNAV_TELEGRAM_CHAT_ID        chat/grupo que recebe os relatos
     SIMNAV_SUPPORT_RELAY_URL       opcional: relay central (substitui o Telegram direto)
     SIMNAV_GEMINI_API_KEY          chave gratuita do Google AI Studio
-    SIMNAV_GEMINI_MODEL            padrão: gemini-2.5-flash
+    SIMNAV_GEMINI_MODEL            padrão: gemini-3.5-flash-lite
     SIMNAV_GROQ_API_KEY            fallback gratuito da Groq
     SIMNAV_GROQ_MODEL              padrão: llama-3.1-8b-instant
 """
@@ -137,7 +137,7 @@ class SupportService:
         self.telegram_chat = _env(self.env, "SIMNAV_TELEGRAM_CHAT_ID")
         self.relay_url = _env(self.env, "SIMNAV_SUPPORT_RELAY_URL")
         self.gemini_key = _env(self.env, "SIMNAV_GEMINI_API_KEY")
-        self.gemini_model = _env(self.env, "SIMNAV_GEMINI_MODEL", "gemini-2.5-flash")
+        self.gemini_model = _env(self.env, "SIMNAV_GEMINI_MODEL", "gemini-3.5-flash-lite")
         self.groq_key = _env(self.env, "SIMNAV_GROQ_API_KEY")
         self.groq_model = _env(self.env, "SIMNAV_GROQ_MODEL", "llama-3.1-8b-instant")
         self.timeout_s = float(_env(self.env, "SIMNAV_SUPPORT_TIMEOUT_S", "25"))
