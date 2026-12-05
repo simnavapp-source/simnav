@@ -123,6 +123,40 @@ def test_api_report_and_ask(tmp_path, monkeypatch):
     empty = client.post("/api/support/report", data={"kind": "bug", "message": ""})
     assert empty.status_code == 400
 
-    ask = client.post("/api/support/ask", json={"question": "como abro o FDR?"})
+    ask = client.post(
+        "/api/support/ask",
+        json={
+            "question": "como abro o FDR?",
+            "context": {"screen": "Painel de Voo", "route": "#/painel-voo"},
+        },
+    )
     assert ask.status_code == 200
     assert ask.json()["available"] is False
+
+
+def test_ask_uses_screen_context(tmp_path):
+    service = SupportService(
+        env={
+            "SIMNAV_SUPPORT_DIR": str(tmp_path),
+            "SIMNAV_GEMINI_API_KEY": "chave-de-teste",
+        }
+    )
+    captured = {}
+
+    async def fake(prompt):
+        captured["prompt"] = prompt
+        return "resposta de teste"
+
+    service._ask_gemini = fake
+
+    result = run(
+        service.ask(
+            "não aparece nada",
+            context={"screen": "Mapa", "route": "#/mapa"},
+        )
+    )
+    assert result["provider"] == "gemini"
+    assert "TELA ATUAL: Mapa" in captured["prompt"]
+    assert "#/mapa" in captured["prompt"]
+    titles = [source["title"] for source in result["sources"]]
+    assert "Mapa" in titles

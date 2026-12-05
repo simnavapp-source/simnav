@@ -14,6 +14,7 @@ from ..support import SupportError, SupportService
 class AskRequest(BaseModel):
     question: str = Field(default="", max_length=4000)
     history: List[Dict[str, str]] = Field(default_factory=list)
+    context: Dict[str, Any] = Field(default_factory=dict)
 
 
 def build_support_router(state: Dict[str, Any]):
@@ -64,7 +65,7 @@ def build_support_router(state: Dict[str, Any]):
             raise HTTPException(status_code=429, detail="Muitas perguntas em pouco tempo. Tente mais tarde.")
         history = body.history[-6:] if body.history else []
         try:
-            return await service.ask(body.question, history=history)
+            return await service.ask(body.question, history=history, context=body.context)
         except SupportError as exc:
             raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 

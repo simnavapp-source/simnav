@@ -247,10 +247,17 @@ Alternativa: configurar o servidor do app com `SIMNAV_TELEGRAM_BOT_TOKEN` e
 `SIMNAV_TELEGRAM_CHAT_ID` para o próprio app enviar ao Telegram (exige reiniciar
 o servidor do app). Nesse caso o vigia local não é necessário.
 
-## IA de dúvidas de uso (planejada nas telas)
+## Ajuda com IA nas telas
 
-No suporte do app a IA foi removida; ela será adicionada nas próprias telas do
-SimNav (botão de ajuda). O bot do Telegram continua com `/duvida`.
+Cada tela tem um botão flutuante **?** no canto inferior direito. Ao clicar, abre
+o assistente **Alex**, que responde dúvidas de uso com base em
+`docs/AJUDA_SIMNAV.md` e recebe o contexto da tela atual (nome e rota). Assim,
+perguntas vagas como "não aparece nada" são interpretadas no contexto da tela.
+
+O app chama `POST /api/support/ask` no backend do Render
+(`https://simnav-bot.onrender.com`), que guarda a chave do Gemini — nenhuma chave
+fica no aplicativo. Se o Render estiver indisponível, o app tenta o endpoint
+local (`/api/support/ask`) e, se falhar, oferece o suporte humano.
 
 A IA usa **RAG lexical** sobre `docs/AJUDA_SIMNAV.md`: a pergunta é comparada
 com as seções do documento e só esses trechos vão para o modelo. Se nada casar,

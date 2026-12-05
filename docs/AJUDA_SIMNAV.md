@@ -154,16 +154,22 @@ Em **Configurações → Avançado**:
 
 ## Suporte
 
-Na tela **Configurações** há o cartão **Suporte**. Por ele você pode:
+Na tela **Configurações** há o cartão **Suporte** com uma conversa direta com a
+equipe. Descreva o problema com o máximo de detalhes e anexe prints, vídeos ou
+arquivos (até 20 MB por arquivo). As respostas aparecem na própria conversa do
+app.
 
-- **Relatar um problema**: descreva o que aconteceu, anexe prints, vídeos ou
-  arquivos e, se quiser, inclua o diagnóstico.
-- **Enviar uma sugestão**.
-- **Tirar dúvidas de uso com a IA**: o assistente responde apenas com base nesta
-  documentação e não responde perguntas sobre código ou implementação.
+## Ajuda com IA (botão ?)
 
-O relato é salvo localmente e enviado ao atendimento quando o Telegram está
-configurado. Guarde o número de protocolo mostrado na tela.
+Em todas as telas há um botão flutuante **?** no canto inferior direito. Ele abre
+o assistente **Alex**, que responde dúvidas de uso com base nesta documentação e
+leva em conta a tela em que você está.
+
+- Descreva o que está tentando fazer ou o problema que está vendo na tela.
+- Se a resposta não resolver, use **fale com o suporte** para abrir a conversa
+  com a equipe.
+- A IA responde apenas sobre o uso do SimNav; não responde sobre código,
+  arquitetura ou implementação interna.
 
 ## Perguntas frequentes
 
@@ -196,6 +202,6 @@ Use **Restaurar padrão** no indicador de vento e confira a pré-visualização 
 
 ### Como falo com uma pessoa?
 
-Abra **Configurações → Suporte → Relatar problema** e envie a mensagem. Se você
-tiver Telegram, informe seu contato no campo apropriado para o atendimento
-continuar por lá.
+Abra **Configurações → Suporte** e escreva na conversa. Descreva o problema com
+detalhes e anexe prints, vídeos ou arquivos se precisar (até 20 MB por arquivo).
+A equipe responde na própria conversa do app.
