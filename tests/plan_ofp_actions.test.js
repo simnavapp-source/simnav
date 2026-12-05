@@ -312,6 +312,10 @@ async function runChannel(channel) {
         `VATSIM não abriu: ${vatsimUrl}`);
       const vatsim = new URL(vatsimUrl);
       assert.strictEqual(vatsim.searchParams.get("fuel_time"), "0325");
+      assert.strictEqual(vatsim.searchParams.get("altitude"), "35000",
+        `altitude em pés ausente: ${vatsim.searchParams.get("altitude")}`);
+      assert.strictEqual(vatsim.searchParams.get("speed"), "450",
+        `TAS ausente: ${vatsim.searchParams.get("speed")}`);
       assert(vatsim.searchParams.get("raw").includes("(FPL-NAV123-IS") &&
         vatsim.searchParams.get("raw").includes("-A320/M-SDE2E3FGHIRWY/LB1"),
         `FPL da VATSIM incorreto: ${vatsim.searchParams.get("raw")}`);

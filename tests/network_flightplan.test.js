@@ -109,6 +109,11 @@ ok(vatsim.origin + vatsim.pathname === "https://my.vatsim.net/pilots/flightplan"
   "URL da VATSIM incorreta: " + vatsimUrl);
 ok(vatsim.searchParams.get("fuel_time") === "0325",
   "fuel_time da VATSIM deveria vir da autonomia: " + vatsim.searchParams.get("fuel_time"));
+// A tela atual do myVATSIM usa campos próprios de altitude (pés) e TAS.
+ok(vatsim.searchParams.get("altitude") === "35000",
+  "altitude da VATSIM deveria vir em pés: " + vatsim.searchParams.get("altitude"));
+ok(vatsim.searchParams.get("speed") === "450",
+  "TAS da VATSIM deveria ser o cruzeiro: " + vatsim.searchParams.get("speed"));
 const expectedRaw = "(FPL-NAV123-IS -A320/M-SDE2E3FGHIRWY/LB1 -SBGR1345 " +
   "-N0450F350 ABC UZ31 -SBSP0210 SBKP -PBN/B2 DOF/261203 REG/PRABC OPR/NAV PER/C RMK/TCAS)";
 assert.strictEqual(vatsim.searchParams.get("raw"), expectedRaw);

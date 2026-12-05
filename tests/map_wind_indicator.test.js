@@ -22,7 +22,7 @@ ok(html.includes('id="map-wind-dir"'), "linha de direção ausente");
 ok(html.includes('id="map-wind-speed"'), "linha de velocidade ausente");
 ok(html.includes("assets/icons/icone-vento.svg"), "SVG original do vento ausente");
 ok(html.includes("assets/icons/icone-seta.svg"), "SVG original da seta ausente");
-ok(html.includes("windmap5"), "cache-bust do indicador ausente");
+ok(html.includes("windmap6"), "cache-bust do indicador ausente");
 ok(fs.existsSync(path.join(root, "simnav", "static", "assets", "icons", "icone-vento.svg")),
   "arquivo icone-vento.svg não encontrado");
 ok(fs.existsSync(path.join(root, "simnav", "static", "assets", "icons", "icone-seta.svg")),
@@ -91,6 +91,7 @@ const els = {
 };
 const ctx = {
   MAP_WIND_ARROW_BASE_DEG: 316,
+  MAP_WIND_ARROW_VISUAL_FLIP_DEG: 180,
   fmt: (v) => String(Math.round(Number(v))),
   $: (id) => els[id] || null,
 };
@@ -100,8 +101,10 @@ vm.runInContext(fn, ctx);
 ctx.updateMapWindIndicator(323, 9);
 ok(els["map-wind-dir"].textContent === "323° M", "direção deve usar °M");
 ok(els["map-wind-speed"].textContent === "9 kts", "velocidade deve usar kts");
-ok(els["map-wind-arrow"].style.transform === "rotate(7deg)",
-  `seta não aponta para 323°: ${els["map-wind-arrow"].style.transform}`);
+// A ponta visível da seta segue a origem do vento (rótulo "° M"): com o SVG
+// em ~316° e o desenho lido ao contrário, a rotação efetiva leva +180°.
+ok(els["map-wind-arrow"].style.transform === "rotate(-173deg)",
+  `seta não aponta para a origem 323°: ${els["map-wind-arrow"].style.transform}`);
 ok(els["map-wind"].title === "Vento: 323° M / 9 kts", "tooltip do vento incorreto");
 
 ctx.updateMapWindIndicator(null, null);

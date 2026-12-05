@@ -5542,9 +5542,12 @@ function hudTempC(value) {
   return temp === null ? "--" : `${fmt(temp, 0)}°`;
 }
 
-// O SVG original da seta aponta para ~316°. Subtrair esse ângulo faz a ponta
-// indicar a direção de origem do vento recebida pela telemetria.
+// O SVG original da seta tem a ponta geométrica em ~316°, mas em tamanho
+// pequeno o desenho é lido ao contrário (a parte larga parece a frente). Por
+// isso a seta visível leva +180°: assim a frente que o piloto enxerga segue a
+// direção de ORIGEM do vento (a mesma do rótulo "° M"), e não o fluxo.
 const MAP_WIND_ARROW_BASE_DEG = 316;
+const MAP_WIND_ARROW_VISUAL_FLIP_DEG = 180;
 
 function hudWind(dir, speed) {
   if (dir === null || speed === null) return "--";
@@ -5561,7 +5564,9 @@ function updateMapWindIndicator(dir, speed) {
   if (speedEl) speedEl.textContent = hasData ? `${fmt(speed, 0)} kts` : "-- kts";
   const arrow = $("map-wind-arrow");
   if (arrow) {
-    let rotation = hasData ? Number(dir) - MAP_WIND_ARROW_BASE_DEG : 0;
+    let rotation = hasData
+      ? Number(dir) + MAP_WIND_ARROW_VISUAL_FLIP_DEG - MAP_WIND_ARROW_BASE_DEG
+      : 0;
     rotation = ((rotation + 180) % 360 + 360) % 360 - 180;
     arrow.style.transform = `rotate(${Math.round(rotation)}deg)`;
   }
@@ -22476,6 +22481,16 @@ function vatsimExportUrl(plan) {
   const params = new URLSearchParams();
   if (data.enduranceMinutes != null && data.enduranceMinutes > 0) {
     params.set("fuel_time", networkHHMM(data.enduranceMinutes));
+  }
+  // O formulário atual do myVATSIM valida "Cruise Altitude" (em pés) e "Cruise
+  // True Airspeed" em campos próprios. Só o `raw` não os preenche, então a
+  // tela acusava "Cruise Altitude must be numerical in feet" e "Cruise True
+  // Airspeed must be selected". Enviamos altitude em pés e TAS em nós.
+  if (Number.isFinite(data.altFt) && data.altFt > 0) {
+    params.set("altitude", String(Math.round(data.altFt)));
+  }
+  if (Number.isFinite(data.tas) && data.tas > 0) {
+    params.set("speed", String(Math.round(data.tas)));
   }
   params.set("raw", buildVatsimRawFpl(data));
   return "https://my.vatsim.net/pilots/flightplan?" + params.toString().replace(/\+/g, "%20");
