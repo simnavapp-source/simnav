@@ -11,6 +11,7 @@
   var CHAT_STORAGE_KEY = "simnav_chat_conversation";
   var CHAT_POLL_MS = 5000;
   var FILE_LIMIT = 20 * 1024 * 1024;
+  var BOT_NAME = "Alex";
 
   var overlay = null;
   var els = {};
@@ -284,7 +285,11 @@
     (data.messages || []).forEach(chatAppend);
     if (!data.messages || !data.messages.length) {
       chatBubble(
-        "Olá! Escreva sua mensagem para falar com o suporte do SimNav.",
+        "Olá, tudo bem? Meu nome é " + BOT_NAME + ", assistente de suporte do SimNav." +
+          "\n\nPara ajudar a equipe a resolver mais rápido, descreva o máximo de " +
+          "detalhes: o que aconteceu, o que você esperava que acontecesse, quando " +
+          "ocorreu e em qual tela. Se puder, anexe prints, vídeos, logs ou o " +
+          "arquivo relacionado. Quanto mais contexto, melhor!",
         "bot"
       );
     }
