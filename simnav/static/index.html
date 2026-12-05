@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>SimNav</title>
   <script>
-    // A introduÃ§Ã£o esconde o app jÃ¡ no primeiro paint. O app.js a encerra quando
-    // o vÃ­deo termina e a rota terminou de carregar; o timeout Ã© sÃ³ uma rede de
-    // seguranÃ§a para nunca deixar a tela presa se o vÃ­deo falhar.
+    // A introdução esconde o app já no primeiro paint. O app.js a encerra quando
+    // o vídeo termina e a rota terminou de carregar; o timeout é só uma rede de
+    // segurança para nunca deixar a tela presa se o vídeo falhar.
     (function () {
       var root = document.documentElement;
       root.classList.add("intro-running");
-      // A rede de seguranÃ§a sÃ³ comeÃ§a depois que o documento terminou de ser
-      // lido; assim uma conexÃ£o lenta nÃ£o revela o app antes da hora.
+      // A rede de segurança só começa depois que o documento terminou de ser
+      // lido; assim uma conexão lenta não revela o app antes da hora.
       window.addEventListener("DOMContentLoaded", function () {
         window.setTimeout(function () { root.classList.remove("intro-running"); }, 30000);
       }, { once: true });
@@ -29,12 +29,12 @@
 </head>
 <body>
 
-  <div class="intro-overlay" id="intro-overlay" aria-label="IntroduÃ§Ã£o do SimNav">
+  <div class="intro-overlay" id="intro-overlay" aria-label="Introdução do SimNav">
     <video class="intro-video" id="intro-video" src="assets/intro/intro.mp4" autoplay muted playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
-    <button class="intro-skip" id="intro-skip" type="button">Pular introduÃ§Ã£o</button>
+    <button class="intro-skip" id="intro-skip" type="button">Pular introdução</button>
   </div>
 
-  <aside class="rail" aria-label="NavegaÃ§Ã£o">
+  <aside class="rail" aria-label="Navegação">
     <div class="rail-nav">
       <button class="rail-btn" data-route="#/pesquisar" data-view="charts" onclick="navigate('#/pesquisar')" aria-label="Pesquisar">
         <img src="assets/icons/pesquisar.svg?v=icones4" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="P">
@@ -52,23 +52,23 @@
         <img src="assets/icons/painel-de-voo.svg?v=icones4" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="P">
         <span class="rail-label">Painel de Voo</span>
       </button>
-      <button class="rail-btn active" data-route="#/" data-view="launcher" onclick="navigate('#/')" aria-label="InÃ­cio" aria-current="page">
+      <button class="rail-btn active" data-route="#/" data-view="launcher" onclick="navigate('#/')" aria-label="Início" aria-current="page">
         <img src="assets/icons/inicio.svg?v=icones4" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="I">
-        <span class="rail-label">InÃ­cio</span>
+        <span class="rail-label">Início</span>
       </button>
-      <button class="rail-btn" data-route="#/config" data-view="settings" onclick="navigate('#/config')" aria-label="ConfiguraÃ§Ãµes">
+      <button class="rail-btn" data-route="#/config" data-view="settings" onclick="navigate('#/config')" aria-label="Configurações">
         <img src="assets/icons/configuracoes.svg?v=icones4" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="C">
-        <span class="rail-label">ConfiguraÃ§Ãµes</span>
+        <span class="rail-label">Configurações</span>
       </button>
     </div>
     <div class="conn-status rail-conn-status" id="conn-status">
-      <button class="conn-status__btn" id="conn-indicator" type="button" aria-expanded="false" aria-controls="conn-details" title="Procurando simuladorâ€¦">
+      <button class="conn-status__btn" id="conn-indicator" type="button" aria-expanded="false" aria-controls="conn-details" title="Procurando simulador…">
         <span class="conn-dot searching" id="conn-dot"></span>
-        <span class="conn-status__text" id="conn-text">Procurandoâ€¦</span>
+        <span class="conn-status__text" id="conn-text">Procurando…</span>
       </button>
       <div class="conn-details hidden" id="conn-details" role="tooltip">
-        <div class="conn-details__title">ConexÃ£o com o simulador</div>
-        <div id="conn-detail-source">Fonte: automÃ¡tica</div>
+        <div class="conn-details__title">Conexão com o simulador</div>
+        <div id="conn-detail-source">Fonte: automática</div>
       </div>
     </div>
   </aside>
@@ -93,13 +93,13 @@
             <img src="assets/icons/painel-de-voo.svg?v=icones4" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="P">
             <span class="app-label">Painel de Voo</span>
           </button>
-          <button class="app-icon" data-route="#/" onclick="navigate('#/')" aria-label="InÃ­cio">
+          <button class="app-icon" data-route="#/" onclick="navigate('#/')" aria-label="Início">
             <img src="assets/icons/inicio.svg?v=icones4" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="I">
-            <span class="app-label">InÃ­cio</span>
+            <span class="app-label">Início</span>
           </button>
-          <button class="app-icon" data-route="#/config" onclick="navigate('#/config')" aria-label="ConfiguraÃ§Ãµes">
+          <button class="app-icon" data-route="#/config" onclick="navigate('#/config')" aria-label="Configurações">
             <img src="assets/icons/configuracoes.svg?v=icones4" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="C">
-            <span class="app-label">ConfiguraÃ§Ãµes</span>
+            <span class="app-label">Configurações</span>
           </button>
         </div>
       </div>
@@ -190,7 +190,7 @@
     </section>
 
     <section id="view-map" class="view">
-      <button class="back-btn" data-route="#/" onclick="navigate('#/')"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg> InÃ­cio</button>
+      <button class="back-btn" data-route="#/" onclick="navigate('#/')"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg> Início</button>
       <div id="map"></div>
       <div id="map-layers">
         <button class="chip on" data-layer="airports">Aeroportos</button>
@@ -217,7 +217,7 @@
           <img class="map-wind__symbol" src="assets/icons/icone-vento.svg" alt="">
           <span class="map-wind__arrow" id="map-wind-arrow" data-wind-arrow><img src="assets/icons/icone-seta.svg" alt=""></span>
           <span class="map-wind__label">
-            <span id="map-wind-dir">--Â° M</span>
+            <span id="map-wind-dir">--° M</span>
             <span id="map-wind-speed">-- kts</span>
           </span>
         </div>
@@ -228,13 +228,13 @@
             <strong>Alcance dos VOR/NDB</strong>
             <span>Raio a partir da aeronave em voo</span>
           </div>
-          <button type="button" id="navaid-filter-close" class="airport-filter-pop__all" aria-label="Fechar filtro">Ã—</button>
+          <button type="button" id="navaid-filter-close" class="airport-filter-pop__all" aria-label="Fechar filtro">×</button>
         </div>
         <div class="airport-filter-pop__list">
           <label class="airport-filter-pop__item navaid-filter-pop__item navaid-filter-pop__range">
             <input type="checkbox" data-navaid-range="50">
             <span class="navaid-filter-pop__badge">50</span>
-            <span><span class="airport-filter-pop__label">50 NM</span><br><span class="navaid-filter-pop__hint">VOR terminal Â· NDB H</span></span>
+            <span><span class="airport-filter-pop__label">50 NM</span><br><span class="navaid-filter-pop__hint">VOR terminal · NDB H</span></span>
           </label>
           <label class="airport-filter-pop__item navaid-filter-pop__item navaid-filter-pop__range">
             <input type="checkbox" data-navaid-range="100">
@@ -248,75 +248,75 @@
           </label>
         </div>
         <div class="navaid-filter-hits-wrap">
-          <div class="navaid-filter-hits__head">No raio Â· mais prÃ³ximo primeiro</div>
+          <div class="navaid-filter-hits__head">No raio · mais próximo primeiro</div>
           <div id="navaid-filter-hits" class="navaid-filter-hits"></div>
         </div>
         <div class="airport-filter-pop__foot">
-          <span id="navaid-filter-status">Sem filtro Â· todos os VOR/NDB</span>
+          <span id="navaid-filter-status">Sem filtro · todos os VOR/NDB</span>
           <button type="button" id="navaid-filter-clear" class="airport-filter-pop__all">Limpar</button>
         </div>
       </div>
       <div id="map-hud" class="hud hud--hidden">
-        <div class="hud-invalid hidden" id="hud-invalid" title="Telemetria inconsistente">âš  TELEMETRIA INVÃLIDA</div>
+        <div class="hud-invalid hidden" id="hud-invalid" title="Telemetria inconsistente">⚠ TELEMETRIA INVÁLIDA</div>
         <div class="hud-filters" id="hud-filters" role="group" aria-label="Filtrar categorias da telemetria">
           <button type="button" class="hud-filter is-active" data-hud-filter="all" aria-pressed="true" title="Desmarcar todas as categorias">TODAS</button>
-          <button type="button" class="hud-filter hud-filter--nav" data-hud-filter="nav" aria-pressed="false" title="NavegaÃ§Ã£o: velocidades, altitude, proa, track, WCA, distÃ¢ncia, ETE/ETA">NAV</button>
-          <button type="button" class="hud-filter hud-filter--engine" data-hud-filter="engine" aria-pressed="false" title="Motor: RPM, MAP, Ã³leo, CHT, EGT, N1">MOTOR</button>
-          <button type="button" class="hud-filter hud-filter--fuel" data-hud-filter="fuel" aria-pressed="false" title="CombustÃ­vel: consumo, quantidade e autonomia">COMBUSTÃVEL</button>
+          <button type="button" class="hud-filter hud-filter--nav" data-hud-filter="nav" aria-pressed="false" title="Navegação: velocidades, altitude, proa, track, WCA, distância, ETE/ETA">NAV</button>
+          <button type="button" class="hud-filter hud-filter--engine" data-hud-filter="engine" aria-pressed="false" title="Motor: RPM, MAP, óleo, CHT, EGT, N1">MOTOR</button>
+          <button type="button" class="hud-filter hud-filter--fuel" data-hud-filter="fuel" aria-pressed="false" title="Combustível: consumo, quantidade e autonomia">COMBUSTÍVEL</button>
           <button type="button" class="hud-filter hud-filter--env" data-hud-filter="env" aria-pressed="false" title="Ambiente: temperatura externa (OAT), vento e QNH">AMBIENTE</button>
         </div>
         <div class="hud-toolbar">
-          <button type="button" id="hud-toggle" class="hud-toggle" aria-pressed="false" aria-controls="hud-extra" title="Mostrar telemetria avanÃ§ada">+</button>
+          <button type="button" id="hud-toggle" class="hud-toggle" aria-pressed="false" aria-controls="hud-extra" title="Mostrar telemetria avançada">+</button>
         </div>
         <div class="hud-scroll" id="hud-scroll">
           <div class="hud-empty" id="hud-empty" aria-live="polite">Selecione ao menos uma categoria</div>
-          <div class="hud-group hud-group--nav" role="group" aria-label="Velocidades e navegaÃ§Ã£o bÃ¡sica">
+          <div class="hud-group hud-group--nav" role="group" aria-label="Velocidades e navegação básica">
             <div class="hud-card" title="Velocidade verdadeira"><label>TAS <span class="hud-unit" data-hud-unit="speed">KT</span></label><span id="hud-tas">--</span></div>
             <div class="hud-card" title="Velocidade indicada"><label>IAS <span class="hud-unit" data-hud-unit="speed">KT</span></label><span id="hud-ias">--</span></div>
             <div class="hud-card" title="Velocidade de solo"><label>GS <span class="hud-unit" data-hud-unit="speed">KT</span></label><span id="hud-gs">--</span></div>
             <div class="hud-card" title="Altitude MSL"><label>ALT <span class="hud-unit" data-hud-unit="altitude">FT</span></label><span id="hud-alt">--</span></div>
             <div class="hud-card" title="Altitude acima do solo"><label>AGL <span class="hud-unit" data-hud-unit="altitude">FT</span></label><span id="hud-agl">--</span></div>
-            <div class="hud-card" title="Proa magnÃ©tica"><label>HDG MAG</label><span id="hud-hdg">--</span></div>
+            <div class="hud-card" title="Proa magnética"><label>HDG MAG</label><span id="hud-hdg">--</span></div>
           </div>
           <div class="hud-extra-group" id="hud-extra">
-            <div class="hud-group hud-group--nav" role="group" aria-label="NavegaÃ§Ã£o avanÃ§ada">
+            <div class="hud-group hud-group--nav" role="group" aria-label="Navegação avançada">
               <div class="hud-card" title="Track GPS verdadeiro"><label>TRK</label><span id="hud-trk">--</span></div>
               <div class="hud-card" title="Proa verdadeira"><label>HDG TRUE</label><span id="hud-hdg-true">--</span></div>
-              <div class="hud-card" title="CorreÃ§Ã£o de deriva (WCA) usada para manter a rota"><label>WCA</label><span id="hud-wca">--</span></div>
-              <div class="hud-card" title="RazÃ£o de subida/descida"><label>VS <span class="hud-unit" data-hud-unit="vertical_speed">FPM</span></label><span id="hud-vs">--</span></div>
-              <div class="hud-card" title="Ã‚ngulo de inclinaÃ§Ã£o lateral"><label>BANK</label><span id="hud-bank">--</span></div>
-              <div class="hud-card" title="DistÃ¢ncia atÃ© o destino"><label>DIST <span class="hud-unit" data-hud-unit="distance">NM</span></label><span id="hud-dist">--</span></div>
-              <div class="hud-card" title="Topo de subida: distÃ¢ncia e tempo atÃ© o TOC">
+              <div class="hud-card" title="Correção de deriva (WCA) usada para manter a rota"><label>WCA</label><span id="hud-wca">--</span></div>
+              <div class="hud-card" title="Razão de subida/descida"><label>VS <span class="hud-unit" data-hud-unit="vertical_speed">FPM</span></label><span id="hud-vs">--</span></div>
+              <div class="hud-card" title="Ângulo de inclinação lateral"><label>BANK</label><span id="hud-bank">--</span></div>
+              <div class="hud-card" title="Distância até o destino"><label>DIST <span class="hud-unit" data-hud-unit="distance">NM</span></label><span id="hud-dist">--</span></div>
+              <div class="hud-card" title="Topo de subida: distância e tempo até o TOC">
                 <label>TOC <span class="hud-unit" data-hud-unit="distance">NM</span></label>
                 <span id="hud-toc">--</span>
                 <span class="hud-sub" id="hud-toc-ete">--</span>
               </div>
-              <div class="hud-card" title="InÃ­cio da descida: distÃ¢ncia e tempo atÃ© o TOD">
+              <div class="hud-card" title="Início da descida: distância e tempo até o TOD">
                 <label>TOD <span class="hud-unit" data-hud-unit="distance">NM</span></label>
                 <span id="hud-tod">--</span>
                 <span class="hud-sub" id="hud-tod-ete">--</span>
               </div>
-              <div class="hud-card" title="Descer atÃ© a elevaÃ§Ã£o do destino"><label>DESCER <span class="hud-unit" data-hud-unit="altitude">FT</span></label><span id="hud-desc">--</span></div>
-              <div class="hud-card" title="Tempo estimado atÃ© o destino (h/min)"><label>ETE <span class="hud-unit">H/M</span></label><span id="hud-ete">--</span></div>
+              <div class="hud-card" title="Descer até a elevação do destino"><label>DESCER <span class="hud-unit" data-hud-unit="altitude">FT</span></label><span id="hud-desc">--</span></div>
+              <div class="hud-card" title="Tempo estimado até o destino (h/min)"><label>ETE <span class="hud-unit">H/M</span></label><span id="hud-ete">--</span></div>
               <div class="hud-card" title="Hora estimada de chegada (UTC)"><label>ETA</label><span id="hud-eta">--</span></div>
             </div>
             <div class="hud-group hud-group--engine" role="group" aria-label="Motor">
               <div class="hud-card" title="RPM do motor 1"><label>RPM</label><span id="hud-rpm">--</span></div>
-              <div class="hud-card" title="PressÃ£o de admissÃ£o"><label>MAP <span class="hud-unit" data-hud-unit="engine_map">INHG</span></label><span id="hud-map">--</span></div>
-              <div class="hud-card" title="Temperatura do Ã³leo"><label>OIL <span class="hud-unit" data-hud-unit="temperature">Â°C</span></label><span id="hud-oil">--</span></div>
-              <div class="hud-card" title="Temperatura do cabeÃ§ote (CHT)"><label>CHT <span class="hud-unit" data-hud-unit="temperature">Â°C</span></label><span id="hud-cht">--</span></div>
-              <div class="hud-card" title="Temperatura dos gases de escape (EGT)"><label>EGT <span class="hud-unit" data-hud-unit="temperature">Â°C</span></label><span id="hud-egt">--</span></div>
+              <div class="hud-card" title="Pressão de admissão"><label>MAP <span class="hud-unit" data-hud-unit="engine_map">INHG</span></label><span id="hud-map">--</span></div>
+              <div class="hud-card" title="Temperatura do óleo"><label>OIL <span class="hud-unit" data-hud-unit="temperature">°C</span></label><span id="hud-oil">--</span></div>
+              <div class="hud-card" title="Temperatura do cabeçote (CHT)"><label>CHT <span class="hud-unit" data-hud-unit="temperature">°C</span></label><span id="hud-cht">--</span></div>
+              <div class="hud-card" title="Temperatura dos gases de escape (EGT)"><label>EGT <span class="hud-unit" data-hud-unit="temperature">°C</span></label><span id="hud-egt">--</span></div>
               <div class="hud-card" title="N1 da turbina"><label>N1 <span class="hud-unit" data-hud-unit="engine_n1">%</span></label><span id="hud-n1">--</span></div>
             </div>
-            <div class="hud-group hud-group--fuel" role="group" aria-label="CombustÃ­vel">
-              <div class="hud-card" title="Consumo de combustÃ­vel"><label>FF <span class="hud-unit" data-hud-unit="fuel_flow">KG/H</span></label><span id="hud-ff">--</span></div>
-              <div class="hud-card" title="CombustÃ­vel a bordo"><label>FUEL <span class="hud-unit" data-hud-unit="fuel_total">KG</span></label><span id="hud-fuel">--</span></div>
+            <div class="hud-group hud-group--fuel" role="group" aria-label="Combustível">
+              <div class="hud-card" title="Consumo de combustível"><label>FF <span class="hud-unit" data-hud-unit="fuel_flow">KG/H</span></label><span id="hud-ff">--</span></div>
+              <div class="hud-card" title="Combustível a bordo"><label>FUEL <span class="hud-unit" data-hud-unit="fuel_total">KG</span></label><span id="hud-fuel">--</span></div>
               <div class="hud-card" title="Autonomia restante pelo consumo atual (h/min)"><label>AUTONOMIA <span class="hud-unit">H/M</span></label><span id="hud-endur">--</span></div>
             </div>
             <div class="hud-group hud-group--env" role="group" aria-label="Ambiente">
-              <div class="hud-card" title="Temperatura externa (OAT)"><label>OAT <span class="hud-unit" data-hud-unit="temperature">Â°C</span></label><span id="hud-oat">--</span></div>
-              <div class="hud-card" title="Vento: direÃ§Ã£o/velocidade"><label>WIND <span class="hud-unit" data-hud-unit="wind">KT</span></label><span id="hud-wind">--</span></div>
-              <div class="hud-card" title="Ajuste do altÃ­metro (QNH)"><label>QNH <span class="hud-unit" data-hud-unit="qnh">HPA</span></label><span id="hud-qnh">--</span></div>
+              <div class="hud-card" title="Temperatura externa (OAT)"><label>OAT <span class="hud-unit" data-hud-unit="temperature">°C</span></label><span id="hud-oat">--</span></div>
+              <div class="hud-card" title="Vento: direção/velocidade"><label>WIND <span class="hud-unit" data-hud-unit="wind">KT</span></label><span id="hud-wind">--</span></div>
+              <div class="hud-card" title="Ajuste do altímetro (QNH)"><label>QNH <span class="hud-unit" data-hud-unit="qnh">HPA</span></label><span id="hud-qnh">--</span></div>
             </div>
             <div class="hud-group hud-group--time" role="group" aria-label="Tempo em rota">
               <div class="hud-card" title="Tempo em rota (h/min)"><label>TEMPO ROTA <span class="hud-unit">H/M</span></label><span id="hud-time">--</span></div>
@@ -333,7 +333,7 @@
     </section>
 
     <section id="view-instr" class="view">
-      <div class="telemetry-warning hidden" id="instr-invalid" title="Telemetria inconsistente">âš  TELEMETRIA INVÃLIDA â€” os valores abaixo podem estar corrompidos; veja ConfiguraÃ§Ãµes â†’ AvanÃ§ado</div>
+      <div class="telemetry-warning hidden" id="instr-invalid" title="Telemetria inconsistente">⚠ TELEMETRIA INVÁLIDA — os valores abaixo podem estar corrompidos; veja Configurações → Avançado</div>
       <div class="monitor-toolbar">
         <button class="monitor-profile-btn" id="monitor-profile-btn">
           <span id="monitor-profile-name">Cruzeiro</span>
@@ -372,7 +372,7 @@
             <button class="msp-btn" id="monitor-new-profile">Novo</button>
             <button class="msp-btn" id="monitor-dup-profile">Duplicar</button>
             <button class="msp-btn" id="monitor-del-profile">Excluir</button>
-            <button class="msp-btn" id="monitor-restore-profiles">Restaurar padrÃµes</button>
+            <button class="msp-btn" id="monitor-restore-profiles">Restaurar padrões</button>
           </div>
           <div id="monitor-profile-error" class="msp-error"></div>
         </div>
@@ -382,7 +382,7 @@
             <button class="msp-btn" id="monitor-import-profile">Importar perfil</button>
           </div>
           <textarea id="monitor-import-text" class="hidden" placeholder="Cole o JSON do perfil aqui"></textarea>
-          <button class="msp-btn hidden" id="monitor-import-confirm">Confirmar importaÃ§Ã£o</button>
+          <button class="msp-btn hidden" id="monitor-import-confirm">Confirmar importação</button>
         </div>
       </div>
     </section>
@@ -415,7 +415,7 @@
                         <span class="plan-action__icon"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3"/></svg></span>
                         <span class="plan-action__text">
                           <span class="plan-action__title">Importar SimBrief</span>
-                          <span class="plan-action__sub" id="choice-sb-hint">Traz o seu Ãºltimo OFP</span>
+                          <span class="plan-action__sub" id="choice-sb-hint">Traz o seu último OFP</span>
                         </span>
                         <svg class="plan-action__chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
                       </button>
@@ -441,20 +441,20 @@
                         </div>
                         <div class="row" style="margin-top:8px;">
                           <div style="flex:1;min-width:150px;">
-                            <label class="lbl" for="route-ifr-rule">Regra IFR de combustÃ­vel</label>
+                            <label class="lbl" for="route-ifr-rule">Regra IFR de combustível</label>
                             <select id="route-ifr-rule" class="plan-field">
-                              <option value="auto" selected>AutomÃ¡tica (origem/destino)</option>
-                              <option value="anac">ANAC / ICAO â€” Brasil</option>
-                              <option value="faa">FAA 91.167 â€” AmÃ©rica do Norte</option>
-                              <option value="easa">EASA / ICAO â€” Europa</option>
+                              <option value="auto" selected>Automática (origem/destino)</option>
+                              <option value="anac">ANAC / ICAO — Brasil</option>
+                              <option value="faa">FAA 91.167 — América do Norte</option>
+                              <option value="easa">EASA / ICAO — Europa</option>
                             </select>
                           </div>
                           <div style="flex:1;min-width:130px;">
                             <label class="lbl" for="route-ifr-engine">Motor (para a EASA)</label>
                             <select id="route-ifr-engine" class="plan-field">
-                              <option value="auto" selected>AutomÃ¡tico</option>
-                              <option value="pistao">PistÃ£o â€” 45 min</option>
-                              <option value="turbina">Turbina â€” 30 min</option>
+                              <option value="auto" selected>Automático</option>
+                              <option value="pistao">Pistão — 45 min</option>
+                              <option value="turbina">Turbina — 30 min</option>
                             </select>
                           </div>
                         </div>
@@ -463,13 +463,13 @@
 
                       <section class="plan-section">
                         <div class="plan-section__title">Origem, destino e alternativa</div>
-                        <div class="summary" style="margin:-4px 0 8px;">Clique com o botÃ£o direito em um aeroporto no mapa para defini-lo como origem, destino ou alternativa.</div>
+                        <div class="summary" style="margin:-4px 0 8px;">Clique com o botão direito em um aeroporto no mapa para defini-lo como origem, destino ou alternativa.</div>
                         <div class="ap-field">
                           <div class="ap-row">
                             <label class="lbl" for="route-orig">Origem</label>
                           </div>
                           <input id="route-orig" class="plan-field" type="text" placeholder="ICAO, IATA ou nome" autocomplete="off" spellcheck="false">
-                          <div id="route-orig-list" class="ap-list hidden" role="listbox" aria-label="SugestÃµes de origem"></div>
+                          <div id="route-orig-list" class="ap-list hidden" role="listbox" aria-label="Sugestões de origem"></div>
                           <div id="route-orig-name" class="ap-state">Digite ao menos 2 caracteres para buscar.</div>
                         </div>
                         <div class="ap-field">
@@ -477,18 +477,18 @@
                             <label class="lbl" for="route-dest">Destino</label>
                           </div>
                           <input id="route-dest" class="plan-field" type="text" placeholder="ICAO, IATA ou nome" autocomplete="off" spellcheck="false">
-                          <div id="route-dest-list" class="ap-list hidden" role="listbox" aria-label="SugestÃµes de destino"></div>
+                          <div id="route-dest-list" class="ap-list hidden" role="listbox" aria-label="Sugestões de destino"></div>
                           <div id="route-dest-name" class="ap-state">Digite ao menos 2 caracteres para buscar.</div>
                         </div>
                         <div class="ap-field">
                           <div class="ap-row">
                             <label class="lbl" for="route-alt">Alternativa (opcional)</label>
                             <div class="ap-row__actions">
-                              <button id="alt-route-btn" class="ap-route-btn" type="button" title="Gerar rota do destino para a alternativa">Rota destino â†’ alternativa</button>
+                              <button id="alt-route-btn" class="ap-route-btn" type="button" title="Gerar rota do destino para a alternativa">Rota destino → alternativa</button>
                             </div>
                           </div>
                           <input id="route-alt" class="plan-field" type="text" placeholder="ICAO, IATA ou nome" autocomplete="off" spellcheck="false">
-                          <div id="route-alt-list" class="ap-list hidden" role="listbox" aria-label="SugestÃµes de alternativa"></div>
+                          <div id="route-alt-list" class="ap-list hidden" role="listbox" aria-label="Sugestões de alternativa"></div>
                           <div id="route-alt-name" class="ap-state"></div>
                           <div id="alt-route-summary" class="auto-summary auto-summary--alt" aria-live="polite"></div>
                         </div>
@@ -497,10 +497,10 @@
 
 
                       <section class="plan-section">
-                        <div class="plan-section__title">NÃ­vel, TAS e hora de saÃ­da</div>
+                        <div class="plan-section__title">Nível, TAS e hora de saída</div>
                         <div class="row">
                           <div style="flex:1;min-width:110px;">
-                            <label class="lbl" id="route-level-label" for="route-level">NÃ­vel de cruzeiro (FL, opcional)</label>
+                            <label class="lbl" id="route-level-label" for="route-level">Nível de cruzeiro (FL, opcional)</label>
                             <input id="route-level" class="plan-field" type="number" min="10" max="600" step="10" placeholder="ex.: 350">
                             <div id="route-level-hint" class="route-level-hint" aria-live="polite"></div>
                           </div>
@@ -511,24 +511,24 @@
                         </div>
                         <div class="row">
                           <div style="flex:1;min-width:110px;">
-                            <label class="lbl" for="route-etd">Hora de saÃ­da (local, opcional)</label>
+                            <label class="lbl" for="route-etd">Hora de saída (local, opcional)</label>
                             <input id="route-etd" class="plan-field" type="time" placeholder="--:--">
                           </div>
                           <div style="flex:1;min-width:110px;">
                             <label class="lbl" for="route-origin-tz">Fuso da origem (UTC)</label>
                             <div style="display:flex;gap:6px;align-items:center;">
                               <input id="route-origin-tz" class="plan-field" type="number" min="-14" max="14" step="0.5" placeholder="ex.: -3" style="flex:1;">
-                              <button type="button" id="route-origin-tz-device" class="plan-mini-btn" title="Usar o fuso horÃ¡rio do dispositivo">Dispositivo</button>
+                              <button type="button" id="route-origin-tz-device" class="plan-mini-btn" title="Usar o fuso horário do dispositivo">Dispositivo</button>
                             </div>
                           </div>
                         </div>
                       </section>
 
                       <section class="plan-section">
-                        <div class="plan-section__title">Dados do OFP (identidade, pesos e combustÃ­vel)</div>
+                        <div class="plan-section__title">Dados do OFP (identidade, pesos e combustível)</div>
                         <div class="row">
                           <div style="flex:1;min-width:120px;">
-                            <label class="lbl" for="ofp-flight-number">NÃºmero do voo</label>
+                            <label class="lbl" for="ofp-flight-number">Número do voo</label>
                             <input id="ofp-flight-number" class="plan-field" type="text" placeholder="ex.: GLO1234" spellcheck="false">
                           </div>
                           <div style="flex:1;min-width:120px;">
@@ -542,7 +542,7 @@
                             <input id="ofp-aircraft-type" class="plan-field" type="text" placeholder="ex.: B738" spellcheck="false">
                           </div>
                           <div style="flex:1;min-width:120px;">
-                            <label class="lbl" for="ofp-aircraft-reg">MatrÃ­cula</label>
+                            <label class="lbl" for="ofp-aircraft-reg">Matrícula</label>
                             <input id="ofp-aircraft-reg" class="plan-field" type="text" placeholder="ex.: PR-GXY" spellcheck="false">
                           </div>
                         </div>
@@ -597,10 +597,10 @@
                           </div>
                         </div>
 
-                        <div class="plan-section__title" style="margin-top:8px;">CombustÃ­vel (kg)</div>
+                        <div class="plan-section__title" style="margin-top:8px;">Combustível (kg)</div>
                         <div class="row">
                           <div style="flex:1;min-width:110px;">
-                            <label class="lbl" for="ofp-fuel-taxi">TÃ¡xi</label>
+                            <label class="lbl" for="ofp-fuel-taxi">Táxi</label>
                             <input id="ofp-fuel-taxi" class="plan-field" type="number" min="0" step="1" placeholder="auto">
                           </div>
                           <div style="flex:1;min-width:110px;">
@@ -608,7 +608,7 @@
                             <input id="ofp-fuel-trip" class="plan-field" type="number" min="0" step="1" placeholder="auto">
                           </div>
                           <div style="flex:1;min-width:110px;">
-                            <label class="lbl" for="ofp-fuel-cont">ContingÃªncia</label>
+                            <label class="lbl" for="ofp-fuel-cont">Contingência</label>
                             <input id="ofp-fuel-cont" class="plan-field" type="number" min="0" step="1" placeholder="auto">
                           </div>
                         </div>
@@ -632,12 +632,12 @@
                             <input id="ofp-fuel-ramp" class="plan-field" type="number" min="0" step="1" placeholder="auto">
                           </div>
                           <div style="flex:1;min-width:120px;">
-                            <label class="lbl" for="ofp-fuel-cont-pct">ContingÃªncia %</label>
+                            <label class="lbl" for="ofp-fuel-cont-pct">Contingência %</label>
                             <input id="ofp-fuel-cont-pct" class="plan-field" type="number" min="0" max="100" step="0.1" placeholder="auto">
                           </div>
                         </div>
                         <div id="ofp-fuel-rule-hint" class="summary" style="margin-top:8px;">
-                          A = tÃ¡xi + trip Â· B = contingÃªncia Â· C = alternativa + reserva final. Valores informados pelo piloto nÃ£o sÃ£o sobrescritos.
+                          A = táxi + trip · B = contingência · C = alternativa + reserva final. Valores informados pelo piloto não são sobrescritos.
                         </div>
 
                         <div class="plan-section__title" style="margin-top:8px;">Performance</div>
@@ -654,9 +654,9 @@
                       </section>
                       <section class="plan-section plan-section--secondary">
                         <div class="plan-section__title">Rota (opcional, sincronizada com o editor)</div>
-                        <textarea id="route-input" class="plan-field" rows="3" placeholder="Fixos, aerovias, DCT, SID/STAR ou coordenadas ICAO â€” opcional"></textarea>
+                        <textarea id="route-input" class="plan-field" rows="3" placeholder="Fixos, aerovias, DCT, SID/STAR ou coordenadas ICAO — opcional"></textarea>
                       </section>
-                      <div id="route-terrain-hint" class="terrain-hint">Estimativa para simulaÃ§Ã£o. NÃ£o substitui MORA/MEA oficiais.</div>
+                      <div id="route-terrain-hint" class="terrain-hint">Estimativa para simulação. Não substitui MORA/MEA oficiais.</div>
                       <div class="row plan-route-actions" style="margin-top:10px;">
                         <button id="plan-btn" class="plan-primary" type="button" title="Gera a rota conforme a regra escolhida: IFR com o AIRAC atual ou VFR pelo corredor REA/REH">Autoroute</button>
                         <button id="routefinder-btn" class="plan-secondary" type="button" title="Abre o Route Finder (ASALaS) com origem e destino preenchidos">Route Finder</button>
@@ -697,7 +697,7 @@
                         <div id="ferry-profile-filters" class="ferry-filters" style="margin-top:8px;"></div>
                       </section>
                       <section id="ferry-profile-gate" class="plan-section hidden">
-                        <div class="plan-section__title">Aeronave nÃ£o pronta para traslado</div>
+                        <div class="plan-section__title">Aeronave não pronta para traslado</div>
                         <p id="ferry-profile-gate-text" class="ap-note"></p>
                         <div id="ferry-ready-profiles" class="ferry-filters" style="margin:8px 0;"></div>
                         <button id="ferry-setup-profile" class="plan-foot-btn" type="button">Cadastrar aeronave</button>
@@ -723,11 +723,11 @@
                           </div>
                           <div class="row" style="margin-top:8px;">
                             <div style="flex:1;min-width:100px;">
-                              <label class="lbl" for="ferry-margin">Margem de seguranÃ§a (%)</label>
+                              <label class="lbl" for="ferry-margin">Margem de segurança (%)</label>
                               <input id="ferry-margin" class="plan-field" type="number" min="0" max="60" step="1" value="10">
                             </div>
                             <div style="flex:1;min-width:160px;">
-                              <label class="lbl" for="ferry-avoid">Evitar paÃ­ses (ISO, separados por vÃ­rgula)</label>
+                              <label class="lbl" for="ferry-avoid">Evitar países (ISO, separados por vírgula)</label>
                               <input id="ferry-avoid" class="plan-field" type="text" placeholder="EX: XX,YY">
                             </div>
                             <div style="flex:1;min-width:120px;">
@@ -739,7 +739,7 @@
                           <div class="row" style="margin-top:8px;">
                             <div style="flex:1;min-width:130px;">
                               <label class="lbl" for="ferry-pax">Passageiros no traslado (opcional)</label>
-                              <input id="ferry-pax" class="plan-field" type="number" min="0" step="1" placeholder="0 = sÃ³ tripulaÃ§Ã£o">
+                              <input id="ferry-pax" class="plan-field" type="number" min="0" step="1" placeholder="0 = só tripulação">
                             </div>
                             <div style="flex:1;min-width:130px;">
                               <label class="lbl" for="ferry-cargo">Carga extra (kg, opcional)</label>
@@ -747,29 +747,29 @@
                             </div>
                           </div>
                           <div id="ferry-payload-hint" class="summary" style="margin-top:8px;">
-                            PadrÃ£o: payload zero (sÃ³ tripulaÃ§Ã£o). Se informar passageiros, o app usa o peso por passageiro do cadastro; sem esse dado, avisa em vez de inventar.
+                            Padrão: payload zero (só tripulação). Se informar passageiros, o app usa o peso por passageiro do cadastro; sem esse dado, avisa em vez de inventar.
                           </div>
                           <div class="row" style="margin-top:8px;">
                             <div style="flex:1;min-width:150px;">
-                              <label class="lbl" for="ferry-ifr-rule">Regra IFR de combustÃ­vel (traslado)</label>
+                              <label class="lbl" for="ferry-ifr-rule">Regra IFR de combustível (traslado)</label>
                               <select id="ferry-ifr-rule" class="plan-field">
-                                <option value="auto" selected>AutomÃ¡tica (origem/destino)</option>
-                                <option value="anac">ANAC / ICAO â€” Brasil</option>
-                                <option value="faa">FAA 91.167 â€” AmÃ©rica do Norte</option>
-                                <option value="easa">EASA / ICAO â€” Europa</option>
+                                <option value="auto" selected>Automática (origem/destino)</option>
+                                <option value="anac">ANAC / ICAO — Brasil</option>
+                                <option value="faa">FAA 91.167 — América do Norte</option>
+                                <option value="easa">EASA / ICAO — Europa</option>
                               </select>
                             </div>
                             <div style="flex:1;min-width:130px;">
                               <label class="lbl" for="ferry-ifr-engine">Motor (para a EASA)</label>
                               <select id="ferry-ifr-engine" class="plan-field">
-                                <option value="auto" selected>AutomÃ¡tico</option>
-                                <option value="pistao">PistÃ£o â€” 45 min</option>
-                                <option value="turbina">Turbina â€” 30 min</option>
+                                <option value="auto" selected>Automático</option>
+                                <option value="pistao">Pistão — 45 min</option>
+                                <option value="turbina">Turbina — 30 min</option>
                               </select>
                             </div>
                           </div>
                           <div class="summary" style="margin-top:6px;">
-                            A mesma escolha vale para cada perna aberta no planejamento IFR. No VFR, a regra fica registrada, mas os mÃ­nimos IFR nÃ£o sÃ£o aplicados.
+                            A mesma escolha vale para cada perna aberta no planejamento IFR. No VFR, a regra fica registrada, mas os mínimos IFR não são aplicados.
                           </div>
                           <div class="row" style="margin-top:10px;">
                             <label><input id="ferry-international" type="checkbox" checked> Somente aeroportos internacionais</label>
@@ -779,7 +779,7 @@
                             <button id="ferry-save" class="plan-mini-btn" type="button">Salvar escala</button>
                             <button id="ferry-load" class="plan-mini-btn" type="button">Carregar escala</button>
                             <button id="ferry-print" class="plan-mini-btn" type="button" style="margin-left:10px;"
-                                    title="Abre o planejamento para impressÃ£o ou PDF">
+                                    title="Abre o planejamento para impressão ou PDF">
                               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></svg>
                               Imprimir planejamento
                             </button>
@@ -787,7 +787,7 @@
                           <div id="ferry-status" class="summary" style="margin-top:8px;"></div>
                         </section>
                         <div id="ferry-results" class="plan-section hidden"></div>
-                        <p class="ap-note">O gerador usa autonomia, pista mÃ­nima, superfÃ­cies e tipo de combustÃ­vel do cadastro da aeronave. Por padrÃ£o, o traslado tem payload zero: ao abrir uma perna, PAX/bagagem/carga do formulÃ¡rio sÃ£o zerados sem alterar o perfil salvo; passageiros e carga extra informados aqui valem apenas para aquela perna. A malha aparece no mapa do plano, em magenta: todos os pontos sÃ£o aeroportos (hover com dados, clique abre o Pesquisar) e nÃ£o alteram a rota ativa. Salve a escala para recuperÃ¡-la depois; â€œAbrir no planoâ€ carrega sÃ³ aquela perna. Ele nÃ£o cria OFP.</p>
+                        <p class="ap-note">O gerador usa autonomia, pista mínima, superfícies e tipo de combustível do cadastro da aeronave. Por padrão, o traslado tem payload zero: ao abrir uma perna, PAX/bagagem/carga do formulário são zerados sem alterar o perfil salvo; passageiros e carga extra informados aqui valem apenas para aquela perna. A malha aparece no mapa do plano, em magenta: todos os pontos são aeroportos (hover com dados, clique abre o Pesquisar) e não alteram a rota ativa. Salve a escala para recuperá-la depois; “Abrir no plano” carrega só aquela perna. Ele não cria OFP.</p>
                       </div>
                     </div>
                   </div>
@@ -801,47 +801,47 @@
                     <div class="plan-map__canvas" id="route-map"></div>
                     <div id="plan-map-toolbar" class="pm-toolbar" role="toolbar" aria-label="Camadas do mapa"></div>
                     <div id="plan-map-legend" class="plan-wac-legend hidden" aria-label="Simbologia WAC: aeroportos e navaids">
-                      <div class="plan-wac-legend__head">Simbologia WAC Â· aeroportos e navaids</div>
-                      <div class="plan-wac-legend__row"><span class="plan-wac-legend__sym plan-wac-legend__sym--principal"></span><span>Aeroporto primÃ¡rio</span></div>
-                      <div class="plan-wac-legend__row"><span class="plan-wac-legend__sym plan-wac-legend__sym--secundario"></span><span>Aeroporto de serviÃ§o comercial</span></div>
-                      <div class="plan-wac-legend__row"><span class="plan-wac-legend__sym plan-wac-legend__sym--terciario"></span><span>Aeroporto de aviaÃ§Ã£o geral</span></div>
-                      <div class="plan-wac-legend__row"><span class="plan-wac-legend__sym plan-wac-legend__sym--fazenda"></span><span>AerÃ³dromo privado (AD PRIV)</span></div>
+                      <div class="plan-wac-legend__head">Simbologia WAC · aeroportos e navaids</div>
+                      <div class="plan-wac-legend__row"><span class="plan-wac-legend__sym plan-wac-legend__sym--principal"></span><span>Aeroporto primário</span></div>
+                      <div class="plan-wac-legend__row"><span class="plan-wac-legend__sym plan-wac-legend__sym--secundario"></span><span>Aeroporto de serviço comercial</span></div>
+                      <div class="plan-wac-legend__row"><span class="plan-wac-legend__sym plan-wac-legend__sym--terciario"></span><span>Aeroporto de aviação geral</span></div>
+                      <div class="plan-wac-legend__row"><span class="plan-wac-legend__sym plan-wac-legend__sym--fazenda"></span><span>Aeródromo privado (AD PRIV)</span></div>
                       <div class="plan-wac-legend__row"><span class="plan-wac-legend__sym plan-wac-legend__sym--heliporto"></span><span>Heliporto</span></div>
                       <div class="plan-wac-legend__row"><span class="plan-wac-legend__sym plan-wac-legend__sym--vor"></span><span>VOR</span></div>
                       <div class="plan-wac-legend__row"><span class="plan-wac-legend__sym plan-wac-legend__sym--ndb"></span><span>NDB</span></div>
                     </div>
                     <div id="plan-measure-readout" class="pm-measure-readout hidden" role="status" aria-live="polite"></div>
                     <div id="plan-measure-help" class="plan-measure-help hidden" role="tooltip">
-                      <b>BotÃ£o direito:</b> limpa a fita e abre o menu para <b>adicionar o ponto medido</b> Ã  rota.<br>
+                      <b>Botão direito:</b> limpa a fita e abre o menu para <b>adicionar o ponto medido</b> à rota.<br>
                       <b>Esc</b> desarma a ferramenta. No tablet, toque de novo no chip <b>Measuring Tape</b>.
                     </div>
-                    <div id="plan-weather-rail" class="pm-rail" role="group" aria-label="PainÃ©is do mapa">
+                    <div id="plan-weather-rail" class="pm-rail" role="group" aria-label="Painéis do mapa">
                       <button class="pm-rail__btn" type="button" data-pm-panel="map" data-basemap-anchor="plan" title="Mapa base" aria-label="Mapa base" aria-pressed="false">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg>
                       </button>
-                      <button class="pm-rail__btn" type="button" data-pm-panel="layers" title="Camadas meteorolÃ³gicas" aria-label="Camadas meteorolÃ³gicas" aria-pressed="false">
+                      <button class="pm-rail__btn" type="button" data-pm-panel="layers" title="Camadas meteorológicas" aria-label="Camadas meteorológicas" aria-pressed="false">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/></svg>
                       </button>
                       <button id="plan-editor-toggle" class="pm-rail__btn" type="button" title="Editar rota (pontos e aerovias)" aria-label="Editar rota" aria-pressed="false">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                       </button>
                     </div>
-                    <aside id="plan-weather-panel" class="pm-weather-panel hidden" aria-label="Camadas MeteorolÃ³gicas">
+                    <aside id="plan-weather-panel" class="pm-weather-panel hidden" aria-label="Camadas Meteorológicas">
                       <header class="pm-weather-panel__head">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z"/></svg>
-                        <span>Camadas MeteorolÃ³gicas</span>
+                        <span>Camadas Meteorológicas</span>
                         <button id="plan-weather-close" class="pm-weather-panel__close" type="button" aria-label="Fechar painel de camadas">
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
                         </button>
                       </header>
                       <div id="plan-weather-groups" class="pm-weather-panel__body"></div>
                     </aside>
-                    <div id="plan-wx-legends" class="pm-legend-panel hidden" aria-label="Legenda das camadas meteorolÃ³gicas"></div>
+                    <div id="plan-wx-legends" class="pm-legend-panel hidden" aria-label="Legenda das camadas meteorológicas"></div>
                     <div id="plan-editor" class="plan-editor hidden" aria-label="Editor da rota">
                       <header class="plan-editor__head">
                         <span>Editar rota</span>
-                        <span id="pe-save-state" class="plan-editor__save">Salvamento automÃ¡tico</span>
-                        <button id="pe-close" type="button" aria-label="Fechar editor">Ã—</button>
+                        <span id="pe-save-state" class="plan-editor__save">Salvamento automático</span>
+                        <button id="pe-close" type="button" aria-label="Fechar editor">×</button>
                       </header>
                       <div class="plan-editor__tools">
                         <button id="pe-undo" type="button" title="Desfazer (Ctrl+Z)">Desfazer</button>
@@ -850,12 +850,12 @@
                         <label class="plan-editor__snap"><input id="pe-snap" type="checkbox" checked> Snap</label>
                       </div>
                       <section class="pe-global" aria-label="Busca global">
-                        <label class="lbl" for="wp-search">Buscar aeroportos, navaids, rotas ou meus pontosâ€¦</label>
+                        <label class="lbl" for="wp-search">Buscar aeroportos, navaids, rotas ou meus pontos…</label>
                         <div class="pe-global__row">
                           <input id="wp-search" class="plan-field" type="search" role="combobox"
                                  aria-expanded="false" aria-controls="search-results"
                                  aria-autocomplete="list" autocomplete="off" spellcheck="false"
-                                 placeholder="Ex.: SBSP, GoiÃ¢nia, UZ25, PONTO A">
+                                 placeholder="Ex.: SBSP, Goiânia, UZ25, PONTO A">
                           <button id="wp-search-save" class="pe-global__save" type="button" disabled>Salvar ponto</button>
                         </div>
                         <ul id="search-results" class="search-results hidden" role="listbox"
@@ -871,20 +871,20 @@
                           <button id="user-points-new" class="pe-user__new" type="button">Novo ponto</button>
                         </div>
                       </section>
-                      <label class="lbl" for="pe-route-text">Rota (texto â†” lista â†” mapa)</label>
+                      <label class="lbl" for="pe-route-text">Rota (texto ↔ lista ↔ mapa)</label>
                       <textarea id="pe-route-text" class="plan-field" rows="3" spellcheck="false" placeholder="Ex.: EDDG DCT AMSAN L980 RKN DCT EGLL"></textarea>
                       <div id="pe-errors" class="pe-errors" aria-live="polite"></div>
                       <div id="pe-status" class="pe-status"></div>
                       <ul id="pe-points" class="pe-points" aria-label="Pontos da rota"></ul>
-                      <div class="pe-hint">Clique direito no mapa ou pressione e segure para abrir o menu. Arraste os pontos no mapa para reposicionÃ¡-los.</div>
+                      <div class="pe-hint">Clique direito no mapa ou pressione e segure para abrir o menu. Arraste os pontos no mapa para reposicioná-los.</div>
                     </div>
                   </div>
                   <div id="terrain-profile" class="terrain-profile hidden" aria-label="Perfil vertical do relevo">
                     <header class="terrain-profile__head">
-                      <span>Perfil vertical Â· relevo</span>
+                      <span>Perfil vertical · relevo</span>
                       <span id="terrain-profile-range" class="terrain-profile__range"></span>
                     </header>
-                    <svg id="terrain-profile-svg" width="720" height="110" viewBox="0 0 720 110" preserveAspectRatio="none" role="img" aria-label="ElevaÃ§Ã£o mÃ¡xima por trecho ao longo da rota"></svg>
+                    <svg id="terrain-profile-svg" width="720" height="110" viewBox="0 0 720 110" preserveAspectRatio="none" role="img" aria-label="Elevação máxima por trecho ao longo da rota"></svg>
                     <div id="terrain-profile-tip" class="terrain-profile__tip hidden"></div>
                   </div>
                   <aside id="chart-hub" class="chart-hub chart-hub--map hidden" aria-label="Cartas do aeroporto">
@@ -908,7 +908,7 @@
                   <div id="route-drawer" class="route-drawer hidden">
                     <div class="route-drawer__grip" id="route-drawer-grip" role="separator" aria-orientation="horizontal" aria-label="Redimensionar tabela de rota"></div>
                     <div class="route-drawer__bar">
-                      <div class="route-drawer__tabs" id="route-drawer-tabs" role="tablist" aria-label="ConteÃºdo da gaveta">
+                      <div class="route-drawer__tabs" id="route-drawer-tabs" role="tablist" aria-label="Conteúdo da gaveta">
                         <button class="drawer-tab active" type="button" role="tab" data-drawer-tab="plano" aria-selected="true">Plano</button>
                         <button class="drawer-tab" type="button" role="tab" data-drawer-tab="procedimentos" aria-selected="false">Procedimentos</button>
                         <button class="drawer-tab" type="button" role="tab" data-drawer-tab="cartas" aria-selected="false">Cartas</button>
@@ -938,13 +938,13 @@
                           <label><span>AEROPORTO</span><select id="proc-airport"></select></label>
                           <label><span>TIPO</span><select id="proc-kind"></select></label>
                           <label><span>PISTA</span><select id="proc-runway"></select></label>
-                          <label class="proc-controls__search"><span>PESQUISA</span><input id="proc-search" type="search" placeholder="Ident, fixo ou descriÃ§Ã£o" autocomplete="off"></label>
-                          <label class="proc-controls__toggle"><input id="proc-only-linked" type="checkbox"><span>SÃ³ os que ligam</span></label>
+                          <label class="proc-controls__search"><span>PESQUISA</span><input id="proc-search" type="search" placeholder="Ident, fixo ou descrição" autocomplete="off"></label>
+                          <label class="proc-controls__toggle"><input id="proc-only-linked" type="checkbox"><span>Só os que ligam</span></label>
                         </div>
                         <div id="proc-info" class="proc-info"></div>
                         <div class="proc-table-wrap">
                           <table class="proc-table">
-                            <thead><tr><th class="proc-table__exp"></th><th>DescriÃ§Ã£o</th><th>Ident</th><th>RestriÃ§Ã£o</th><th>Primeiro e Ãºltimo waypoint</th><th>Carta</th><th class="proc-table__act"></th></tr></thead>
+                            <thead><tr><th class="proc-table__exp"></th><th>Descrição</th><th>Ident</th><th>Restrição</th><th>Primeiro e último waypoint</th><th>Carta</th><th class="proc-table__act"></th></tr></thead>
                             <tbody id="proc-table-body"></tbody>
                           </table>
                         </div>
@@ -959,7 +959,7 @@
             </section>
 
     <section id="view-charts" class="view">
-      <button class="back-btn" data-route="#/" onclick="navigate('#/')"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg> InÃ­cio</button>
+      <button class="back-btn" data-route="#/" onclick="navigate('#/')"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg> Início</button>
       <div class="charts-search-wrap">
         <div class="row charts-search-row">
           <input id="chart-icao" class="charts-search-input" type="text" placeholder="Buscar aeroporto, cidade, ICAO, navaid, aerovia..." autocomplete="off">
@@ -982,12 +982,12 @@
                 </div>
               </div>
               <div class="ap-stats">
-                <div class="ap-box"><label>ElevaÃ§Ã£o</label><span id="ap-elev">--</span></div>
+                <div class="ap-box"><label>Elevação</label><span id="ap-elev">--</span></div>
                 <div class="ap-box"><label>Coordenadas</label><span id="ap-coord">--</span></div>
                 <div class="ap-box"><label>Categoria VMC</label><span id="ap-cat" class="ap-cat-badge">--</span></div>
                 <div class="ap-box"><label>QNH</label><span id="ap-qnh">--</span></div>
                 <div class="ap-box"><label>FIR (estimada)</label><span id="ap-fir-val">--</span><small class="ap-box__note">limites simplificados</small></div>
-                <div class="ap-box"><label>Nascer / pÃ´r</label><span id="ap-sun-val">--</span><small class="ap-box__note">data real</small></div>
+                <div class="ap-box"><label>Nascer / pôr</label><span id="ap-sun-val">--</span><small class="ap-box__note">data real</small></div>
               </div>
             </section>
             <section class="ap-col ap-col--weather ap-weather">
@@ -996,8 +996,8 @@
             </section>
             <section class="ap-col ap-col--ops">
               <div class="ap-section"><label>Facilidades</label><div id="ap-facilities" class="chip-list"></div></div>
-              <div class="ap-section"><label>ComunicaÃ§Ãµes</label><div id="ap-freqs" class="chip-list"></div></div>
-              <div class="ap-section"><label>NavegaÃ§Ã£o</label><div id="ap-navfreqs" class="chip-list"></div></div>
+              <div class="ap-section"><label>Comunicações</label><div id="ap-freqs" class="chip-list"></div></div>
+              <div class="ap-section"><label>Navegação</label><div id="ap-navfreqs" class="chip-list"></div></div>
             </section>
             <section class="ap-col ap-col--runways">
               <div class="ap-section"><label>Pistas</label><div id="ap-rw-diagram" class="ap-rw-diagram"></div><div id="ap-largest-rw" class="ap-largest"><b>Maior pista:</b> --</div><div id="ap-runways" class="chip-list"></div></div>
@@ -1033,8 +1033,8 @@
             <div style="width:32px;height:32px"></div>
           </div>
           <div id="meteo-home" class="meteo-home">
-            <button id="meteo-card-metar" class="meteo-choice" type="button"><span class="meteo-choice__title">METAR</span><span class="meteo-choice__sub">CondiÃ§Ãµes e pistas</span></button>
-            <button id="meteo-card-windy" class="meteo-choice" type="button"><span class="meteo-choice__title">Windy</span><span class="meteo-choice__sub">Mapa meteorolÃ³gico</span></button>
+            <button id="meteo-card-metar" class="meteo-choice" type="button"><span class="meteo-choice__title">METAR</span><span class="meteo-choice__sub">Condições e pistas</span></button>
+            <button id="meteo-card-windy" class="meteo-choice" type="button"><span class="meteo-choice__title">Windy</span><span class="meteo-choice__sub">Mapa meteorológico</span></button>
           </div>
           <div id="meteo-metar" class="meteo-view hidden">
             <div class="meteo-search-wrap">
@@ -1067,8 +1067,8 @@
 
     <section id="view-settings" class="view cfg-page">
       <header class="cfg-head">
-        <button id="cfg-back" class="cfg-back" type="button" data-route="#/"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>InÃ­cio</span></button>
-        <h1>ConfiguraÃ§Ãµes</h1>
+        <button id="cfg-back" class="cfg-back" type="button" data-route="#/"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Início</span></button>
+        <h1>Configurações</h1>
         <button id="support-open" class="support-tile" type="button" aria-label="Abrir suporte">
           <img class="support-tile__icon" src="assets/icons/suporte.png" alt="" draggable="false">
           <span class="support-tile__label">Abrir Suporte</span>
@@ -1080,14 +1080,14 @@
           <div class="cfg-block__head">
             <div>
               <h2 class="cfg-block__title">Simulador de voo</h2>
-              <p class="cfg-block__desc">ConexÃ£o usada para receber posiÃ§Ã£o e telemetria.</p>
+              <p class="cfg-block__desc">Conexão usada para receber posição e telemetria.</p>
             </div>
           </div>
           <div class="cfg-block__row">
             <div class="cfg-block__field">
-              <label class="cfg-field" for="source-select">ConexÃ£o</label>
+              <label class="cfg-field" for="source-select">Conexão</label>
               <select id="source-select">
-                <option value="auto">AutomÃ¡tica</option>
+                <option value="auto">Automática</option>
                 <option value="xplane_web">X-Plane (Web API)</option>
                 <option value="xplane">X-Plane (UDP)</option>
                 <option value="msfs">MSFS (SimConnect)</option>
@@ -1095,7 +1095,7 @@
               </select>
               <div class="cfg-error" data-error="telemetria"></div>
             </div>
-            <p class="cfg-block__help">AutomÃ¡tica reconhece X-Plane (Web API/UDP) e MSFS (SimConnect).</p>
+            <p class="cfg-block__help">Automática reconhece X-Plane (Web API/UDP) e MSFS (SimConnect).</p>
           </div>
         </section>
 
@@ -1104,10 +1104,10 @@
           <button class="cfg-link cfg-simbrief-link" id="cfg-simbrief-id-btn" type="button">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
             <span id="cfg-simbrief-id-label">Definir Pilot ID</span>
-            <span class="cfg-count" id="cfg-simbrief-id-state">NÃ£o definido</span>
+            <span class="cfg-count" id="cfg-simbrief-id-state">Não definido</span>
           </button>
           <input id="sb-id" type="hidden">
-          <p class="cfg-help">O ID importa o seu Ãºltimo OFP. Depois de salvo ele nÃ£o fica visÃ­vel na tela.</p>
+          <p class="cfg-help">O ID importa o seu último OFP. Depois de salvo ele não fica visível na tela.</p>
           <div class="cfg-error" data-error="simbrief"></div>
         </section>
 
@@ -1115,20 +1115,20 @@
           <h2 class="cfg-card__title">Aeronaves</h2>
           <button class="cfg-link" id="cfg-perfis-link" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13l18-8-6 17-3-7-9-2z"/></svg><span>Perfis de aeronave</span><span class="cfg-count" id="cfg-perfis-count">0</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
           <label class="cfg-switch"><input type="checkbox" id="cfg-prefer-toc" checked> Preferir TOC/TOD do perfil</label>
-          <p class="cfg-help">Estimativa simples: velocidade e razÃ£o mÃ©dias, sem degraus de subida nem efeito de peso/ISA.</p>
+          <p class="cfg-help">Estimativa simples: velocidade e razão médias, sem degraus de subida nem efeito de peso/ISA.</p>
         </section>
 
         <section class="cfg-card" id="cfg-card-interface">
           <h2 class="cfg-card__title">Interface</h2>
-          <label class="cfg-inline"><input type="checkbox" id="rail-labels" checked> RÃ³tulos no trilho</label>
-          <p class="cfg-help">Mostra o nome das seÃ§Ãµes ao lado dos Ã­cones no menu lateral.</p>
+          <label class="cfg-inline"><input type="checkbox" id="rail-labels" checked> Rótulos no trilho</label>
+          <p class="cfg-help">Mostra o nome das seções ao lado dos ícones no menu lateral.</p>
         </section>
 
         <h2 class="cfg-cat">Mapa e dados</h2>
         <section class="cfg-card" id="cfg-card-regua">
-          <h2 class="cfg-card__title">RÃ©gua de zoom</h2>
-          <label class="cfg-switch"><input type="checkbox" id="cfg-zoom-readout" checked> Mostrar rÃ©gua no mapa</label>
-          <p class="cfg-help">Exibe ZOOM, escala em m/px e tamanho do Ã­cone no topo do mapa principal e do Plano de Voo. Desligue para liberar a Ã¡rea do mapa; a preferÃªncia fica salva.</p>
+          <h2 class="cfg-card__title">Régua de zoom</h2>
+          <label class="cfg-switch"><input type="checkbox" id="cfg-zoom-readout" checked> Mostrar régua no mapa</label>
+          <p class="cfg-help">Exibe ZOOM, escala em m/px e tamanho do ícone no topo do mapa principal e do Plano de Voo. Desligue para liberar a área do mapa; a preferência fica salva.</p>
         </section>
 
         <section class="cfg-card" id="cfg-card-monitor">
@@ -1139,23 +1139,23 @@
             <button id="cfg-edit-monitor" class="btn small" type="button">Editar layout</button>
             <button id="cfg-open-mirror" class="btn small" type="button">Abrir em tela cheia</button>
           </div>
-          <p class="cfg-help">Escolhe o perfil ativo do Painel de Voo. <b>Editar layout</b> abre o editor de widgets; <b>Abrir em tela cheia</b> esconde o menu e mostra sÃ³ o painel, Ãºtil em um segundo monitor.</p>
+          <p class="cfg-help">Escolhe o perfil ativo do Painel de Voo. <b>Editar layout</b> abre o editor de widgets; <b>Abrir em tela cheia</b> esconde o menu e mostra só o painel, útil em um segundo monitor.</p>
         </section>
 
         <section class="cfg-card" id="cfg-card-terrain">
-          <h2 class="cfg-card__title">AnÃ¡lise de relevo</h2>
-          <label class="cfg-switch"><input type="checkbox" id="cfg-terrain-enabled" checked> Calcular altitudes mÃ­nimas estimadas no plano de voo</label>
+          <h2 class="cfg-card__title">Análise de relevo</h2>
+          <label class="cfg-switch"><input type="checkbox" id="cfg-terrain-enabled" checked> Calcular altitudes mínimas estimadas no plano de voo</label>
           <div class="cfg-terrain-grid">
-            <div><label class="cfg-field" for="cfg-terrain-corridor">Faixa lateral</label><select id="cfg-terrain-corridor"><option value="5">Â±5 NM</option><option value="10" selected>Â±10 NM</option><option value="20">Â±20 NM</option></select></div>
-            <div><label class="cfg-field" for="cfg-terrain-clearance">Folga padrÃ£o (ft)</label><input id="cfg-terrain-clearance" type="number" min="500" step="500" value="1000"></div>
+            <div><label class="cfg-field" for="cfg-terrain-corridor">Faixa lateral</label><select id="cfg-terrain-corridor"><option value="5">±5 NM</option><option value="10" selected>±10 NM</option><option value="20">±20 NM</option></select></div>
+            <div><label class="cfg-field" for="cfg-terrain-clearance">Folga padrão (ft)</label><input id="cfg-terrain-clearance" type="number" min="500" step="500" value="1000"></div>
             <div><label class="cfg-field" for="cfg-terrain-high-clearance">Acima de 5.000 ft (ft)</label><input id="cfg-terrain-high-clearance" type="number" min="1000" step="500" value="2000"></div>
           </div>
-          <p class="cfg-help">Estimativa para simulaÃ§Ã£o. NÃ£o substitui MORA/MEA oficiais. Falha de rede ou de tile nÃ£o altera o plano.</p>
+          <p class="cfg-help">Estimativa para simulação. Não substitui MORA/MEA oficiais. Falha de rede ou de tile não altera o plano.</p>
         </section>
 
         <section class="cfg-card" id="cfg-card-airac">
           <h2 class="cfg-card__title">AIRAC</h2>
-          <div class="airac-head"><span class="airac-main" id="cfg-airac-main">AIRAC --</span><span class="airac-chip" id="cfg-airac-chip">â€”</span></div>
+          <div class="airac-head"><span class="airac-main" id="cfg-airac-main">AIRAC --</span><span class="airac-chip" id="cfg-airac-chip">—</span></div>
           <div class="airac-dates" id="cfg-airac-dates"></div>
           <div class="airac-source" id="cfg-airac-source"></div>
           <div class="airac-note" id="cfg-airac-note"></div>
@@ -1164,17 +1164,17 @@
             <button id="cfg-airac-check" class="btn small" type="button">Verificar agora</button>
             <button id="cfg-airac-reload" class="btn small" type="button">Recarregar</button>
           </div>
-          <div id="cfg-airac-progress" class="cfg-progress hidden">Recarregando navdataâ€¦</div>
-          <p class="cfg-help">Atualize a base no simulador (ou importe em <b>Base de navegaÃ§Ã£o</b>); o app detecta e recarrega sozinho. A base importada Ã© de responsabilidade do usuÃ¡rio.</p>
+          <div id="cfg-airac-progress" class="cfg-progress hidden">Recarregando navdata…</div>
+          <p class="cfg-help">Atualize a base no simulador (ou importe em <b>Base de navegação</b>); o app detecta e recarrega sozinho. A base importada é de responsabilidade do usuário.</p>
         </section>
 
         <section class="cfg-card cfg-card--full cfg-navsrc" id="cfg-card-navsource">
           <div class="cfg-navsrc__head">
             <div>
-              <h2 class="cfg-card__title">Base de navegaÃ§Ã£o</h2>
-              <p class="cfg-navsrc__status" id="cfg-navsrc-status">Verificando a fonte de dadosâ€¦</p>
+              <h2 class="cfg-card__title">Base de navegação</h2>
+              <p class="cfg-navsrc__status" id="cfg-navsrc-status">Verificando a fonte de dados…</p>
             </div>
-            <span class="airac-chip" id="cfg-navsrc-chip">â€”</span>
+            <span class="airac-chip" id="cfg-navsrc-chip">—</span>
           </div>
           <div class="cfg-navsrc__grid">
             <div><span>Fonte em uso</span><b id="cfg-navsrc-origin">--</b></div>
@@ -1189,24 +1189,24 @@
             <button id="cfg-navsrc-clear" class="btn small" type="button" hidden>Remover base importada</button>
             <button id="cfg-navsrc-check" class="btn small" type="button">Verificar agora</button>
           </div>
-          <p class="cfg-help">O app usa a base do servidor na rede (PC) quando disponÃ­vel. Se o servidor nÃ£o estiver acessÃ­vel, usa a base importada no dispositivo onde o servidor estÃ¡ rodando. A importaÃ§Ã£o Ã© manual: vocÃª seleciona os arquivos que jÃ¡ possui e licencia. Nada Ã© enviado para servidores do SimNav.</p>
+          <p class="cfg-help">O app usa a base do servidor na rede (PC) quando disponível. Se o servidor não estiver acessível, usa a base importada no dispositivo onde o servidor está rodando. A importação é manual: você seleciona os arquivos que já possui e licencia. Nada é enviado para servidores do SimNav.</p>
           <p class="cfg-help">A base importada vale por um ciclo AIRAC (28 dias). Quando ela vence, o app avisa: conecte-se ao servidor da rede ou importe uma base atualizada. Arquivos aceitos: <b>earth_nav.dat</b>, <b>earth_fix.dat</b>, <b>earth_awy.dat</b>, <b>apt.dat</b>, a pasta <b>CIFP</b> ou um <b>.zip</b> com eles.</p>
-          <p class="cfg-help cfg-navsrc-legal">O SimNav nÃ£o fornece, nÃ£o vende, nÃ£o baixa e nÃ£o redistribui bases de navegaÃ§Ã£o. O usuÃ¡rio Ã© responsÃ¡vel por possuir a licenÃ§a de uso da base importada. O SimNav nÃ£o Ã© afiliado, patrocinado ou endossado por provedores de dados de navegaÃ§Ã£o.</p>
+          <p class="cfg-help cfg-navsrc-legal">O SimNav não fornece, não vende, não baixa e não redistribui bases de navegação. O usuário é responsável por possuir a licença de uso da base importada. O SimNav não é afiliado, patrocinado ou endossado por provedores de dados de navegação.</p>
           <div class="cfg-error" data-error="navsource"></div>
         </section>
 
-        <h2 class="cfg-cat">Aeronave e gravaÃ§Ã£o</h2>
+        <h2 class="cfg-cat">Aeronave e gravação</h2>
         <section class="cfg-card cfg-card--half cfg-aircraft" id="cfg-card-aeronave">
-          <h2 class="cfg-card__title">Ãcone da aeronave</h2>
+          <h2 class="cfg-card__title">Ícone da aeronave</h2>
           <div class="aircraft-layout">
             <div class="aircraft-col">
               <div class="aircraft-picker">
                 <button class="aircraft-model-current" id="aircraft-model-toggle" type="button" aria-expanded="false" aria-controls="aircraft-model-grid">
                   <span class="aircraft-model-current__thumb" id="aircraft-model-current-thumb"></span>
-                  <span class="aircraft-model-current__text"><b id="aircraft-model-current-name">â€”</b><small>Clique para trocar o modelo</small></span>
+                  <span class="aircraft-model-current__text"><b id="aircraft-model-current-name">—</b><small>Clique para trocar o modelo</small></span>
                   <svg class="aircraft-model-current__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
                 </button>
-                <div class="aircraft-model-grid" id="aircraft-model-grid" role="group" aria-label="Modelo do Ã­cone da aeronave" hidden></div>
+                <div class="aircraft-model-grid" id="aircraft-model-grid" role="group" aria-label="Modelo do ícone da aeronave" hidden></div>
               </div>
               <details class="cfg-fold" id="aircraft-fold-color">
                 <summary>
@@ -1215,8 +1215,8 @@
                 </summary>
                 <div class="cfg-fold__body">
                   <div class="cfg-field">Cor</div>
-                  <div class="aircraft-palette" id="aircraft-palette" role="group" aria-label="Cor do Ã­cone da aeronave"></div>
-                  <div class="aircraft-color-hint">A cor vale somente para o modelo selecionado; cada modelo mantÃ©m a sua.</div>
+                  <div class="aircraft-palette" id="aircraft-palette" role="group" aria-label="Cor do ícone da aeronave"></div>
+                  <div class="aircraft-color-hint">A cor vale somente para o modelo selecionado; cada modelo mantém a sua.</div>
                 </div>
               </details>
               <details class="cfg-fold" id="aircraft-fold-size">
@@ -1230,15 +1230,15 @@
                     <input id="m-size" type="range" min="24" max="96" step="2" value="48">
                     <output id="m-size-value" for="m-size">48 px</output>
                   </div>
-                  <button class="btn small" id="aircraft-spin" type="button">Girar prÃ©via</button>
+                  <button class="btn small" id="aircraft-spin" type="button">Girar prévia</button>
                 </div>
               </details>
             </div>
             <div class="aircraft-col aircraft-col--preview">
-              <div class="cfg-field">PrÃ©-visualizaÃ§Ã£o</div>
+              <div class="cfg-field">Pré-visualização</div>
               <div class="aircraft-preview">
-                <div class="aircraft-preview__box aircraft-preview__box--light" id="aircraft-preview-light" aria-label="PrÃ©via sobre fundo claro"></div>
-                <div class="aircraft-preview__box aircraft-preview__box--dark" id="aircraft-preview-dark" aria-label="PrÃ©via sobre fundo escuro"></div>
+                <div class="aircraft-preview__box aircraft-preview__box--light" id="aircraft-preview-light" aria-label="Prévia sobre fundo claro"></div>
+                <div class="aircraft-preview__box aircraft-preview__box--dark" id="aircraft-preview-dark" aria-label="Prévia sobre fundo escuro"></div>
               </div>
             </div>
           </div>
@@ -1250,11 +1250,11 @@
             <div class="wind-col">
               <details class="cfg-fold" id="wind-fold-position">
                 <summary>
-                  <span class="cfg-fold__title">PosiÃ§Ã£o no mapa</span>
+                  <span class="cfg-fold__title">Posição no mapa</span>
                   <svg class="cfg-fold__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
                 </summary>
                 <div class="cfg-fold__body">
-                  <div class="wind-position-grid" id="wind-position-grid" role="group" aria-label="PosiÃ§Ã£o do indicador de vento"></div>
+                  <div class="wind-position-grid" id="wind-position-grid" role="group" aria-label="Posição do indicador de vento"></div>
                   <div class="aircraft-size-row">
                     <label class="cfg-field" for="wind-offset-x">Horizontal</label>
                     <input id="wind-offset-x" type="range" min="-200" max="200" step="5" value="0">
@@ -1265,7 +1265,7 @@
                     <input id="wind-offset-y" type="range" min="-200" max="200" step="5" value="0">
                     <output id="wind-offset-y-value" for="wind-offset-y">0 px</output>
                   </div>
-                  <div class="wind-offset-hint">Os deslocamentos somam Ã  posiÃ§Ã£o escolhida: valem para cima/baixo e esquerda/direita em qualquer preset.</div>
+                  <div class="wind-offset-hint">Os deslocamentos somam à posição escolhida: valem para cima/baixo e esquerda/direita em qualquer preset.</div>
                 </div>
               </details>
               <details class="cfg-fold" id="wind-fold-colors">
@@ -1294,7 +1294,7 @@
                     <output id="wind-size-value" for="wind-size">70%</output>
                   </div>
                   <div class="aircraft-size-row">
-                    <label class="cfg-field" for="wind-symbol-size">SÃ­mbolo do vento</label>
+                    <label class="cfg-field" for="wind-symbol-size">Símbolo do vento</label>
                     <input id="wind-symbol-size" type="range" min="50" max="150" step="5" value="80">
                     <output id="wind-symbol-size-value" for="wind-symbol-size">80%</output>
                   </div>
@@ -1310,16 +1310,16 @@
                   </div>
                 </div>
               </details>
-              <button class="btn small" id="wind-reset" type="button">Restaurar padrÃ£o</button>
+              <button class="btn small" id="wind-reset" type="button">Restaurar padrão</button>
             </div>
             <div class="wind-col wind-col--preview">
-              <div class="cfg-field">PrÃ©-visualizaÃ§Ã£o</div>
+              <div class="cfg-field">Pré-visualização</div>
               <div class="wind-preview__box" id="wind-preview">
                 <div class="map-wind map-wind--preview" id="wind-preview-widget">
                   <div class="map-wind__inner">
                     <img class="map-wind__symbol" src="assets/icons/icone-vento.svg" alt="">
                     <span class="map-wind__arrow" data-wind-arrow><img src="assets/icons/icone-seta.svg" alt=""></span>
-                    <span class="map-wind__label"><span>323Â° M</span><span>9 kts</span></span>
+                    <span class="map-wind__label"><span>323° M</span><span>9 kts</span></span>
                   </div>
                 </div>
               </div>
@@ -1337,37 +1337,37 @@
             <span class="cfg-recorder__badge">FDR</span>
           </div>
           <div class="cfg-recorder__stats">
-            <div><span>DuraÃ§Ã£o</span><b id="cfg-recorder-time">00:00</b></div>
+            <div><span>Duração</span><b id="cfg-recorder-time">00:00</b></div>
             <div><span>Amostras</span><b id="cfg-recorder-samples">0</b></div>
             <div><span>Tamanho</span><b id="cfg-recorder-size">0 B</b></div>
           </div>
           <div class="cfg-row">
-            <button id="cfg-recorder-toggle" class="btn small cfg-recorder__toggle" type="button">Iniciar gravaÃ§Ã£o</button>
+            <button id="cfg-recorder-toggle" class="btn small cfg-recorder__toggle" type="button">Iniciar gravação</button>
             <button id="cfg-recorder-open" class="btn small" type="button">Abrir FDR</button>
           </div>
-          <p class="cfg-help">O FDR grava posiÃ§Ã£o, altitude, velocidades, atitude, combustÃ­vel, motor e vento a cada segundo. Ao encerrar, gera o KML para Google Earth, o CSV e o relatÃ³rio do voo. Nada Ã© gravado sem vocÃª iniciar.</p>
+          <p class="cfg-help">O FDR grava posição, altitude, velocidades, atitude, combustível, motor e vento a cada segundo. Ao encerrar, gera o KML para Google Earth, o CSV e o relatório do voo. Nada é gravado sem você iniciar.</p>
           <div class="cfg-error" data-error="recorder"></div>
         </section>
 
         <details class="cfg-card cfg-card--full" id="cfg-advanced">
-          <summary>AVANÃ‡ADO</summary>
+          <summary>AVANÇADO</summary>
           <div class="cfg-advanced-body">
             <div class="cfg-sim-detect" id="cfg-sim-detect" role="status">
-              <div class="cfg-sim-detect__title" id="cfg-sim-detect-title">Detectando simuladoresâ€¦</div>
+              <div class="cfg-sim-detect__title" id="cfg-sim-detect-title">Detectando simuladores…</div>
               <div class="cfg-sim-detect__detail" id="cfg-sim-detect-detail"></div>
               <div class="cfg-sim-detect__warning hidden" id="cfg-sim-detect-warning"></div>
             </div>
             <div class="cfg-grid2">
-              <div><label class="cfg-field" for="n-root">Raiz do X-Plane <span class="cfg-auto-tag">automÃ¡tico</span></label><input id="n-root" type="text" placeholder="Detectado automaticamente"></div>
-              <div><label class="cfg-field" for="n-custom">Custom Data <span class="cfg-auto-tag">automÃ¡tico</span></label><input id="n-custom" type="text" placeholder="Detectado automaticamente"></div>
-              <div><label class="cfg-field" for="n-apt">apt.dat <span class="cfg-auto-tag">automÃ¡tico</span></label><input id="n-apt" type="text" placeholder="Detectado automaticamente"></div>
+              <div><label class="cfg-field" for="n-root">Raiz do X-Plane <span class="cfg-auto-tag">automático</span></label><input id="n-root" type="text" placeholder="Detectado automaticamente"></div>
+              <div><label class="cfg-field" for="n-custom">Custom Data <span class="cfg-auto-tag">automático</span></label><input id="n-custom" type="text" placeholder="Detectado automaticamente"></div>
+              <div><label class="cfg-field" for="n-apt">apt.dat <span class="cfg-auto-tag">automático</span></label><input id="n-apt" type="text" placeholder="Detectado automaticamente"></div>
             </div>
-            <p class="cfg-help">Os caminhos sÃ£o preenchidos sozinhos na abertura do app. Os campos continuam editÃ¡veis apenas como exceÃ§Ã£o para instalaÃ§Ãµes fora do padrÃ£o; use <b>Detectar novamente</b> para voltar ao automÃ¡tico.</p>
+            <p class="cfg-help">Os caminhos são preenchidos sozinhos na abertura do app. Os campos continuam editáveis apenas como exceção para instalações fora do padrão; use <b>Detectar novamente</b> para voltar ao automático.</p>
             <div class="cfg-row">
               <button id="cfg-detect" class="btn small" type="button">Detectar novamente</button>
-              <button id="cfg-copy-diag" class="btn small" type="button">Copiar diagnÃ³stico</button>
+              <button id="cfg-copy-diag" class="btn small" type="button">Copiar diagnóstico</button>
             </div>
-            <label class="cfg-switch"><input type="checkbox" id="cfg-head-up"> Head-up: manter a aeronave no topo do mapa (desligado por padrÃ£o)</label>
+            <label class="cfg-switch"><input type="checkbox" id="cfg-head-up"> Head-up: manter a aeronave no topo do mapa (desligado por padrão)</label>
             <label class="cfg-switch"><input type="checkbox" id="cfg-sim-track"> Modo de teste: aeronave virtual percorrendo o plano de voo (sem simulador)</label>
             <div class="aircraft-size-row">
               <label class="lbl" for="cfg-sim-speed">Velocidade do teste</label>
@@ -1375,43 +1375,43 @@
               <output id="cfg-sim-speed-out" for="cfg-sim-speed">480 KT</output>
             </div>
             <div class="cfg-error" data-error="simSpeed"></div>
-            <p class="cfg-help">Move o Ã­cone pela rota do plano ativo com rumo calculado em cada trecho. A velocidade Ã© ajustÃ¡vel ao vivo e nÃ£o altera a rota. Arraste o mapa para soltar o seguimento; desmarque para voltar Ã  telemetria real.</p>
+            <p class="cfg-help">Move o ícone pela rota do plano ativo com rumo calculado em cada trecho. A velocidade é ajustável ao vivo e não altera a rota. Arraste o mapa para soltar o seguimento; desmarque para voltar à telemetria real.</p>
             <div class="cfg-subtitle">Vento no mapa</div>
             <label class="cfg-field" for="cfg-wind-source">Fonte do vento</label>
             <select id="cfg-wind-source" class="cfg-input">
               <option value="sim">Simulador (telemetria)</option>
               <option value="off">Desligado</option>
             </select>
-            <p class="cfg-help">Quando ativo, o SimNav usa o vento do simulador (MSFS ou X-Plane) para calcular a correÃ§Ã£o de deriva (WCA) com TAS e girar o aviÃ£o na direÃ§Ã£o que mantÃ©m a rota. Desligado: proa sem correÃ§Ã£o.</p>
-            <div class="cfg-subtitle">DiagnÃ³stico da conexÃ£o</div>
-            <label class="cfg-switch"><input type="checkbox" id="cfg-telemetry-debug"> Registrar eventos de conexÃ£o/telemetria e mostrar valores brutos</label>
+            <p class="cfg-help">Quando ativo, o SimNav usa o vento do simulador (MSFS ou X-Plane) para calcular a correção de deriva (WCA) com TAS e girar o avião na direção que mantém a rota. Desligado: proa sem correção.</p>
+            <div class="cfg-subtitle">Diagnóstico da conexão</div>
+            <label class="cfg-switch"><input type="checkbox" id="cfg-telemetry-debug"> Registrar eventos de conexão/telemetria e mostrar valores brutos</label>
             <div class="cfg-row">
-              <button id="telemetry-debug-refresh" class="btn small" type="button">Atualizar diagnÃ³stico</button>
+              <button id="telemetry-debug-refresh" class="btn small" type="button">Atualizar diagnóstico</button>
             </div>
             <div class="telemetry-invalid-banner hidden" id="telemetry-invalid-banner"></div>
             <div class="telemetry-debug-panel hidden" id="telemetry-debug-panel">
-              <div class="telemetry-debug-meta" id="telemetry-debug-meta">Aguardando telemetriaâ€¦</div>
+              <div class="telemetry-debug-meta" id="telemetry-debug-meta">Aguardando telemetria…</div>
               <div class="telemetry-debug-parking" id="telemetry-debug-parking"></div>
-              <div class="telemetry-debug-vectors" id="telemetry-debug-vectors">Aguardando vetoresâ€¦</div>
+              <div class="telemetry-debug-vectors" id="telemetry-debug-vectors">Aguardando vetores…</div>
               <div class="telemetry-debug-measure">
-                <div class="cfg-subtitle">Registro entre aeroportos (diagnÃ³stico)</div>
-                <p class="cfg-help">Registre Aâ†’B, Aâ†’C e a distÃ¢ncia lateral Aâ†’D em cada aeroporto. Os campos sÃ£o preenchidos com a leitura atual, mas podem ser editados para comparar outra sessÃ£o/outro aeroporto. Nada disso altera a posiÃ§Ã£o da aeronave.</p>
+                <div class="cfg-subtitle">Registro entre aeroportos (diagnóstico)</div>
+                <p class="cfg-help">Registre A→B, A→C e a distância lateral A→D em cada aeroporto. Os campos são preenchidos com a leitura atual, mas podem ser editados para comparar outra sessão/outro aeroporto. Nada disso altera a posição da aeronave.</p>
                 <div class="telemetry-measure-grid">
                   <label>ICAO <input id="dbg-measure-icao" value="SBGO" maxlength="8"></label>
-                  <label>Aâ†’B m <input id="dbg-measure-b-m" type="number" step="0.01"></label>
-                  <label>Aâ†’B rumoÂ° <input id="dbg-measure-b-brg" type="number" step="0.01"></label>
-                  <label>Aâ†’C m <input id="dbg-measure-c-m" type="number" step="0.01"></label>
-                  <label>Aâ†’C rumoÂ° <input id="dbg-measure-c-brg" type="number" step="0.01"></label>
-                  <label>Aâ†’D lateral m <input id="dbg-measure-d-m" type="number" step="0.01"></label>
-                  <label class="wide">ObservaÃ§Ã£o <input id="dbg-measure-note" placeholder="ex.: eixo da cabeceira 14" maxlength="120"></label>
+                  <label>A→B m <input id="dbg-measure-b-m" type="number" step="0.01"></label>
+                  <label>A→B rumo° <input id="dbg-measure-b-brg" type="number" step="0.01"></label>
+                  <label>A→C m <input id="dbg-measure-c-m" type="number" step="0.01"></label>
+                  <label>A→C rumo° <input id="dbg-measure-c-brg" type="number" step="0.01"></label>
+                  <label>A→D lateral m <input id="dbg-measure-d-m" type="number" step="0.01"></label>
+                  <label class="wide">Observação <input id="dbg-measure-note" placeholder="ex.: eixo da cabeceira 14" maxlength="120"></label>
                 </div>
                 <div class="cfg-row">
-                  <button id="dbg-measure-add" class="btn small" type="button">Registrar mediÃ§Ã£o</button>
+                  <button id="dbg-measure-add" class="btn small" type="button">Registrar medição</button>
                   <button id="dbg-measure-clear" class="btn small" type="button">Limpar registros</button>
                 </div>
                 <div class="telemetry-debug-scroll telemetry-measure-scroll">
                   <table class="telemetry-debug-table">
-                    <thead><tr><th>ICAO</th><th>Aâ†’B</th><th>Aâ†’C</th><th>Aâ†’D lateral</th><th>ObservaÃ§Ã£o</th><th>Hora</th><th></th></tr></thead>
+                    <thead><tr><th>ICAO</th><th>A→B</th><th>A→C</th><th>A→D lateral</th><th>Observação</th><th>Hora</th><th></th></tr></thead>
                     <tbody id="dbg-measure-rows"></tbody>
                   </table>
                 </div>
@@ -1430,7 +1430,7 @@
       </div>
       <footer class="cfg-foot">
         <span id="cfg-save-state" class="cfg-save-state">Tudo salvo</span>
-        <button id="cfg-discard" class="cfg-action" type="button" aria-label="Descartar alteraÃ§Ãµes">
+        <button id="cfg-discard" class="cfg-action" type="button" aria-label="Descartar alterações">
           <svg class="cfg-action__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 4h11l5 5v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/>
             <path d="M8 4v6h7V4"/>
@@ -1439,7 +1439,7 @@
           </svg>
           <span>Descartar</span>
         </button>
-        <button id="cfg-save" class="cfg-action cfg-action--primary" type="button" aria-label="Salvar alteraÃ§Ãµes">
+        <button id="cfg-save" class="cfg-action cfg-action--primary" type="button" aria-label="Salvar alterações">
           <svg class="cfg-action__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 4h11l5 5v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/>
             <path d="M8 4v6h7V4"/>
@@ -1467,7 +1467,7 @@
     <div class="confirm-dialog__card">
       <div class="confirm-dialog__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></svg></div>
       <h2 id="plan-clear-title">Limpar o plano atual?</h2>
-      <p id="plan-clear-text">Remove a rota do mapa e do Painel de Voo. O OFP no SimBrief nÃ£o Ã© afetado.</p>
+      <p id="plan-clear-text">Remove a rota do mapa e do Painel de Voo. O OFP no SimBrief não é afetado.</p>
       <div class="confirm-dialog__actions">
         <button id="plan-clear-cancel" class="confirm-dialog__cancel" type="button">Cancelar</button>
         <button id="plan-clear-confirm" class="confirm-dialog__confirm" type="button">Limpar</button>
@@ -1482,7 +1482,7 @@
       <div class="confirm-dialog__actions" id="app-dialog-actions"></div>
     </div>
   </div>
-  <!-- Seletor do clique: janela prÃ³pria para nÃ£o apagar a janela do corredor
+  <!-- Seletor do clique: janela própria para não apagar a janela do corredor
        (que fica escondida enquanto o piloto aponta no mapa). -->
   <div id="candidate-dialog" class="confirm-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="candidate-dialog-title" aria-describedby="candidate-dialog-text">
     <div class="confirm-dialog__card">
@@ -1497,14 +1497,14 @@
     <div class="viewer-bar">
       <div class="viewer-title" id="viewer-title">Carta</div>
       <div class="viewer-actions">
-        <button id="v-back" class="btn small hidden" type="button" title="Voltar Ã  lista de cartas" aria-label="Voltar Ã  lista de cartas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Voltar</button>
-        <button id="v-prev" class="btn small" type="button" title="PÃ¡gina anterior / carta anterior" aria-label="PÃ¡gina anterior ou carta anterior"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
-        <button id="v-next" class="btn small" type="button" title="PrÃ³xima pÃ¡gina / prÃ³xima carta" aria-label="PrÃ³xima pÃ¡gina ou prÃ³xima carta"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button id="v-back" class="btn small hidden" type="button" title="Voltar à lista de cartas" aria-label="Voltar à lista de cartas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Voltar</button>
+        <button id="v-prev" class="btn small" type="button" title="Página anterior / carta anterior" aria-label="Página anterior ou carta anterior"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <button id="v-next" class="btn small" type="button" title="Próxima página / próxima carta" aria-label="Próxima página ou próxima carta"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button id="v-pin" class="btn small" type="button" title="Fixar no voo" aria-label="Fixar no voo"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z"/></svg></button>
         <button id="v-night" class="btn small" type="button" title="Modo noturno" aria-label="Modo noturno"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg></button>
         <button id="v-fit" class="btn small" type="button" title="Maximizar" aria-label="Maximizar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
-        <button id="v-rotate-left" class="btn small" type="button" title="Rotacionar 90Â° Ã  esquerda" aria-label="Rotacionar 90Â° Ã  esquerda"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 5.7M4 4v7h7"/></svg></button>
-        <button id="v-rotate" class="btn small" type="button" title="Rotacionar 90Â° Ã  direita" aria-label="Rotacionar 90Â° Ã  direita"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+        <button id="v-rotate-left" class="btn small" type="button" title="Rotacionar 90° à esquerda" aria-label="Rotacionar 90° à esquerda"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 5.7M4 4v7h7"/></svg></button>
+        <button id="v-rotate" class="btn small" type="button" title="Rotacionar 90° à direita" aria-label="Rotacionar 90° à direita"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
         <button id="v-full" class="btn small" type="button" title="Tela cheia" aria-label="Tela cheia"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg></button>
         <button id="v-zoom-out" class="btn small" type="button" title="Reduzir" aria-label="Reduzir"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
         <span id="v-zoom" class="badge">100%</span>
@@ -1521,18 +1521,18 @@
 
   <div id="up-dialog" class="up-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="up-dialog-title">
     <div class="up-dialog__head">
-      <strong id="up-dialog-title">Salvar ponto de usuÃ¡rio</strong>
-      <button id="up-dialog-close" type="button" aria-label="Fechar">Ã—</button>
+      <strong id="up-dialog-title">Salvar ponto de usuário</strong>
+      <button id="up-dialog-close" type="button" aria-label="Fechar">×</button>
     </div>
     <form id="up-form" novalidate>
       <div class="up-grid2">
         <div>
-          <label class="lbl" for="up-ident">IdentificaÃ§Ã£o / nome do waypoint</label>
+          <label class="lbl" for="up-ident">Identificação / nome do waypoint</label>
           <input id="up-ident" class="plan-field" type="text" maxlength="80" autocomplete="off" spellcheck="false" required
             placeholder="Ex.: Seongsan Ilchulbong">
         </div>
         <div>
-          <label class="lbl" for="up-region">RegiÃ£o / paÃ­s</label>
+          <label class="lbl" for="up-region">Região / país</label>
           <input id="up-region" class="plan-field" type="text" maxlength="80" autocomplete="off" spellcheck="false"
             placeholder="Ex.: Coreia do Sul">
         </div>
@@ -1550,16 +1550,16 @@
       <div>
         <label class="lbl" for="up-name">Nome alternativo (opcional)</label>
         <input id="up-name" class="plan-field" type="text" maxlength="80" autocomplete="off"
-          placeholder="Se vazio, usa a identificaÃ§Ã£o acima">
+          placeholder="Se vazio, usa a identificação acima">
       </div>
       <div>
-        <label class="lbl" for="up-desc">DescriÃ§Ã£o / observaÃ§Ã£o</label>
+        <label class="lbl" for="up-desc">Descrição / observação</label>
         <textarea id="up-desc" class="plan-field" maxlength="240" rows="3"
-          placeholder="AnotaÃ§Ã£o livre (nÃ£o aparece na rota)"></textarea>
+          placeholder="Anotação livre (não aparece na rota)"></textarea>
       </div>
       <div id="up-add-route-row" class="up-add-route">
-        <label><input id="up-add-route" type="checkbox" checked> Adicionar Ã  rota agora</label>
-        <span id="up-add-route-hint">O ponto entra na rota agora e continua salvo no catÃ¡logo.</span>
+        <label><input id="up-add-route" type="checkbox" checked> Adicionar à rota agora</label>
+        <span id="up-add-route-hint">O ponto entra na rota agora e continua salvo no catálogo.</span>
       </div>
       <div id="up-hint" class="up-hint" aria-live="polite"></div>
       <div id="up-error" class="up-error" role="alert" aria-live="polite"></div>

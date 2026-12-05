@@ -1,97 +1,104 @@
-"""Armazenamento de anexos do chat (S3-compatível: Backblaze B2, R2, MinIO).
+"""Local SQLite storage for saved SimBrief OFPs (project spec section 3)."""
 
-Sem configuração usa o disco local (útil para teste). Em produção, configure as
-variáveis ``OBJECT_STORAGE_*`` para o bucket. O código é o mesmo para Backblaze
-B2 e Cloudflare R2, que falam S3.
-"""
-
-from __future__ import annotations
-
-import asyncio
-import os
-import re
-import uuid
+import json
+import sqlite3
+import threading
+from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
 
 
-def _safe_name(name: str, limit: int = 80) -> str:
-    name = (name or "arquivo").strip().replace("\\", "/").split("/")[-1]
-    name = re.sub(r"[^A-Za-z0-9._-]+", "_", name).strip("._-")
-    return (name or "arquivo")[:limit]
-
-
-class Storage:
-    def __init__(self) -> None:
-        self.endpoint = os.environ.get("OBJECT_STORAGE_ENDPOINT", "").strip()
-        self.region = os.environ.get("OBJECT_STORAGE_REGION", "").strip() or "us-east-1"
-        self.bucket = os.environ.get("OBJECT_STORAGE_BUCKET", "").strip()
-        self.key_id = os.environ.get("OBJECT_STORAGE_KEY_ID", "").strip()
-        self.app_key = os.environ.get("OBJECT_STORAGE_APP_KEY", "").strip()
-        self.prefix = (
-            os.environ.get("OBJECT_STORAGE_PREFIX", "chat").strip().strip("/") or "chat"
-        )
-        support_dir = Path(
-            os.environ.get("SIMNAV_SUPPORT_DIR", "recordings/support")
-        ).resolve()
-        self.local_dir = support_dir / "chat_uploads"
-        self.local_dir.mkdir(parents=True, exist_ok=True)
-        self.public_base = (
-            os.environ.get("SIMNAV_PUBLIC_BASE_URL")
-            or os.environ.get("RENDER_EXTERNAL_URL")
-            or ""
-        ).rstrip("/")
-
-        self.enabled = bool(
-            self.endpoint and self.bucket and self.key_id and self.app_key
-        )
-        self.s3 = None
-        if self.enabled:
-            import boto3  # importado só quando há bucket configurado
-
-            self.s3 = boto3.client(
-                "s3",
-                endpoint_url=self.endpoint,
-                region_name=self.region,
-                aws_access_key_id=self.key_id,
-                aws_secret_access_key=self.app_key,
+class Database:
+    def __init__(self, path="simnav.db"):
+        self.path = str(path)
+        self._lock = threading.Lock()
+        Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        with self._session() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS plans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    dep TEXT NOT NULL DEFAULT '',
+                    arr TEXT NOT NULL DEFAULT '',
+                    flight_number TEXT NOT NULL DEFAULT '',
+                    aircraft TEXT NOT NULL DEFAULT '',
+                    route TEXT NOT NULL DEFAULT '',
+                    plan TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_plans_created ON plans(created_at DESC)"
             )
 
-    def build_key(self, conversation_id: str, filename: str) -> str:
-        conv = re.sub(r"[^A-Za-z0-9_-]+", "_", conversation_id or "conv")
-        return f"{self.prefix}/{conv}/{uuid.uuid4().hex}-{_safe_name(filename)}"
+    @contextmanager
+    def _session(self):
+        with self._lock:
+            conn = sqlite3.connect(self.path, timeout=10)
+            conn.row_factory = sqlite3.Row
+            try:
+                yield conn
+                conn.commit()
+            finally:
+                conn.close()
 
-    async def put(self, key: str, data: bytes, content_type: str) -> None:
-        if self.enabled and self.s3:
-            await asyncio.to_thread(
-                self.s3.put_object,
-                Bucket=self.bucket,
-                Key=key,
-                Body=data,
-                ContentType=content_type or "application/octet-stream",
+    def save_plan(self, plan):
+        if not isinstance(plan, dict):
+            raise ValueError("plano inválido")
+        dep = str(plan.get("dep") or "").upper().strip()
+        arr = str(plan.get("arr") or "").upper().strip()
+        if not dep and not arr:
+            raise ValueError("plano sem origem/destino")
+        created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        with self._session() as conn:
+            cursor = conn.execute(
+                "INSERT INTO plans (dep, arr, flight_number, aircraft, route, plan, created_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    dep,
+                    arr,
+                    str(plan.get("flight_number") or ""),
+                    str(plan.get("aircraft") or ""),
+                    str(plan.get("route") or ""),
+                    json.dumps(plan, ensure_ascii=False),
+                    created_at,
+                ),
             )
-            return
-        path = self.local_dir / key
-        path.parent.mkdir(parents=True, exist_ok=True)
-        await asyncio.to_thread(path.write_bytes, data)
+            return cursor.lastrowid
 
-    async def url(self, key: str, expires: int = 86400) -> str:
-        if self.enabled and self.s3:
-            return await asyncio.to_thread(
-                self.s3.generate_presigned_url,
-                "get_object",
-                Params={"Bucket": self.bucket, "Key": key},
-                ExpiresIn=expires,
-            )
-        return f"{self.public_base}/api/chat/files/{key}"
+    def list_plans(self, limit=20):
+        limit = max(1, min(int(limit), 100))
+        with self._session() as conn:
+            rows = conn.execute(
+                "SELECT id, dep, arr, flight_number, aircraft, created_at"
+                " FROM plans ORDER BY created_at DESC, id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [dict(row) for row in rows]
 
-    def local_path(self, key: str) -> Optional[Path]:
-        """Resolve um caminho local com proteção contra path traversal."""
-        if self.enabled or not key:
+    def get_plan(self, plan_id):
+        with self._session() as conn:
+            row = conn.execute(
+                "SELECT id, dep, arr, flight_number, aircraft, route, plan, created_at"
+                " FROM plans WHERE id = ?",
+                (int(plan_id),),
+            ).fetchone()
+        if row is None:
             return None
+        entry = dict(row)
         try:
-            path = (self.local_dir / key).resolve()
-            path.relative_to(self.local_dir)
-        except (OSError, ValueError):
+            entry["plan"] = json.loads(entry["plan"])
+        except (TypeError, ValueError):
             return None
-        return path if path.is_file() else None
+        return entry
+
+    def delete_plan(self, plan_id):
+        with self._session() as conn:
+            cursor = conn.execute("DELETE FROM plans WHERE id = ?", (int(plan_id),))
+            return cursor.rowcount > 0
+
+    def count(self):
+        with self._session() as conn:
+            row = conn.execute("SELECT COUNT(*) AS n FROM plans").fetchone()
+        return int(row["n"])

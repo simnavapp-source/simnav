@@ -66,7 +66,7 @@ from simnav.chat_store import (  # noqa: E402
     serialize_conversation,
     serialize_message,
 )
-from simnav.storage import Storage  # noqa: E402
+from simnav.file_store import Storage  # noqa: E402
 
 MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
 
