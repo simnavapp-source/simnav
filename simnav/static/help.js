@@ -11,6 +11,7 @@
   var ASK_TIMEOUT_MS = 70000;
   var SLOW_NOTICE_MS = 9000;
   var SUPPORT_ICON = "assets/icons/suporte.png";
+  var HELP_ICON = "assets/icons/ajuda.png";
   var BOT_NAME = "Alex";
 
   var SCREENS = {
@@ -105,9 +106,28 @@
     return node;
   }
 
-  function screenInfo() {
+  // A tela ativa é a fonte da verdade: alguns atalhos internos (tiles da tela
+  // inicial) trocam de view sem mudar o hash da URL.
+  var VIEW_SCREENS = {
+    "view-launcher": "#/",
+    "view-home": "#/",
+    "view-map": "#/mapa",
+    "view-route": "#/plano-voo",
+    "view-instr": "#/painel-voo",
+    "view-charts": "#/pesquisar",
+    "view-clima": "#/clima",
+    "view-settings": "#/config",
+  };
+
+  function routeKey() {
+    var active = document.querySelector(".view.active");
+    if (active && VIEW_SCREENS[active.id]) return VIEW_SCREENS[active.id];
     var hash = (location.hash || "#/").toLowerCase();
-    return SCREENS[hash] || SCREENS["#/"];
+    return SCREENS[hash] ? hash : "#/";
+  }
+
+  function screenInfo() {
+    return SCREENS[routeKey()] || SCREENS["#/"];
   }
 
   function setStatus(text, kind) {
@@ -146,7 +166,7 @@
       "aria-label": "Ajuda com IA",
     }, [
       el("header", { class: "help-head" }, [
-        el("img", { class: "help-head__icon", src: SUPPORT_ICON, alt: "" }),
+        el("img", { class: "help-head__icon", src: HELP_ICON, alt: "" }),
         el("div", { class: "help-head__titles" }, [
           el("h2", { class: "help-head__title", text: "Ajuda com IA" }),
           el("p", { class: "help-head__sub", text: BOT_NAME + " responde sobre esta tela" }),
@@ -230,12 +250,19 @@
 
   function welcome() {
     var info = screenInfo();
+    els.tips.hidden = false;
     addBot(
       "Olá! Sou o " + BOT_NAME + ", assistente do SimNav. Estou vendo a tela " +
         info.name + ". Descreva o problema ou o que você quer fazer nessa tela " +
         "que eu tento ajudar."
     );
     renderTips(info);
+  }
+
+  function syncScreen() {
+    var info = screenInfo();
+    els.screen.textContent = "Tela atual: " + info.name;
+    if (!els.tips.hidden) renderTips(info);
   }
 
   function clearChat() {
@@ -305,7 +332,7 @@
       var data = await requestAnswer({
         question: question,
         history: history.slice(-6),
-        context: { screen: info.name, route: location.hash || "#/" },
+        context: { screen: info.name, route: routeKey() },
       });
       pending.remove();
       var kind = data.available === false ? "err" : "bot";
@@ -344,12 +371,9 @@
   function open() {
     build();
     lastFocus = document.activeElement;
-    var info = screenInfo();
-    els.screen.textContent = "Tela atual: " + info.name;
+    syncScreen();
     if (!els.chat.children.length) {
       welcome();
-    } else {
-      renderTips(info);
     }
     overlay.classList.add("is-open");
     overlay.setAttribute("aria-hidden", "false");
@@ -375,10 +399,20 @@
       type: "button",
       "aria-label": "Ajuda com IA",
       title: "Ajuda com IA",
-      text: "?",
       onclick: open,
-    });
+    }, [
+      el("img", { class: "help-fab__icon", src: HELP_ICON, alt: "" }),
+    ]);
     document.body.appendChild(fab);
+
+    if (typeof MutationObserver !== "undefined") {
+      var observer = new MutationObserver(function () {
+        if (overlay && overlay.classList.contains("is-open")) syncScreen();
+      });
+      document.querySelectorAll(".view").forEach(function (view) {
+        observer.observe(view, { attributes: true, attributeFilter: ["class"] });
+      });
+    }
   }
 
   if (document.readyState === "loading") {
