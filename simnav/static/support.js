@@ -7,6 +7,7 @@
   var ENDPOINT_REPORT = "/api/support/report";
   var ENDPOINT_ASK = "/api/support/ask";
   var PROVIDER_LABELS = { gemini: "Gemini (gratuito)", groq: "Groq (gratuito)" };
+  var BOT_USERNAME = "simnav_bot";
 
   var overlay = null;
   var els = {};
@@ -208,6 +209,13 @@
         "Recebido. Protocolo: ", el("b", { text: data.id }), ".",
       ]));
       els.reportResult.appendChild(el("div", { text: data.note || "" }));
+      if (data.id) {
+        els.reportResult.appendChild(el("p", {
+          class: "support-hint",
+          text: "Para receber a resposta no Telegram, envie /start " + data.id +
+            " para @" + BOT_USERNAME + ".",
+        }));
+      }
       setStatus(els.reportStatus, "Relato registrado.", "ok");
       els.message.value = "";
       els.fileInput.value = "";

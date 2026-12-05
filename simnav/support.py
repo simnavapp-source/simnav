@@ -240,7 +240,10 @@ class SupportService:
                 forwarded = await self._forward_telegram(meta, read_files)
                 note = "Enviado ao atendimento." if forwarded else "Relato salvo; o Telegram não respondeu."
             else:
-                note = "Relato salvo neste computador. Configure o Telegram para enviar automaticamente."
+                note = (
+                    "Relato salvo neste computador. "
+                    "Se o bot de suporte estiver ativo, ele será encaminhado."
+                )
         except Exception as exc:  # noqa: BLE001 - nunca perder o relato local
             note = f"Relato salvo; falha ao enviar: {exc.__class__.__name__}"
 

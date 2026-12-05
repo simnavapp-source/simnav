@@ -43,6 +43,40 @@ bot. O app nunca vê o token. O relay também pode manter o mapeamento
 `protocolo -> chat_id` para o atendimento continuar no DM do usuário
 (`/start <protocolo>` no bot e `/reply <protocolo> <texto>` no grupo).
 
+## Bot do Telegram (comandos)
+
+Além de receber relatos, o bot pode atender no Telegram em modo **long polling**
+(sem servidor público):
+
+```powershell
+$env:SIMNAV_TELEGRAM_BOT_TOKEN = "123456:ABC..."
+$env:SIMNAV_SUPPORT_CHAT_ID   = "6073256204"   # seu DM ou um grupo de suporte
+python scripts/run_telegram_bot.py
+```
+
+Comandos públicos:
+
+- `/start [protocolo]` — boas-vindas ou vincula um protocolo a este chat;
+- `/report` — relato guiado (problema, sugestão, dúvida ou outro);
+- `/duvida [pergunta]` — dúvida de uso respondida pela IA;
+- `/protocolo [id]` — consulta o andamento de um protocolo;
+- `/contato [texto]` — pede atendimento humano;
+- `/manual` — envia o guia de uso em anexo;
+- `/privacidade` — como os dados são tratados;
+- `/cancelar` — cancela a operação atual.
+
+Comandos de administração (somente no chat de suporte ou em IDs configurados):
+
+- `/reply <protocolo> <texto>` — responde no DM do usuário;
+- `/fechar <protocolo>` — encerra o atendimento;
+- `/fila` — lista protocolos abertos;
+- `/id` — mostra o `chat_id` (útil para configurar grupo/administradores);
+- `/ping` — testa o bot.
+
+O runner também vigia `recordings/support/reports/` e encaminha ao chat de suporte
+os relatos salvos pelo app, mesmo quando o servidor do app está rodando sem as
+variáveis do Telegram.
+
 ## IA de dúvidas de uso
 
 A IA usa **RAG lexical** sobre `docs/AJUDA_SIMNAV.md`: a pergunta é comparada
@@ -88,6 +122,8 @@ suficiente na documentação.
 | `SIMNAV_SUPPORT_DIR` | `recordings/support` | pasta dos relatos |
 | `SIMNAV_TELEGRAM_BOT_TOKEN` | — | token do bot |
 | `SIMNAV_TELEGRAM_CHAT_ID` | — | chat/grupo que recebe relatos |
+| `SIMNAV_SUPPORT_CHAT_ID` | — | chat/grupo que recebe relatos no bot (alternativa) |
+| `SIMNAV_TELEGRAM_ADMIN_IDS` | — | IDs de admin do bot, separados por vírgula |
 | `SIMNAV_TELEGRAM_API_BASE` | `https://api.telegram.org` | base da API |
 | `SIMNAV_SUPPORT_RELAY_URL` | — | relay central (substitui o envio direto) |
 | `SIMNAV_GEMINI_API_KEY` | — | chave do Google AI Studio |
