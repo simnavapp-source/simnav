@@ -1148,6 +1148,21 @@
           <p class="cfg-help">Estimativa para simulação. Não substitui MORA/MEA oficiais. Falha de rede ou de tile não altera o plano.</p>
         </section>
 
+        <section class="cfg-card" id="cfg-card-airac">
+          <h2 class="cfg-card__title">AIRAC</h2>
+          <div class="airac-head"><span class="airac-main" id="cfg-airac-main">AIRAC --</span><span class="airac-chip" id="cfg-airac-chip">—</span></div>
+          <div class="airac-dates" id="cfg-airac-dates"></div>
+          <div class="airac-source" id="cfg-airac-source"></div>
+          <div class="airac-note" id="cfg-airac-note"></div>
+          <label class="cfg-switch"><input type="checkbox" id="cfg-airac-auto" checked> Verificar e recarregar automaticamente</label>
+          <div class="cfg-row">
+            <button id="cfg-airac-check" class="btn small" type="button">Verificar agora</button>
+            <button id="cfg-airac-reload" class="btn small" type="button">Recarregar</button>
+          </div>
+          <div id="cfg-airac-progress" class="cfg-progress hidden">Recarregando navdata…</div>
+          <p class="cfg-help">Atualize a base no simulador (ou importe em <b>Base de navegação</b>); o app detecta e recarrega sozinho. A base importada é de responsabilidade do usuário.</p>
+        </section>
+
         <section class="cfg-card cfg-card--full cfg-navsrc" id="cfg-card-navsource">
           <div class="cfg-navsrc__head">
             <div>
@@ -1173,21 +1188,6 @@
           <p class="cfg-help">A base importada vale por um ciclo AIRAC (28 dias). Quando ela vence, o app avisa: conecte-se ao servidor da rede ou importe uma base atualizada. Arquivos aceitos: <b>earth_nav.dat</b>, <b>earth_fix.dat</b>, <b>earth_awy.dat</b>, <b>apt.dat</b>, a pasta <b>CIFP</b> ou um <b>.zip</b> com eles.</p>
           <p class="cfg-help cfg-navsrc-legal">O SimNav não fornece, não vende, não baixa e não redistribui bases de navegação. O usuário é responsável por possuir a licença de uso da base importada. O SimNav não é afiliado, patrocinado ou endossado por provedores de dados de navegação.</p>
           <div class="cfg-error" data-error="navsource"></div>
-        </section>
-
-        <section class="cfg-card" id="cfg-card-airac">
-          <h2 class="cfg-card__title">AIRAC</h2>
-          <div class="airac-head"><span class="airac-main" id="cfg-airac-main">AIRAC --</span><span class="airac-chip" id="cfg-airac-chip">—</span></div>
-          <div class="airac-dates" id="cfg-airac-dates"></div>
-          <div class="airac-source" id="cfg-airac-source"></div>
-          <div class="airac-note" id="cfg-airac-note"></div>
-          <label class="cfg-switch"><input type="checkbox" id="cfg-airac-auto" checked> Verificar e recarregar automaticamente</label>
-          <div class="cfg-row">
-            <button id="cfg-airac-check" class="btn small" type="button">Verificar agora</button>
-            <button id="cfg-airac-reload" class="btn small" type="button">Recarregar</button>
-          </div>
-          <div id="cfg-airac-progress" class="cfg-progress hidden">Recarregando navdata…</div>
-          <p class="cfg-help">Atualize a base no simulador (ou importe no cartão acima); o app detecta e recarrega sozinho. A base importada é de responsabilidade do usuário.</p>
         </section>
 
         <h2 class="cfg-cat">Aeronave e gravação</h2>
