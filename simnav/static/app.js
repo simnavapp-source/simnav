@@ -61,7 +61,7 @@ const AIRCRAFT_MODELS = [
 
 // Cache-bust das silhuetas: sem versionar a URL, o navegador pode reaproveitar
 // a arte antiga depois da troca de um modelo.
-const AIRCRAFT_ICON_VERSION = "20261125heli1";
+const AIRCRAFT_ICON_VERSION = "20261205treno3";
 const AIRCRAFT_COLORS = [
   { value: "#dc2626", label: "Vermelho" },
   { value: "#16a34a", label: "Verde" },
