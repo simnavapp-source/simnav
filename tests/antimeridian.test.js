@@ -63,6 +63,11 @@ async function runChannel(channel) {
         if (lon > max) max = lon;
         if (i) maxJump = Math.max(maxJump, Math.abs(lon - ll[i - 1][1]));
       });
+      // bbox do mapa precisa virar minLon > maxLon quando a viewport cruza a
+      // linha de data, para o backend consultar os dois lados.
+      const bounds = (w, e) => ({
+        getWest: () => w, getSouth: () => 57.96, getEast: () => e, getNorth: () => 69.08,
+      });
       return {
         unwrappedSecond: unwrapped[1].lon,
         shift: routeFrameShift(unwrapped, -170),
@@ -71,6 +76,11 @@ async function runChannel(channel) {
         count: ll.length,
         maxJump,
         span: max - min,
+        bboxEastOf180: viewportBbox(bounds(168.09, 204.21)),
+        bboxWestOf180: viewportBbox(bounds(-192.0, -155.79)),
+        normalizedLon: normalizeLon180(194.5579618),
+        nearLegNm: pointSegmentNm(64.6, 186.0, 64.7349415, 177.741668,
+          64.5143062, 194.5579618),
       };
     });
 
@@ -82,7 +92,137 @@ async function runChannel(channel) {
     assert(data.count > 100, `poucos pontos na rota: ${data.count}`);
     assert(data.maxJump < 1, `polyline saltou ${data.maxJump}° na linha de data`);
     assert(data.span > 10 && data.span < 30, `extensão da rota irreal: ${data.span}°`);
+    const bboxEast = data.bboxEastOf180.split(",").map(Number);
+    const bboxWest = data.bboxWestOf180.split(",").map(Number);
+    assert(bboxEast[0] > bboxEast[2] && bboxEast[2] === -155.79,
+      `bbox a leste de 180° não virou travessia: ${data.bboxEastOf180}`);
+    assert(bboxWest[0] === 168 && bboxWest[0] > bboxWest[2],
+      `bbox a oeste de -180° não virou travessia: ${data.bboxWestOf180}`);
+    assert.strictEqual(data.normalizedLon, -165.4420382, "longitude não foi normalizada");
+    assert(data.nearLegNm < 20,
+      `trecho na linha de data não reconhece o clique: ${data.nearLegNm} NM`);
     console.log(`OK  [${channel}] antimeridiano: ${data.count} pontos, span ${data.span.toFixed(1)}°`);
+
+    // Remove apenas o ponto tocado, inclusive quando o marcador do aeroporto
+    // cobre o do waypoint (São Lourenço).
+    const planResult = await page.evaluate(async () => {
+      const plan = {
+        id: "antimeridian-test", origem: "manual", dep: "UHMA", arr: "PAOM",
+        origin_lat: 64.7349415, origin_lon: 177.741668,
+        destination_lat: 64.5143062, destination_lon: -165.4420382,
+        waypoints: [{ ident: "SLI", name: "Sao Lourenco", lat: 63.4, lon: -170.3, via: "DCT" }],
+        editor: { snap: true, revisoes: 0 },
+      };
+      planStore.set(plan, { persist: false });
+      drawRouteOnRouteMap(plan);
+      let marker = null;
+      routeOverlays.hit.eachLayer((layer) => {
+        if (marker == null && layer._editorWpIndex === 0) marker = layer;
+      });
+      const markerLng = marker ? marker.getLatLng().lng : null;
+      const fakeEv = {
+        latlng: marker ? marker.getLatLng() : L.latLng(63.4, -170.3),
+        originalEvent: {
+          clientX: 200, clientY: 200,
+          preventDefault() {}, stopPropagation() {},
+        },
+      };
+      const menuItems = () => [...document.querySelectorAll("#plan-context-menu [data-editor-action]")]
+        .map((btn) => btn.textContent.trim());
+      showPlanContextMenu(fakeEv, { kind: "point", index: 0,
+        latlng: [63.4, -170.3], map: routeMap });
+      const pointItems = menuItems();
+      showPlanContextMenu(fakeEv, { kind: "airport", ident: "PAGM",
+        lat: 63.4, lon: -170.3, latlng: [63.4, -170.3], map: routeMap });
+      const airportItems = menuItems();
+      await handleEditorContextAction("remove-waypoint");
+      return {
+        markerLng, pointItems, airportItems,
+        waypoints: (planStore.value.waypoints || []).length,
+        dep: planStore.value.dep, arr: planStore.value.arr,
+      };
+    });
+    assert(planResult.markerLng > 180,
+      `marcador do waypoint ficou fora da cópia do mundo: ${planResult.markerLng}°`);
+    assert(planResult.pointItems.includes("Remover ponto"),
+      `menu do ponto sem remover: ${JSON.stringify(planResult.pointItems)}`);
+    assert(planResult.airportItems.some((t) => t.startsWith("Remover ponto SLI")),
+      `aeroporto sobre o ponto sem remover: ${JSON.stringify(planResult.airportItems)}`);
+    assert.strictEqual(planResult.waypoints, 0, "o ponto não foi removido");
+    assert.strictEqual(planResult.dep, "UHMA", "a origem foi alterada ao remover o ponto");
+    assert.strictEqual(planResult.arr, "PAOM", "o destino foi alterado ao remover o ponto");
+    console.log(`OK  [${channel}] remoção de ponto na linha de data`);
+
+    // Remover um ponto intermediário não pode reescrever origem/destino com os
+    // waypoints restantes (era o que fazia a rota "perder" os outros pontos).
+    const endpointResult = await page.evaluate(async () => {
+      const plan = {
+        id: "endpoint-test", origem: "manual", dep: "UHMA", arr: "PAOM",
+        origin_lat: 64.7349415, origin_lon: 177.741668,
+        destination_lat: 64.5143062, destination_lon: -165.4420382,
+        waypoints: [
+          { ident: "WP1", lat: 64.9, lon: 179.2, via: "DCT" },
+          { ident: "SLI", name: "Sao Lourenco", lat: 63.4, lon: -170.3, via: "DCT" },
+        ],
+        editor: { snap: true, revisoes: 0 },
+      };
+      planStore.set(plan, { persist: false });
+      const before = {
+        origin: [plan.origin_lat, plan.origin_lon],
+        destination: [plan.destination_lat, plan.destination_lon],
+      };
+      removePoint(0);
+      await new Promise((r) => setTimeout(r, 60));
+      return {
+        before,
+        origin: [planStore.value.origin_lat, planStore.value.origin_lon],
+        destination: [planStore.value.destination_lat, planStore.value.destination_lon],
+        waypoints: (planStore.value.waypoints || []).map((w) => w.ident),
+      };
+    });
+    assert.deepStrictEqual(endpointResult.origin, endpointResult.before.origin,
+      `origem mudou ao remover um ponto: ${endpointResult.origin}`);
+    assert.deepStrictEqual(endpointResult.destination, endpointResult.before.destination,
+      `destino mudou ao remover um ponto: ${endpointResult.destination}`);
+    assert.deepStrictEqual(endpointResult.waypoints, ["SLI"],
+      `os demais pontos sumiram: ${JSON.stringify(endpointResult.waypoints)}`);
+    console.log(`OK  [${channel}] remoção preserva origem, destino e demais pontos`);
+
+    // "Definir como alternativa" em plano carregado (sem formulário preenchido)
+    // precisa atualizar o plano, não apenas o campo de texto.
+    const altResult = await page.evaluate(async () => {
+      const plan = {
+        id: "alternate-test", origem: "manual", dep: "UHMA", arr: "PAOM", alt: "",
+        origin_lat: 64.7349415, origin_lon: 177.741668,
+        destination_lat: 64.5143062, destination_lon: -165.4420382,
+        waypoints: [{ ident: "SLI", name: "Sao Lourenco", lat: 63.4, lon: -170.3, via: "DCT" }],
+        editor: { snap: true, revisoes: 0 },
+      };
+      planStore.set(plan, { persist: false });
+      await setPlanAirportFromMapTarget("alt", {
+        ident: "PAPC", name: "Port Clarence", lat: 65.2537, lon: -166.85899,
+      });
+      const started = Date.now();
+      while (Date.now() - started < 10000 && planStore.value.alt !== "PAPC") {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return {
+        alt: planStore.value.alt,
+        alternates: planStore.value.alternates || [],
+        alternateLat: planStore.value.alternate_lat,
+        waypoints: (planStore.value.waypoints || []).map((w) => w.ident),
+        field: (document.getElementById("route-alt") || {}).value,
+      };
+    });
+    assert.strictEqual(altResult.alt, "PAPC", `alternativa não entrou no plano: ${altResult.alt}`);
+    assert.strictEqual(altResult.alternates[0] && altResult.alternates[0].icao, "PAPC",
+      "alternativa não foi gravada na lista de alternados");
+    assert(Number.isFinite(Number(altResult.alternateLat)),
+      "alternativa sem coordenada no plano");
+    assert.deepStrictEqual(altResult.waypoints, ["SLI"],
+      `definir alternativa apagou waypoints: ${JSON.stringify(altResult.waypoints)}`);
+    assert.strictEqual(altResult.field, "PAPC", "campo de alternativa não foi preenchido");
+    console.log(`OK  [${channel}] alternativa aplicada ao plano carregado`);
   } finally {
     await browser.close();
   }

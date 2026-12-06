@@ -383,16 +383,24 @@ function corridorVectorKey(chartKey, name) {
 // Converte as feições do WFS em pontos com coordenada e em arestas de trecho.
 // O mesmo formato serve para as próximas cartas: basta incluir outro objeto em
 // CORRIDOR_VECTOR_CHARTS com os features devolvidos pelo GetFeature.
+// `chart.gates` é a lista de nomes publicados como Portão (tabela oficial da
+// carta ou linhas "Portão ..." do WFS). Todo o restante é posição/referência
+// visual: não vira portão só porque aparece no grafo do corredor.
+function corridorChartGateSet(chart) {
+  if (!chart || !Array.isArray(chart.gates)) return null;
+  return new Set(chart.gates.map((name) => corridorSlug(name)));
+}
 function buildCorridorVectorCatalog(chart) {
   const points = {};
   const edges = [];
   const keyFor = (name) => corridorVectorKey(chart.key, name);
+  const gateNames = corridorChartGateSet(chart);
   chart.features.forEach((f) => {
     [[f.an, f.a], [f.bn, f.b]].forEach(([name, coord]) => {
       if (!name || !Array.isArray(coord) ||
           !Number.isFinite(Number(coord[0])) || !Number.isFinite(Number(coord[1]))) return;
       const key = keyFor(name);
-      const gate = !!f.g;
+      const gate = gateNames ? gateNames.has(corridorSlug(name)) : !!f.g;
       if (points[key]) {
         // Um mesmo fixo pode aparecer primeiro como trecho e depois como portão.
         if (gate && !points[key].gate) {
@@ -405,7 +413,7 @@ function buildCorridorVectorCatalog(chart) {
       points[key] = {
         ident: key,
         label: gate ? "Portão " + name : name,
-        kind: gate ? "Portão" : "Ponto de reporte",
+        kind: gate ? "Portão" : "Posição visual",
         lat: Number(coord[0]), lon: Number(coord[1]),
         source: "vetor DECEA " + chart.wfs + " · " + chart.identifier,
         gate: gate, chartKey: chart.key,
@@ -497,21 +505,33 @@ function corridorCatalogIndexForAirports() {
   });
   return bestIndex >= 0 ? bestIndex : null;
 }
-function defaultCorridorKey(which) {
+// Par padrão de entrada/saída. Escolhe o primeiro par (em ordem alfabética)
+// que o grafo consegue tracear, para não abrir o diálogo com uma sequência
+// impossível — comum quando a folha publica um único portão ou nenhum.
+function defaultCorridorPair() {
   const catalog = activeCorridorCatalog();
-  if (catalog && catalog.chart.key === "ANAPOLIS") {
-    const key = which === "entry" ? "VETOR_ANAPOLIS_CORUMBA" : "VETOR_ANAPOLIS_BELA_VISTA";
-    if (catalog.points[key]) return key;
+  const keys = corridorEntryKeys();
+  if (!catalog || !keys.length) return { entry: null, exit: null };
+  if (catalog.chart.key === "ANAPOLIS") {
+    const entry = catalog.points.VETOR_ANAPOLIS_CORUMBA ? "VETOR_ANAPOLIS_CORUMBA" : null;
+    const exit = catalog.points.VETOR_ANAPOLIS_BELA_VISTA ? "VETOR_ANAPOLIS_BELA_VISTA" : null;
+    if (entry && exit) return { entry, exit };
   }
-  return which === "entry"
-    ? (CORRIDOR_GATE_KEYS[0] || null)
-    : (CORRIDOR_GATE_KEYS[CORRIDOR_GATE_KEYS.length - 1] || null);
+  for (const entry of keys) {
+    if (!catalog.points[entry]) continue;
+    for (let i = keys.length - 1; i >= 0; i -= 1) {
+      const exit = keys[i];
+      if (exit === entry || !catalog.points[exit]) continue;
+      if (corridorVectorPath(entry, exit)) return { entry, exit };
+    }
+  }
+  return { entry: keys[0] || null, exit: keys[keys.length - 1] || null };
 }
 function defaultCorridorEntry() {
-  return defaultCorridorKey("entry");
+  return defaultCorridorPair().entry;
 }
 function defaultCorridorExit() {
-  return defaultCorridorKey("exit");
+  return defaultCorridorPair().exit;
 }
 function setCorridorSource(src) {
   const requested = String(src || "vector");
@@ -535,12 +555,26 @@ function setCorridorSource(src) {
     refreshCorridorOverlay(state.map);
   }
 }
-// A ordem oficial do WFS continua valendo para defaults e prévia; só a lista
-// mostrada ao usuário é ordenada por rótulo, para localizar portão mais rápido.
+// A sequência traçada (corridorVectorPath) continua na ordem publicada no WFS;
+// só a lista de entrada/saída é ordenada por rótulo, para localizar mais rápido.
 function sortedCorridorGateKeys() {
   return CORRIDOR_GATE_KEYS.slice().sort((a, b) =>
     String((CORRIDOR_POINTS[a] || {}).label || a).localeCompare(
       String((CORRIDOR_POINTS[b] || {}).label || b), "pt-BR", { sensitivity: "base" }));
+}
+function sortedCorridorPointKeys() {
+  return Object.keys(CORRIDOR_POINTS).filter((key) => {
+    const p = CORRIDOR_POINTS[key];
+    return p && p.lat != null && p.lon != null;
+  }).sort((a, b) =>
+    String((CORRIDOR_POINTS[a] || {}).label || a).localeCompare(
+      String((CORRIDOR_POINTS[b] || {}).label || b), "pt-BR", { sensitivity: "base" }));
+}
+// Folhas que não publicam portões (ex.: WN-MANAUS, REH WJ2-Rio) continuam
+// operáveis: entrada/saída usam as posições visuais, exibidas como "Posição",
+// nunca como portão inventado.
+function corridorEntryKeys() {
+  return CORRIDOR_GATE_KEYS.length ? sortedCorridorGateKeys() : sortedCorridorPointKeys();
 }
 // Caminho mais curto entre os portões, respeitando o sentido publicado no WFS.
 // Um trecho só é percorrido no sentido A→B se rumoa_to_b existe, e no sentido
@@ -3442,9 +3476,10 @@ function corridorFeatureAt(lat, lon) {
     : null;
 }
 function nearestNavdataAt(map, lat, lon, radiusNm = 7, zoomOverride = null) {
+  const clon = normalizeLon180(Number(lon));
   const dLat = Math.max(0.02, Number(radiusNm) / 60);
   const dLon = Math.min(1.2, dLat / Math.max(0.15, Math.cos(lat * Math.PI / 180)));
-  const bbox = [lon - dLon, lat - dLat, lon + dLon, lat + dLat]
+  const bbox = [clon - dLon, lat - dLat, clon + dLon, lat + dLat]
     .map((n) => n.toFixed(4)).join(",");
   const zoom = zoomOverride != null ? Number(zoomOverride) : map.getZoom();
   return api(`/api/navdata/geo?bbox=${bbox}&zoom=${zoom}&layers=airports,navaids,fixes`)
@@ -3456,7 +3491,7 @@ function nearestNavdataAt(map, lat, lon, radiusNm = 7, zoomOverride = null) {
         feats.forEach((f) => {
           const la = Number(f.lat), lo = Number(f.lon);
           if (!isFiniteCoord(la, lo)) return;
-          items.push({ name, f, d: _haversineNm(lat, lon, la, lo) });
+          items.push({ name, f, d: _haversineNm(lat, clon, la, lo) });
         });
       });
       items.sort((a, b) => a.d - b.d);
@@ -3599,7 +3634,7 @@ function bindMapCandidatePickers(root, onPick) {
 }
 function openMapPointChooser(latlng, opts) {
   const lat = Number(latlng && (latlng.lat != null ? latlng.lat : latlng[0]));
-  const lon = Number(latlng && (latlng.lng != null ? latlng.lng : latlng[1]));
+  const lon = normalizeLon180(Number(latlng && (latlng.lng != null ? latlng.lng : latlng[1])));
   if (!isFiniteCoord(lat, lon)) return Promise.resolve(null);
   const options = opts || {};
   return collectMapCandidates(state.map || routeMap || null, lat, lon).then((cands) => {
@@ -3722,7 +3757,7 @@ function bindMapLongPressChooser(map) {
     try { ll = map.mouseEventToLatLng(ev); } catch (e) { return; }
     if (!isFiniteCoord(ll.lat, ll.lng)) return;
     start = { x: ev.clientX, y: ev.clientY };
-    const pos = [ll.lat, ll.lng];
+    const pos = [ll.lat, normalizeLon180(ll.lng)];
     timer = setTimeout(async () => {
       timer = null;
       // O click que o navegador dispara ao soltar não pode abrir o card.
@@ -3754,7 +3789,7 @@ function bindMapLongPressChooser(map) {
 
 function showMapInfoPopup(map, latlng) {
   const lat = Number(latlng && (latlng.lat != null ? latlng.lat : latlng[0]));
-  const lon = Number(latlng && (latlng.lng != null ? latlng.lng : latlng[1]));
+  const lon = normalizeLon180(Number(latlng && (latlng.lng != null ? latlng.lng : latlng[1])));
   if (!isFiniteCoord(lat, lon)) return;
   if (corridorCapture) return;
   const corridorHit = corridorFeatureAt(lat, lon);
@@ -3848,13 +3883,13 @@ function initMap() {
       if (ev.originalEvent.__planEditorHandled) return;
       L.DomEvent.preventDefault(ev.originalEvent);
     }
-    const lat = ev.latlng.lat, lon = ev.latlng.lng;
+    const lat = ev.latlng.lat, lon = normalizeLon180(ev.latlng.lng);
     // Sem marcadores no mapa, o clique direito perto de um ponto do corredor
     // continua abrindo as ações do fixo vetorial (antes vinha do marcador).
     const corridorHit = corridorFeatureAt(lat, lon);
     const target = corridorHit
       ? { kind: "corridor", key: corridorHit.key, point: corridorHit.point, latlng: [lat, lon] }
-      : { kind: "main-map", latlng: [lat, lon], hint: "Consultando navdata local…" };
+      : { kind: "main-map", latlng: [lat, lon], hint: "Consultando navdata local…", map: state.map };
     showPlanContextMenu(ev, target);
     if (corridorHit) return;
     const seq = (state.map._simnavPointHintSeq = (state.map._simnavPointHintSeq || 0) + 1);
@@ -3997,8 +4032,21 @@ function scheduleGeoRefresh() {
 }
 
 function viewportBbox(bounds) {
-  return [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()]
-    .map((n) => Number(n).toFixed(4)).join(",");
+  let west = Number(bounds.getWest());
+  let east = Number(bounds.getEast());
+  const south = Number(bounds.getSouth());
+  const north = Number(bounds.getNorth());
+  if (![west, east, south, north].every((n) => Number.isFinite(n))) {
+    return "-180,-90,180,90";
+  }
+  // Uma viewport pode virar mais de uma volta do mundo em zoom muito baixo.
+  if (east - west >= 360) west = -180, east = 180;
+  while (west < -180) { west += 360; east += 360; }
+  while (west >= 180) { west -= 360; east -= 360; }
+  // Representa a travessia da linha de data como minLon > maxLon, que o
+  // backend entende e consulta nos dois lados do antimeridiano.
+  if (east > 180) east -= 360;
+  return [west, south, east, north].map((n) => Number(n).toFixed(4)).join(",");
 }
 
 // Filtro por categoria compartilhado pela tela Mapa e pelo mapa do Plano.
@@ -4363,7 +4411,12 @@ function refreshNavaidRangeOverlay(opts) {
 function geoRenderSignature(data) {
   const layers = (data && data.layers) || {};
   const active = Object.keys(state.mapLayers).filter((k) => state.mapLayers[k]).sort();
-  return active.map((name) => {
+  // A cópia do mundo visível também muda os lons desenhados (marcadores do
+  // outro lado da linha de data). Sem isso, ir para a cópia vizinha mantinha os
+  // marcadores antigos fora da tela.
+  const copy = state.map && state.map.getCenter
+    ? Math.round(Number(state.map.getCenter().lng || 0) / 360) : 0;
+  return "copy:" + copy + "|" + active.map((name) => {
     const arr = (layers[name] && layers[name].features) || [];
     const ids = arr.map((f) => String((f && (f.id || f.ident || f.icao || f.name)) || "")).join(",");
     return name + ":" + ids;
@@ -4378,6 +4431,9 @@ function renderGeo(data) {
   if (signature === state.geoRenderedSignature) return;
   state.geoRenderedSignature = signature;
   state.navaidFeatures = [];
+  const centerLon = state.map && state.map.getCenter ? state.map.getCenter().lng : 0;
+  // Navdata em lon canônica; desenha na cópia do mundo que está na tela.
+  const displayLon = (lon) => shiftLonNear(Number(lon), centerLon);
   Object.keys(state.mapLayers).forEach((name) => {
     const group = state.navLayers[name];
     if (!group) return;
@@ -4386,19 +4442,21 @@ function renderGeo(data) {
     const layer = layers[name];
     if (!layer || layer.gated) return;
     if (name === "airways") { renderAwyFeaturesOnLayer(layer.features || [], group, state.map); return; }
-    layer.features.forEach((f) => {
+    layer.features.forEach((feature) => {
       if (name === "airports") {
-        if (!airportVisibleInFilter(f)) return;
+        if (!airportVisibleInFilter(feature)) return;
+        const f = withDisplayLon(feature, displayLon(feature.lon));
         group.addLayer(airportMarker(f).marker);
       } else if (name === "navaids") {
-        if (!isVorNdbFeature(f)) return;
-        if (isFiniteCoord(f.lat, f.lon)) state.navaidFeatures.push(f);
+        if (!isVorNdbFeature(feature)) return;
+        if (isFiniteCoord(feature.lat, feature.lon)) state.navaidFeatures.push(feature);
+        const f = withDisplayLon(feature, displayLon(feature.lon));
         group.addLayer(navaidMarker(f));
         const added = group.getLayers()[group.getLayers().length - 1];
-        if (added) added._simnavNavaid = f;
+        if (added) added._simnavNavaid = feature;
       } else if (name === "fixes") {
-        const m = L.circleMarker([f.lat, f.lon], { radius: 2.5, color: "#cfd8dc", weight: 1, fillColor: "#cfd8dc", fillOpacity: 0.6 });
-        m.bindPopup(`<b>FIX ${f.id}</b>${f.name && f.name !== f.id ? "<br>" + f.name : ""}`);
+        const m = L.circleMarker([feature.lat, displayLon(feature.lon)], { radius: 2.5, color: "#cfd8dc", weight: 1, fillColor: "#cfd8dc", fillOpacity: 0.6 });
+        m.bindPopup(`<b>FIX ${feature.id}</b>${feature.name && feature.name !== feature.id ? "<br>" + feature.name : ""}`);
         group.addLayer(m);
       }
     });
@@ -7164,6 +7222,27 @@ function shiftLonNear(lon, refLon) {
   while (out - ref > 180) out -= 360;
   while (out - ref < -180) out += 360;
   return out;
+}
+
+// Longitude canônica em [-180, 180]. O mapa pode devolver cliques na cópia do
+// mundo além da linha de data (ex.: 194°); a rota e a navdata são guardadas na
+// cópia canônica.
+function normalizeLon180(lon) {
+  let out = Number(lon);
+  if (!Number.isFinite(out)) return out;
+  while (out > 180) out -= 360;
+  while (out < -180) out += 360;
+  return out;
+}
+
+// Cópia de uma feição com a longitude deslocada para a cópia do mundo visível.
+// A feição original (canônica) continua sendo usada nas ações fora do desenho.
+function withDisplayLon(feature, lon) {
+  if (!feature) return feature;
+  const original = Number(feature.lon);
+  const shifted = Number(lon);
+  if (!Number.isFinite(shifted) || shifted === original) return feature;
+  return Object.assign({}, feature, { lon: shifted });
 }
 
 // Copia os pontos com longitude contínua (cada ponto a menos de 180° do
@@ -9938,7 +10017,7 @@ async function ensureCorridorGatePositions(selection) {
     if (!p || corridorPointHasPosition(p)) continue;
     const captured = await captureCorridorPoint(key);
     if (!captured) {
-      showActionToast("Portão " + p.label + " não foi posicionado. Corredor cancelado.",
+      showActionToast(p.label + " não foi posicionado. Corredor cancelado.",
         null, { duration: 3500 });
       return false;
     }
@@ -9979,11 +10058,14 @@ async function selectCorridorGates() {
   };
   const gateOption = (key, chosen) => {
     const p = CORRIDOR_POINTS[key];
-    const label = p.label + (corridorPointHasPosition(p) ? "" : " · sem coordenada");
-    return `<option value="${escHtml(key)}"${key === chosen ? " selected" : ""}>${escHtml(label)}</option>`;
+    const suffix = !corridorPointHasPosition(p)
+      ? " · sem coordenada"
+      : (p.gate ? "" : " · posição visual");
+    return `<option value="${escHtml(key)}"${key === chosen ? " selected" : ""}>${escHtml(p.label + suffix)}</option>`;
   };
-  const gateOptions = sortedCorridorGateKeys().map((key) => gateOption(key, draft.entry)).join("");
-  const exitOptions = sortedCorridorGateKeys().map((key) => gateOption(key, draft.exit)).join("");
+  const hasPublishedGates = CORRIDOR_GATE_KEYS.length > 0;
+  const gateOptions = corridorEntryKeys().map((key) => gateOption(key, draft.entry)).join("");
+  const exitOptions = corridorEntryKeys().map((key) => gateOption(key, draft.exit)).join("");
   const profileCatalogs = CORRIDOR_VECTOR_CATALOGS
     .map((catalog, index) => ({ catalog, index }))
     .filter(({ catalog }) => corridorCatalogAllowsProfile(catalog.chart));
@@ -10005,13 +10087,16 @@ async function selectCorridorGates() {
     : airportsConfirmed ? ` Não há detecção oficial para esta rota: escolher uma folha aqui é decisão manual. ` +
       `Você também pode apontar um waypoint no mapa; ele entra na rota depois de tracear.`
       : "";
+  const entryHelp = hasPublishedGates
+    ? "Escolha os portões de entrada e saída e clique nos pontos que devem entrar na rota."
+    : "Esta folha não publica portões: escolha as posições visuais de entrada e saída.";
   const html = `<div class="corridor-dialog">` +
-    `<p class="ap-note">Escolha os portões e clique nos pontos que devem entrar na rota. ` +
-    `Com vetores oficiais a sequência entre portões é traceada automaticamente; ` +
+    `<p class="ap-note">${entryHelp} ` +
+    `Com vetores oficiais a sequência publicada é traceada automaticamente; ` +
     `itens sem coordenada pedem um clique na carta para posicionar.${detectedNote}</p>` +
     sourceOptions +
-    `<div class="corridor-dialog__gates"><label title="Portão de entrada do corredor">Entrada <select id="corridor-entry">${gateOptions}</select></label>` +
-    `<label title="Portão de saída do corredor — sempre apontado por você">Saída <select id="corridor-exit">${exitOptions}</select></label></div>` +
+    `<div class="corridor-dialog__gates"><label title="${hasPublishedGates ? "Portão de entrada do corredor" : "Posição visual de entrada do corredor"}">Entrada <select id="corridor-entry">${gateOptions}</select></label>` +
+    `<label title="${hasPublishedGates ? "Portão de saída do corredor — sempre apontado por você" : "Posição visual de saída do corredor — sempre apontada por você"}">Saída <select id="corridor-exit">${exitOptions}</select></label></div>` +
     `<button type="button" id="corridor-map-point" class="corridor-map-point" ` +
     `title="Esconde a janela, você clica no mapa e o waypoint volta para esta rota na coordenada exata">` +
     `Apontar no mapa · adicionar waypoint</button>` +
@@ -10031,8 +10116,8 @@ async function selectCorridorGates() {
         const entrySel = dlg.querySelector("#corridor-entry");
         const exitSel = dlg.querySelector("#corridor-exit");
         if (!entrySel || !exitSel) return;
-        entrySel.innerHTML = sortedCorridorGateKeys().map((key) => gateOption(key, draft.entry)).join("");
-        exitSel.innerHTML = sortedCorridorGateKeys().map((key) => gateOption(key, draft.exit)).join("");
+        entrySel.innerHTML = corridorEntryKeys().map((key) => gateOption(key, draft.entry)).join("");
+        exitSel.innerHTML = corridorEntryKeys().map((key) => gateOption(key, draft.exit)).join("");
         entrySel.value = draft.entry || "";
         exitSel.value = draft.exit || "";
       };
@@ -24283,7 +24368,7 @@ function selectRouteRow(index, fly) {
   routeOverlays.selection.clearLayers();
   const row = routeTableRows(planStore.value)[index];
   if (!row || row.lat === null || row.lat === undefined || row.lon === null || row.lon === undefined) return;
-  const ll = [Number(row.lat), Number(row.lon)];
+  const ll = [Number(row.lat), shiftLonNear(Number(row.lon), routeMap.getCenter().lng)];
   if (!isFinite(ll[0]) || !isFinite(ll[1])) return;
   L.circleMarker(ll, {
     pane: EDITOR_HIT_PANE, radius: 10, color: "#2dd4bf", weight: 2,
@@ -24304,8 +24389,9 @@ function highlightRouteLeg(mapIndex) {
   if (mapIndex >= pts.length) return;
   const before = pts[Math.max(0, mapIndex - 1)];
   const after = pts[Math.min(pts.length - 1, mapIndex + 1)];
-  const beforeLl = [Number(before.lat), Number(before.lon)];
-  const afterLl = [Number(after.lat), Number(after.lon)];
+  const centerLon = routeMap.getCenter().lng;
+  const beforeLl = [Number(before.lat), shiftLonNear(Number(before.lon), centerLon)];
+  const afterLl = [Number(after.lat), shiftLonNear(Number(after.lon), centerLon)];
   if (!beforeLl.every(isFinite) || !afterLl.every(isFinite)) return;
   L.polyline([beforeLl, afterLl], {
     pane: EDITOR_HIT_PANE, color: "#2dd4bf", weight: 7, opacity: 0.55, lineCap: "round",
@@ -24319,6 +24405,12 @@ function bindMapFixClicks(pts) {
   const manual = !!(plan && plan.origem === "manual");
   const rows = routeTableRows(plan);
   const wps = Array.isArray(plan && plan.waypoints) ? plan.waypoints : [];
+  // A rota desenhada pode estar na cópia do mundo depois da linha de data
+  // (ex.: 177°→194°). Os marcadores clicáveis precisam ficar na mesma cópia,
+  // senão o ponto visível em 190° tinha o alvo em -170° e o botão direito
+  // caía no mapa em vez de abrir "Remover ponto".
+  const anchorLon = routeMap.getCenter ? routeMap.getCenter().lng : 0;
+  const displayLon = (lon) => shiftLonNear(Number(lon), anchorLon);
   editorHitMap = pts.map((p) => {
     if (!manual) return -1;
     return wps.findIndex((w) => w && isFiniteCoord(w.lat, w.lon) &&
@@ -24327,7 +24419,7 @@ function bindMapFixClicks(pts) {
   });
   const covered = new Set(editorHitMap.filter((i) => i >= 0));
   pts.forEach((p, index) => {
-    const ll = [Number(p.lat), Number(p.lon)];
+    const ll = [Number(p.lat), displayLon(p.lon)];
     if (!ll.every(isFinite)) return;
     const wpIndex = editorHitMap[index];
     const draggable = manual && wpIndex >= 0;
@@ -24354,11 +24446,12 @@ function bindMapFixClicks(pts) {
           ev.originalEvent.stopPropagation();
           ev.originalEvent.__planEditorHandled = true;
         }
-        showPlanContextMenu(ev, { kind: "point", index: wpIndex, latlng: [ll[0], ll[1]] });
+        showPlanContextMenu(ev, { kind: "point", index: wpIndex,
+          latlng: [Number(p.lat), Number(p.lon)], map: routeMap });
       });
       marker.on("dragend", () => {
         const pos = marker.getLatLng();
-        movePoint(wpIndex, [pos.lat, pos.lon]);
+        movePoint(wpIndex, [pos.lat, pos.lng]);
       });
     }
   });
@@ -24367,7 +24460,7 @@ function bindMapFixClicks(pts) {
   if (manual) {
     wps.forEach((w, wpIndex) => {
       if (covered.has(wpIndex) || !isFiniteCoord(w.lat, w.lon)) return;
-      const ll = [Number(w.lat), Number(w.lon)];
+      const ll = [Number(w.lat), displayLon(w.lon)];
       const marker = L.marker(ll, {
         pane: EDITOR_HIT_PANE, zIndexOffset: 1000,
         icon: L.divIcon({ className: "plan-drag-marker", html: "", iconSize: [18, 18], iconAnchor: [9, 9] }),
@@ -24380,19 +24473,20 @@ function bindMapFixClicks(pts) {
           ev.originalEvent.stopPropagation();
           ev.originalEvent.__planEditorHandled = true;
         }
-        showPlanContextMenu(ev, { kind: "point", index: wpIndex, latlng: ll });
+        showPlanContextMenu(ev, { kind: "point", index: wpIndex,
+          latlng: [Number(w.lat), Number(w.lon)], map: routeMap });
       });
       marker.on("dragend", () => {
         const pos = marker.getLatLng();
-        movePoint(wpIndex, [pos.lat, pos.lon]);
+        movePoint(wpIndex, [pos.lat, pos.lng]);
       });
     });
   }
   if (manual && pts.length > 1) {
     for (let i = 1; i < pts.length; i++) {
       const line = L.polyline([
-        [Number(pts[i - 1].lat), Number(pts[i - 1].lon)],
-        [Number(pts[i].lat), Number(pts[i].lon)],
+        [Number(pts[i - 1].lat), displayLon(pts[i - 1].lon)],
+        [Number(pts[i].lat), displayLon(pts[i].lon)],
       ], {
         pane: EDITOR_HIT_PANE, color: "#ffffff", opacity: 0, weight: 18,
         interactive: true, bubblingMouseEvents: false,
@@ -24404,7 +24498,8 @@ function bindMapFixClicks(pts) {
           ev.originalEvent.stopPropagation();
           ev.originalEvent.__planEditorHandled = true;
         }
-        showPlanContextMenu(ev, { kind: "leg", index: i, latlng: [ev.latlng.lat, ev.latlng.lng] });
+        showPlanContextMenu(ev, { kind: "leg", index: i,
+          latlng: [ev.latlng.lat, ev.latlng.lng], map: routeMap });
       });
     }
   }
@@ -24794,12 +24889,22 @@ function refreshPlanEndpoints(plan) {
     }
     return;
   }
+  // Fora do caso de aeroportos confirmados, a origem/destino do plano continua
+  // autoritativa. Os waypoints guardados já excluem os extremos da rota; usar o
+  // primeiro/último ponto da lista aqui transformava os extremos no aeroporto de
+  // saída/chegada a cada edição (e a rota "perdia" origem/destino ao remover).
   const wps = Array.isArray(plan.waypoints) ? plan.waypoints : [];
   if (!wps.length) return;
-  plan.origin_lat = wps[0].lat;
-  plan.origin_lon = wps[0].lon;
-  plan.destination_lat = wps[wps.length - 1].lat;
-  plan.destination_lon = wps[wps.length - 1].lon;
+  const first = wps.find((w) => w && isFiniteCoord(w.lat, w.lon));
+  const last = [...wps].reverse().find((w) => w && isFiniteCoord(w.lat, w.lon));
+  if (!isFiniteCoord(plan.origin_lat, plan.origin_lon) && first) {
+    plan.origin_lat = first.lat;
+    plan.origin_lon = first.lon;
+  }
+  if (!isFiniteCoord(plan.destination_lat, plan.destination_lon) && last) {
+    plan.destination_lat = last.lat;
+    plan.destination_lon = last.lon;
+  }
 }
 
 function editorSnapshot(plan) {
@@ -24928,7 +25033,7 @@ function editorRedo() {
 }
 
 function freePoint(latlng) {
-  const lat = Number(latlng[0]), lon = Number(latlng[1]);
+  const lat = Number(latlng[0]), lon = normalizeLon180(Number(latlng[1]));
   // O identificador enviado ao controlador é a própria coordenada. WP### fica
   // só em `name`, como apelido local; a rota gerada nunca mostra esse apelido.
   return {
@@ -24940,13 +25045,14 @@ function freePoint(latlng) {
 
 async function snapToNavFeature(latlng) {
   const d = 0.35;
-  const bbox = [latlng[1] - d, latlng[0] - d, latlng[1] + d, latlng[0] + d].join(",");
+  const lon = normalizeLon180(Number(latlng[1]));
+  const bbox = [lon - d, latlng[0] - d, lon + d, latlng[0] + d].join(",");
   const data = await api(`/api/navdata/geo?bbox=${encodeURIComponent(bbox)}&zoom=14&layers=airports,navaids,fixes`);
   let best = null, bestNm = Infinity;
   ["airports", "navaids", "fixes"].forEach((name) => {
     const layer = (data.layers || {})[name];
     ((layer && layer.features) || []).forEach((f) => {
-      const nm = _haversineNm(latlng[0], latlng[1], f.lat, f.lon);
+      const nm = _haversineNm(latlng[0], lon, f.lat, f.lon);
       if (nm < bestNm) { bestNm = nm; best = f; }
     });
   });
@@ -24989,7 +25095,7 @@ function movePoint(index, latlng) {
   if (!wp) return;
   const before = editorSnapshot(plan);
   wp.lat = Number(latlng[0]);
-  wp.lon = Number(latlng[1]);
+  wp.lon = normalizeLon180(Number(latlng[1]));
   wp.via = wp.via || "DCT";
   editorCommit(plan, { before, route: planToRouteText(plan), toast: "Ponto movido" });
 }
@@ -25002,10 +25108,6 @@ function removePoint(index) {
   const before = editorSnapshot(plan);
   const removed = wps.splice(index, 1)[0];
   plan.waypoints = wps;
-  if (wps.length) {
-    plan.origin_lat = wps[0].lat; plan.origin_lon = wps[0].lon;
-    plan.destination_lat = wps[wps.length - 1].lat; plan.destination_lon = wps[wps.length - 1].lon;
-  }
   editorCommit(plan, { before, route: planToRouteText(plan), toast: "Ponto removido: " + (removed && removed.ident || "") });
 }
 
@@ -25025,7 +25127,7 @@ function selectPointOnMap(index) {
   const plan = planStore.value;
   const wp = plan && plan.waypoints && plan.waypoints[index];
   if (!wp || !isFiniteCoord(wp.lat, wp.lon) || !routeMap) return;
-  const ll = [Number(wp.lat), Number(wp.lon)];
+  const ll = [Number(wp.lat), shiftLonNear(Number(wp.lon), routeMap.getCenter().lng)];
   routeMap.flyTo(ll, Math.max(routeMap.getZoom(), 9), { duration: 0.5 });
   if (routeOverlays) {
     routeOverlays.selection.clearLayers();
@@ -25137,11 +25239,15 @@ async function parseEditorText(text) {
 
 function pointSegmentNm(lat, lon, lat1, lon1, lat2, lon2) {
   const k = Math.cos(lat * Math.PI / 180) || 1e-6;
-  const x1 = lon1 * k, y1 = lat1, x2 = lon2 * k, y2 = lat2;
+  // Traz os extremos do trecho para a mesma cópia do mundo do clique: sem isso,
+  // um trecho que cruza a linha de data fica a 343° do ponto e o menu de
+  // contexto não reconhece que o clique está sobre a rota.
+  const x1 = shiftLonNear(lon1, lon) * k, y1 = lat1;
+  const x2 = shiftLonNear(lon2, lon) * k, y2 = lat2;
   const px = lon * k, py = lat;
   const dx = x2 - x1, dy = y2 - y1;
   const len2 = dx * dx + dy * dy;
-  if (len2 < 1e-12) return _haversineNm(lat, lon, lat1, lon1);
+  if (len2 < 1e-12) return _haversineNm(lat, lon, lat1, shiftLonNear(lon1, lon));
   let t = ((px - x1) * dx + (py - y1) * dy) / len2;
   t = Math.max(0, Math.min(1, t));
   return _haversineNm(lat, lon, y1 + t * dy, (x1 + t * dx) / k);
@@ -25168,7 +25274,8 @@ function findNearbyLeg(latlng) {
 function bindPlanAirportContextMenu(marker, feature) {
   if (!marker || !feature) return;
   const ident = normIcaoCode(feature.id || feature.ident || feature.icao);
-  if (!ident || !isFiniteCoord(feature.lat, feature.lon)) return;
+  const lon = normalizeLon180(Number(feature.lon));
+  if (!ident || !isFiniteCoord(feature.lat, lon)) return;
   marker.on("contextmenu", (ev) => {
     // Com a fita de medição ativa o botão direito pertence à medição.
     if (typeof planMeasureTool !== "undefined" && planMeasureTool.active) return;
@@ -25180,8 +25287,9 @@ function bindPlanAirportContextMenu(marker, feature) {
     showPlanContextMenu(ev, {
       kind: "airport", ident,
       name: String(feature.name || ""),
-      lat: Number(feature.lat), lon: Number(feature.lon),
-      latlng: [Number(feature.lat), Number(feature.lon)],
+      lat: Number(feature.lat), lon,
+      latlng: [Number(feature.lat), lon],
+      map: routeMap,
     });
   });
 }
@@ -25191,8 +25299,54 @@ function airportFieldCode(key) {
   return normIcaoCode(els && els.input && els.input.value);
 }
 
+// Ações do menu do mapa agem sobre o plano ativo, que pode ter sido carregado
+// do armazenamento sem passar pelo formulário (airportFieldState vazio). Sem
+// isso, definir origem/destino/alternativa por botão direito só preenchia o
+// campo e o plano automático desistia por "falta" de origem/destino.
+function airportStateFromPlan(plan, key) {
+  if (!plan || plan.origem !== "manual") return null;
+  const identKey = key === "orig" ? "dep" : key === "dest" ? "arr" : "alt";
+  const ident = String(plan[identKey] || "").trim().toUpperCase();
+  if (!ident) return null;
+  let lat = null, lon = null, name = "", icao = "", sim = "";
+  if (key === "orig") {
+    lat = plan.origin_lat; lon = plan.origin_lon;
+    icao = plan.dep_icao; sim = plan.dep_sim;
+    name = (plan.ofp && plan.ofp.origin && plan.ofp.origin.name) || plan.origin || "";
+  } else if (key === "dest") {
+    lat = plan.destination_lat; lon = plan.destination_lon;
+    icao = plan.arr_icao; sim = plan.arr_sim;
+    name = (plan.ofp && plan.ofp.destination && plan.ofp.destination.name) || plan.destination || "";
+  } else {
+    const alt = (Array.isArray(plan.alternates) ? plan.alternates : [])
+      .find((a) => a && String(a.icao || a.ident || "").trim().toUpperCase() === ident) || {};
+    lat = plan.alternate_lat != null ? plan.alternate_lat : alt.lat;
+    lon = plan.alternate_lon != null ? plan.alternate_lon : alt.lon;
+    icao = plan.alt_icao; sim = plan.alt_sim;
+    name = alt.name || (plan.ofp && plan.ofp.alternate && plan.ofp.alternate.name) || "";
+  }
+  if (!isFiniteCoord(lat, lon)) return null;
+  return {
+    ident, icao: String(icao || ident).trim().toUpperCase(),
+    sim_ident: String(sim || ident).trim().toUpperCase(),
+    aliases: [], name: String(name || ""), lat: Number(lat), lon: Number(lon),
+  };
+}
+
+function hydrateAirportFieldsFromPlan(plan) {
+  ["orig", "dest", "alt"].forEach((key) => {
+    if (airportFieldState[key]) return;
+    const state = airportStateFromPlan(plan, key);
+    if (!state) return;
+    airportFieldState[key] = state;
+    const els = airportEls(key);
+    if (els && els.input && !String(els.input.value || "").trim()) els.input.value = state.ident;
+  });
+}
+
 async function setPlanAirportFromMapTarget(key, target) {
   if (!AIRPORT_FIELDS[key] || !target || !target.ident) return;
+  hydrateAirportFieldsFromPlan(planStore.value);
   let ap = {
     ident: target.ident, name: target.name || "",
     lat: target.lat, lon: target.lon,
@@ -25224,6 +25378,57 @@ function hidePlanContextMenu() {
   editorContextTarget = null;
 }
 
+// Waypoint da rota sob o clique (em pixels), usado para oferecer "Remover
+// ponto" também quando o clique cai no aeroporto/label/rótulo e não no alvo
+// minúsculo de arraste. Funciona com a rota desenhada em qualquer cópia do
+// mundo (linha de data).
+function nearestWaypointForMenu(ev, target) {
+  const plan = planStore.value;
+  if (!plan || plan.origem !== "manual") return null;
+  const wps = Array.isArray(plan.waypoints) ? plan.waypoints : [];
+  if (!wps.length) return null;
+  const map = (target && target.map) || (editorOpen ? routeMap : state.map) || routeMap;
+  if (!map || typeof map.latLngToContainerPoint !== "function") return null;
+  const oe = ev && ev.originalEvent;
+  let px = oe && Number.isFinite(oe.clientX) ? Number(oe.clientX) : null;
+  let py = oe && Number.isFinite(oe.clientY) ? Number(oe.clientY) : null;
+  try {
+    const rect = map.getContainer().getBoundingClientRect();
+    if (px != null && py != null) { px -= rect.left; py -= rect.top; }
+    else if (ev && ev.latlng) {
+      const cp = map.latLngToContainerPoint(ev.latlng);
+      px = cp.x; py = cp.y;
+    }
+  } catch (e) { return null; }
+  if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
+  const centerLon = map.getCenter().lng;
+  let best = null, bestD = Infinity;
+  wps.forEach((w, i) => {
+    if (!w || !isFiniteCoord(w.lat, w.lon)) return;
+    const cp = map.latLngToContainerPoint([Number(w.lat), shiftLonNear(Number(w.lon), centerLon)]);
+    const d = Math.hypot(cp.x - px, cp.y - py);
+    if (d < bestD) { bestD = d; best = i; }
+  });
+  return best != null && bestD <= 26 ? best : null;
+}
+
+// Waypoint que coincide com o aeroporto clicado (poucos NM): é o caso do ponto
+// Salomão/São Lourenço, em que o marcador do aeroporto cobre o do ponto.
+function waypointAtAirportIndex(target) {
+  const plan = planStore.value;
+  if (!plan || plan.origem !== "manual" || !target) return null;
+  const lat = Number(target.lat), lon = normalizeLon180(Number(target.lon));
+  if (!isFiniteCoord(lat, lon)) return null;
+  const wps = Array.isArray(plan.waypoints) ? plan.waypoints : [];
+  let best = null, bestNm = Infinity;
+  wps.forEach((w, i) => {
+    if (!w || !isFiniteCoord(w.lat, w.lon)) return;
+    const nm = _haversineNm(lat, lon, Number(w.lat), Number(w.lon));
+    if (nm < bestNm) { bestNm = nm; best = i; }
+  });
+  return bestNm <= 2 ? best : null;
+}
+
 function showPlanContextMenu(ev, target) {
   hidePlanContextMenu();
   // Com a fita ativa o botão direito limpa a medição, inclusive sobre um ponto
@@ -25237,6 +25442,10 @@ function showPlanContextMenu(ev, target) {
     kind: "map",
     latlng: [ev.latlng.lat, ev.latlng.lng !== undefined ? ev.latlng.lng : ev.latlng.lon],
   };
+  if (Array.isArray(editorContextTarget.latlng)) {
+    editorContextTarget.latlng = [Number(editorContextTarget.latlng[0]),
+      normalizeLon180(Number(editorContextTarget.latlng[1]))];
+  }
   const menu = document.getElementById("plan-context-menu");
   if (!menu) return;
   moveOverlayIntoFullscreen(menu);
@@ -25265,6 +25474,24 @@ function showPlanContextMenu(ev, target) {
     items.push(["insert-leg", "Inserir ponto no trecho"], ["snap", snapLabel], ["close", "Fechar menu"]);
   } else {
     items.push(["add-here", "Adicionar ponto aqui"], ["snap", snapLabel], ["fit", "Ajustar mapa à rota"]);
+  }
+  // Remover apenas o ponto sob o clique. O menu do próprio ponto já tem a
+  // entrada; nos demais casos (aeroporto, trecho ou mapa) procuramos o ponto
+  // mais próximo para o piloto não precisar acertar o alvo de 18 px.
+  let removeIndex = editorContextTarget.kind === "point" ? editorContextTarget.index : null;
+  if (removeIndex == null) {
+    const nearMenu = nearestWaypointForMenu(ev, editorContextTarget);
+    removeIndex = editorContextTarget.kind === "airport"
+      ? (waypointAtAirportIndex(editorContextTarget) ?? nearMenu)
+      : nearMenu;
+  }
+  if (removeIndex != null && editorContextTarget.kind !== "point") {
+    const wp = (planStore.value && planStore.value.waypoints && planStore.value.waypoints[removeIndex]) || null;
+    const label = (wp && (wp.ident || wp.name)) ? String(wp.ident || wp.name) : ("ponto " + (removeIndex + 1));
+    const item = ["remove-waypoint", "Remover ponto " + label];
+    const closeAt = items.findIndex(([id]) => id === "close");
+    if (closeAt >= 0) items.splice(closeAt, 0, item); else items.push(item);
+    editorContextTarget.removeIndex = removeIndex;
   }
   if (editorContextTarget.kind !== "airport") {
     items.push(["save-point", "Salvar como ponto de usuário"]);
@@ -25352,6 +25579,10 @@ async function handleEditorContextAction(action) {
   }
   if (action === "remove") {
     if (target.index != null) removePoint(target.index);
+    return;
+  }
+  if (action === "remove-waypoint") {
+    if (target.removeIndex != null) removePoint(target.removeIndex);
     return;
   }
   const ll = target.latlng || [EUROPA_CENTER[0], EUROPA_CENTER[1]];
@@ -25463,10 +25694,11 @@ function bindEditorMapEvents() {
   if (!routeMap || routeMap._editorEventsBound) return;
   routeMap._editorEventsBound = true;
   const showMapContextMenu = (ev, ll) => {
-    const legIndex = findNearbyLeg(ll);
+    const norm = [Number(ll[0]), normalizeLon180(Number(ll[1]))];
+    const legIndex = findNearbyLeg(norm);
     showPlanContextMenu(ev, legIndex != null
-      ? { kind: "leg", index: legIndex, latlng: ll }
-      : { kind: "map", latlng: ll });
+      ? { kind: "leg", index: legIndex, latlng: norm, map: routeMap }
+      : { kind: "map", latlng: norm, map: routeMap });
   };
   routeMap.on("contextmenu", (ev) => {
     if (ev.originalEvent) {
@@ -30669,12 +30901,10 @@ const planNavLayers = {
   },
 
   bboxFor(map) {
-    const b = map.getBounds();
-    let west = Number(b.getWest()), east = Number(b.getEast());
-    if (!isFinite(west) || !isFinite(east)) return "-180,-90,180,90";
-    if (west > east) { west = -180; east = 180; }
-    return [west, b.getSouth(), east, b.getNorth()]
-      .map((n) => Number(n).toFixed(4)).join(",");
+    // Mesmo normalizador do mapa principal: viewports que cruzam a linha de
+    // data viram minLon > maxLon (ex.: 168,-157) para o backend consultar os
+    // dois lados em vez de cortar em 180.
+    return viewportBbox(map.getBounds());
   },
 
   async refresh() {
@@ -30741,8 +30971,8 @@ const planNavLayers = {
       const [alat, alon] = ll(a);
       const [blat, blon] = ll(b);
       const k = Math.cos(clat * Math.PI / 180);
-      const da = Math.pow((alon - clon) * k, 2) + Math.pow(alat - clat, 2);
-      const db = Math.pow((blon - clon) * k, 2) + Math.pow(blat - clat, 2);
+      const da = Math.pow((shiftLonNear(alon, clon) - clon) * k, 2) + Math.pow(alat - clat, 2);
+      const db = Math.pow((shiftLonNear(blon, clon) - clon) * k, 2) + Math.pow(blat - clat, 2);
       return da - db;
     });
     return list.slice(0, max);
@@ -30767,6 +30997,12 @@ const planNavLayers = {
     if (!data || !data.layers) return;
     const layers = data.layers;
     const center = this.map ? this.map.getCenter() : null;
+    // A navdata é guardada em lon canônica (-180..180). Quando o mapa abre na
+    // cópia do mundo depois da linha de data (ex.: 186°), os marcadores do lado
+    // americano precisam ser desenhados em 190°, não em -170°, para aparecerem
+    // junto da rota. A feição original continua canônica nas ações.
+    const centerLon = center ? center.lng : 0;
+    const displayLon = (lon) => shiftLonNear(Number(lon), centerLon);
     const renderer = planLayerManager.renderer();
     const filter = (planLayerManager.prefs.filters && planLayerManager.prefs.filters.airways) || "all";
 
@@ -30774,8 +31010,9 @@ const planNavLayers = {
       .filter(airportVisibleInFilter);
     const airportLabels = zoom >= 9 ? this.near(airports, center, 24) : [];
     const airportLabelIds = new Set(airportLabels.map((f) => f.id));
-    (airports || []).forEach((f) => {
-      if (!isFinite(Number(f.lat)) || !isFinite(Number(f.lon))) return;
+    (airports || []).forEach((feature) => {
+      if (!isFinite(Number(feature.lat)) || !isFinite(Number(feature.lon))) return;
+      const f = withDisplayLon(feature, displayLon(feature.lon));
       const m = airportMarker(f).marker;
       bindPlanAirportContextMenu(m, f);
       if (airportLabelIds.has(f.id)) this.label(m, f.id, zoom, 9, 24);
@@ -30789,14 +31026,16 @@ const planNavLayers = {
     const ndbLabels = zoom >= 10 ? this.near(ndb, center, 24) : [];
     const vorLabelIds = new Set(vorLabels.map((f) => f.id));
     const ndbLabelIds = new Set(ndbLabels.map((f) => f.id));
-    vor.forEach((f) => {
-      if (!isFinite(Number(f.lat)) || !isFinite(Number(f.lon))) return;
+    vor.forEach((feature) => {
+      if (!isFinite(Number(feature.lat)) || !isFinite(Number(feature.lon))) return;
+      const f = withDisplayLon(feature, displayLon(feature.lon));
       const m = navaidMarker(f);
       if (vorLabelIds.has(f.id)) this.label(m, f.id, zoom, 10, 32);
       if (groups.navaids) groups.navaids.addLayer(m);
     });
-    ndb.forEach((f) => {
-      if (!isFinite(Number(f.lat)) || !isFinite(Number(f.lon))) return;
+    ndb.forEach((feature) => {
+      if (!isFinite(Number(feature.lat)) || !isFinite(Number(feature.lon))) return;
+      const f = withDisplayLon(feature, displayLon(feature.lon));
       const m = navaidMarker(f);
       if (ndbLabelIds.has(f.id)) this.label(m, f.id, zoom, 10, 24);
       if (groups.ndb) groups.ndb.addLayer(m);
@@ -30807,7 +31046,7 @@ const planNavLayers = {
     const fixLabelIds = new Set(fixLabels.map((f) => f.id));
     fixes.forEach((f) => {
       if (!isFinite(Number(f.lat)) || !isFinite(Number(f.lon))) return;
-      const m = L.circleMarker([Number(f.lat), Number(f.lon)], {
+      const m = L.circleMarker([Number(f.lat), displayLon(f.lon)], {
         radius: 2.2, color: "#4a5c70", weight: 1,
         fillColor: "#8fa3b8", fillOpacity: 0.7, renderer,
       });
@@ -31036,15 +31275,16 @@ const planRouteExtras = {
     const nearby = airports
       .filter((a) => a.id !== plan.dep && a.id !== plan.arr && (a.rwys || 0) > 0 &&
         isFiniteCoord(a.lat, a.lon))
-      .map((a) => ({ a, d: Math.pow((a.lon - mid.lon) * cos, 2) + Math.pow(a.lat - mid.lat, 2) }))
+      .map((a) => ({ a, d: Math.pow((shiftLonNear(a.lon, mid.lon) - mid.lon) * cos, 2) + Math.pow(a.lat - mid.lat, 2) }))
       .sort((x, y) => x.d - y.d)
       .slice(0, 2);
     const perfTas = (typeof cfgState !== "undefined" && cfgState.aircraft && cfgState.aircraft.cruise_tas_kt) || 0;
     const tas = Number(plan.cruise_tas_kt || perfTas || 450) || 450;
     const renderer = planLayerManager.renderer();
+    const centerLon = this.map.getCenter().lng;
     nearby.forEach(({ a }) => {
       [60, 120].forEach((minutes) => {
-        L.circle([Number(a.lat), Number(a.lon)], {
+        L.circle([Number(a.lat), shiftLonNear(Number(a.lon), centerLon)], {
           radius: (minutes / 60) * tas * 1852,
           color: "#7b8794", weight: 1.2, opacity: 0.75,
           fill: false, dashArray: "4 5", renderer,
@@ -32087,7 +32327,8 @@ const planWeatherLayers = {
         const cat = String((metar && metar.flight_category) || "").toUpperCase();
         const colors = { LIFR: "#dc2626", IFR: "#ea580c", MVFR: "#2563eb", VFR: "#16a34a" };
         const color = colors[cat] || "#64748b";
-        L.circleMarker([lat, lon], {
+        const centerLon = this.map && this.map.getCenter ? this.map.getCenter().lng : lon;
+        L.circleMarker([lat, shiftLonNear(lon, centerLon)], {
           radius: 9, color, weight: 2, fillColor: color, fillOpacity: 0.22,
           renderer: planLayerManager.renderer(),
         }).bindTooltip(

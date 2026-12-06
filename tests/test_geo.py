@@ -110,6 +110,25 @@ class QueryGeoTest(unittest.TestCase):
         ids = {f["id"] for f in layer["features"]}
         self.assertEqual(ids, {"VEBS", "VYPN"})
 
+    def test_bbox_across_dateline_returns_both_sides(self):
+        self.navdb.airports = [
+            Obj(icao="UHMA", name="Ugolny", lat=64.73, lon=177.74,
+                elevation_ft=0, runways=[]),
+            Obj(icao="PAGM", name="Gambell", lat=63.78, lon=-171.73,
+                elevation_ft=0, runways=[]),
+            Obj(icao="KJFK", name="New York", lat=40.64, lon=-73.78,
+                elevation_ft=0, runways=[]),
+        ]
+        # Formas aceitas: travessia explícita (min > max), a leste de 180
+        # (168..203) e a oeste de -180 (-192..-157). Todas são a mesma tela.
+        for bbox in ((168.0, 60.0, -157.0, 70.0),
+                     (168.0, 60.0, 203.0, 70.0),
+                     (-192.0, 60.0, -157.0, 70.0)):
+            out = query_geo(self.navdb, bbox, 7, ["airports"])
+            ids = {f["id"] for f in out["layers"]["airports"]["features"]}
+            self.assertEqual(ids, {"UHMA", "PAGM"}, bbox)
+            self.assertTrue(out["bbox"][0] > out["bbox"][2], bbox)
+
     def test_zoom_gating(self):
         out = query_geo(self.navdb, (80.0, 15.0, 100.0, 22.0), 5,
                         ["fixes", "navaids", "airways"])

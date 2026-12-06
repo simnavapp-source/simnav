@@ -49,8 +49,41 @@ _QUERY_CACHE_LIMIT = 64
 _GRID_CACHE = {}
 
 
+def _normalize_lon(lon):
+    while lon > 180.0:
+        lon -= 360.0
+    while lon < -180.0:
+        lon += 360.0
+    return lon
+
+
+def _normalize_bbox(bbox):
+    """Guardar a viewport na forma que o índice entende.
+
+    Uma tela que cruza a linha internacional de data pode chegar como
+    ``min_lon > max_lon`` (168,-157) ou com longitudes fora de ±180
+    (168,204 / -192,-157). Normalizamos para a primeira forma; assim
+    ``_in_bbox`` e ``_bbox_cells`` consultam os dois lados do antimeridiano.
+    """
+    min_lon, min_lat, max_lon, max_lat = (float(v) for v in bbox)
+    if max_lon - min_lon >= 360.0:
+        return (-180.0, min_lat, 180.0, max_lat)
+    while min_lon < -180.0:
+        min_lon += 360.0
+        max_lon += 360.0
+    while min_lon >= 180.0:
+        min_lon -= 360.0
+        max_lon -= 360.0
+    if max_lon > 180.0:
+        max_lon -= 360.0
+    return (min_lon, min_lat, max_lon, max_lat)
+
+
 def _center(bbox):
     min_lon, min_lat, max_lon, max_lat = bbox
+    if min_lon > max_lon:  # travessia da linha de data
+        east = max_lon + 360.0
+        return (min_lat + max_lat) / 2.0, _normalize_lon(min_lon + (east - min_lon) / 2.0)
     return (min_lat + max_lat) / 2.0, (min_lon + max_lon) / 2.0
 
 
@@ -67,7 +100,12 @@ def _cos(deg):
 
 def _in_bbox(lat, lon, bbox):
     min_lon, min_lat, max_lon, max_lat = bbox
-    return min_lat <= lat <= max_lat and min_lon <= lon <= max_lon
+    if not (min_lat <= lat <= max_lat):
+        return False
+    if min_lon <= max_lon:
+        return min_lon <= lon <= max_lon
+    # bbox cruzando o antimeridiano: [min_lon, 180] ∪ [-180, max_lon]
+    return lon >= min_lon or lon <= max_lon
 
 
 def _max_items(name, zoom):
@@ -407,6 +445,7 @@ def query_geo(navdb, bbox, zoom, layers, airports_db=None):
     Only the cells intersecting the viewport are visited; repeated pans inside
     the same bbox are served from a small LRU cache.
     """
+    bbox = _normalize_bbox(bbox)
     zoom = float(zoom)
     center_lat, center_lon = _center(bbox)
     key = _cache_key(navdb, bbox, zoom, layers, airports_db)
@@ -456,6 +495,20 @@ def query_geo(navdb, bbox, zoom, layers, airports_db=None):
 def _clip_segment(lon1, lat1, lon2, lat2, bbox):
     """Liang-Barsky: true when the segment itself crosses the viewport rect."""
     min_lon, min_lat, max_lon, max_lat = bbox
+    if min_lon > max_lon:
+        # bbox cruzando o antimeridiano: desloca o trecho para o espaço
+        # contínuo [min_lon, max_lon + 360].
+        east = max_lon + 360.0
+
+        def to_space(value):
+            while value < min_lon:
+                value += 360.0
+            while value > east:
+                value -= 360.0
+            return value
+
+        return _clip_segment(to_space(lon1), lat1, to_space(lon2), lat2,
+                             (min_lon, min_lat, east, max_lat))
     dlon = lon2 - lon1
     dlat = lat2 - lat1
     p = (-dlon, dlon, -dlat, dlat)

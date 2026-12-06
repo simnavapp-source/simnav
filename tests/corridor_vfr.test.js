@@ -40,11 +40,19 @@ ok(vectors.includes('"a":[-15.9241667,-48.8086111]') &&
   html.includes("corridor_vectors.js?v=20261125painel30") &&
   app.includes('window.CORRIDOR_VECTOR_CHARTS\n  ? window.CORRIDOR_VECTOR_CHARTS : []'),
   "as coordenadas dos fixos e portões vêm dos campos do vetor, não de chute");
-ok(vectors.includes('{"n":"Portão Abadiânia","t":"Obrig","g":true,"a":[-16.2038889,-48.7069444]'),
-  "Abadiânia também deve ser opção de entrada/saída, na coordenada publicada no WFS");
+ok(vectors.includes('{"n":"Portão Abadia","t":"Obrig","g":true,"a":[-16.7572222,-49.4411111]'),
+  "Abadia também deve ser opção de entrada/saída, na coordenada publicada no WFS");
 ok(app.includes("function buildCorridorVectorCatalog(chart)") &&
   app.includes("function corridorVectorPath(entryKey, exitKey)"),
   "o app precisa converter feições em pontos e calcular a sequência entre portões");
+ok(app.includes("function corridorChartGateSet(chart)") &&
+  app.includes("const gate = gateNames ? gateNames.has(corridorSlug(name)) : !!f.g;") &&
+  app.includes('kind: gate ? "Portão" : "Posição visual"') &&
+  app.includes("const gateNames = corridorChartGateSet(chart);"),
+  "só o nome publicado como Portão vira Portão; referência visual fica como Posição visual");
+ok(app.includes("function corridorEntryKeys()") &&
+  app.includes("CORRIDOR_GATE_KEYS.length ? sortedCorridorGateKeys() : sortedCorridorPointKeys()"),
+  "folha sem portão publicado continua operável pelas posições visuais, sem inventar portão");
 ok(app.includes("gate: !!f.g,") &&
   app.includes("const gateLink = !!e.gate || /^Portão\\b/i.test(String(e.name || \"\"));") &&
   app.includes("if (gateLink || e.bearingAB != null)") &&
@@ -98,8 +106,8 @@ ok(vectors.includes('"key":"SAO_PAULO"') &&
   vectors.includes('"effective":"2025-08-07"') &&
   (vectors.match(/"n":/g) || []).length >= 230,
   "as feições oficiais de XP1-SÃO PAULO precisam estar embutidas como segundo catálogo");
-ok(vectors.includes('{"n":"Portão Través Americana","t":"Recom","g":true') &&
-  vectors.includes('"a":[-22.6636111,-47.3177778]'),
+ok(vectors.includes('{"n":"Portão Dutra","t":"Obrig","g":true') &&
+  vectors.includes('"a":[-23.5291667,-46.5908333]'),
   "os portões de São Paulo devem usar as coordenadas publicadas no WFS");
 ok(app.includes('value="vector:${index}"') && app.includes("CORRIDOR_VECTOR_INDEX") &&
   app.includes("Vetores DECEA · ${escHtml(catalog.chart.label)}"),
@@ -113,8 +121,8 @@ ok(vectors.includes('"key":"SAO_PAULO_REH"') &&
   vectors.includes('"effective":"2025-10-02"') &&
   (vectors.match(/"n":/g) || []).length >= 425,
   "as feições oficiais de REH XP-SÃO PAULO precisam estar embutidas como terceiro catálogo");
-ok(vectors.includes('{"n":"Portão Piratininga","t":"Obrig","g":true') &&
-  vectors.includes('"a":[-23.7030556,-46.6744444]'),
+ok(vectors.includes('{"n":"Portão Mailasqui","t":"Obrig","g":true') &&
+  vectors.includes('"a":[-23.5669444,-47.0722222]'),
   "os portões de REH XP-SÃO PAULO devem usar as coordenadas publicadas no WFS");
 ok(app.includes("function corridorCatalogIndexForAirports()") &&
   app.includes("function corridorCatalogAllowsProfile(chart)") &&
@@ -128,7 +136,8 @@ ok(app.includes("corridorCatalogAllowsProfile(catalog.chart)") &&
   app.includes("activeAircraftTypeForBasemap() === \"asa-rotativa\""),
   "REA e REH devem seguir o tipo de aeronave do perfil ativo");
 ok(app.includes("function sortedCorridorGateKeys()") &&
-  app.includes("sortedCorridorGateKeys().map((key) => gateOption(key, draft.entry))") &&
+  app.includes("function corridorEntryKeys()") &&
+  app.includes("corridorEntryKeys().map((key) => gateOption") &&
   app.includes('"pt-BR", { sensitivity: "base" }'),
   "os portões devem aparecer em ordem alfabética sem alterar a ordem oficial dos vetores");
 ok(app.includes("Sequência automática do vetor") &&
@@ -160,10 +169,11 @@ ok(!app.includes("Você informou VFR. Deseja seguir o corredor REA/REH") &&
   !app.includes('id: "yes", label: "Sim, seguir corredor"') &&
   app.includes("O corredor é opt-in e exclusivo do autoroute VFR"),
   "o plano VFR comum não deve ser interrompido pela pergunta 'seguir corredor?'");
-ok(app.includes("Escolha os portões e clique nos pontos que devem entrar na rota") &&
+ok(app.includes("Escolha os portões de entrada e saída") &&
+  app.includes("Esta folha não publica portões: escolha as posições visuais") &&
   app.includes('id="corridor-entry"') && app.includes('id="corridor-exit"') &&
   app.includes('{ id: "apply", label: "Tracear corredor" }'),
-  "o autoroute VFR deve pedir somente portão de entrada e saída");
+  "o autoroute VFR deve pedir entrada/saída (portão quando publicado, posição visual quando não)");
 ok(app.includes("function showCorridorCard(map, latlng, focusKey, hit)") &&
   app.includes("corridor-card__list") && app.includes("data-corridor-key"),
   "o card do clique precisa mostrar só o ponto clicado, com botão");
@@ -177,8 +187,9 @@ ok(app.includes("function captureCorridorPoint(key, mapHint)") &&
   app.includes("const map = activePlanPickMap(mapHint)") &&
   app.includes("for (const map of state.mapRegistry.values()) if (visibleLeafletMap(map)) return map;"),
   "a captura deve preferir o mapa visível do Plano ao mapa principal oculto");
-ok(app.includes('p.label + (corridorPointHasPosition(p) ? "" : " · sem coordenada")'),
-  "o seletor de portões deve avisar quais ainda precisam de posição");
+ok(app.includes('? " · sem coordenada"') &&
+  app.includes(': (p.gate ? "" : " · posição visual")'),
+  "o seletor deve avisar quais pontos precisam de posição e quais são posição visual");
 ok(app.includes("function ensureCorridorGatePositions(selection)") &&
   app.includes("if (!(await ensureCorridorGatePositions(selection)))"),
   "os portões escolhidos precisam ser posicionados antes de tracear a rota");

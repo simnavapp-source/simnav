@@ -1,7 +1,7 @@
 # Vetores DECEA pendentes — apanhado para consulta rápida
 
 Este é o bloco de texto "quando der erro, a resposta já está aqui". Ele registra
-**onde a carta existe mas o vetor não**, e vice-versa. Atualizado em 26/11/2026.
+**onde a carta existe mas o vetor não**, e vice-versa. Atualizado em 06/12/2026.
 Nada aqui é inventado: só o que foi conferido no GeoAISWEB oficial
 (`https://geoaisweb.decea.mil.br/geoserver/ows`, WMS/WFS) e nos GeoTIFF de
 `https://geoaisweb.decea.mil.br/src/geotiffs/<FOLHA>.tif`.
@@ -47,7 +47,7 @@ Nada aqui é inventado: só o que foi conferido no GeoAISWEB oficial
 
 A AIC N 81/2024 (HTML oficial em `https://aisweb.decea.mil.br/eaip/.../AIC-pt-BR.html`, item 3.2 NOTA 1) deixa claro que as **referências visuais** dos corredores de BH servem só para identificação visual: o texto HTML **não publica coordenadas** desses pontos. As coordenadas de "Itaúna posição visual" e "Itaúna centro da cidade" só aparecem no **anexo PDF** (`./documents/Root_Wepub/Charts/AIC/AIC-N 81_24.pdf`) ou na carta impressa. Como PDF está fora das fontes permitidas, o app **não inventa** esses rótulos nem essas coordenadas.
 
-Também não há WFS `CV_REA_*` / `CV_REH_*` para BH que exponha esses pontos (só os WMS `ICA:CCV_REA_WH_BELO_HORIZONTE` e `ICA:CCV_REH_WH_BELO_HORIZONTE`). O `GetCapabilities` WFS da DECEA permanece inalcançável (Cloudflare/timeout), então não há como enumerar uma camada estruturada adicional.
+Também não há WFS `CV_REA_*` / `CV_REH_*` para BH que exponha esses pontos (só os WMS `ICA:CCV_REA_WH_BELO_HORIZONTE` e `ICA:CCV_REH_WH_BELO_HORIZONTE`). O `GetCapabilities` WFS da DECEA está acessível em 06/12/2026, mas a varredura das 26 folhas publicadas não encontrou camada vetorial para BH.
 
 **O que o card do clique mostra hoje**, com fonte explícita em cada linha:
 
@@ -67,14 +67,26 @@ Quando a escolha é a coordenada, o **identificador do waypoint na rota é a pr�
 1. `GetCapabilities` em `https://geoaisweb.decea.mil.br/geoserver/ows?service=WFS&version=1.1.0&request=GetCapabilities`
    e procurar `CV_REA_*` / `CV_REH_*` da folha.
 2. `GetFeature` com `typeName=<camera:layer>&outputFormat=application/json`.
-3. Se aparecer um `typeName` novo, rodar o instalador usado na varredura nacional
-   (`install_national_vectors.py`, em `AppData/Local/Temp/opencode`) e validar com
-   `validate_national_vectors.py`. Não usar PDF, chave, proxy no app, provedor
-   novo, `/api/wms/` nem `tiles.nexatlas.com`.
+3. Se aparecer um `typeName` novo, reconstruir o catálogo com **uma feição
+   compacta por linha do WFS** (`n,t,g,a,an,b,bn,br,lo,hi,rb,w`), sem criar ponto
+   nem portão que não exista no `GetFeature`. A lista `gates` recebe apenas nome
+   publicado como portão: tabela oficial da carta (casada por coordenada) ou
+   linha `nome = "Portão ..."` do próprio WFS. Validar com
+   `node tests/corridor_nacional.test.js`, `node tests/corridor_vfr.test.js` e
+   `node tests/corridor_click_card.test.js`. Não usar PDF, chave, proxy no app,
+   provedor novo, `/api/wms/` nem `tiles.nexatlas.com`.
 
 ## Cobertura instalada hoje
 
-26 catálogos oficiais em `simnav/static/corridor_vectors.js` (3 aprovados na
-frente + 23 da varredura: 21 REA + 2 REH), 1359 feições compactas, 654 pontos,
-695 arestas, 689 portões. Hash do arquivo:
-`F67C055F02564AF381455D8CAA6581F8E4245B4A0CA0BD352F5C8ABFFB7481BE`.
+26 catálogos oficiais em `simnav/static/corridor_vectors.js` (23 folhas REA +
+3 folhas REH), 793 feições compactas (linhas do WFS, sem portão sintético),
+654 pontos, 695 arestas, 123 portões publicados. Hash do
+arquivo:
+`36179BBF85D060A2087E02A8BE20C07DB760EE3BD3D136F3819C6E67BA615BD6`.
+
+Cada ponto tem `gate: true` somente quando o nome consta em `gates` — a tabela
+oficial da carta (XP1/XP2/REH-SP, casada por coordenada) ou as linhas
+`nome = "Portão ..."` do próprio WFS. Fixos como Capivari, Atibaia, Través
+Americana, Través Jarinu e Perus ficam como **Posição visual** e nunca entram
+no seletor como portão. Folhas sem portão publicado (WN-MANAUS, REH WJ2-Rio)
+usam as posições visuais como entrada/saída, sem inventar nome de portão.

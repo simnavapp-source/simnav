@@ -47,6 +47,30 @@ for (const [key, wfs] of Object.entries(expected)) {
     `catálogo ${key} aponta para o WFS oficial ${wfs}`, byKey[key] && byKey[key].wfs, wfs);
 }
 
+// Portão ≠ posição visual. A lista `gates` é a classificação publicada; o
+// restante do grafo (Capivari, Atibaia, Través Americana...) é posição visual.
+const normGate = (value) => String(value || "").normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+const spGates = new Set((byKey.SAO_PAULO.gates || []).map(normGate));
+for (const name of ["DUTRA", "ANHANGUERA", "PARQUE DO CARMO", "PENTEADO",
+  "RAPOSO", "ITAQUERA", "ESCOLA PM", "LAGOA", "ESTADIO"]) {
+  ok(spGates.has(name), `XP1-SAO PAULO: ${name} é portão publicado`, [...spGates], name);
+}
+for (const name of ["CAPIVARI", "ATIBAIA", "TRAVES AMERICANA", "TRAVES JARINU",
+  "PERUS", "TOBIAS", "TRAVES AMPARO"]) {
+  ok(!spGates.has(name), `XP1-SAO PAULO: ${name} é posição visual, não portão`, [...spGates], name);
+}
+ok(byKey.SAO_PAULO.features.every((f) => f.g === /^Portão\b/i.test(String(f.n || ""))),
+  "g:true continua reservado às linhas 'Portão ...' do WFS");
+ok(!byKey.SAO_PAULO.features.some((f) => f.g && !f.b && /Través Americana|Capivari|Atibaia/i.test(f.n || "")),
+  "o conversor não pode criar portão sintético para um fixo de trecho");
+const rehGates = new Set((byKey.SAO_PAULO_REH.gates || []).map(normGate));
+for (const name of ["DUMONT", "LUZ", "MEMORIAL", "PORTUGUESA", "ENTRONCAMENTO"]) {
+  ok(rehGates.has(name), `REH XP-SAO PAULO: ${name} é portão publicado`, [...rehGates], name);
+}
+ok(!rehGates.has("PIRATININGA") && !rehGates.has("BRAS"),
+  "REH XP-SAO PAULO: Piratininga/Brás são posições visuais", [...rehGates]);
+
 // Camada WMS publicada no GetCapabilities oficial (33 CCV REA/REH).
 const wmsLayers = new Set([
   "ICA:CCV_REA_CY_CUIABA", "ICA:CCV_REA_PI-PARINTINS", "ICA:CCV_REA_WA_TABATINGA",
@@ -152,7 +176,7 @@ ok(charts.filter((c) => c.features.filter((f) => f.b && f.br == null && f.rb == 
   c.features.filter((f) => f.b).length).map((c) => c.key).join(",") === "RIO_DE_JANEIRO_REH",
   "nenhuma outra folha pode ficar sem rumo publicado em todos os trechos");
 
-ok(html.includes("corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1"),
+ok(html.includes("corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1&amp;gates1"),
   "cache-bust do arquivo vetorial deve subir com a cobertura nacional");
 ok(vectors.includes("Cobertura nacional: 23 folhas REA + 3 folhas REH"),
   "o cabeçalho deve declarar a cobertura nacional");
