@@ -92,6 +92,40 @@ def test_summary_and_kml():
     assert len(lines) == 3
 
 
+def test_date_line_route_is_split_and_continuous():
+    """UHMA→PAOM cruza ±180°: KML/relatório não devem dar a volta no mundo."""
+    from simnav.recorder import _antimeridian_segments, _continuous_lon_rows
+
+    samples = [
+        {"t": 0.0, "lat": 64.7, "lon": 179.0, "alt": 30000.0},
+        {"t": 30.0, "lat": 64.7, "lon": 179.9, "alt": 30000.0},
+        {"t": 60.0, "lat": 64.7, "lon": -179.9, "alt": 30000.0},
+        {"t": 90.0, "lat": 64.7, "lon": -179.0, "alt": 30000.0},
+    ]
+    segments = _antimeridian_segments(samples)
+    assert len(segments) == 2
+    assert abs(segments[0][-1]["lon"] - 180.0) < 1e-6
+    assert abs(segments[1][0]["lon"] + 180.0) < 1e-6
+    for segment in segments:
+        for before, after in zip(segment, segment[1:]):
+            assert abs(after["lon"] - before["lon"]) <= 180.0
+
+    continuous = _continuous_lon_rows(samples)
+    assert abs(continuous[2]["lon"] - 180.1) < 1e-6
+
+    meta = {
+        "metadata": {"dep": "UHMA", "arr": "PAOM"},
+        "started_ts": 0.0,
+        "finished_ts": 90.0,
+    }
+    kml = build_kml(meta, samples)
+    assert kml.count("<gx:Track>") == 2
+    assert "180.000000" in kml
+    assert "-180.000000" in kml
+    report = build_report_html(meta, samples)
+    assert "Trajetória" in report and "<svg" in report
+
+
 TOUCHDOWN_SAMPLES = [
     {
         "t": 1000.0, "lat": -23.43, "lon": -46.47, "alt": 1200.0, "agl": 300.0,

@@ -32,7 +32,7 @@ LANDING_STOP_S = 20.0
 RESUME_WINDOW_S = 1800.0
 # Versão dos artefatos gerados. Relatórios antigos são regenerados sob demanda
 # para ganhar origem/destino, aeronave e horários sem perder a gravação.
-ARTIFACTS_VERSION = 7
+ARTIFACTS_VERSION = 8
 
 # Faixas de altitude usadas no KML e no mapa do relatório. A cor de cada faixa
 # ajuda a enxergar a dimensão vertical do voo, como em um replay 3D: verde perto
@@ -56,6 +56,105 @@ def altitude_band_index(alt_ft):
         if high is None or altitude < high:
             return index if altitude >= low else max(0, index - 1)
     return len(ALTITUDE_BANDS) - 1
+
+
+def _unwrap_longitudes(lons):
+    """Deixa as longitudes contínuas, sem o salto de 360° na linha de data."""
+    out = []
+    previous = None
+    for value in lons:
+        lon = finite_number(value)
+        if lon is None:
+            out.append(lon)
+            continue
+        if previous is not None:
+            while lon - previous > 180.0:
+                lon -= 360.0
+            while lon - previous < -180.0:
+                lon += 360.0
+        out.append(lon)
+        previous = lon
+    return out
+
+
+def _continuous_lon_rows(rows):
+    """Cópia das amostras com longitude contínua (para desenho, não para CSV)."""
+    lons = _unwrap_longitudes([sample.get("lon") for sample in rows])
+    result = []
+    for sample, lon in zip(rows, lons):
+        if lon is None:
+            result.append(sample)
+        else:
+            copy = dict(sample)
+            copy["lon"] = lon
+            result.append(copy)
+    return result
+
+
+def _antimeridian_segments(rows):
+    """Divide uma sequência em trechos que não cruzam ±180°.
+
+    O KML/Google Earth liga coordenadas cruas e, ao passar de +180° para
+    -180°, desenha a volta ao mundo. Cada trecho termina/inicia na borda
+    (±180°) com posição, altitude, velocidades e hora interpoladas, de forma
+    que a linha continue do outro lado sem salto.
+    """
+    segments = []
+    current = []
+    for sample in rows:
+        lon = finite_number(sample.get("lon"))
+        lat = finite_number(sample.get("lat"))
+        if lon is None or lat is None:
+            continue
+        if not current:
+            current.append(sample)
+            continue
+        previous = current[-1]
+        prev_lon = finite_number(previous.get("lon"))
+        prev_lat = finite_number(previous.get("lat"))
+        if prev_lon is None or prev_lat is None or abs(lon - prev_lon) <= 180.0:
+            current.append(sample)
+            continue
+
+        delta = lon - prev_lon
+        if delta > 180.0:
+            delta -= 360.0
+        elif delta < -180.0:
+            delta += 360.0
+        edge = 180.0 if delta > 0 else -180.0
+        fraction = (edge - prev_lon) / delta if delta else 0.0
+        fraction = max(0.0, min(1.0, fraction))
+
+        def blend(key):
+            a = finite_number(previous.get(key))
+            b = finite_number(sample.get(key))
+            if a is None or b is None:
+                return previous.get(key)
+            return a + (b - a) * fraction
+
+        boundary = dict(previous)
+        boundary["lon"] = edge
+        boundary["lat"] = prev_lat + (lat - prev_lat) * fraction
+        for key in ("alt", "gs", "ias", "vs", "t"):
+            boundary[key] = blend(key)
+        # Proa é angular: 359° → 1° não passa por 180° no meio do trecho.
+        hdg_a = finite_number(previous.get("hdg"))
+        hdg_b = finite_number(sample.get("hdg"))
+        if hdg_a is not None and hdg_b is not None:
+            diff = (hdg_b - hdg_a + 540.0) % 360.0 - 180.0
+            boundary["hdg"] = (hdg_a + diff * fraction) % 360.0
+        else:
+            boundary["hdg"] = previous.get("hdg")
+        current.append(boundary)
+        segments.append(current)
+        other = dict(boundary)
+        other["lon"] = -edge
+        current = [other, sample]
+
+    if current:
+        segments.append(current)
+    return segments
+
 
 # Contrato gravado no JSONL. A chave curta mantém o arquivo pequeno em voos
 # longos; o relatório e o CSV usam os mesmos nomes de coluna.
@@ -553,22 +652,29 @@ def build_kml(meta, samples):
         # gx:Track guarda a animação no tempo. O elemento correto para altitude
         # absoluta em gx:Track é gx:altitudeMode; usar <altitudeMode> fazia o
         # Google Earth desenhar tudo colado no solo (uma "risca verde").
-        lines.append("  <Placemark>")
-        lines.append(f"    <name>Trajetória · {html.escape(name)}</name>")
-        lines.append("    <styleUrl>#simnavTrack</styleUrl>")
-        lines.append("    <gx:Track>")
-        lines.append("      <gx:altitudeMode>absolute</gx:altitudeMode>")
-        lines.append("      <gx:interpolate>1</gx:interpolate>")
-        for sample in rows:
-            lines.append(f"      <when>{_utc_iso(sample.get('t'))}</when>")
-        for sample in rows:
-            lines.append(
-                "      <gx:coord>{:.6f} {:.6f} {:.1f}</gx:coord>".format(
-                    float(sample["lon"]), float(sample["lat"]), altitude_m(sample)
+        # Rota que cruza ±180° é dividida em trechos; um único Track faria o
+        # Google Earth dar a volta no mundo.
+        track_segments = _antimeridian_segments(rows)
+        for seg_index, segment in enumerate(track_segments, start=1):
+            if len(segment) < 2:
+                continue
+            suffix = f" ({seg_index}/{len(track_segments)})" if len(track_segments) > 1 else ""
+            lines.append("  <Placemark>")
+            lines.append(f"    <name>Trajetória · {html.escape(name)}{suffix}</name>")
+            lines.append("    <styleUrl>#simnavTrack</styleUrl>")
+            lines.append("    <gx:Track>")
+            lines.append("      <gx:altitudeMode>absolute</gx:altitudeMode>")
+            lines.append("      <gx:interpolate>1</gx:interpolate>")
+            for sample in segment:
+                lines.append(f"      <when>{_utc_iso(sample.get('t'))}</when>")
+            for sample in segment:
+                lines.append(
+                    "      <gx:coord>{:.6f} {:.6f} {:.1f}</gx:coord>".format(
+                        float(sample["lon"]), float(sample["lat"]), altitude_m(sample)
+                    )
                 )
-            )
-        lines.append("    </gx:Track>")
-        lines.append("  </Placemark>")
+            lines.append("    </gx:Track>")
+            lines.append("  </Placemark>")
 
     # Linhas coloridas por faixa de altitude: dão a leitura "3D" do perfil
     # mesmo em visualizações que ignoram a animação do gx:Track.
@@ -586,30 +692,43 @@ def build_kml(meta, samples):
         if len(segment) >= 2:
             segments.append((current_band, segment))
         for band, segment in segments:
-            if len(segment) < 2:
-                continue
-            lines.append("  <Placemark>")
-            lines.append(f"    <name>Altitude · {ALTITUDE_BANDS[band][4]}</name>")
-            lines.append(f"    <styleUrl>#simnavBand{band}</styleUrl>")
-            lines.append("    <LineString>")
-            lines.append("      <tessellate>1</tessellate>")
-            lines.append("      <altitudeMode>absolute</altitudeMode>")
-            lines.append(
-                "      <coordinates>"
-                + " ".join(coord(sample) for sample in segment)
-                + "</coordinates>"
-            )
-            lines.append("    </LineString>")
-            lines.append("  </Placemark>")
+            sub_segments = _antimeridian_segments(segment)
+            for sub_index, sub in enumerate(sub_segments, start=1):
+                if len(sub) < 2:
+                    continue
+                suffix = (
+                    f" ({sub_index}/{len(sub_segments)})"
+                    if len(sub_segments) > 1 else ""
+                )
+                lines.append("  <Placemark>")
+                lines.append(f"    <name>Altitude · {ALTITUDE_BANDS[band][4]}{suffix}</name>")
+                lines.append(f"    <styleUrl>#simnavBand{band}</styleUrl>")
+                lines.append("    <LineString>")
+                lines.append("      <tessellate>1</tessellate>")
+                lines.append("      <altitudeMode>absolute</altitudeMode>")
+                lines.append(
+                    "      <coordinates>"
+                    + " ".join(coord(sample) for sample in sub)
+                    + "</coordinates>"
+                )
+                lines.append("    </LineString>")
+                lines.append("  </Placemark>")
 
         # Cortina vertical até o solo: é o que dá a sensação de volume do
         # Volanta no Google Earth, sem depender de tiles ou de um modelo 3D.
         curtain = downsample(track_rows, 500)
-        if len(curtain) >= 2:
-            ring = [coord(sample) for sample in curtain]
-            ring.extend(coord(sample, 0.0) for sample in reversed(curtain))
+        curtain_segments = _antimeridian_segments(curtain) if len(curtain) >= 2 else []
+        for sub_index, piece in enumerate(curtain_segments, start=1):
+            if len(piece) < 2:
+                continue
+            ring = [coord(sample) for sample in piece]
+            ring.extend(coord(sample, 0.0) for sample in reversed(piece))
+            suffix = (
+                f" ({sub_index}/{len(curtain_segments)})"
+                if len(curtain_segments) > 1 else ""
+            )
             lines.append("  <Placemark>")
-            lines.append("    <name>Cortina de altitude</name>")
+            lines.append(f"    <name>Cortina de altitude{suffix}</name>")
             lines.append("    <styleUrl>#simnavCurtain</styleUrl>")
             lines.append("    <Polygon>")
             lines.append("      <tessellate>1</tessellate>")
@@ -758,6 +877,8 @@ def _route_svg(samples, info):
     if len(rows) < 2:
         return ""
     rows = downsample(rows, 700)
+    # Rota que cruza a linha de data: desenha contínua no mapa esquemático.
+    rows = _continuous_lon_rows(rows)
     lats = [float(s["lat"]) for s in rows]
     lons = [float(s["lon"]) for s in rows]
     lat0 = (min(lats) + max(lats)) / 2.0

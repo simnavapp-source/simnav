@@ -60,7 +60,7 @@ ok(app.includes('action === "recorder-view"') &&
 ok(app.includes("function recorderMetadata()") &&
   app.includes("flight_number:") && app.includes("airac: String(appAirac"),
   "cabeçalho do voo (origem, destino, aeronave, matrícula, AIRAC) não é coletado");
-ok(app.includes("max_samples=600") && app.includes("/report") &&
+ok(app.includes("max_samples=2000") && app.includes("/report") &&
   app.includes("/kml") && app.includes("/csv"),
   "folha do FDR não oferece detalhe, KML, CSV e relatório");
 ok(app.includes("summary.touchdown") && app.includes("rec-box__landing") &&
