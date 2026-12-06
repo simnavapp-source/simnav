@@ -7155,6 +7155,51 @@ function _bearingDeg(lat1, lon1, lat2, lon2) {
   return (Math.atan2(y, x) / r + 360) % 360;
 }
 
+// Mantém uma longitude contínua em relação a uma referência. Sem isso, um
+// trecho que cruza a linha internacional de data (±180°) salta 360° e o mapa
+// desenha a rota "dando a volta no mundo".
+function shiftLonNear(lon, refLon) {
+  let out = Number(lon);
+  const ref = Number(refLon);
+  if (!Number.isFinite(out) || !Number.isFinite(ref)) return out;
+  while (out - ref > 180) out -= 360;
+  while (out - ref < -180) out += 360;
+  return out;
+}
+
+// Copia os pontos com longitude contínua (cada ponto a menos de 180° do
+// anterior). A cópia evita alterar o plano armazenado.
+function unwrapRoutePoints(points) {
+  const out = [];
+  let prevLon = null;
+  (points || []).forEach((p) => {
+    if (!p) { out.push(p); return; }
+    let lon = Number(p.lon);
+    if (!Number.isFinite(lon)) { out.push(p); return; }
+    if (prevLon !== null) lon = shiftLonNear(lon, prevLon);
+    prevLon = lon;
+    out.push(Object.assign({}, p, { lon }));
+  });
+  return out;
+}
+
+// Em quantos 360° a rota precisa ser deslocada para ficar na cópia do mundo
+// mais próxima da âncora (centro do mapa ou aeronave). A continuidade interna
+// da rota é preservada; só muda a cópia exibida.
+function routeFrameShift(points, anchorLon) {
+  const anchor = Number(anchorLon);
+  if (!Number.isFinite(anchor) || !points || !points.length) return 0;
+  let min = Infinity, max = -Infinity;
+  points.forEach((p) => {
+    const lon = Number(p && p.lon);
+    if (!Number.isFinite(lon)) return;
+    if (lon < min) min = lon;
+    if (lon > max) max = lon;
+  });
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return 0;
+  return Math.round((anchor - (min + max) / 2) / 360) * 360;
+}
+
 // Malha do arco DCT. 1 NM mantém a linha visivelmente sobre a posição real
 // mesmo no zoom 19; o teto evita milhares de pontos em trechos intercontinentais.
 const ROUTE_GC_STEP_NM = 1;
@@ -7187,7 +7232,10 @@ function greatCircleIntermediate(a, b, stepNm = ROUTE_GC_STEP_NM) {
     const x = A * Math.cos(p1) * Math.cos(l1) + B * Math.cos(p2) * Math.cos(l2);
     const y = A * Math.cos(p1) * Math.sin(l1) + B * Math.cos(p2) * Math.sin(l2);
     const z = A * Math.sin(p1) + B * Math.sin(p2);
-    out.push([Math.atan2(z, Math.hypot(x, y)) / r, Math.atan2(y, x) / r]);
+    out.push([
+      Math.atan2(z, Math.hypot(x, y)) / r,
+      shiftLonNear(Math.atan2(y, x) / r, lo1),
+    ]);
   }
   return out;
 }
@@ -7213,7 +7261,10 @@ function greatCircleInterpolate(a, b, f) {
   const x = A * Math.cos(p1) * Math.cos(l1) + B * Math.cos(p2) * Math.cos(l2);
   const y = A * Math.cos(p1) * Math.sin(l1) + B * Math.cos(p2) * Math.sin(l2);
   const z = A * Math.sin(p1) + B * Math.sin(p2);
-  return [Math.atan2(z, Math.hypot(x, y)) / r, Math.atan2(y, x) / r];
+  return [
+    Math.atan2(z, Math.hypot(x, y)) / r,
+    shiftLonNear(Math.atan2(y, x) / r, lo1),
+  ];
 }
 
 function greatCircleMidpoint(a, b) {
@@ -7345,6 +7396,15 @@ function drawRoute(points, options) {
         return out;
       });
     }
+  }
+  // Rota contínua através da linha internacional de data: os pontos e a malha
+  // do arco usam a mesma cópia do mundo. O chamador pode pedir a cópia mais
+  // próxima da aeronave/centro via options.anchorLon (mapa principal).
+  points = unwrapRoutePoints(points);
+  const frameShift = routeFrameShift(points, options && options.anchorLon);
+  if (frameShift) {
+    points = points.map((p) => (p && Number.isFinite(Number(p.lon))
+      ? Object.assign({}, p, { lon: Number(p.lon) + frameShift }) : p));
   }
   const fitOpts = options && options.fit;
   const ctxFitted = options && Object.prototype.hasOwnProperty.call(options, "fit")
@@ -7623,8 +7683,11 @@ function drawRoute(points, options) {
   }
   safeFeature("tocTodMarkers", undefined, () => {
     tocTod.forEach((t) => {
-      const lat = Number(t && t.lat), lon = Number(t && t.lon);
-      if (!isFinite(lat) || !isFinite(lon)) return;
+      const lat = Number(t && t.lat);
+      let lon = Number(t && t.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+      // TOC/TOD vêm em longitude bruta; alinha à cópia contínua da rota.
+      lon = shiftLonNear(lon, points[0] ? Number(points[0].lon) : lon);
       const ident = /TOD/i.test(String((t && t.ident) || "")) ? "TOD" : "TOC";
       // Já ultrapassado: não volta ao mapa no próximo redesenho da rota.
       if (tocPassed[ident]) return;
@@ -7851,10 +7914,12 @@ function drawRoute(points, options) {
       normIcao(altRoute.arr) === planAlt);
     const altFixes = altRouteOk && Array.isArray(altRoute.fixes)
       ? altRoute.fixes.filter((f) => f && isFiniteCoord(f.lat, f.lon)).map((f) => ({
-        ident: String(f.ident || ""), lat: Number(f.lat), lon: Number(f.lon),
+        ident: String(f.ident || ""), lat: Number(f.lat),
+        lon: shiftLonNear(Number(f.lon), Number(dest.lon)),
       })) : [];
+    const altLon = shiftLonNear(Number(altCoords.lon), Number(dest.lon));
     const altLine = [[dest.lat, dest.lon], ...altFixes.map((f) => [f.lat, f.lon]),
-      [altCoords.lat, altCoords.lon]];
+      [altCoords.lat, altLon]];
     // Sem rota gerada, mantém o tracejado reto aprovado. Com rota gerada, a
     // alternativa vira uma rota visível (âmbar) passando pelos fixes do AIRAC.
     const altGenerated = altRouteOk && altFixes.length > 0;
@@ -7875,7 +7940,7 @@ function drawRoute(points, options) {
         { dir: "top", offset: [0, -4] }, { dir: "bottom", offset: [0, 4] },
       ], "plan-alt-tip", 4);
     });
-    const altMarker = L.circleMarker([altCoords.lat, altCoords.lon], {
+    const altMarker = L.circleMarker([altCoords.lat, altLon], {
       pane: endpointPaneName, radius: 8, color: "#ffffff", weight: 2,
       fillColor: "#f59e0b", fillOpacity: 1, zIndexOffset: 800, interactive: false,
     }).addTo(ctxLayer);
@@ -10815,7 +10880,7 @@ const RECORDER_PLANE_SVG =
   '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" ' +
   'fill="#2dd4bf" stroke="#062c2b" stroke-width="1" stroke-linejoin="round"/></svg>';
 const recorderPlayback = {
-  map: null, marker: null, trail: null, samples: [], index: 0,
+  map: null, marker: null, trail: null, samples: [], latlngs: [], index: 0,
   playing: false, speed: 60, follow: true, timer: null, lastTrailIndex: -1,
 };
 
@@ -10935,6 +11000,7 @@ function recorderDestroyPlayback() {
   recorderPlayback.marker = null;
   recorderPlayback.trail = null;
   recorderPlayback.samples = [];
+  recorderPlayback.latlngs = [];
   recorderPlayback.index = 0;
   recorderPlayback.lastTrailIndex = -1;
   recorderPlayback.follow = true;
@@ -10965,8 +11031,13 @@ function recorderPlaybackRender() {
   const fraction = position - index;
   const a = samples[index];
   const b = samples[index + 1] || a;
-  const lat = a.lat + (b.lat - a.lat) * fraction;
-  const lon = a.lon + (b.lon - a.lon) * fraction;
+  // Coordenadas contínuas (linha de data) para trilha, marcador e "Seguir"
+  // ficarem sempre na mesma cópia do mundo.
+  const geo = recorderPlayback.latlngs;
+  const pa = (geo && geo[index]) || [a.lat, a.lon];
+  const pb = (geo && geo[index + 1]) || pa;
+  const lat = pa[0] + (pb[0] - pa[0]) * fraction;
+  const lon = pa[1] + (pb[1] - pa[1]) * fraction;
   recorderPlayback.marker.setLatLng([lat, lon]);
   const heading = Number.isFinite(Number(a.hdg))
     ? Number(a.hdg) : recorderPlaybackBearing(a, b);
@@ -10979,9 +11050,10 @@ function recorderPlaybackRender() {
   const floorIndex = Math.floor(position);
   if (recorderPlayback.trail && floorIndex !== recorderPlayback.lastTrailIndex) {
     recorderPlayback.lastTrailIndex = floorIndex;
-    recorderPlayback.trail.setLatLngs(
-      samples.slice(0, floorIndex + 1).map((sample) => [sample.lat, sample.lon])
-    );
+    const trailPts = (geo && geo.length === total)
+      ? geo.slice(0, floorIndex + 1)
+      : samples.slice(0, floorIndex + 1).map((sample) => [sample.lat, sample.lon]);
+    recorderPlayback.trail.setLatLngs(trailPts);
   }
   const setText = (id, value) => {
     const node = document.getElementById(id);
@@ -11018,7 +11090,7 @@ function initRecorderPlayback(data) {
     className: "rec-play__tiles",
     attribution: OSM_ATTRIBUTION,
   }).addTo(map);
-  const latlngs = samples.map((sample) => [sample.lat, sample.lon]);
+  const latlngs = unwrapRoutePoints(samples).map((p) => [p.lat, p.lon]);
   L.polyline(latlngs, { color: "#94a3b8", weight: 6, opacity: 0.22 }).addTo(map);
   // Trechos coloridos por altitude: o mesmo critério do KML e do relatório.
   let bandColor = recorderAltitudeColor(samples[0].alt);
@@ -11053,6 +11125,7 @@ function initRecorderPlayback(data) {
   });
   recorderPlayback.map = map;
   recorderPlayback.samples = samples;
+  recorderPlayback.latlngs = latlngs;
   recorderPlayback.index = 0;
   recorderPlayback.marker = L.marker(latlngs[0], {
     icon, zIndexOffset: 1000, keyboard: false,
@@ -14660,9 +14733,83 @@ async function saveCurrentPlan() {
   }
 }
 
+let appUpdateInfo = null;
+
+async function loadAppVersion() {
+  const el = $("cfg-app-version");
+  if (!el) return;
+  try {
+    const info = await api("/api/app/version");
+    el.textContent = info && info.version ? "v" + info.version : "desconhecida";
+  } catch (e) {
+    el.textContent = "desconhecida";
+  }
+}
+
+function setUpdateStatus(text, kind) {
+  const st = $("cfg-update-status");
+  if (!st) return;
+  st.textContent = text;
+  st.classList.remove("is-new", "is-error");
+  if (kind) st.classList.add("is-" + kind);
+}
+
+async function checkAppUpdate() {
+  const btn = $("cfg-update-check");
+  const box = $("cfg-update-release");
+  if (btn) { btn.disabled = true; btn.textContent = "Verificando…"; }
+  if (box) { box.classList.add("hidden"); box.classList.remove("is-new"); box.innerHTML = ""; }
+  try {
+    const info = await api("/api/app/update?force=1");
+    appUpdateInfo = info || null;
+    if (!info || !info.configured) {
+      setUpdateStatus("Este build ainda não tem um servidor de atualizações configurado.", "error");
+      return;
+    }
+    if (info.error) {
+      setUpdateStatus(info.error, "error");
+      return;
+    }
+    const current = info.current ? "v" + info.current : "atual";
+    if (!info.update_available) {
+      setUpdateStatus(`Você está na versão mais recente (${current}).`);
+      return;
+    }
+    setUpdateStatus(`Nova versão disponível: v${info.latest} (atual ${current}).`, "new");
+    if (!box) return;
+    box.classList.remove("hidden");
+    box.classList.add("is-new");
+    const head = document.createElement("div");
+    head.className = "cfg-update-release__head";
+    head.textContent = "SimNav v" + info.latest;
+    box.appendChild(head);
+    if (info.notes) {
+      const notes = document.createElement("p");
+      notes.className = "cfg-update-release__notes";
+      notes.textContent = info.notes;
+      box.appendChild(notes);
+    }
+    if (info.download_url) {
+      const actions = document.createElement("div");
+      actions.className = "cfg-update-release__actions";
+      const link = document.createElement("a");
+      link.className = "btn small primary";
+      link.href = info.download_url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = info.platform === "android" ? "Baixar APK" : "Baixar instalador";
+      actions.appendChild(link);
+      box.appendChild(actions);
+    }
+  } catch (e) {
+    setUpdateStatus("Não foi possível verificar agora. Tente novamente.", "error");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Verificar atualizações"; }
+  }
+}
+
 function initActions() {
-  const _pb = $("plan-btn"); if (_pb) _pb.onclick = null;
-  if ($("clear-btn")) $("clear-btn").onclick = () => {
+  const _pb = $("plan-btn"); if (_pb) _pb.onclick = null;  if ($("clear-btn")) $("clear-btn").onclick = () => {
     $("route-input").value = ""; $("legs").innerHTML = ""; $("route-summary").innerHTML = "";
   };
   const sbBtn = $("sb-btn"); if (sbBtn) sbBtn.onclick = importSimBrief;
@@ -14671,6 +14818,8 @@ function initActions() {
   if ($("source-select")) $("source-select").onchange = changeSource;
   if ($("cfg-save")) $("cfg-save").onclick = saveConfig;
   if ($("cfg-discard")) $("cfg-discard").onclick = discardConfig;
+  if ($("cfg-update-check")) $("cfg-update-check").onclick = checkAppUpdate;
+  loadAppVersion();
   if ($("cfg-perfis-link")) $("cfg-perfis-link").onclick = renderPerfisSheet;
   if ($("cfg-simbrief-id-btn")) $("cfg-simbrief-id-btn").onclick = openSimbriefIdDialog;
   if ($("cfg-airac-check")) $("cfg-airac-check").onclick = () => checkAirac(true);
@@ -17684,6 +17833,9 @@ function drawRouteOnMainMap(plan, opts) {
     () => drawRoute(pts, {
       map: state.map, layer: state.routeLayer, plan, planStyle: true, variant: "map",
       tocTod: activeTocTod(plan).points,
+      anchorLon: state.aircraftDisplay && Number.isFinite(Number(state.aircraftDisplay.lon))
+        ? Number(state.aircraftDisplay.lon)
+        : (state.map && state.map.getCenter ? state.map.getCenter().lng : undefined),
       fit: shouldFit ? RouteStyle.fitOptions.map : null,
     }),
     "Traçado da rota indisponível");
@@ -25153,8 +25305,11 @@ async function handleEditorContextAction(action) {
   }
   if (action === "fit") {
     if (routeMap && planStore.value) {
+      const continuous = routeMap._simnavRouteLatLngs;
       const pts = routePointsBasicFromPlan(planStore.value);
-      if (pts.length) routeMap.fitBounds(pts.map((p) => [p.lat, p.lon]), { padding: [30, 30], maxZoom: 12 });
+      const latlngs = (Array.isArray(continuous) && continuous.length >= 2)
+        ? continuous : pts.map((p) => [p.lat, p.lon]);
+      if (latlngs.length) routeMap.fitBounds(latlngs, { padding: [30, 30], maxZoom: 12 });
     }
     return;
   }
@@ -28000,7 +28155,10 @@ function renderFerryMap(fit) {
     if (typeof flightCharts !== "undefined") flightCharts.mapPlacedRects = savedRects;
   }
   if (fit) {
-    const bounds = chain.map((p) => [Number(p.lat), Number(p.lon)]);
+    const continuous = routeMap && routeMap._simnavRouteLatLngs;
+    const bounds = (Array.isArray(continuous) && continuous.length >= 2)
+      ? continuous
+      : chain.map((p) => [Number(p.lat), Number(p.lon)]);
     requestAnimationFrame(() => {
       if (!routeMap || routeState !== "f" || !ferryState.result) return;
       try {
@@ -32973,7 +33131,13 @@ function drawRouteOnRouteMap(plan) {
     }, "Meteo do mapa do plano indisponível");
   }
   if (changed) {
-    const latlngs = pts.map((p) => [p.lat, p.lon]);
+    // Usa a malha contínua já desenhada (cruzando a linha de data sem saltar
+    // 360°). Enquadrar os pontos crus daria 343° de largura em UHMA→PAOM e o
+    // mapa abriria no mundo inteiro.
+    const latlngs = (routeMap && Array.isArray(routeMap._simnavRouteLatLngs) &&
+      routeMap._simnavRouteLatLngs.length >= 2)
+      ? routeMap._simnavRouteLatLngs.slice()
+      : pts.map((p) => [p.lat, p.lon]);
     // Com a rota destino → alternativa gerada, enquadra também os fixes e o
     // aeroporto alternativo; sem isso o trecho ficava fora da tela e parecia
     // que a rota "não aparecia no mapa".

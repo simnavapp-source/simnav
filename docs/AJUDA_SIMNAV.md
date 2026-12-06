@@ -298,6 +298,12 @@ Baixe o KML de novo pelo FDR depois de encerrar a gravação. A versão atual us
 altitude absoluta, cortina vertical e cores por altitude; o Google Earth precisa
 estar com o terreno/edifícios 3D ativados para dar a sensação de volume.
 
+### A rota cruza a linha internacional de data (ex.: UHMA → PAOM)
+
+O SimNav mantém o traçado contínuo pelo caminho mais curto e enquadra só o
+trecho, sem dar a volta no mundo. Se a linha no mapa ainda saltar ou o mapa
+abrir no mundo inteiro, recarregue o app (Ctrl+F5) para pegar a versão atual.
+
 ### O replay do FDR não aparece
 
 O replay precisa de pelo menos duas posições válidas gravadas e de conexão com o
