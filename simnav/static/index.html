@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
   <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;cfgfold1&amp;supporttile1&amp;savebtn1&amp;fdrgrid1&amp;fdrbig1&amp;supportbig1&amp;fdrplay1&amp;intro2&amp;updatecard1">
   <link rel="icon" href="data:,">
-<link rel="stylesheet" href="support.css?v=20261205j">
+<link rel="stylesheet" href="support.css?v=20261206a">
 <link rel="stylesheet" href="help.css?v=20261205m">
 </head>
 <body>
@@ -1072,7 +1072,7 @@
         <h1>Configurações</h1>
         <button id="support-open" class="support-tile" type="button" aria-label="Abrir suporte">
           <img class="support-tile__icon" src="assets/icons/suporte.png" alt="" draggable="false">
-          <span class="support-tile__label">Abrir Suporte</span>
+          <span class="support-tile__label">Fale conosco</span>
         </button>
       </header>
       <div class="cfg-body" id="cfg-body">
@@ -1207,158 +1207,159 @@
         </section>
 
         <h2 class="cfg-cat">Aeronave e gravação</h2>
-        <section class="cfg-card cfg-card--half cfg-aircraft" id="cfg-card-aeronave">
-          <h2 class="cfg-card__title">Ícone da aeronave</h2>
-          <div class="aircraft-layout">
-            <div class="aircraft-col">
-              <div class="aircraft-picker">
-                <button class="aircraft-model-current" id="aircraft-model-toggle" type="button" aria-expanded="false" aria-controls="aircraft-model-grid">
-                  <span class="aircraft-model-current__thumb" id="aircraft-model-current-thumb"></span>
-                  <span class="aircraft-model-current__text"><b id="aircraft-model-current-name">—</b><small>Clique para trocar o modelo</small></span>
-                  <svg class="aircraft-model-current__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-                </button>
-                <div class="aircraft-model-grid" id="aircraft-model-grid" role="group" aria-label="Modelo do ícone da aeronave" hidden></div>
-              </div>
-              <details class="cfg-fold" id="aircraft-fold-color">
-                <summary>
-                  <span class="cfg-fold__title">Ajuste de cor</span>
-                  <svg class="cfg-fold__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-                </summary>
-                <div class="cfg-fold__body">
-                  <div class="cfg-field">Cor</div>
-                  <div class="aircraft-palette" id="aircraft-palette" role="group" aria-label="Cor do ícone da aeronave"></div>
-                  <div class="aircraft-color-hint">A cor vale somente para o modelo selecionado; cada modelo mantém a sua.</div>
+        <div class="cfg-tools">
+          <section class="cfg-card cfg-aircraft" id="cfg-card-aeronave">
+            <h2 class="cfg-card__title">Ícone da aeronave</h2>
+            <div class="aircraft-layout">
+              <div class="aircraft-col">
+                <div class="aircraft-picker">
+                  <button class="aircraft-model-current" id="aircraft-model-toggle" type="button" aria-expanded="false" aria-controls="aircraft-model-grid" title="Clique para trocar o modelo">
+                    <span class="aircraft-model-current__thumb" id="aircraft-model-current-thumb"></span>
+                    <span class="aircraft-model-current__text"><b id="aircraft-model-current-name">—</b></span>
+                    <svg class="aircraft-model-current__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                  </button>
+                  <div class="aircraft-model-grid" id="aircraft-model-grid" role="group" aria-label="Modelo do ícone da aeronave" hidden></div>
                 </div>
-              </details>
-              <details class="cfg-fold" id="aircraft-fold-size">
-                <summary>
-                  <span class="cfg-fold__title">Ajuste de tamanho</span>
-                  <svg class="cfg-fold__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-                </summary>
-                <div class="cfg-fold__body">
-                  <div class="aircraft-size-row">
-                    <label class="cfg-field" for="m-size">Tamanho</label>
-                    <input id="m-size" type="range" min="24" max="96" step="2" value="48">
-                    <output id="m-size-value" for="m-size">48 px</output>
+                <details class="cfg-fold" id="aircraft-fold-color">
+                  <summary>
+                    <span class="cfg-fold__title">Ajuste de cor</span>
+                    <svg class="cfg-fold__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                  </summary>
+                  <div class="cfg-fold__body">
+                    <div class="cfg-field">Cor</div>
+                    <div class="aircraft-palette" id="aircraft-palette" role="group" aria-label="Cor do ícone da aeronave"></div>
+                    <div class="aircraft-color-hint">A cor vale somente para o modelo selecionado; cada modelo mantém a sua.</div>
                   </div>
-                  <button class="btn small" id="aircraft-spin" type="button">Girar prévia</button>
+                </details>
+                <details class="cfg-fold" id="aircraft-fold-size">
+                  <summary>
+                    <span class="cfg-fold__title">Ajuste de tamanho</span>
+                    <svg class="cfg-fold__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                  </summary>
+                  <div class="cfg-fold__body">
+                    <div class="aircraft-size-row">
+                      <label class="cfg-field" for="m-size">Tamanho</label>
+                      <input id="m-size" type="range" min="24" max="96" step="2" value="48">
+                      <output id="m-size-value" for="m-size">48 px</output>
+                    </div>
+                    <button class="btn small" id="aircraft-spin" type="button">Girar prévia</button>
+                  </div>
+                </details>
+              </div>
+              <div class="aircraft-col aircraft-col--preview">
+                <div class="cfg-field">Pré-visualização</div>
+                <div class="aircraft-preview">
+                  <div class="aircraft-preview__box aircraft-preview__box--light" id="aircraft-preview-light" aria-label="Prévia sobre fundo claro"></div>
+                  <div class="aircraft-preview__box aircraft-preview__box--dark" id="aircraft-preview-dark" aria-label="Prévia sobre fundo escuro"></div>
                 </div>
-              </details>
-            </div>
-            <div class="aircraft-col aircraft-col--preview">
-              <div class="cfg-field">Pré-visualização</div>
-              <div class="aircraft-preview">
-                <div class="aircraft-preview__box aircraft-preview__box--light" id="aircraft-preview-light" aria-label="Prévia sobre fundo claro"></div>
-                <div class="aircraft-preview__box aircraft-preview__box--dark" id="aircraft-preview-dark" aria-label="Prévia sobre fundo escuro"></div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <section class="cfg-card cfg-card--half cfg-wind" id="cfg-card-wind">
-          <h2 class="cfg-card__title">Indicador de vento</h2>
-          <div class="wind-layout">
-            <div class="wind-col">
-              <details class="cfg-fold" id="wind-fold-position">
-                <summary>
-                  <span class="cfg-fold__title">Posição no mapa</span>
-                  <svg class="cfg-fold__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-                </summary>
-                <div class="cfg-fold__body">
-                  <div class="wind-position-grid" id="wind-position-grid" role="group" aria-label="Posição do indicador de vento"></div>
-                  <div class="aircraft-size-row">
-                    <label class="cfg-field" for="wind-offset-x">Horizontal</label>
-                    <input id="wind-offset-x" type="range" min="-200" max="200" step="5" value="0">
-                    <output id="wind-offset-x-value" for="wind-offset-x">0 px</output>
+          <section class="cfg-card cfg-wind" id="cfg-card-wind">
+            <h2 class="cfg-card__title">Indicador de vento</h2>
+            <div class="wind-layout">
+              <div class="wind-col">
+                <details class="cfg-fold" id="wind-fold-position">
+                  <summary>
+                    <span class="cfg-fold__title">Posição no mapa</span>
+                    <svg class="cfg-fold__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                  </summary>
+                  <div class="cfg-fold__body">
+                    <div class="wind-position-grid" id="wind-position-grid" role="group" aria-label="Posição do indicador de vento"></div>
+                    <div class="aircraft-size-row">
+                      <label class="cfg-field" for="wind-offset-x">Horizontal</label>
+                      <input id="wind-offset-x" type="range" min="-200" max="200" step="5" value="0">
+                      <output id="wind-offset-x-value" for="wind-offset-x">0 px</output>
+                    </div>
+                    <div class="aircraft-size-row">
+                      <label class="cfg-field" for="wind-offset-y">Vertical</label>
+                      <input id="wind-offset-y" type="range" min="-200" max="200" step="5" value="0">
+                      <output id="wind-offset-y-value" for="wind-offset-y">0 px</output>
+                    </div>
+                    <div class="wind-offset-hint">Os deslocamentos somam à posição escolhida: valem para cima/baixo e esquerda/direita em qualquer preset.</div>
                   </div>
-                  <div class="aircraft-size-row">
-                    <label class="cfg-field" for="wind-offset-y">Vertical</label>
-                    <input id="wind-offset-y" type="range" min="-200" max="200" step="5" value="0">
-                    <output id="wind-offset-y-value" for="wind-offset-y">0 px</output>
+                </details>
+                <details class="cfg-fold" id="wind-fold-colors">
+                  <summary>
+                    <span class="cfg-fold__title">Cores</span>
+                    <svg class="cfg-fold__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                  </summary>
+                  <div class="cfg-fold__body">
+                    <div class="cfg-field">Cor da seta</div>
+                    <div class="wind-palette" id="wind-arrow-palette" role="group" aria-label="Cor da seta do vento"></div>
+                    <div class="cfg-field">Cor do fundo do label</div>
+                    <div class="wind-palette" id="wind-label-bg-palette" role="group" aria-label="Cor do fundo do label de vento"></div>
+                    <div class="cfg-field">Cor do texto do label</div>
+                    <div class="wind-palette" id="wind-label-text-palette" role="group" aria-label="Cor do texto do label de vento"></div>
                   </div>
-                  <div class="wind-offset-hint">Os deslocamentos somam à posição escolhida: valem para cima/baixo e esquerda/direita em qualquer preset.</div>
-                </div>
-              </details>
-              <details class="cfg-fold" id="wind-fold-colors">
-                <summary>
-                  <span class="cfg-fold__title">Cores</span>
-                  <svg class="cfg-fold__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-                </summary>
-                <div class="cfg-fold__body">
-                  <div class="cfg-field">Cor da seta</div>
-                  <div class="wind-palette" id="wind-arrow-palette" role="group" aria-label="Cor da seta do vento"></div>
-                  <div class="cfg-field">Cor do fundo do label</div>
-                  <div class="wind-palette" id="wind-label-bg-palette" role="group" aria-label="Cor do fundo do label de vento"></div>
-                  <div class="cfg-field">Cor do texto do label</div>
-                  <div class="wind-palette" id="wind-label-text-palette" role="group" aria-label="Cor do texto do label de vento"></div>
-                </div>
-              </details>
-              <details class="cfg-fold" id="wind-fold-sizes">
-                <summary>
-                  <span class="cfg-fold__title">Tamanhos</span>
-                  <svg class="cfg-fold__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-                </summary>
-                <div class="cfg-fold__body">
-                  <div class="aircraft-size-row">
-                    <label class="cfg-field" for="wind-size">Tamanho geral</label>
-                    <input id="wind-size" type="range" min="40" max="100" step="5" value="70">
-                    <output id="wind-size-value" for="wind-size">70%</output>
+                </details>
+                <details class="cfg-fold" id="wind-fold-sizes">
+                  <summary>
+                    <span class="cfg-fold__title">Tamanhos</span>
+                    <svg class="cfg-fold__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                  </summary>
+                  <div class="cfg-fold__body">
+                    <div class="aircraft-size-row">
+                      <label class="cfg-field" for="wind-size">Tamanho geral</label>
+                      <input id="wind-size" type="range" min="40" max="100" step="5" value="70">
+                      <output id="wind-size-value" for="wind-size">70%</output>
+                    </div>
+                    <div class="aircraft-size-row">
+                      <label class="cfg-field" for="wind-symbol-size">Símbolo do vento</label>
+                      <input id="wind-symbol-size" type="range" min="50" max="150" step="5" value="80">
+                      <output id="wind-symbol-size-value" for="wind-symbol-size">80%</output>
+                    </div>
+                    <div class="aircraft-size-row">
+                      <label class="cfg-field" for="wind-arrow-size">Seta</label>
+                      <input id="wind-arrow-size" type="range" min="50" max="150" step="5" value="100">
+                      <output id="wind-arrow-size-value" for="wind-arrow-size">100%</output>
+                    </div>
+                    <div class="aircraft-size-row">
+                      <label class="cfg-field" for="wind-label-size">Texto do label</label>
+                      <input id="wind-label-size" type="range" min="50" max="150" step="5" value="100">
+                      <output id="wind-label-size-value" for="wind-label-size">100%</output>
+                    </div>
                   </div>
-                  <div class="aircraft-size-row">
-                    <label class="cfg-field" for="wind-symbol-size">Símbolo do vento</label>
-                    <input id="wind-symbol-size" type="range" min="50" max="150" step="5" value="80">
-                    <output id="wind-symbol-size-value" for="wind-symbol-size">80%</output>
-                  </div>
-                  <div class="aircraft-size-row">
-                    <label class="cfg-field" for="wind-arrow-size">Seta</label>
-                    <input id="wind-arrow-size" type="range" min="50" max="150" step="5" value="100">
-                    <output id="wind-arrow-size-value" for="wind-arrow-size">100%</output>
-                  </div>
-                  <div class="aircraft-size-row">
-                    <label class="cfg-field" for="wind-label-size">Texto do label</label>
-                    <input id="wind-label-size" type="range" min="50" max="150" step="5" value="100">
-                    <output id="wind-label-size-value" for="wind-label-size">100%</output>
-                  </div>
-                </div>
-              </details>
-              <button class="btn small" id="wind-reset" type="button">Restaurar padrão</button>
-            </div>
-            <div class="wind-col wind-col--preview">
-              <div class="cfg-field">Pré-visualização</div>
-              <div class="wind-preview__box" id="wind-preview">
-                <div class="map-wind map-wind--preview" id="wind-preview-widget">
-                  <div class="map-wind__inner">
-                    <img class="map-wind__symbol" src="assets/icons/icone-vento.svg" alt="">
-                    <span class="map-wind__arrow" data-wind-arrow><img src="assets/icons/icone-seta.svg" alt=""></span>
-                    <span class="map-wind__label"><span>323° M</span><span>9 kts</span></span>
+                </details>
+                <button class="btn small" id="wind-reset" type="button">Restaurar padrão</button>
+              </div>
+              <div class="wind-col wind-col--preview">
+                <div class="cfg-field">Pré-visualização</div>
+                <div class="wind-preview__box" id="wind-preview">
+                  <div class="map-wind map-wind--preview" id="wind-preview-widget">
+                    <div class="map-wind__inner">
+                      <img class="map-wind__symbol" src="assets/icons/icone-vento.svg" alt="">
+                      <span class="map-wind__arrow" data-wind-arrow><img src="assets/icons/icone-seta.svg" alt=""></span>
+                      <span class="map-wind__label"><span>323° M</span><span>9 kts</span></span>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <section class="cfg-card cfg-card--full cfg-recorder" id="cfg-card-recorder">
-          <div class="cfg-recorder__head">
-            <img class="cfg-recorder__icon" src="assets/icons/cone_gravador_de_voo_hd.svg" alt="" draggable="false">
-            <div class="cfg-recorder__titles">
-              <h2 class="cfg-card__title">Flight Data Recorder</h2>
-              <p class="cfg-recorder__state" id="cfg-recorder-state"><span class="cfg-recorder__dot" aria-hidden="true"></span><span id="cfg-recorder-state-text">Parado</span></p>
+          <section class="cfg-card cfg-recorder" id="cfg-card-recorder">
+            <div class="cfg-recorder__head">
+              <img class="cfg-recorder__icon" src="assets/icons/cone_gravador_de_voo_hd.svg" alt="" draggable="false">
+              <div class="cfg-recorder__titles">
+                <h2 class="cfg-card__title">Flight Data Recorder — <span class="cfg-recorder__badge">FDR</span></h2>
+                <p class="cfg-recorder__state" id="cfg-recorder-state"><span class="cfg-recorder__dot" aria-hidden="true"></span><span id="cfg-recorder-state-text">Parado</span></p>
+              </div>
             </div>
-            <span class="cfg-recorder__badge">FDR</span>
-          </div>
-          <div class="cfg-row">
-            <button id="cfg-recorder-toggle" class="btn small cfg-recorder__toggle" type="button">Iniciar gravação</button>
-            <button id="cfg-recorder-open" class="btn small" type="button">Abrir FDR</button>
-          </div>
-          <div class="cfg-recorder__stats">
-            <div><span>Duração</span><b id="cfg-recorder-time">00:00</b></div>
-            <div><span>Amostras</span><b id="cfg-recorder-samples">0</b></div>
-            <div><span>Tamanho</span><b id="cfg-recorder-size">0 B</b></div>
-          </div>
-          <p class="cfg-help">O FDR grava posição, altitude, velocidades, atitude, combustível, motor e vento a cada segundo. Ao encerrar, gera o KML para Google Earth, o CSV e o relatório do voo. Nada é gravado sem você iniciar.</p>
-          <div class="cfg-error" data-error="recorder"></div>
-        </section>
+            <div class="cfg-row">
+              <button id="cfg-recorder-toggle" class="btn small cfg-recorder__toggle" type="button">Iniciar gravação</button>
+              <button id="cfg-recorder-open" class="btn small" type="button">Abrir FDR</button>
+            </div>
+            <div class="cfg-recorder__stats">
+              <div><span>Duração</span><b id="cfg-recorder-time">00:00</b></div>
+              <div><span>Amostras</span><b id="cfg-recorder-samples">0</b></div>
+              <div><span>Tamanho</span><b id="cfg-recorder-size">0 B</b></div>
+            </div>
+            <p class="cfg-help">O FDR grava posição, altitude, velocidades, atitude, combustível, motor e vento a cada segundo. Ao encerrar, gera o KML para Google Earth, o CSV e o relatório do voo. Nada é gravado sem você iniciar.</p>
+            <div class="cfg-error" data-error="recorder"></div>
+          </section>
+        </div>
 
         <details class="cfg-card cfg-card--full" id="cfg-advanced">
           <summary>AVANÇADO</summary>
@@ -1578,7 +1579,7 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;redes1&amp;treno3&amp;simspeed10x&amp;saveinstant1&amp;support2&amp;fdrclean1&amp;fdrplay1&amp;intro2&amp;updates1&amp;antimerid1"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;redes1&amp;icones5&amp;simspeed10x&amp;saveinstant1&amp;support2&amp;fdrclean1&amp;fdrplay1&amp;intro2&amp;updates1&amp;antimerid1"></script>
 <script src="support.js?v=20261205j"></script>
 <script src="help.js?v=20261205m"></script>
 </body>

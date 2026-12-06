@@ -56,12 +56,11 @@ const AIRCRAFT_MODELS = [
   { id: "linha_aerea", name: "Linha aérea", file: "LINHA AEREA", path: "/assets/aircraft-icons/base/linha_aerea.png", baseSize: 48, pivotX: 0.5010, pivotY: 0.5121, aliases: ["linha aérea", "airliner"] },
   { id: "heavy", name: "Jato pesado", file: "HEAVY", path: "/assets/aircraft-icons/base/heavy.png", baseSize: 48, pivotX: 0.5005, pivotY: 0.4642, aliases: ["widebody", "pesado"] },
   { id: "helicoptero", name: "Helicóptero", file: "ASA ROTATIVA", path: "/assets/aircraft-icons/base/helicoptero.png", baseSize: 48, pivotX: 0.5006, pivotY: 0.2381, aliases: ["heli", "asa rotativa", "asa_rotativa"] },
-  { id: "treno", name: "Trenó (Natal)", file: "TRENÓ", path: "/assets/aircraft-icons/base/treno.png", baseSize: 48, pivotX: 0.5000, pivotY: 0.5000, aliases: ["trenó", "treno", "natal", "sleigh", "santa"] },
 ];
 
 // Cache-bust das silhuetas: sem versionar a URL, o navegador pode reaproveitar
 // a arte antiga depois da troca de um modelo.
-const AIRCRAFT_ICON_VERSION = "20261205treno3";
+const AIRCRAFT_ICON_VERSION = "20261206a";
 const AIRCRAFT_COLORS = [
   { value: "#dc2626", label: "Vermelho" },
   { value: "#16a34a", label: "Verde" },
@@ -89,12 +88,12 @@ const WIND_INDICATOR_SYMBOL_DEFAULT = 80;
 const WIND_INDICATOR_OFFSET_MIN = -200;
 const WIND_INDICATOR_OFFSET_MAX = 200;
 const WIND_INDICATOR_POSITIONS = [
-  { id: "top-center", label: "Centro (linha dos aeroportos)" },
-  { id: "top-line", label: "Abaixo dos chips" },
-  { id: "top-left", label: "Superior esquerdo" },
-  { id: "top-right", label: "Superior direito" },
-  { id: "bottom-left", label: "Inferior esquerdo" },
-  { id: "bottom-right", label: "Inferior direito" },
+  { id: "top-center", label: "Centro (linha dos aeroportos)", short: "Centro" },
+  { id: "top-line", label: "Abaixo dos chips", short: "Chips" },
+  { id: "top-left", label: "Superior esquerdo", short: "Sup. esq." },
+  { id: "top-right", label: "Superior direito", short: "Sup. dir." },
+  { id: "bottom-left", label: "Inferior esquerdo", short: "Inf. esq." },
+  { id: "bottom-right", label: "Inferior direito", short: "Inf. dir." },
 ];
 const WIND_INDICATOR_COLORS = [
   { value: "#ffa000", label: "Laranja" },
@@ -9270,8 +9269,7 @@ function initAircraftPicker() {
       `<button type="button" class="aircraft-model" data-aircraft-model="${m.id}" ` +
       `title="${m.name}" aria-label="${m.name}" aria-pressed="false">` +
       `<span class="aircraft-model__thumb"><img src="${aircraftBaseUrl(m.id)}" alt="" ` +
-      `draggable="false" data-aircraft-thumb="${m.id}"></span>` +
-      `<span class="aircraft-model__name">${m.name}</span></button>`
+      `draggable="false" data-aircraft-thumb="${m.id}"></span></button>`
     ).join("");
     grid.onclick = (e) => {
       const btn = e.target && e.target.closest ? e.target.closest("[data-aircraft-model]") : null;
@@ -9356,10 +9354,13 @@ function renderAircraftPicker() {
   if ($("aircraft-model-current-name")) $("aircraft-model-current-name").textContent = model ? model.name : "—";
   const spin = $("aircraft-spin");
   if (spin) spin.textContent = state.aircraftPreviewSpin ? "Parar giro" : "Girar prévia";
+  // A prévia é reduzida para caber no quadrado compacto; o tamanho real
+  // continua valendo no mapa e aparece no controle deslizante.
+  const previewSize = Math.min(normalizeAircraftSize(state.aircraftSize), 84);
   ["aircraft-preview-light", "aircraft-preview-dark"].forEach((id) => {
     const box = $(id);
     if (!box) return;
-    box.innerHTML = aircraftIconHtml(state.aircraftIcon, activeColor, state.aircraftSize);
+    box.innerHTML = aircraftIconHtml(state.aircraftIcon, activeColor, previewSize);
     box.classList.toggle("is-spinning", !!state.aircraftPreviewSpin);
   });
 }
@@ -9382,7 +9383,7 @@ function initWindPicker() {
   if (positions) {
     positions.innerHTML = WIND_INDICATOR_POSITIONS.map((p) =>
       `<button type="button" class="wind-position" data-wind-position="${p.id}" ` +
-      `aria-pressed="false" title="${p.label}">${p.label}</button>`
+      `aria-pressed="false" title="${p.label}" aria-label="${p.label}">${p.short || p.label}</button>`
     ).join("");
     positions.onclick = (e) => {
       const btn = e.target && e.target.closest ? e.target.closest("[data-wind-position]") : null;

@@ -1,4 +1,4 @@
-// Ícone de aeronave: registro dos 10 modelos, silhueta chata pré-colorida em
+// Ícone de aeronave: registro dos 9 modelos, silhueta chata pré-colorida em
 // cache, pivot, rotação pelo menor arco, interpolação e persistência.
 // Roda sem navegador:
 //   node tests/aircraft_icon.test.js
@@ -43,8 +43,8 @@ vm.runInNewContext(
 const api = context.__api;
 
 // Catálogo único, pivôs e compatibilidade com os ids antigos do config.json.
-ok(api.AIRCRAFT_MODELS.length === 10, "devem existir exatamente 10 modelos");
-ok(new Set(api.AIRCRAFT_MODELS.map((m) => m.id)).size === 10, "ids de modelos duplicados");
+ok(api.AIRCRAFT_MODELS.length === 9, "devem existir exatamente 9 modelos");
+ok(new Set(api.AIRCRAFT_MODELS.map((m) => m.id)).size === 9, "ids de modelos duplicados");
 ok(api.AIRCRAFT_MODELS.every((m) => m.name && m.path.endsWith(".png") && m.baseSize >= 24),
   "registro de modelo incompleto");
 ok(api.AIRCRAFT_MODELS.every((m) => !("tintDarkAccents" in m)),
@@ -56,8 +56,11 @@ ok(api.AIRCRAFT_MODELS.every((m) => Number.isFinite(m.pivotX) && Number.isFinite
   ok(api.normalizeAircraftModel(old) !== old, `id antigo ${old} não foi migrado`);
 });
 ok(api.normalizeAircraftModel("comercial") === "regional", "id antigo 'comercial' não migrou");
-ok(api.normalizeAircraftModel("trenó") === "treno" && api.normalizeAircraftModel("treno") === "treno",
-  "trenó natalino não foi registrado");
+ok(api.AIRCRAFT_MODELS.every((m) => m.id !== "treno"),
+  "o trenó natalino foi removido do catálogo");
+ok(api.normalizeAircraftModel("treno") === "monomotor" &&
+  api.normalizeAircraftModel("trenó") === "monomotor",
+  "configuração antiga com trenó precisa migrar para o modelo padrão");
 ok(api.normalizeAircraftModel("executivo") === "executiva", "id antigo 'executivo' não migrou");
 ok(api.normalizeAircraftModel("jato exec 2") === "executiva2", "novo jato executivo leve ausente");
 ok(api.normalizeAircraftModel("exec2") === "executiva2", "alias do executivo leve falhou");
@@ -154,7 +157,7 @@ ok(fs.existsSync(path.join(iconDir, "preview.png")), "folha de prévia ausente")
 ok(fs.existsSync(path.join(iconDir, "manifest.json")), "manifest de saída ausente");
 const outManifest = JSON.parse(fs.readFileSync(path.join(iconDir, "manifest.json"), "utf8"));
 ok(outManifest.style === "flat-silhouette", "manifest não declara silhueta chata");
-ok(outManifest.models.length === 10, "manifest de saída não tem 10 modelos");
+ok(outManifest.models.length === 9, "manifest de saída não tem 9 modelos");
 ok(outManifest.models.every((m) => Number.isFinite(m.pivotX) && Number.isFinite(m.pivotY) &&
   m.pivotX > 0.3 && m.pivotX < 0.7 && m.pivotY > 0.2 && m.pivotY < 0.8),
   "pivôs do manifest fora da faixa esperada");
@@ -178,9 +181,9 @@ ok(html.includes('id="aircraft-model-toggle"') && html.includes('id="aircraft-mo
   css.includes(".aircraft-model-current") && css.includes(".aircraft-model-grid[hidden] { display: none; }") &&
   app.includes('grid.hidden = true;') && app.includes('const open = grid.hidden;'),
   "seletor de aeronave deve começar recolhido e expandir a lista ao clicar");
-ok(/class="cfg-card cfg-card--half[^"]*" id="cfg-card-aeronave"/.test(html) &&
-  css.includes(".cfg-card--half { grid-column: span 2; }"),
-  "cartão do ícone da aeronave deve ocupar meia largura, não a tela inteira");
+ok(/class="cfg-card cfg-aircraft" id="cfg-card-aeronave"/.test(html) &&
+  css.includes(".cfg-tools { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));"),
+  "aeronave, vento e FDR devem dividir a mesma linha em três colunas");
 ok(html.includes('id="cfg-sim-track"') && html.includes("Modo de teste"),
   "modo de teste não está em Configurações → Avançado");
 ok(html.includes('id="cfg-sim-speed"') && html.includes('id="cfg-sim-speed-out"') &&
@@ -190,7 +193,7 @@ ok(html.includes('id="cfg-sim-speed"') && html.includes('id="cfg-sim-speed-out"'
 ok(!html.includes('id="m-icon"'), "select antigo de ícone ainda presente");
 ok(css.includes(".aircraft-model.is-active") && css.includes(".aircraft-swatch.is-active") &&
   css.includes(".aircraft-preview__box--dark"), "estilos de seleção/prévia ausentes");
-ok(css.includes("repeat(4, minmax(0, 1fr))"), "seletor não está em grade 4×2");
+ok(css.includes("repeat(5, minmax(0, 1fr))"), "seletor não está em grade de 5 colunas só com ícones");
 ok(css.includes("transform-origin: var(--pivot-x"), "rotação não usa o pivot do modelo");
 const markerCss = css.slice(css.indexOf(".aircraft-marker {"), css.indexOf(".aircraft-marker img"));
 ok(!markerCss.includes("filter:") && !markerCss.includes("box-shadow:"),
@@ -216,7 +219,7 @@ ok(app.includes("function renderAircraftPicker()") && app.includes("applyAircraf
   app.includes("initAircraftPicker();"), "atualização imediata do ícone ausente");
 ok(app.includes("ensureAircraftIcons()") &&
   app.includes("AIRCRAFT_MODELS.map((m) => neutralAircraftUrl(m.id))"),
-  "miniaturas neutras dos 10 modelos não são pré-carregadas");
+  "miniaturas neutras dos 9 modelos não são pré-carregadas");
 
 // Cor por modelo: miniaturas fixas, paleta/prévia/marcador só no modelo ativo.
 const pickerSnippet = snippetBetween("function renderAircraftPicker()", "function setAircraftPref(");
@@ -238,11 +241,11 @@ ok(app.includes("colorByModel: JSON.stringify(normalizeAircraftColorMap(state.ai
   app.includes("aircraft_colors: JSON.parse(v.colorByModel)") &&
   app.includes("aircraft_colors: normalizeAircraftColorMap(state.aircraftColorByModel)"),
   "cor por modelo não é persistida pelo Salvar/persistMapConfig");
-ok(css.includes(".aircraft-model__thumb { width: 48px; height: 48px;") &&
+ok(css.includes(".aircraft-model__thumb { width: 42px; height: 42px;") &&
   css.includes(".aircraft-model__thumb img") && css.includes(".aircraft-color-hint") &&
   html.includes('class="aircraft-color-hint"') &&
   html.includes('id="aircraft-model-grid"') && !html.includes('id="m-icon"'),
-  "miniaturas em 48 px com arte neutra e dica por modelo ausentes");
+  "miniaturas em 42 px com arte neutra e dica por modelo ausentes");
 ok(css.includes(".simnav-aircraft-icon.is-hidden") && css.includes(".simnav-aircraft-icon.is-stale") &&
   app.includes('classList.toggle("is-hidden"') && app.includes('classList.toggle("is-stale"'),
   "estado sem telemetria não tratado");

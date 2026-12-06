@@ -41,13 +41,13 @@ function extractFunction(name) {
 const names = [
   "numOrNull", "newProfileId", "migratePerfilShape", "normalizePerfis",
   "fmt1", "descentRuleNmPer1000Ft", "quickProfileLeg", "altitudeLabel", "fmtNumber",
-  "_haversineNm", "isFiniteCoord", "greatCircleInterpolate", "pointAlongRoute",
+  "_haversineNm", "isFiniteCoord", "shiftLonNear", "greatCircleInterpolate", "pointAlongRoute",
   "projectRoutePositionNm", "routeTargetRemainingNm", "navlogMinutes",
   "tocTodFromSimbrief", "computeTocTod",
 ];
 const code = "(function(){\n" + names.map(extractFunction).join("\n") +
   "\nreturn { numOrNull, newProfileId, normalizePerfis, fmt1, descentRuleNmPer1000Ft," +
-  " quickProfileLeg, altitudeLabel, _haversineNm, isFiniteCoord, greatCircleInterpolate," +
+  " quickProfileLeg, altitudeLabel, _haversineNm, isFiniteCoord, shiftLonNear, greatCircleInterpolate," +
   " pointAlongRoute, projectRoutePositionNm, routeTargetRemainingNm, navlogMinutes," +
   " tocTodFromSimbrief, computeTocTod };\n})()";
 

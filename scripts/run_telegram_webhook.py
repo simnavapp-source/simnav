@@ -67,6 +67,7 @@ from simnav.chat_store import (  # noqa: E402
     serialize_message,
 )
 from simnav.file_store import Storage  # noqa: E402
+from simnav.support import SupportError, SupportService  # noqa: E402
 
 MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
 
@@ -129,6 +130,7 @@ def create_app(
     # O chat do app é opcional: se o banco estiver indisponível (por exemplo, o
     # Aiven free desligado por inatividade), o bot do Telegram continua no ar.
     chat_ready = {"ok": False}
+    support_service = SupportService()
 
     async def process_update(update: Dict[str, Any]) -> None:
         try:
@@ -388,8 +390,41 @@ def create_app(
                 "service": "simnav-bot",
                 "chat": chat_ready["ok"],
                 "storage": bool(storage and storage.enabled),
+                "ai": support_service.status()["ai_configured"],
             }
         )
+
+    @app.get("/api/support/status")
+    async def support_status() -> JSONResponse:
+        return JSONResponse(support_service.status())
+
+    @app.post("/api/support/ask")
+    async def support_ask(request: Request) -> JSONResponse:
+        if not _chat_allow("support-ask:" + _client_ip(request), 30, 3600):
+            raise HTTPException(
+                status_code=429,
+                detail="Muitas perguntas em pouco tempo. Tente mais tarde.",
+            )
+        try:
+            payload = await request.json()
+        except Exception:  # noqa: BLE001
+            payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
+        question = str(payload.get("question") or "")[:4000]
+        history = payload.get("history")
+        if not isinstance(history, list):
+            history = []
+        context = payload.get("context")
+        if not isinstance(context, dict):
+            context = {}
+        try:
+            result = await support_service.ask(
+                question, history=history[-6:], context=context
+            )
+        except SupportError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+        return JSONResponse(result)
 
     @app.post("/api/chat/conversations")
     async def chat_create(request: Request) -> JSONResponse:

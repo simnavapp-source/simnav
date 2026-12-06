@@ -56,12 +56,6 @@
       "name": "Helicóptero",
       "file": "ASA ROTATIVA.png",
       "aliases": ["heli", "asa rotativa", "asa_rotativa"]
-    },
-    {
-      "id": "treno",
-      "name": "Trenó (Natal)",
-      "file": "TRENÓ.png",
-      "aliases": ["trenó", "treno", "natal", "sleigh", "santa"]
     }
   ]
 }

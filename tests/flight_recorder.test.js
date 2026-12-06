@@ -103,8 +103,7 @@ ok(routes.includes('@router.post("/api/recorder/start")') &&
 ok(config.includes('"recorder": {"dir": "recordings", "sample_hz": 1.0}'),
   "configuração padrão do gravador ausente");
 
-ok(html.includes('<h2 class="cfg-card__title">Flight Data Recorder</h2>') &&
-   html.includes('<span class="cfg-recorder__badge">FDR</span>') &&
+ok(html.includes('<h2 class="cfg-card__title">Flight Data Recorder — <span class="cfg-recorder__badge">FDR</span></h2>') &&
    html.includes('>Abrir FDR</button>') && !/caixa preta/i.test(html),
   "Configurações precisa usar Flight Data Recorder/FDR, sem 'caixa preta'");
 ok(app.includes('openSheet("recorder-list", "Flight Data Recorder"') &&

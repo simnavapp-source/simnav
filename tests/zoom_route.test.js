@@ -25,6 +25,7 @@ function slice(startMark, endMark) {
 
 // ---------- funções extraídas do app.js ----------
 const haversineFn = slice("function _haversineNm(", "function _bearingDeg(");
+const shiftFn = slice("function shiftLonNear(", "// Copia os pontos");
 const gcFns = slice("const ROUTE_GC_STEP_NM", "// Ponto médio e tangente");
 const midpointFn = slice("function screenPathMidpointFromPoints(", "function screenPathMidpoint(map");
 const closestFn = slice("function closestPointOnScreenPath(", "function aircraftMarkerLatLng(");
@@ -35,7 +36,7 @@ const context = {
   },
 };
 vm.runInNewContext(
-  haversineFn + "\n" + gcFns + "\n" + midpointFn + "\n" + closestFn +
+  haversineFn + "\n" + shiftFn + "\n" + gcFns + "\n" + midpointFn + "\n" + closestFn +
   "\n;globalThis.__f = { greatCircleIntermediate, greatCircleMidpoint, screenPathMidpointFromPoints, closestPointOnScreenPath, ROUTE_GC_STEP_NM };",
   context
 );
