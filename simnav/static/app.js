@@ -1501,6 +1501,25 @@ function installAiswebTileScheduler(layer, map) {
 }
 
 const DEFAULT_BASEMAP = "osm";
+// A FAA publica as cartas VFR/IFR como serviços de tiles cacheados no ArcGIS
+// Online (item público, uso público). O esquema é o do ArcGIS: z/y/x.
+const FAA_TILE_ROOT =
+  "https://tiles.arcgis.com/tiles/ssFJjBXIUyZDrSYZ/arcgis/rest/services";
+function faaChartDef(name, detail, service, opts = {}) {
+  const root = `${FAA_TILE_ROOT}/${service}/MapServer`;
+  return {
+    name, detail,
+    url: `${root}/tile/{z}/{y}/{x}`,
+    maxZoom: 18,
+    minNativeZoom: opts.minNativeZoom,
+    maxNativeZoom: opts.maxNativeZoom,
+    attribution: "Cartas: FAA Aeronautical Information Services (uso público)",
+    filter: "",
+    thumb: `${root}/tile/${opts.thumbTile}`,
+    coverage: { countries: ["US"], label: "EUA" },
+    group: "América do Norte",
+  };
+}
 const BASEMAPS = {
   osm: {
     name: "OpenStreetMap",
@@ -1582,12 +1601,115 @@ const BASEMAPS = {
     AISWEB_THUMB_BBOX_SP,
     () => (activeAircraftTypeForBasemap() === "asa-rotativa" ? "reh" : "rea")
   ),
+  chart_us_vfr: faaChartDef(
+    "VFR Sectional (FAA)", "EUA · carta visual 1:500.000",
+    "VFR_Sectional", { minNativeZoom: 8, maxNativeZoom: 12, thumbTile: "8/96/56" }
+  ),
+  chart_us_vfr_terminal: faaChartDef(
+    "VFR Terminal (FAA)", "EUA · áreas terminais densas",
+    "VFR_Terminal", { minNativeZoom: 10, maxNativeZoom: 12, thumbTile: "10/385/301" }
+  ),
+  chart_us_ifr_low: faaChartDef(
+    "IFR Enroute Low (FAA)", "EUA · rotas IFR de baixa altitude",
+    "IFR_AreaLow", { minNativeZoom: 7, maxNativeZoom: 12, thumbTile: "8/96/56" }
+  ),
+  chart_us_ifr_high: faaChartDef(
+    "IFR Enroute High (FAA)", "EUA · rotas IFR de alta altitude",
+    "IFR_High", { minNativeZoom: 5, maxNativeZoom: 9, thumbTile: "8/96/56" }
+  ),
+  // open flightmaps publica a base aeronáutica VFR da Europa sob licença
+  // pública (OFMA). O serviço entrega uma sobreposição PNG transparente no
+  // grid XYZ padrão; o OSM fica por baixo para dar relevo/estradas.
+  chart_ofm: {
+    name: "OpenFlightMaps (Europa)",
+    detail: "Europa · sobreposição VFR (19 países)",
+    url: "https://nwy-tiles-api.prod.newaydata.com/tiles/{z}/{x}/{y}.png?path=latest/aero/latest",
+    maxZoom: 14, maxNativeZoom: 12, minZoom: 8,
+    underlay: true,
+    attribution: 'Dados: <a href="https://www.openflightmaps.org/" target="_blank" rel="noopener">open flightmaps</a> Association (OFMA) · licença pública',
+    filter: "",
+    thumb: "https://nwy-tiles-api.prod.newaydata.com/tiles/10/536/346.png?path=latest/aero/latest",
+    coverage: {
+      countries: [
+        "AT", "BE", "BG", "CH", "CZ", "DE", "DK", "FI", "FR", "GR",
+        "HR", "HU", "IT", "LI", "LU", "NL", "PL", "RO", "SE", "SI",
+      ],
+      label: "Europa (19 países OFM)",
+    },
+    group: "Europa",
+  },
+  // A ENAIRE publica o serviço WMS do AIS espanhol (Insignia/AIP España):
+  // espaço aéreo, rotas VFR, radioajudas e aeródromos. É uma sobreposição
+  // oficial, sem chave, complementando a lacuna do OFM na Península Ibérica.
+  chart_es_ais: {
+    name: "Insignia VFR (ENAIRE)",
+    detail: "Espanha · espaço aéreo, rotas VFR e radioajudas",
+    url: "https://servais.enaire.es/insignia/services/INSIGNIA_SRV/Aero_SRV_AIRAC_V1/MapServer/WMSServer",
+    wmsOverlay: true,
+    layers: "7,9,19,20,22,26",
+    maxZoom: 14,
+    underlay: true,
+    attribution: "Dados: ENAIRE AIS · Insignia (AIP España)",
+    filter: "",
+    thumb: "https://servais.enaire.es/insignia/services/INSIGNIA_SRV/Aero_SRV_AIRAC_V1/MapServer/WMSServer" +
+      "?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=7,9,19,20,22,26&STYLES=" +
+      "&SRS=EPSG:4326&BBOX=-3.90,40.30,-3.50,40.55&WIDTH=256&HEIGHT=256" +
+      "&FORMAT=image/png&TRANSPARENT=TRUE",
+    coverage: { countries: ["ES"], label: "Espanha" },
+    group: "Europa",
+  },
 };
 
 // A WAC local tem tiles nativos até z11. Acima disso o Leaflet apenas faria
 // upscale do PNG e gerava os artefatos relatados; limitar o teto remove o
 // esticamento sem alterar as demais cartas.
 BASEMAPS.chart_wac.maxZoom = 11;
+
+// Cobertura das cartas contínuas do GeoAISWEB: todas são folhas do Brasil.
+// Fora delas o WMS devolve transparência e o clique não pode abrir o card de
+// corredor. A cobertura dos corredores vem dos bboxes das folhas reais — não de
+// uma caixa do país inteiro, que pegaria Argentina/Uruguai por engano.
+const AISWEB_BR_COVERAGE = { countries: ["BR"], label: "Brasil" };
+["chart_wac", "chart_arc", "chart_enrc_l", "chart_enrc_h"].forEach((id) => {
+  BASEMAPS[id].coverage = AISWEB_BR_COVERAGE;
+  BASEMAPS[id].group = "América do Sul";
+});
+BASEMAPS.chart_corredores.coverage = {
+  countries: ["BR"],
+  label: "Brasil",
+  bboxes: () => aiswebCorredorLayers()
+    .map((name) => AISWEB_LAYER_BBOXES[name])
+    .filter((bb) => Array.isArray(bb) && bb.length === 4),
+};
+BASEMAPS.chart_corredores.group = "América do Sul";
+["osm", "osm_dark", "topo", "satellite", "satellite_labels"].forEach((id) => {
+  BASEMAPS[id].group = "Básicos";
+});
+
+// Ordem dos continentes no seletor. Só aparecem os grupos que têm camadas.
+const BASEMAP_GROUP_ORDER = [
+  "Básicos", "América do Sul", "América do Norte", "América Central e Caribe",
+  "Europa", "África", "Ásia", "Oceania",
+];
+
+function basemapCoverageLabel(def) {
+  const coverage = def && def.coverage;
+  return coverage && coverage.label ? String(coverage.label) : "";
+}
+
+// Camada sem metadado de cobertura continua visível: nunca escondemos uma
+// fonte que não conhecemos. Com bboxes, o ponto precisa estar em uma folha.
+function basemapCoversLatLng(def, lat, lon) {
+  const coverage = def && def.coverage;
+  if (!coverage) return true;
+  const list = typeof coverage.bboxes === "function"
+    ? coverage.bboxes()
+    : coverage.bboxes;
+  if (Array.isArray(list) && list.length) {
+    return list.some((bb) => corridorBBoxContains(bb, lat, lon, 0.02));
+  }
+  return true;
+}
 
 function normalizeBasemap(id) {
   return Object.prototype.hasOwnProperty.call(BASEMAPS, String(id || "")) ? String(id) : DEFAULT_BASEMAP;
@@ -2130,6 +2252,7 @@ const state = {
     highClearanceFt: 2000,
     highThresholdFt: 5000,
     enabled: true,
+    base: "auto",
   },
   aircraftIcon: "monomotor",
   aircraftColorByModel: {},
@@ -2900,9 +3023,29 @@ function positionAircraftMarkers(shownMain) {
   return shown;
 }
 
+// A rota do Plano pode ter sido desenhada numa cópia do mundo diferente da
+// aeronave (por exemplo, antes da telemetria conectar). Quando a diferença passa
+// de 180°, redesenha ancorada na posição atual; sem isto o ícone e a magenta
+// ficam separados por 360° até o piloto clicar no centralizador.
+function ensurePlanRouteWorldCopy(d) {
+  const map = typeof routeMap !== "undefined" ? routeMap : null;
+  if (!map || !d) return;
+  const lon = Number(d.lon);
+  if (!Number.isFinite(lon)) return;
+  const poly = map._simnavRouteLatLngs;
+  if (!poly || poly.length < 2) return;
+  const mid = poly[Math.floor(poly.length / 2)];
+  const midLon = Array.isArray(mid) ? Number(mid[1]) : Number(mid.lng ?? mid.lon);
+  if (!Number.isFinite(midLon) || Math.abs(lon - midLon) <= 180) return;
+  if (typeof drawRouteOnRouteMap === "function" && typeof planStore !== "undefined") {
+    try { drawRouteOnRouteMap(planStore.get()); } catch (e) {}
+  }
+}
+
 function applyAircraftDisplay() {
   const d = state.aircraftDisplay;
   if (!d) return;
+  ensurePlanRouteWorldCopy(d);
   const shown = positionAircraftMarkers();
   // O marcador nasce oculto enquanto não há posição válida. A primeira amostra
   // (inclusive a que chega com o Painel de Voo aberto e o mapa principal nunca
@@ -3793,7 +3936,12 @@ function showMapInfoPopup(map, latlng) {
   if (!isFiniteCoord(lat, lon)) return;
   if (corridorCapture) return;
   const corridorHit = corridorFeatureAt(lat, lon);
-  if (state.basemap === "chart_corredores" || corridorHit) {
+  // A carta de corredores só existe nas folhas brasileiras. Fora da cobertura
+  // o clique segue para o popup normal de coordenadas, mesmo com a carta
+  // selecionada — na Argentina não aparece corredor visual do Brasil.
+  const corridorCovered = state.basemap !== "chart_corredores" ||
+    basemapCoversLatLng(BASEMAPS.chart_corredores, lat, lon);
+  if ((state.basemap === "chart_corredores" && corridorCovered) || corridorHit) {
     showCorridorCard(map, [lat, lon], corridorHit && corridorHit.key, corridorHit);
     return;
   }
@@ -9308,6 +9456,8 @@ function cfgFieldValues() {
     preferirTocTod: $("cfg-prefer-toc") ? $("cfg-prefer-toc").checked : true,
     airacAuto: $("cfg-airac-auto") ? $("cfg-airac-auto").checked : true,
     terrainEnabled: $("cfg-terrain-enabled") ? $("cfg-terrain-enabled").checked : true,
+    terrainBase: ["auto", "local", "online"].includes($("cfg-terrain-base") && $("cfg-terrain-base").value)
+      ? $("cfg-terrain-base").value : "auto",
     terrainCorridor: [5, 10, 20].includes(Number($("cfg-terrain-corridor") && $("cfg-terrain-corridor").value))
       ? Number($("cfg-terrain-corridor").value) : 10,
     terrainClearance: Math.max(500, Number($("cfg-terrain-clearance") && $("cfg-terrain-clearance").value) || 1000),
@@ -10445,14 +10595,17 @@ async function loadConfig() {
     if ($("n-apt")) $("n-apt").value = nav.apt_dat_path || "";
     const terrain = cfg.terrain || {};
     if ($("cfg-terrain-enabled")) $("cfg-terrain-enabled").checked = terrain.enabled !== false;
+    if ($("cfg-terrain-base")) $("cfg-terrain-base").value = ["auto", "local", "online"].includes(terrain.base) ? terrain.base : "auto";
     if ($("cfg-terrain-corridor")) $("cfg-terrain-corridor").value = terrain.corridor_nm ?? 10;
     if ($("cfg-terrain-clearance")) $("cfg-terrain-clearance").value = terrain.clearance_ft ?? 1000;
     if ($("cfg-terrain-high-clearance")) $("cfg-terrain-high-clearance").value = terrain.high_clearance_ft ?? 2000;
     state.terrain.enabled = terrain.enabled !== false;
+    state.terrain.base = ["auto", "local", "online"].includes(terrain.base) ? terrain.base : "auto";
     state.terrain.corridorNm = [5, 10, 20].includes(Number(terrain.corridor_nm)) ? Number(terrain.corridor_nm) : 10;
     state.terrain.clearanceFt = Number(terrain.clearance_ft ?? 1000);
     state.terrain.highClearanceFt = Number(terrain.high_clearance_ft ?? 2000);
     state.terrain.highThresholdFt = Number(terrain.high_threshold_ft ?? 5000);
+    refreshTerrainBaseStatus();
     const sb = cfg.simbrief || {};
     if ($("sb-id")) $("sb-id").value = sb.userid || "";
     if (typeof updateSimbriefIdUi === "function") updateSimbriefIdUi();
@@ -10566,6 +10719,7 @@ async function saveConfig() {
     },
     terrain: {
       enabled: v.terrainEnabled,
+      base: v.terrainBase,
       corridor_nm: v.terrainCorridor,
       clearance_ft: v.terrainClearance,
       high_clearance_ft: v.terrainHighClearance,
@@ -10591,10 +10745,12 @@ async function saveConfig() {
     });
     invalidateSimbriefConfig();
     state.terrain.enabled = v.terrainEnabled;
+    state.terrain.base = v.terrainBase;
     state.terrain.corridorNm = v.terrainCorridor;
     state.terrain.clearanceFt = v.terrainClearance;
     state.terrain.highClearanceFt = v.terrainHighClearance;
     state.terrain.signature = "";
+    refreshTerrainBaseStatus();
     const activePlan = planStore.value;
     if (!v.terrainEnabled) {
       cancelTerrainAnalysis();
@@ -11463,7 +11619,7 @@ const AIRCRAFT_FIELD_LABELS = {
   paxwgt: "Peso por passageiro", bagwgt: "Peso por bagagem",
   hexcode: "Código Hex", per: "Performance", selcal: "SELCAL",
   fuelfactor: "Fator de combustível", defaultci: "Cost Index padrão",
-  etopsthreshold: "Limiar ETOPS", cruiseoffset: "Offset de cruzeiro",
+  etopsthreshold: "Limiar ETOPS", oei_tas_kt: "Velocidade OEI", cruiseoffset: "Offset de cruzeiro",
   thrust: "Empuxo", flatrating: "Classificação de empuxo", ceiling: "Teto",
   name: "Nome", engines: "Motores", reg: "Matrícula", fin: "FIN",
   comments: "Fonte dos dados", source: "Fonte",
@@ -13079,7 +13235,17 @@ function applyAircraftSpec(entry, draft) {
     pfAutoNote = note;
     markProfileAutoField("pf-observacoes");
   }
-  draft.simbrief = raw;
+  // A ficha pública não traz os parâmetros ETOPS digitados pelo piloto; não
+  // pode apagá-los só porque a aeronave foi importada de novo.
+  const previousSb = draft.simbrief || {};
+  draft.simbrief = { ...raw };
+  ["etopsthreshold", "oei_tas_kt", "etopsauto"].forEach((key) => {
+    const value = previousSb[key];
+    if ((draft.simbrief[key] == null || draft.simbrief[key] === "") &&
+      value != null && value !== "") {
+      draft.simbrief[key] = value;
+    }
+  });
   if ($("pf-sb-data")) $("pf-sb-data").innerHTML = renderAircraftRawTable(raw);
 }
 
@@ -13536,6 +13702,7 @@ function openProfileEditor(id, prefill) {
           <fieldset class="pf-group" data-pf-print-page="2"><legend>AJUSTES DE REFERÊNCIA</legend>
             <div class="pf-field-grid">
               ${profileField("pf-etops", "Limiar ETOPS", sb.etopsthreshold, { unit: "min", whole: true, placeholder: "opcional" })}
+              ${profileField("pf-oei-speed", "Velocidade OEI", sb.oei_tas_kt, { unit: "kt", whole: true, placeholder: "ex.: 380" })}
               ${profileTextField("pf-etopsauto", "Certificação ETOPS", sb.etopsauto, { placeholder: "ex.: Auto" })}
               ${profileTextField("pf-fuelfactor", "Fator de combustível", sb.fuelfactor, { placeholder: "ex.: P00" })}
               ${profileField("pf-ci", "Cost Index padrão", sb.defaultci, { placeholder: "opcional" })}
@@ -13734,7 +13901,8 @@ function readProfileEditor(draft) {
         ["pf-fin", "fin"], ["pf-selcal", "selcal"], ["pf-hexcode", "hexcode"],
         ["pf-cat", "cat"], ["pf-equip", "equip"], ["pf-transponder", "transponder"],
         ["pf-pbn", "pbn"], ["pf-per", "per"], ["pf-extrarmk", "extrarmk"],
-        ["pf-etops", "etopsthreshold"], ["pf-fuelfactor", "fuelfactor"],
+        ["pf-etops", "etopsthreshold"], ["pf-oei-speed", "oei_tas_kt"],
+        ["pf-fuelfactor", "fuelfactor"],
         ["pf-ci", "defaultci"], ["pf-cruiseoffset", "cruiseoffset"],
         ["pf-thrust", "thrust"], ["pf-flatrating", "flatrating"],
         ["pf-base-type", "base_type"], ["pf-ofp-layout", "ofp_layout"],
@@ -29315,6 +29483,7 @@ const PLAN_ICON_PATHS = {
   check: '<path d="m5 12 5 5L20 7"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   fullscreen: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  external: '<path d="M13 5h6v6M19 5l-8 8M18 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
 };
 
 function pmIcon(name, size = 16) {
@@ -29332,9 +29501,12 @@ const PLAN_LAYER_DEFS = [
   { id: "fixes", label: "Waypoints", icon: "fixes", kind: "nav", on: true, minZoom: 9 },
   { id: "ruler", label: "Measuring Tape", icon: "ruler", kind: "tool", on: false },
   { id: "airways", label: "Aerovias", icon: "airways", kind: "nav", on: true, minZoom: 6, filter: "airways" },
-  { id: "procedures", label: "SID/STAR", icon: "procedures", kind: "vector", on: true },
-  { id: "nats", label: "NATS", icon: "track", kind: "unavailable", on: false, unavailable: "Fonte de dados indisponível" },
-  { id: "pacots", label: "PACOTS", icon: "track", kind: "unavailable", on: false, unavailable: "Fonte de dados indisponível" },
+  // As tracks NAT/PACOTS mudam várias vezes por dia; o FlyCharts publica as
+  // ativas (dados FAA) de hora em hora. O chip desenha o overlay e o link
+  // externo ao lado abre a consulta completa no site.
+  { id: "oceanic", label: "NATS/PACOTS", icon: "track", kind: "vector", on: false,
+    external: "https://www.flycharts.app/oceanictracks",
+    title: "Tracks oceânicas NAT/PACOTS (FlyCharts/FAA). Clique para desenhar; ↗ abre o site." },
   { id: "fir", label: "FIR", icon: "fir", kind: "vector", on: false },
   { id: "uir", label: "UIR", icon: "uir", kind: "vector", on: false },
   { id: "theme", label: "Tema", icon: "theme", kind: "theme", on: false },
@@ -29879,7 +30051,7 @@ const planLayerManager = {
     host.innerHTML = PLAN_LAYER_DEFS.map((def) => {
       const on = !!this.prefs.layers[def.id];
       const disabled = def.kind === "unavailable" ? "disabled" : "";
-      const title = def.unavailable || (def.kind === "theme"
+      const title = def.title || def.unavailable || (def.kind === "theme"
         ? "Alternar tema claro/escuro"
         : def.id === "ruler"
           ? "Measuring Tape: clique para medir. Botão direito limpa a fita e abre o menu para adicionar o ponto; Esc desarma; no tablet, toque no chip."
@@ -29888,6 +30060,13 @@ const planLayerManager = {
       const chip = `<button type="button" class="pm-chip${on ? " on" : ""}" ` +
         `data-plan-layer="${def.id}" ${pressed} ${disabled} title="${escHtml(title)}">` +
         `${pmIcon(def.icon, 14)}<span>${escHtml(def.label)}</span></button>`;
+      if (def.external) {
+        return `<span class="pm-filter-group">${chip}` +
+          `<a class="airport-gear-btn pm-external-btn" href="${escHtml(def.external)}" ` +
+          `target="_blank" rel="noopener noreferrer" ` +
+          `aria-label="Abrir ${escHtml(def.label)} no FlyCharts" title="Abrir no FlyCharts">` +
+          `${pmIcon("external", 14)}</a></span>`;
+      }
       if (!def.filter) return chip;
       if (def.filter === "airports") {
         return `<span class="pm-filter-group">${chip}` +
@@ -29930,6 +30109,7 @@ const planLayerManager = {
         }, 0);
       });
     }
+    if (typeof planOceanicTracks !== "undefined") planOceanicTracks.updateChip();
   },
 
   renderWeatherPanel() {
@@ -30033,6 +30213,13 @@ const planLayerManager = {
           group._pmRenderer = this.canvas;
           this.groups[def.id] = group;
         });
+      // SID/STAR não é um chip de camada: o overlay acompanha o procedimento
+      // escolhido no painel da rota/aeroporto e não precisa de alternância.
+      if (!this.groups.procedures) {
+        const procedures = L.layerGroup().addTo(map);
+        procedures._pmRenderer = this.canvas;
+        this.groups.procedures = procedures;
+      }
       const handler = () => safeFeature("planMapZoomGates", undefined, () => {
         PLAN_LAYER_DEFS.concat(PLAN_WEATHER_DEFS.filter((def) => def.available)).forEach((def) => {
           if (def.kind === "nav" || def.kind === "vector" || def.kind === "wx") this.applyLayer(def);
@@ -30045,6 +30232,9 @@ const planLayerManager = {
       PLAN_LAYER_DEFS.concat(PLAN_WEATHER_DEFS.filter((def) => def.available)).forEach((def) => {
         if (def.kind !== "theme" && def.kind !== "unavailable") this.applyLayer(def);
       });
+      if (this.prefs.layers.oceanic && typeof planOceanicTracks !== "undefined") {
+        planOceanicTracks.ensure();
+      }
       return true;
     }, "Grupos de camadas indisponíveis");
   },
@@ -30091,11 +30281,15 @@ const planLayerManager = {
 
   setEnabled(id, on) {
     const def = planLayerDef(id);
-    if (!def || def.kind === "unavailable" || def.kind === "theme") return false;
+    if (!def || def.kind === "unavailable" || def.kind === "theme" ||
+      def.kind === "link") return false;
     return safeFeature("planMapLayer:" + id, false, () => {
       this.prefs.layers[id] = def.kind === "route" ? true : !!on;
       this.applyLayer(def);
       this.syncChip(def);
+      if (def.id === "oceanic" && on && typeof planOceanicTracks !== "undefined") {
+        planOceanicTracks.ensure();
+      }
       if (def.kind === "tool" && def.id === "ruler" && typeof planMeasureTool !== "undefined") {
         planMeasureTool.setActive(!!on);
       }
@@ -30247,8 +30441,12 @@ const planLayerManager = {
       this.applyTheme(this.prefs.theme);
       if (this.map) {
         PLAN_LAYER_DEFS.concat(PLAN_WEATHER_DEFS.filter((def) => def.available)).forEach((def) => {
-          if (def.kind !== "theme" && def.kind !== "unavailable") this.applyLayer(def);
+          if (def.kind !== "theme" && def.kind !== "unavailable" &&
+            def.kind !== "link") this.applyLayer(def);
         });
+      }
+      if (this.prefs.layers.oceanic && typeof planOceanicTracks !== "undefined") {
+        planOceanicTracks.ensure();
       }
       this.syncWeatherPanel();
       if (typeof planWeatherLayers !== "undefined") {
@@ -31243,6 +31441,41 @@ const planAirspaceLayers = {
 };
 
 // ---------- ETOPS e SID/STAR derivados de dados já existentes ----------
+// ETOPS aqui é estimativa visual: limiar do perfil, velocidade mono-motor
+// aproximada e aeroportos "adequados" pelo comprimento/superfície de pista.
+// Não substitui o despacho ETOPS real (meteo, NOTAM, one-engine drift etc.).
+const ETOPS_DEFAULT_MIN = 120;
+const ETOPS_OEI_FACTOR = 0.75;
+const ETOPS_SAMPLE_STEP_NM = 40;
+const ETOPS_MAX_SAMPLES = 240;
+const ETOPS_MAX_RINGS = 12;
+
+function etopsSurfaceClass(surface) {
+  const s = String(surface || "").toUpperCase().trim();
+  if (!s || s === "UNK" || s === "UNKNOWN") return "";
+  if (/WATER|SEA/.test(s)) return "water";
+  if (/SNOW|ICE/.test(s)) return "snow";
+  if (/SAND/.test(s)) return "sand";
+  if (/GRASS|TURF|GRS|GRE/.test(s)) return "grass";
+  if (/GRAVEL|GVL|GRV/.test(s)) return "gravel";
+  if (/DIRT|EARTH|SOIL|DIR/.test(s)) return "dirt";
+  if (/ASP|CON|PEM|BIT|TAR|PAV|CEM|COMP|MAC|LAT|BRI/.test(s)) return "paved";
+  return "";
+}
+
+function etopsAirportAdequate(a, minRunwayFt, surfaces) {
+  if (!a || !isFiniteCoord(a.lat, a.lon)) return false;
+  if (!(Number(a.rwys) > 0)) return false;
+  if (/heliport|helipad|seaplane|closed|ultralight/i.test(String(a.type || ""))) return false;
+  const rwyFt = Number(a.rwy_ft) || 0;
+  // Comprimento desconhecido não elimina o aeroporto: o OurAirports pode não
+  // ter a pista, mas o apt.dat já confirmou que existe pelo menos uma.
+  if (minRunwayFt > 0 && rwyFt > 0 && rwyFt < minRunwayFt) return false;
+  const cls = etopsSurfaceClass(a.surface);
+  if (cls && Array.isArray(surfaces) && surfaces.length && surfaces.indexOf(cls) < 0) return false;
+  return true;
+}
+
 const planRouteExtras = {
   map: null,
   attached: false,
@@ -31270,30 +31503,156 @@ const planRouteExtras = {
     const airports = (planNavLayers.lastData && planNavLayers.lastData.layers &&
       planNavLayers.lastData.layers.airports && planNavLayers.lastData.layers.airports.features) || [];
     if (!airports.length) return;
-    const mid = pts[Math.floor(pts.length / 2)];
-    const cos = Math.cos(mid.lat * Math.PI / 180);
-    const nearby = airports
-      .filter((a) => a.id !== plan.dep && a.id !== plan.arr && (a.rwys || 0) > 0 &&
-        isFiniteCoord(a.lat, a.lon))
-      .map((a) => ({ a, d: Math.pow((shiftLonNear(a.lon, mid.lon) - mid.lon) * cos, 2) + Math.pow(a.lat - mid.lat, 2) }))
-      .sort((x, y) => x.d - y.d)
-      .slice(0, 2);
+
+    // Limiar do perfil ativo; o global é fallback. Sem nenhum, 120 min é a
+    // referência conservadora para um bimotor.
+    const profile = typeof activeProfileForPlan === "function" ? activeProfileForPlan(plan) : null;
+    const profileSb = (profile && profile.simbrief) || {};
+    const globalSb = (typeof cfg !== "undefined" && cfg && cfg.simbrief) || {};
+    const configured = Math.round(Number(profileSb.etopsthreshold || globalSb.etopsthreshold) || 0);
+    const fromProfile = configured > 0 && configured <= 600;
+    const threshold = fromProfile ? configured : ETOPS_DEFAULT_MIN;
+
+    // O perfil pode guardar a velocidade mono-motor (Velocidade OEI); sem ela,
+    // usa 75% da TAS de cruzeiro como estimativa.
     const perfTas = (typeof cfgState !== "undefined" && cfgState.aircraft && cfgState.aircraft.cruise_tas_kt) || 0;
-    const tas = Number(plan.cruise_tas_kt || perfTas || 450) || 450;
+    const profileTas = Number(profile && profile.cruzeiro && profile.cruzeiro.ktas) || 0;
+    const cruiseTas = Number(plan.cruise_tas_kt || profileTas || perfTas || 450) || 450;
+    const profileOei = Number(profileSb.oei_tas_kt) || 0;
+    const oeiFromProfile = profileOei >= 60 && profileOei <= 600;
+    const oeiTas = oeiFromProfile
+      ? Math.round(profileOei)
+      : Math.max(120, Math.round(cruiseTas * ETOPS_OEI_FACTOR));
+    const radiusNm = (threshold / 60) * oeiTas;
+
+    const minRunwayFt = Number(profile && profile.operacoes && profile.operacoes.minRunwayFt) || 0;
+    const surfaces = (profile && profile.operacoes && Array.isArray(profile.operacoes.surfaces))
+      ? profile.operacoes.surfaces : [];
+    const depIcao = String(plan.dep || "").toUpperCase();
+    const arrIcao = String(plan.arr || "").toUpperCase();
+    const alternatives = airports.filter((a) => {
+      const icao = String((a && a.id) || "").toUpperCase();
+      return icao && icao !== depIcao && icao !== arrIcao &&
+        etopsAirportAdequate(a, minRunwayFt, surfaces);
+    });
+
+    const chip = document.querySelector('#plan-map-toolbar [data-plan-layer="etops"]');
+    if (!alternatives.length) {
+      if (chip) chip.title = `ETOPS ${threshold} min: nenhum aeroporto adequado nos dados atuais`;
+      clearFeatureWarning("planEtops");
+      return;
+    }
+
+    // Amostra a rota inteira (não só o meio) e encontra a alternativa mais
+    // próxima de cada ponto. Um trecho fica "descoberto" quando a distância
+    // até essa alternativa passa do raio ETOPS na velocidade OEI.
+    const points = unwrapRoutePoints(pts);
+    const cumulative = trackCumulative(points);
+    const totalNm = cumulative[cumulative.length - 1];
+    if (!(totalNm > 0)) return;
+    const step = Math.max(ETOPS_SAMPLE_STEP_NM, totalNm / ETOPS_MAX_SAMPLES);
+    const samples = [];
+    for (let d = 0; d <= totalNm; d += step) {
+      const p = pointOnTrack(points, cumulative, d);
+      if (p) samples.push(p);
+    }
+    const endPoint = pointOnTrack(points, cumulative, totalNm);
+    if (endPoint && (samples.length === 0 ||
+      Math.abs(samples[samples.length - 1].lat - endPoint.lat) > 1e-7 ||
+      Math.abs(samples[samples.length - 1].lon - endPoint.lon) > 1e-7)) {
+      samples.push(endPoint);
+    }
+
+    const altPoints = alternatives.map((a) => ({
+      a, lat: Number(a.lat), lon: Number(a.lon),
+    }));
+    const used = new Map();
+    const gaps = [];
+    let pendingGap = [];
+    let lastSample = null;
+    samples.forEach((sample, idx) => {
+      // Ranking barato (equirretangular) e Haversine só no melhor candidato:
+      // este laço roda a cada pan/zoom e não pode custar centenas de ms.
+      const cosLat = Math.cos(sample.lat * Math.PI / 180);
+      let bestPoint = null;
+      let bestD2 = Infinity;
+      altPoints.forEach((p) => {
+        const dLon = shiftLonNear(p.lon, sample.lon) - sample.lon;
+        const dx = dLon * cosLat;
+        const dy = p.lat - sample.lat;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestD2) { bestD2 = d2; bestPoint = p; }
+      });
+      const d = bestPoint
+        ? _haversineNm(sample.lat, sample.lon, bestPoint.lat, bestPoint.lon)
+        : Infinity;
+      const best = bestPoint ? { a: bestPoint.a, d } : null;
+      const covered = best && best.d <= radiusNm;
+      if (covered) {
+        const entry = used.get(best.a.id) ||
+          { a: best.a, minD: best.d, count: 0, first: idx, last: idx };
+        entry.minD = Math.min(entry.minD, best.d);
+        entry.count += 1;
+        entry.last = idx;
+        used.set(best.a.id, entry);
+        if (pendingGap.length) {
+          // Fecha a lacuna no ponto já coberto para a linha vermelha encostar
+          // na área do anel e não terminar no meio do nada.
+          pendingGap.push(sample);
+          gaps.push(pendingGap);
+          pendingGap = [];
+        }
+      } else {
+        if (!pendingGap.length && lastSample) pendingGap.push(lastSample);
+        pendingGap.push(sample);
+      }
+      lastSample = sample;
+    });
+    if (pendingGap.length > 1) gaps.push(pendingGap);
+
     const renderer = planLayerManager.renderer();
     const centerLon = this.map.getCenter().lng;
-    nearby.forEach(({ a }) => {
-      [60, 120].forEach((minutes) => {
-        L.circle([Number(a.lat), shiftLonNear(Number(a.lon), centerLon)], {
-          radius: (minutes / 60) * tas * 1852,
-          color: "#7b8794", weight: 1.2, opacity: 0.75,
-          fill: false, dashArray: "4 5", renderer,
-        }).bindTooltip(
-          `ETOPS ${minutes} min · ${escHtml(String(a.id || ""))}`,
-          { className: "plan-nav-tip", sticky: true }
-        ).addTo(group);
-      });
+    const frameShift = routeFrameShift(points, centerLon);
+    const fromLabel = fromProfile ? "perfil" : "padrão";
+    const oeiLabel = oeiFromProfile ? "OEI perfil" : "OEI estimada";
+    const ringList = Array.from(used.values())
+      .sort((x, y) => y.count - x.count)
+      .slice(0, ETOPS_MAX_RINGS);
+
+    ringList.forEach(({ a, minD, count }) => {
+      const lat = Number(a.lat);
+      const lon = shiftLonNear(Number(a.lon), centerLon);
+      const minutesToAirport = oeiTas > 0 ? (minD / oeiTas) * 60 : 0;
+      const tip = `ETOPS ${threshold} min (${fromLabel}) · ${escHtml(String(a.id || ""))}` +
+        `${a.name ? " · " + escHtml(String(a.name)) : ""}<br>` +
+        `${Math.round(minD)} NM da rota · ${Math.round(minutesToAirport)} min a ${oeiTas} kt (${oeiLabel})<br>` +
+        `Cobre ${count} ponto(s) da rota`;
+      L.circle([lat, lon], {
+        radius: radiusNm * 1852,
+        color: "#2563eb", weight: 1.6, opacity: 0.85,
+        fill: false, dashArray: "6 4", renderer,
+      }).bindTooltip(tip, { className: "plan-nav-tip", sticky: true }).addTo(group);
     });
+
+    gaps.forEach((gap) => {
+      const latlngs = gap.map((p) => [Number(p.lat), Number(p.lon) + frameShift]);
+      if (latlngs.length < 2) return;
+      L.polyline(latlngs, {
+        color: "#dc2626", weight: 4, opacity: 0.9,
+        dashArray: "4 5", renderer,
+      }).bindTooltip(
+        `Sem alternativa ETOPS ≤ ${threshold} min ` +
+        `(${Math.round(radiusNm)} NM a ${oeiTas} kt ${oeiLabel})`,
+        { className: "plan-nav-tip", sticky: true }
+      ).addTo(group);
+    });
+
+    if (chip) {
+      const shown = ringList.length < used.size ? ` (${ringList.length} anéis)` : "";
+      chip.title = `ETOPS ${threshold} min (${fromLabel}) · ${used.size} alternativa(s)${shown} · ` +
+        (gaps.length ? `${gaps.length} trecho(s) sem cobertura` : "rota coberta") +
+        ` · ${oeiLabel} ${oeiTas} kt`;
+    }
     clearFeatureWarning("planEtops");
   },
 
@@ -31359,6 +31718,267 @@ const planRouteExtras = {
       clearFeatureWarning("planProcedures");
       return true;
     }, "Procedimentos SID/STAR indisponíveis no mapa do plano");
+  },
+};
+
+// ---------- Tracks oceânicas NAT/PACOTS (FlyCharts/FAA) ----------
+// A fonte é keyless e libera CORS. O overlay só busca quando o chip é ligado;
+// waypoints chegam como nome (UNVER) ou coordenada (42/50, 5230/30, 59N160W).
+// Nomes usam o /api/navdata/resolve local; coordenadas são interpretadas aqui.
+const planOceanicTracks = {
+  endpoint: "https://api.flycharts.app/track",
+  cacheMs: 30 * 60 * 1000,
+  data: null,
+  fetchedAt: 0,
+  loading: null,
+  seq: 0,
+
+  ensure(force = false) {
+    if (!planLayerManager.group("oceanic")) return Promise.resolve(false);
+    const stale = !this.data || Date.now() - this.fetchedAt > this.cacheMs;
+    if (!force && !stale) {
+      this.render();
+      return Promise.resolve(true);
+    }
+    if (this.loading) return this.loading;
+    this.setChipLoading();
+    this.loading = this.fetchTracks().finally(() => { this.loading = null; });
+    return this.loading;
+  },
+
+  parseCoord(token) {
+    const s = String(token || "").toUpperCase().trim();
+    let m = s.match(/^(\d{2})([NS])(\d{3})([EW])$/);
+    if (m) {
+      return {
+        lat: (m[2] === "S" ? -1 : 1) * Number(m[1]),
+        lon: (m[4] === "W" ? -1 : 1) * Number(m[3]),
+      };
+    }
+    m = s.match(/^(\d{2})([NS])(\d{2})([EW])$/);
+    if (m) {
+      return {
+        lat: (m[2] === "S" ? -1 : 1) * Number(m[1]),
+        lon: (m[4] === "W" ? -1 : 1) * Number(m[3]),
+      };
+    }
+    // NAT: "42/50" = 42N 50W; "5230/30" = 52°30'N 30W.
+    m = s.match(/^(\d{2})(\d{2})?\/(\d{2,3})$/);
+    if (m) {
+      return {
+        lat: Number(m[1]) + (m[2] ? Number(m[2]) / 60 : 0),
+        lon: -Number(m[3]),
+      };
+    }
+    return null;
+  },
+
+  async fetchTracks() {
+    const seq = ++this.seq;
+    try {
+      const response = await fetch(this.endpoint, { cache: "no-store" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const raw = await response.json();
+      const tracks = Array.isArray(raw) ? raw : [];
+      const resolved = await this.resolveWaypoints(tracks);
+      if (seq !== this.seq) return false;
+      this.data = tracks.map((track) => ({
+        ...track,
+        points: this.trackTokens(track).map((key) => {
+          const point = resolved.get(key);
+          return point
+            ? { token: key, lat: Number(point.lat), lon: Number(point.lon) }
+            : null;
+        }),
+      }));
+      this.fetchedAt = Date.now();
+      this.render();
+      clearFeatureWarning("planOceanic");
+      return true;
+    } catch (error) {
+      if (seq !== this.seq) return false;
+      this.setChipError();
+      setFeatureWarning("planOceanic",
+        "Tracks NAT/PACOTS indisponíveis no momento. A fonte FlyCharts/FAA não " +
+        "respondeu; use o link ↗ do chip ou tente novamente.");
+      return false;
+    }
+  },
+
+  // A API lista só o trecho oceânico em `route`; as pontas de entrada/saída
+  // ficam em p0_code/p1_code e fazem parte da track publicada.
+  trackTokens(track) {
+    const out = [];
+    const push = (token) => {
+      const key = String(token || "").toUpperCase().trim();
+      if (key && out[out.length - 1] !== key) out.push(key);
+    };
+    push(track && track.p0_code);
+    (track && Array.isArray(track.route) ? track.route : []).forEach(push);
+    push(track && track.p1_code);
+    return out;
+  },
+
+  async resolveWaypoints(tracks) {
+    const tokens = [];
+    const seen = new Set();
+    tracks.forEach((track) => this.trackTokens(track).forEach((key) => {
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      tokens.push(key);
+    }));
+    const resolved = new Map();
+    const pending = [];
+    tokens.forEach((token) => {
+      const parsed = this.parseCoord(token);
+      if (parsed) resolved.set(token, parsed);
+      else pending.push(token);
+    });
+    for (let i = 0; i < pending.length; i += 80) {
+      const batch = pending.slice(i, i + 80);
+      try {
+        const data = await api("/api/navdata/resolve?idents=" +
+          encodeURIComponent(batch.join(",")));
+        (data && data.points ? data.points : []).forEach((point) => {
+          const key = String(point.ident || "").toUpperCase().trim();
+          if (key && !resolved.has(key) && isFiniteCoord(point.lat, point.lon)) {
+            resolved.set(key, { lat: Number(point.lat), lon: Number(point.lon) });
+          }
+        });
+      } catch (error) {
+        // Sem a resolução local, as tracks com waypoints nomeados ficam
+        // parciais; as coordenadas NAT/PACOTS continuam desenháveis.
+      }
+    }
+    return resolved;
+  },
+
+  render() {
+    const group = planLayerManager.group("oceanic");
+    if (!group) return;
+    group.clearLayers();
+    const tracks = Array.isArray(this.data) ? this.data : [];
+    if (!tracks.length) {
+      this.updateChip();
+      return;
+    }
+    const now = Date.now();
+    const near = tracks.filter((track) => {
+      if (track.type !== "N" && track.type !== "P") return false;
+      const from = Date.parse(track.valid_from);
+      const to = Date.parse(track.valid_to);
+      if (!Number.isFinite(from) || !Number.isFinite(to)) return false;
+      return to >= now - 2 * 3600e3 && from <= now + 6 * 3600e3;
+    });
+    const map = planLayerManager.map;
+    const centerLon = map && map.getCenter ? map.getCenter().lng : 0;
+    const renderer = planLayerManager.renderer();
+    near.forEach((track) => {
+      const from = Date.parse(track.valid_from);
+      const to = Date.parse(track.valid_to);
+      const active = from <= now && to >= now;
+      // Divide em segmentos quando um waypoint não resolve: não inventa uma
+      // reta entre dois pontos que não são vizinhos na track publicada.
+      const segments = [];
+      let current = [];
+      (track.points || []).forEach((point) => {
+        if (!point) {
+          if (current.length) { segments.push(current); current = []; }
+          return;
+        }
+        const lon = current.length
+          ? shiftLonNear(point.lon, current[current.length - 1].lon)
+          : point.lon;
+        current.push({ lat: point.lat, lon });
+      });
+      if (current.length) segments.push(current);
+      const drawable = segments.filter((segment) => segment.length >= 2);
+      if (!drawable.length) return;
+      const shift = routeFrameShift(drawable.flat(), centerLon);
+      const color = track.type === "N" ? "#1d4ed8" : "#7c3aed";
+      const label = (track.type === "N" ? "NAT " : "PACOTS ") +
+        String(track.code || "") + (track.bound ? " " + String(track.bound) : "");
+      const tip = this.trackTooltip(track, active);
+      drawable.forEach((segment) => {
+        L.polyline(segment.map((p) => [p.lat, p.lon + shift]), {
+          color, weight: active ? 3 : 2, opacity: active ? 0.9 : 0.45,
+          dashArray: active ? null : "6 6", renderer,
+        }).bindTooltip(tip, { className: "plan-nav-tip", sticky: true }).addTo(group);
+      });
+      if (active && drawable[0].length) {
+        const first = drawable[0][0];
+        L.marker([first.lat, first.lon + shift], {
+          icon: L.divIcon({
+            className: "plan-oceanic-label",
+            html: `<span>${escHtml(label)}</span>`,
+            iconSize: [72, 18], iconAnchor: [36, 9],
+          }),
+          interactive: false, keyboard: false, zIndexOffset: 400,
+        }).addTo(group);
+      }
+    });
+    this.updateChip();
+  },
+
+  trackTooltip(track, active) {
+    const typeLabel = track.type === "N" ? "NAT" : "PACOTS";
+    const levels = (track.altitudes || [])
+      .map((ft) => Number(ft)).filter((ft) => ft > 0)
+      .map((ft) => "FL" + Math.round(ft / 100));
+    const altitudes = levels.length
+      ? (levels.length > 1 ? levels[0] + "–" + levels[levels.length - 1] : levels[0])
+      : "níveis não informados";
+    const from = this.timeLabel(track.valid_from);
+    const to = this.timeLabel(track.valid_to);
+    return `<b>${typeLabel} ${escHtml(String(track.code || ""))}</b>` +
+      `${track.bound ? " · " + escHtml(String(track.bound)) : ""}` +
+      `${track.location ? " · " + escHtml(String(track.location)) : ""}` +
+      `<br>${escHtml(String(track.p0_code || ""))} → ${escHtml(String(track.p1_code || ""))}` +
+      `<br>${escHtml(altitudes)}` +
+      `<br>${from}–${to}Z ${active ? "(ativa)" : "(referência)"}` +
+      `<br><span class="plan-oceanic-source">Fonte: FlyCharts/FAA · simulação</span>`;
+  },
+
+  timeLabel(iso) {
+    const date = new Date(iso);
+    if (!Number.isFinite(date.getTime())) return "--";
+    return date.toISOString().slice(5, 16).replace("T", " ");
+  },
+
+  setChipLoading() {
+    const chip = document.querySelector('#plan-map-toolbar [data-plan-layer="oceanic"]');
+    if (chip) chip.title = "NATS/PACOTS · carregando tracks do FlyCharts/FAA…";
+  },
+
+  setChipError() {
+    const chip = document.querySelector('#plan-map-toolbar [data-plan-layer="oceanic"]');
+    if (chip) chip.title = "NATS/PACOTS · fonte indisponível; use ↗ para abrir o FlyCharts";
+  },
+
+  updateChip() {
+    const chip = document.querySelector('#plan-map-toolbar [data-plan-layer="oceanic"]');
+    if (!chip) return;
+    if (!this.data) {
+      chip.title = "NATS/PACOTS · carregar tracks ativas do FlyCharts/FAA (simulação)";
+      return;
+    }
+    const now = Date.now();
+    const near = this.data.filter((track) => {
+      if (track.type !== "N" && track.type !== "P") return false;
+      const from = Date.parse(track.valid_from);
+      const to = Date.parse(track.valid_to);
+      return Number.isFinite(from) && Number.isFinite(to) &&
+        to >= now - 2 * 3600e3 && from <= now + 6 * 3600e3;
+    });
+    const active = near.filter((track) => {
+      const from = Date.parse(track.valid_from);
+      const to = Date.parse(track.valid_to);
+      return from <= now && to >= now;
+    });
+    const nat = near.filter((track) => track.type === "N").length;
+    const pacots = near.filter((track) => track.type === "P").length;
+    chip.title = `NATS/PACOTS · ${active.length} ativa(s) · ${near.length} na janela ` +
+      `(${nat} NAT, ${pacots} PACOTS) · FlyCharts/FAA · simulação`;
   },
 };
 
@@ -32425,6 +33045,8 @@ function applyBasemap(map, id) {
   }
   const tileOptions = {
     maxZoom: def.maxZoom,
+    minZoom: def.minZoom,
+    minNativeZoom: def.minNativeZoom,
     maxNativeZoom: def.maxNativeZoom,
     attribution: def.attribution,
     crossOrigin: false,
@@ -32440,9 +33062,12 @@ function applyBasemap(map, id) {
   const localGroup = def.wms ? aiswebLocalGroup(def) : null;
   const localManifest = localGroup ? aiswebLocalManifest(localGroup) : null;
   let baseLayer = null;
-  if (def.wms) {
+  // WMS e sobreposições transparentes (ex.: OFM) precisam do OSM por baixo;
+  // fora da cobertura o PNG some e o mapa continua legível.
+  if (def.wms || def.wmsOverlay || def.underlay) {
     baseLayer = L.tileLayer(BASEMAPS.osm.url, Object.assign({}, tileOptions, {
       maxZoom: def.maxZoom,
+      minZoom: 0,
       maxNativeZoom: BASEMAPS.osm.maxNativeZoom,
       attribution: BASEMAPS.osm.attribution,
       crossOrigin: false,
@@ -32492,6 +33117,18 @@ function applyBasemap(map, id) {
       const px = hq ? AISWEB_TILE_SIZE * 2 : AISWEB_TILE_SIZE;
       return aiswebWmsTileUrl(coords, wmsLayers, px);
     };
+  } else if (def.wmsOverlay) {
+    // WMS genérico de outro provedor (ex.: ENAIRE): sem o pré-processamento
+    // específico do GeoAISWEB. O Leaflet calcula o bbox no CRS do mapa.
+    layer = L.tileLayer.wms(def.url, Object.assign({
+      layers: def.layers,
+      format: "image/png",
+      transparent: true,
+      version: "1.1.1",
+      tileSize: 512,
+      updateWhenZooming: false,
+      updateWhenIdle: true,
+    }, tileOptions));
   } else {
     layer = L.tileLayer(def.url, tileOptions);
   }
@@ -32531,7 +33168,7 @@ function applyBasemap(map, id) {
   }
   // Somente basemaps raster comuns recebem antecipação de tiles. O ramo WMS
   // (cartas AISWEB locais/online) não é tocado — nem scheduler, nem buffer.
-  if (!def.wms) {
+  if (!def.wms && !def.wmsOverlay) {
     installFlightTilePrefetch(layer);
     if (labelLayer) installFlightTilePrefetch(labelLayer);
   }
@@ -32606,28 +33243,49 @@ function closeBasemapSelector() {
   document.removeEventListener("keydown", onBasemapKey, true);
   basemapAnchor = null;
 }
+function basemapItemHtml(key) {
+  const def = BASEMAPS[key];
+  const selected = key === normalizeBasemap(state.basemap);
+  const thumbSrc = typeof def.thumb === "function" ? def.thumb() : def.thumb;
+  const thumbStyle = def.thumbFilter ? ` style="filter:${def.thumbFilter}"` : "";
+  // ARC/REA/REH são PNG com fundo transparente: sobre o fundo escuro do
+  // seletor a miniatura parecia vazia. O fundo de papel só vale na miniatura.
+  const paper = key === "chart_arc" || key === "chart_corredores" ||
+    key === "chart_ofm" || key === "chart_es_ais";
+  const thumbClass = paper ? " basemap-item__img--paper" : "";
+  const labelsThumb = def.labels
+    ? `<img class="basemap-item__labels" src="${def.labels.thumb}" alt="" loading="lazy">`
+    : "";
+  const coverage = basemapCoverageLabel(def);
+  const coverageTag = coverage
+    ? ` · <span class="basemap-coverage">${escHtml(coverage)}</span>`
+    : "";
+  return `<button type="button" class="basemap-item${selected ? " selected" : ""}" ` +
+    `data-basemap-id="${key}" aria-pressed="${selected}">` +
+    `<span class="basemap-item__thumb"><img class="basemap-item__img${thumbClass}" src="${thumbSrc}" alt="" loading="lazy"${thumbStyle}>${labelsThumb}</span>` +
+    `<span class="basemap-item__meta"><strong>${def.name}</strong><small>${def.detail}${coverageTag}</small></span>` +
+    `<span class="basemap-item__check">${selected ? uiIcon("check", 14) : ""}</span>` +
+    `</button>`;
+}
 function renderBasemapItems(pop) {
   const list = pop.querySelector(".basemap-popover__list");
   if (!list) return;
-  list.innerHTML = Object.keys(BASEMAPS).map((key) => {
-    const def = BASEMAPS[key];
-    const selected = key === normalizeBasemap(state.basemap);
-    const thumbSrc = typeof def.thumb === "function" ? def.thumb() : def.thumb;
-    const thumbStyle = def.thumbFilter ? ` style="filter:${def.thumbFilter}"` : "";
-    // ARC/REA/REH são PNG com fundo transparente: sobre o fundo escuro do
-    // seletor a miniatura parecia vazia. O fundo de papel só vale na miniatura.
-    const paper = key === "chart_arc" || key === "chart_corredores";
-    const thumbClass = paper ? " basemap-item__img--paper" : "";
-    const labelsThumb = def.labels
-      ? `<img class="basemap-item__labels" src="${def.labels.thumb}" alt="" loading="lazy">`
-      : "";
-    return `<button type="button" class="basemap-item${selected ? " selected" : ""}" ` +
-      `data-basemap-id="${key}" aria-pressed="${selected}">` +
-      `<span class="basemap-item__thumb"><img class="basemap-item__img${thumbClass}" src="${thumbSrc}" alt="" loading="lazy"${thumbStyle}>${labelsThumb}</span>` +
-      `<span class="basemap-item__meta"><strong>${def.name}</strong><small>${def.detail}</small></span>` +
-      `<span class="basemap-item__check">${selected ? uiIcon("check", 14) : ""}</span>` +
-      `</button>`;
-  }).join("");
+  const groups = new Map();
+  Object.keys(BASEMAPS).forEach((key) => {
+    const group = BASEMAPS[key].group || "Outros";
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(key);
+  });
+  const order = BASEMAP_GROUP_ORDER.filter((group) => groups.has(group));
+  groups.forEach((_, group) => {
+    if (!order.includes(group)) order.push(group);
+  });
+  list.innerHTML = order.map((group) =>
+    `<div class="basemap-group">` +
+      `<div class="basemap-group__head">${escHtml(group)}</div>` +
+      groups.get(group).map(basemapItemHtml).join("") +
+    `</div>`
+  ).join("");
   list.querySelectorAll("[data-basemap-id]").forEach((btn) => {
     btn.onclick = () => {
       setBasemap(btn.getAttribute("data-basemap-id"));
@@ -32732,6 +33390,14 @@ function mountRouteMap(containerEl, options = {}) {
           L.DomEvent.on(btn, "click", () => {
             const d = state.aircraftDisplay;
             if (!d) return;
+            // Se a rota do Plano foi desenhada antes da telemetria conectar,
+            // ela pode estar numa cópia do mundo diferente da aeronave.
+            // Redesenha ancorada na posição atual antes de centralizar.
+            if (typeof routeMap !== "undefined" && map === routeMap &&
+                typeof drawRouteOnRouteMap === "function" &&
+                typeof planStore !== "undefined") {
+              try { drawRouteOnRouteMap(planStore.get()); } catch (e) {}
+            }
             // Centraliza no ponto exibido (já ancorado na magenta), não na
             // lat/lon crua: senão o ícone sai do meio do mapa.
             const shown = aircraftMarkerLatLng(map, d) || d;
@@ -33014,6 +33680,46 @@ function routePlanSignature(plan) {
 // Os dados vêm de /api/terrain/analyze; nada aqui altera rota, posição ou
 // limites oficiais. A falha de tile/rede apenas marca "Relevo indisponível".
 const TERRAIN_ESTIMATE_NOTE = "Estimativa para simulação. Não substitui MORA/MEA oficiais.";
+const TERRAIN_SOURCE_NAMES = {
+  local: "base local", terrarium: "online", globe: "GLOBE", "open-meteo": "Open-Meteo",
+};
+
+function terrainSourceLabel(source) {
+  if (!source) return "";
+  return String(source).split("+").map((part) => TERRAIN_SOURCE_NAMES[part] || part).join(" + ");
+}
+
+function terrainBytesLabel(bytes) {
+  const value = Number(bytes);
+  if (!isFinite(value) || value <= 0) return "0 MB";
+  if (value >= 1024 ** 3) return (value / 1024 ** 3).toFixed(2) + " GB";
+  return Math.max(1, Math.round(value / 1024 ** 2)) + " MB";
+}
+
+async function refreshTerrainBaseStatus() {
+  const el = document.getElementById("cfg-terrain-base-status");
+  if (!el) return;
+  try {
+    const info = await api("/api/terrain/base");
+    const zooms = info.zooms || {};
+    const parts = [];
+    Object.keys(zooms).sort((a, b) => Number(b) - Number(a)).forEach((zoom) => {
+      const item = zooms[zoom] || {};
+      if (!Number(item.tiles)) return;
+      parts.push(`z${zoom}: ${fmtNumber(item.tiles)} tiles, ${terrainBytesLabel(item.bytes)}`);
+    });
+    const globe = Array.isArray(info.globe) ? info.globe.length : 0;
+    if (globe) parts.push(`GLOBE polar: ${globe}/8`);
+    if (!parts.length) {
+      el.textContent = "Base local ainda não instalada. Rode scripts/install_terrain_base.py para usar o modo offline.";
+      return;
+    }
+    const modes = { auto: "automática", local: "somente local", online: "somente online" };
+    el.textContent = `Base ${modes[info.mode] || info.mode}: ${parts.join(" · ")}.`;
+  } catch (err) {
+    el.textContent = "Não foi possível consultar a base local.";
+  }
+}
 
 function terrainCruiseFl(plan) {
   if (!plan) return null;
@@ -33097,7 +33803,8 @@ function requestTerrainAnalysis(plan) {
   }
   const cruiseFl = terrainCruiseFl(plan);
   const signature = [routePlanSignature(plan), cruiseFl == null ? "" : cruiseFl,
-    state.terrain.corridorNm, state.terrain.clearanceFt, state.terrain.highClearanceFt].join("|");
+    state.terrain.base, state.terrain.corridorNm, state.terrain.clearanceFt,
+    state.terrain.highClearanceFt].join("|");
   if (signature === state.terrain.signature && (state.terrain.pending || state.terrain.result)) {
     renderTerrainSummary(plan);
     renderTerrainProfile(plan);
@@ -33131,7 +33838,7 @@ function requestTerrainAnalysis(plan) {
       ? result
       : terrainFailure("no_elevation", result && result.reason
         ? String(result.reason)
-        : "Nenhuma elevação obtida nos tiles Terrarium nem no fallback Open-Meteo.");
+        : "Nenhuma elevação obtida na base local, nos tiles online ou no fallback.");
     // Nível automático: o relevo pode elevá-lo agora que os tiles chegaram.
     // O refresh abaixo já redesenha o plano e pede nova análise com o FL novo.
     if (refineAutoLevelFromTerrain(plan)) return;
@@ -33185,12 +33892,14 @@ function renderTerrainSummary(plan, loading) {
   const conflict = result.conflict
     ? `<span class="terrain-conflict-chip">Nível abaixo do relevo estimado</span>` : "";
   const legLabel = result.peak_leg_label ? ` · trecho ${escHtml(result.peak_leg_label)}` : "";
+  const sourceNote = result.source ? `Fonte: ${escHtml(terrainSourceLabel(result.source))} · ` : "";
+  const partialNote = result.partial ? "Cobertura parcial · " : "";
   el.innerHTML =
     `<b>Elev. máx.</b> ${escHtml(fmtNumber(result.peak_elev_ft))} ft · ` +
     `<b>Alt. mín. sugerida</b> FL${pad3(result.suggested_fl)}` +
     `${legLabel} · faixa ±${escHtml(String(result.corridor_nm))} NM · ` +
     `folga ${escHtml(fmtNumber(result.clearance_ft))} ft` + conflict +
-    `<span class="terrain-summary__note">${escHtml(TERRAIN_ESTIMATE_NOTE)}</span>`;
+    `<span class="terrain-summary__note">${partialNote}${sourceNote}${escHtml(TERRAIN_ESTIMATE_NOTE)}</span>`;
   renderLevelSuggestion(plan);
 }
 
@@ -33352,12 +34061,18 @@ function drawRouteOnRouteMap(plan) {
     renderRouteDrawer(plan);
     return;
   }
+  // A rota precisa estar na mesma cópia do mundo da aeronave. Sem isto, numa
+  // rota que cruza a linha de data (ex.: 177°..194°) o centralizador levava o
+  // mapa para -176° e a magenta ficava uma volta do mundo ao lado.
+  const anchorLon = state.aircraftDisplay && Number.isFinite(Number(state.aircraftDisplay.lon))
+    ? Number(state.aircraftDisplay.lon)
+    : (routeMap && routeMap.getCenter ? routeMap.getCenter().lng : undefined);
   // Contexto explícito: o mesmo drawRoute atende ao mapa principal, ao mapa do
   // plano e aos widgets do Monitor, sem trocar variáveis globais.
   safeFeature("drawRoute", undefined,
     () => drawRoute(pts, {
       map: routeMap, layer: planLayer, plan, planStyle: true, variant: "plan",
-      tocTod: activeTocTod(plan).points, fit: null,
+      tocTod: activeTocTod(plan).points, fit: null, anchorLon,
     }),
     "Traçado da rota indisponível");
   if (typeof planRouteExtras !== "undefined" && planRouteExtras.attached) {
@@ -33386,11 +34101,21 @@ function drawRouteOnRouteMap(plan) {
     const altRoute = plan && plan.alternate_route;
     if (altRoute && normIcao(altRoute.dep) === normIcao(plan.arr) &&
         normIcao(altRoute.arr) === normIcao(plan.alt)) {
+      // A rota principal acima já está desenrolada (ex.: 177°..194° ao cruzar
+      // a linha de data), mas os fixes da alternativa chegam na cópia
+      // canônica (-183°..-165°). Misturar as duas cópias dá ~360° de largura e
+      // o fitBounds abre o mapa no mundo inteiro, escondendo a rota. Traz os
+      // pontos da alternativa para a mesma cópia do último ponto da rota.
+      const refLon = latlngs.length ? Number(latlngs[latlngs.length - 1][1]) : null;
+      const fitLon = (lon) => (refLon != null && Number.isFinite(refLon))
+        ? shiftLonNear(Number(lon), refLon) : Number(lon);
       (Array.isArray(altRoute.fixes) ? altRoute.fixes : []).forEach((f) => {
-        if (f && isFiniteCoord(f.lat, f.lon)) latlngs.push([Number(f.lat), Number(f.lon)]);
+        if (f && isFiniteCoord(f.lat, f.lon)) {
+          latlngs.push([Number(f.lat), fitLon(f.lon)]);
+        }
       });
       const ac = airportCoords(normIcao(altRoute.arr));
-      if (ac) latlngs.push([ac.lat, ac.lon]);
+      if (ac) latlngs.push([ac.lat, fitLon(ac.lon)]);
     }
     const fit = () => {
       if (!routeMap) return;

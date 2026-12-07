@@ -40,6 +40,8 @@ const {
 const expected = [
   "osm", "osm_dark", "topo", "satellite", "satellite_labels",
   "chart_wac", "chart_arc", "chart_enrc_l", "chart_enrc_h", "chart_corredores",
+  "chart_us_vfr", "chart_us_vfr_terminal", "chart_us_ifr_low", "chart_us_ifr_high",
+  "chart_ofm", "chart_es_ais",
 ];
 ok(DEFAULT_BASEMAP === "osm", "padrão deve ser uma fonte sem chave");
 ok(Object.keys(BASEMAPS).join(",") === expected.join(","), "lista de mapas base inesperada");
@@ -49,9 +51,13 @@ expected.forEach((id) => {
     `metadados incompletos em ${id}`);
   // Fontes WMS são renderizadas sob demanda: não têm zoom nativo fixo.
   // A WAC usa cache local próprio e para no z11 (sem upscale com artefatos).
+  // Tiles já cacheados (FAA) têm faixa nativa própria e podem ser ampliados.
   const minMaxZoom = id === "chart_wac" ? 11 : 14;
-  ok(def.maxZoom >= minMaxZoom && (def.maxNativeZoom == null ||
-    (def.maxNativeZoom >= 14 && def.maxNativeZoom <= def.maxZoom)),
+  const nativeOk = def.wms
+    ? (def.maxNativeZoom == null ||
+        (def.maxNativeZoom >= 14 && def.maxNativeZoom <= def.maxZoom))
+    : (def.maxNativeZoom == null || def.maxNativeZoom <= def.maxZoom);
+  ok(def.maxZoom >= minMaxZoom && nativeOk,
     `maxZoom/maxNativeZoom inválidos em ${id}`);
   ok(def.attribution.length > 12, `atribuição ausente em ${id}`);
 });
@@ -73,6 +79,67 @@ aiswebIds.forEach((id) => {
   const esperadoMaxZoom = id === "chart_wac" ? 11 : 18;
   ok(def.maxZoom === esperadoMaxZoom && def.maxNativeZoom == null,
     `WMS não pode fixar zoom nativo (upscale duplo) em ${id}`);
+});
+
+// FAA: tiles oficiais e públicos, sem proxy e sem chave.
+const faaIds = ["chart_us_vfr", "chart_us_vfr_terminal", "chart_us_ifr_low", "chart_us_ifr_high"];
+faaIds.forEach((id) => {
+  const def = BASEMAPS[id];
+  ok(def.url.startsWith(
+    "https://tiles.arcgis.com/tiles/ssFJjBXIUyZDrSYZ/arcgis/rest/services/"
+  ) && def.url.endsWith("/MapServer/tile/{z}/{y}/{x}"),
+    `${id} deve usar o serviço de tiles oficial da FAA (z/y/x)`);
+  ok(def.coverage && def.coverage.countries.join(",") === "US" &&
+    def.coverage.label === "EUA",
+    `${id} precisa declarar cobertura EUA`);
+  ok(def.group === "América do Norte", `${id} precisa ficar no grupo da América do Norte`);
+  ok(def.thumb.includes("/MapServer/tile/"), `${id} precisa de miniatura de tile real`);
+  ok(def.attribution.includes("FAA"), `${id} precisa atribuir a FAA`);
+});
+
+// open flightmaps: sobreposição VFR europeia sob licença pública (OFMA).
+const ofm = BASEMAPS.chart_ofm;
+ok(ofm.url === "https://nwy-tiles-api.prod.newaydata.com/tiles/{z}/{x}/{y}.png?path=latest/aero/latest",
+  "OFM deve usar o serviço XYZ público da open flightmaps");
+ok(ofm.underlay === true && ofm.minZoom >= 7,
+  "OFM é sobreposição transparente e precisa do OSM por baixo");
+ok(ofm.coverage && ofm.coverage.countries.includes("DE") &&
+  ofm.coverage.countries.includes("FR") && ofm.coverage.countries.includes("IT") &&
+  ofm.coverage.label.includes("Europa"),
+  "OFM precisa declarar a cobertura europeia");
+ok(ofm.group === "Europa", "OFM precisa ficar no grupo Europa");
+ok(ofm.attribution.includes("open flightmaps"),
+  "OFM precisa atribuir a base OFMA");
+ok(ofm.maxNativeZoom === 12 && ofm.maxZoom >= 14,
+  "OFM tem detalhe nativo até z12 e pode ser ampliado");
+
+// ENAIRE: WMS oficial do AIS espanhol, também como sobreposição.
+const es = BASEMAPS.chart_es_ais;
+ok(es.url === "https://servais.enaire.es/insignia/services/INSIGNIA_SRV/Aero_SRV_AIRAC_V1/MapServer/WMSServer",
+  "Espanha deve usar o WMS público da ENAIRE");
+ok(es.wmsOverlay === true && es.underlay === true && es.layers.includes("20"),
+  "Insignia VFR é WMS sobreposto ao OSM e inclui as rotas VFR");
+ok(es.coverage && es.coverage.countries.join(",") === "ES" && es.coverage.label === "Espanha",
+  "Insignia VFR precisa declarar cobertura Espanha");
+ok(es.group === "Europa", "Insignia VFR precisa ficar no grupo Europa");
+ok(es.attribution.includes("ENAIRE"), "Insignia VFR precisa atribuir a ENAIRE");
+ok(es.thumb.includes("REQUEST=GetMap") && es.thumb.includes("LAYERS=7,9,19,20,22,26"),
+  "miniatura da ENAIRE precisa ser um GetMap real");
+ok(app.includes("if (def.wms || def.wmsOverlay || def.underlay) {"),
+  "sobreposições transparentes precisam manter o OSM por baixo");
+ok(app.includes("} else if (def.wmsOverlay) {"),
+  "WMS genérico (ENAIRE) precisa de ramo próprio, sem o pré-processamento do GeoAISWEB");
+
+// Catálogo global: os sete agrupamentos continentais e as camadas realmente
+// implementadas precisam estar registrados, mesmo quando não há fonte pública.
+const catalog = JSON.parse(
+  fs.readFileSync(path.join(root, "catalog", "map_layers.json"), "utf8")
+);
+ok(catalog.continents.length === 7,
+  "catálogo precisa cobrir os sete agrupamentos continentais");
+["chart_wac", "chart_us_vfr", "chart_ofm", "chart_es_ais"].forEach((id) => {
+  ok(catalog.implemented_layers.some((layer) => layer.id === id),
+    `camada ${id} ausente do catálogo global`);
 });
 ok(app.includes('navigator.serviceWorker.register("./sw-wms.js?v=20261125painel30", { scope: "./" })') &&
   app.includes("function registerAiswebWmsCache()"),
@@ -159,7 +226,12 @@ ok(app.includes("if (map.getZoom() < 14) { hideAiswebPreview(map); return; }"),
 
 // Licenças/termos: nenhuma fonte com chave, cartão ou uso proibido.
 const allUrls = expected.map((id) => BASEMAPS[id].url + (BASEMAPS[id].labels ? BASEMAPS[id].labels.url : "")).join(" ");
-ok(!/arcgis|cartocdn|mapbox|googleapis|api_key|access_token|subscription/i.test(allUrls),
+// O ArcGIS Online da FAA é o único "arcgis" permitido: serviço público do
+// próprio órgão, sem chave nem token. Qualquer outro item ArcGIS seria suspeito.
+const semFaa = allUrls.replace(
+  /https:\/\/tiles\.arcgis\.com\/tiles\/ssFJjBXIUyZDrSYZ\/arcgis\/rest\/services\/\S*/g, ""
+);
+ok(!/arcgis|cartocdn|mapbox|googleapis|api_key|access_token|subscription/i.test(semFaa),
   "fonte que exige chave entrou no registro");
 ok(allUrls.includes("tile.openstreetmap.org") && allUrls.includes("tile.opentopomap.org") &&
   allUrls.includes("tiles.maps.eox.at"), "fontes gratuitas esperadas ausentes");
@@ -316,7 +388,9 @@ ok(app.includes('btn.title = !hasAircraft ? "Aeronave não conectada"') &&
   app.includes('"Centralizar na aeronave"') && app.includes("btn.disabled = !hasAircraft"),
   "tooltip/desabilite da mira sem aeronave ausente");
 ok(app.includes("L.DomEvent.disableClickPropagation(btn)") &&
-  /followAircraft\(d, true, map\)/.test(app), "clique da mira não centraliza/ativa follow");
+  app.includes("followAircraft(shown, true, map)") &&
+  app.includes("setFollowAircraft(true)"),
+  "clique da mira não centraliza/ativa follow");
 ok(!/zoom(end)?[^\n]*setFollowAircraft\(false\)/.test(app) &&
   app.includes('state.map.on("dragstart", () => setFollowAircraft(false))'),
   "zoom não pode desligar follow; drag deve desligar");

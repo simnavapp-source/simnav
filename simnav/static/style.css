@@ -795,6 +795,27 @@ main { flex: 1; position: relative; overflow: hidden; }
 .basemap-item__meta { display: flex; flex-direction: column; min-width: 0; }
 .basemap-item__meta strong { font-size: 11px; font-weight: 800; }
 .basemap-item__meta small { font-size: 10px; color: var(--muted, #93a4b8); }
+.basemap-group { display: flex; flex-direction: column; gap: 4px; }
+.basemap-group + .basemap-group { margin-top: 6px; }
+.basemap-group__head {
+  padding: 3px 4px 1px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted, #93a4b8);
+}
+.basemap-coverage {
+  display: inline-block;
+  margin-left: 2px;
+  padding: 0 5px;
+  border: 1px solid rgba(147, 164, 184, .45);
+  border-radius: 999px;
+  font-size: 9px;
+  line-height: 14px;
+  letter-spacing: .02em;
+  color: #b9c7d6;
+}
 .basemap-item__check { display: grid; place-items: center; color: #35e0c0; }
 
 .hidden { display: none !important; }
@@ -2158,6 +2179,28 @@ body.plan-resizing, body.plan-resizing * { cursor: col-resize !important; user-s
 .pm-chip.on { background: #d8ecfb; border-color: var(--pm-blue-dark); color: #102b45; }
 .theme-dark .pm-chip.on { background: #173d63; color: #d9ecff; }
 .pm-chip:disabled { opacity: .5; cursor: not-allowed; }
+/* Link externo ao lado do chip NATS/PACOTS (mesma peça do botão de filtro). */
+.pm-toolbar a.airport-gear-btn { text-decoration: none; }
+/* Rótulo permanente das tracks oceânicas ativas no mapa do Plano. */
+.plan-oceanic-label { background: transparent; border: 0; }
+.plan-oceanic-label span {
+  display: inline-block;
+  padding: 1px 5px;
+  border: 1px solid rgba(30, 58, 138, .35);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, .9);
+  color: #1e3a8a;
+  font: 800 9px/14px system-ui, sans-serif;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .15);
+}
+.theme-dark .plan-oceanic-label span {
+  background: rgba(15, 23, 42, .9);
+  color: #dbeafe;
+  border-color: rgba(147, 197, 253, .45);
+}
+.plan-oceanic-source { opacity: .7; font-size: 10px; }
 
 /* Simbologia WAC do mapa do Plano de Voo (classe própria: .pm-legend já é
    usada pelas legendas de clima dentro de .pm-legend-panel). */
@@ -3865,6 +3908,8 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 .cfg-card select { max-width: 280px; }
 .cfg-card input[type="text"] { max-width: 340px; }
 #source-select { width: min(220px, 100%); max-width: 220px; }
+.cfg-terrain-base { margin-bottom: 8px; }
+.cfg-terrain-base select { width: 100%; max-width: none; height: 30px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 12px; }
 .cfg-terrain-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .cfg-terrain-grid > div:first-child { grid-column: 1 / -1; }
 .cfg-terrain-grid select, .cfg-terrain-grid input[type="number"] { width: 100%; max-width: none; height: 30px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 12px; }

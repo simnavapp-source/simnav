@@ -7,7 +7,6 @@ os limites oficiais de aerovia: o resultado é apenas uma estimativa.
 
 import math
 import os
-import struct
 import threading
 import zlib
 from collections import OrderedDict
@@ -16,16 +15,23 @@ from pathlib import Path
 
 import httpx
 
-from ..flight.geo import haversine_nm
+from ..flight.geo import destination_point, haversine_nm, initial_bearing_deg
+from .base import (
+    GLOBE_ATTRIBUTION,
+    TILE_URL,
+    GlobePolar,
+    LocalTileBase,
+    decode_terrarium_png,
+)
 
-TILE_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/elevation"
-PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 M_PER_NM = 1852.0
 M_PER_DEG_LAT = 111320.0
 FT_PER_M = 3.28084
 DEFAULT_ZOOM = 9
 MAX_TILES_PER_LEG = 600
+# Acima disso o Terrarium (Web Mercator) não cobre o polo com segurança.
+TERRARIUM_MAX_LAT = 84.0
 
 TERRAIN_ATTRIBUTION = (
     "Relevo: Mapzen/AWS Terrain Tiles — ArcticDEM/DigitalGlobe/NSF, Geoscience Australia 2017, "
@@ -33,80 +39,6 @@ TERRAIN_ATTRIBUTION = (
     "INEGI 2016, NZ LINZ/Crown, Kartverket, Environment Agency 2015, "
     "3DEP/GMTED2010/SRTM courtesy USGS; fallback Open-Meteo Elevation (CC BY 4.0)"
 )
-
-
-def decode_terrarium_png(data):
-    """Decodifica um PNG Terrarium 8-bit RGB/RGBA em metros (não interlçado)."""
-    if not data or data[:8] != PNG_SIGNATURE:
-        raise ValueError("PNG inválido")
-    pos = 8
-    idat = bytearray()
-    width = height = bit_depth = color_type = interlace = None
-    while pos + 8 <= len(data):
-        (length,) = struct.unpack(">I", data[pos:pos + 4])
-        kind = data[pos + 4:pos + 8]
-        if pos + 12 + length > len(data):
-            raise ValueError("PNG truncado")
-        payload = data[pos + 8:pos + 8 + length]
-        pos += 12 + length
-        if kind == b"IHDR":
-            if len(payload) < 13:
-                raise ValueError("IHDR inválido")
-            width, height, bit_depth, color_type, _comp, _filt, interlace = struct.unpack(
-                ">IIBBBBB", payload[:13]
-            )
-        elif kind == b"IDAT":
-            idat.extend(payload)
-        elif kind == b"IEND":
-            break
-    if not width or not height or bit_depth != 8 or color_type not in (2, 6) or interlace:
-        raise ValueError("formato de tile não suportado")
-    if not idat:
-        raise ValueError("PNG sem dados")
-
-    bpp = 3 if color_type == 2 else 4
-    stride = width * bpp
-    raw = zlib.decompress(bytes(idat))
-    if len(raw) < height * (stride + 1):
-        raise ValueError("dados de imagem incompletos")
-    rows = []
-    prev = bytearray(stride)
-    pos = 0
-    for _ in range(height):
-        filt = raw[pos]
-        pos += 1
-        row = bytearray(raw[pos:pos + stride])
-        pos += stride
-        if filt == 1:
-            for i in range(bpp, stride):
-                row[i] = (row[i] + row[i - bpp]) & 0xFF
-        elif filt == 2:
-            for i in range(stride):
-                row[i] = (row[i] + prev[i]) & 0xFF
-        elif filt == 3:
-            for i in range(stride):
-                left = row[i - bpp] if i >= bpp else 0
-                row[i] = (row[i] + ((left + prev[i]) >> 1)) & 0xFF
-        elif filt == 4:
-            for i in range(stride):
-                a = row[i - bpp] if i >= bpp else 0
-                b = prev[i]
-                c = prev[i - bpp] if i >= bpp else 0
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                pred = a if pa <= pb and pa <= pc else (b if pb <= pc else c)
-                row[i] = (row[i] + pred) & 0xFF
-        elif filt != 0:
-            raise ValueError("filtro PNG desconhecido: %s" % filt)
-        rows.append(row)
-        prev = row
-
-    elevations = []
-    for row in rows:
-        for x in range(width):
-            o = x * bpp
-            elevations.append(row[o] * 256.0 + row[o + 1] + row[o + 2] / 256.0 - 32768.0)
-    return width, height, elevations
 
 
 def suggested_fl(max_elevation_ft, clearance_ft=1000.0, high_clearance_ft=2000.0,
@@ -148,15 +80,58 @@ def tile_bounds(lat, lon, zoom):
 
 
 class TerrariumCache:
-    """Cache em disco + LRU em memória dos tiles já decodificados."""
+    """Cache online (disco + LRU) e base local de tiles Terrarium.
 
-    def __init__(self, cache_dir="cache/terrain", timeout_s=12.0, max_memory=128):
+    A ordem de consulta é: memória, base local (z9 exato ou z8 ampliado) e,
+    quando a rede é permitida, cache online em disco e download. O modo
+    ``local`` nunca acessa a rede; o modo ``online`` ignora a base local.
+    """
+
+    def __init__(self, cache_dir="cache/terrain", timeout_s=12.0, max_memory=128,
+                 base_dir=None, base="auto", globe_dir=None):
         self.dir = Path(cache_dir)
         self.timeout_s = float(timeout_s)
         self.max_memory = int(max_memory)
         self._memory = OrderedDict()
+        self._origins = {}
         self._lock = threading.RLock()
-        self.stats = {"tiles_hit": 0, "tiles_fetched": 0, "tiles_failed": 0}
+        self.stats = {
+            "tiles_hit": 0,
+            "tiles_fetched": 0,
+            "tiles_failed": 0,
+            "local_hits": 0,
+        }
+        self.base_mode = "auto"
+        self.base_dir = None
+        self.globe_dir = None
+        self.local = None
+        self.globe = None
+        self.allow_network = True
+        self.configure(base=base, base_dir=base_dir, globe_dir=globe_dir)
+
+    def configure(self, base=None, base_dir=None, globe_dir=None, timeout_s=None):
+        if base is not None:
+            self.base_mode = base if base in ("auto", "local", "online") else "auto"
+        if timeout_s is not None:
+            self.timeout_s = float(timeout_s)
+        if base_dir is not None:
+            self.base_dir = Path(base_dir)
+        if globe_dir is not None:
+            self.globe_dir = Path(globe_dir)
+        elif self.base_dir is not None:
+            self.globe_dir = self.base_dir / "globe"
+        self.allow_network = self.base_mode != "local"
+        if self.base_mode == "online" or self.base_dir is None:
+            self.local = None
+        else:
+            self.local = LocalTileBase(self.base_dir)
+        if self.globe_dir is None:
+            self.globe = None
+        else:
+            old = self.globe
+            self.globe = GlobePolar(self.globe_dir)
+            if old is not None:
+                old.close()
 
     def _path(self, zoom, x, y):
         return self.dir / str(zoom) / str(x) / ("%d.png" % y)
@@ -168,6 +143,18 @@ class TerrariumCache:
             while len(self._memory) > self.max_memory:
                 self._memory.popitem(last=False)
 
+    def origin(self, zoom, x, y):
+        with self._lock:
+            return self._origins.get((int(zoom), int(x), int(y)))
+
+    def describe_base(self):
+        return {
+            "mode": self.base_mode,
+            "allow_network": self.allow_network,
+            "local": self.local.describe() if self.local else None,
+            "globe": self.globe.describe() if self.globe else None,
+        }
+
     def get(self, zoom, x, y, cancel=None):
         key = (int(zoom), int(x), int(y))
         with self._lock:
@@ -178,12 +165,24 @@ class TerrariumCache:
                 return cached
         if cancel is not None and cancel():
             return None
+        if self.local is not None:
+            values = self.local.get(*key)
+            if values is not None:
+                with self._lock:
+                    self.stats["local_hits"] += 1
+                    self._origins[key] = "local"
+                self._remember(key, values)
+                return values
+        if not self.allow_network:
+            return None
         path = self._path(*key)
         try:
             if path.is_file():
                 width, height, values = decode_terrarium_png(path.read_bytes())
                 if width == height == 256:
-                    self.stats["tiles_hit"] += 1
+                    with self._lock:
+                        self.stats["tiles_hit"] += 1
+                        self._origins[key] = "online"
                     self._remember(key, values)
                     return values
         except (OSError, ValueError, zlib.error):
@@ -214,6 +213,7 @@ class TerrariumCache:
             pass
         with self._lock:
             self.stats["tiles_fetched"] += 1
+            self._origins[key] = "online"
         self._remember(key, values)
         return values
 
@@ -284,15 +284,15 @@ def _open_meteo(coords, timeout_s=12.0, cancel=None):
     return elevations
 
 
-def _sample_points(a, b, corridor_nm, sample_nm):
-    """Pontos esparsos usados somente no fallback Open-Meteo."""
-    from ..flight.geo import destination_point, initial_bearing_deg
-
+def _sample_points(a, b, corridor_nm, sample_nm, lateral_nm=None):
+    """Pontos esparsos para Open-Meteo (ou varrimento polar do GLOBE)."""
     distance = haversine_nm(a[0], a[1], b[0], b[1])
     steps = max(1, int(math.ceil(distance / max(0.5, float(sample_nm)))))
     track = initial_bearing_deg(a[0], a[1], b[0], b[1])
+    lateral = (float(lateral_nm) if lateral_nm
+               else max(1.0, min(2.0, corridor_nm / 5.0)))
     offsets = [0.0]
-    count = max(2, int(round(2.0 * corridor_nm / max(1.0, min(2.0, corridor_nm / 5.0)))))
+    count = max(2, int(round(2.0 * corridor_nm / max(0.25, lateral))))
     for i in range(count + 1):
         offsets.append(-corridor_nm + 2.0 * corridor_nm * i / count)
     points = []
@@ -324,7 +324,7 @@ def _scan_leg(a, b, corridor_nm, zoom, cache, cancel):
     x0, x1, y0, y1 = _tile_range(a, b, corridor_nm, zoom, lat_pad, lon_pad)
     count = (x1 - x0 + 1) * (y1 - y0 + 1)
     if count > MAX_TILES_PER_LEG:
-        return None, None, True
+        return None, None, True, set()
 
     ax = a[1] * M_PER_DEG_LAT * cos_lat
     ay = a[0] * M_PER_DEG_LAT
@@ -333,7 +333,7 @@ def _scan_leg(a, b, corridor_nm, zoom, cache, cancel):
     vx, vy = bx - ax, by - ay
     length2 = vx * vx + vy * vy
     if length2 <= 0:
-        return None, None, False
+        return None, None, False, set()
     corridor_m = corridor_nm * M_PER_NM
 
     keys = [(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)]
@@ -344,22 +344,26 @@ def _scan_leg(a, b, corridor_nm, zoom, cache, cancel):
             if cancel is not None and cancel():
                 for future in futures:
                     future.cancel()
-                return None, None, True
+                return None, None, True, set()
             futures[pool.submit(cache.get, zoom, x, y, cancel)] = (x, y)
         for future in as_completed(futures):
             if cancel is not None and cancel():
                 for pending in futures:
                     pending.cancel()
-                return None, None, True
+                return None, None, True, set()
             tiles[futures[future]] = future.result()
 
     best = None
     peak = None
     missing = False
+    origins = set()
     for (x, y), values in tiles.items():
         if values is None:
             missing = True
             continue
+        origin = cache.origin(zoom, x, y) if hasattr(cache, "origin") else None
+        if origin:
+            origins.add(origin)
         # Pré-computa a latitude de cada linha e a longitude de cada coluna.
         row_lat = [_tile_y_to_lat(y + (py + 0.5) / 256.0, zoom) for py in range(256)]
         _, lon0 = tile_center_latlon(x, y, zoom)
@@ -385,6 +389,38 @@ def _scan_leg(a, b, corridor_nm, zoom, cache, cancel):
                 if value is not None and (best is None or value > best):
                     best = value
                     peak = (row_lat[py], col_lon[px])
+    return best, peak, missing, origins
+
+
+def _source_label(sources):
+    parts = []
+    if "local" in sources:
+        parts.append("local")
+    if "online" in sources:
+        parts.append("terrarium")
+    if "globe" in sources:
+        parts.append("globe")
+    if "open-meteo" in sources:
+        parts.append("open-meteo")
+    return "+".join(parts)
+
+
+def _scan_polar_leg(a, b, corridor_nm, globe, cancel, sample_nm=0.5):
+    """Varre a faixa lateral usando o GLOBE, para latitudes polares."""
+    points = _sample_points(a, b, corridor_nm, sample_nm, lateral_nm=0.5)
+    best = None
+    peak = None
+    missing = False
+    for lat, lon in points:
+        if cancel is not None and cancel():
+            return None, None, True
+        value = globe.sample(lat, lon)
+        if value is None:
+            missing = True
+            continue
+        if best is None or value > best:
+            best = value
+            peak = (lat, lon)
     return best, peak, missing
 
 
@@ -413,31 +449,55 @@ def analyze_route(points, corridor_nm=10.0, clearance_ft=1000.0,
     zoom = int(min(11, max(6, zoom or DEFAULT_ZOOM)))
     cache = cache or TerrariumCache()
     limits = airway_limits or [None] * (len(clean) - 1)
+    allow_network = bool(getattr(cache, "allow_network", True))
+    timeout_s = float(getattr(cache, "timeout_s", 12.0))
+    globe = getattr(cache, "globe", None)
     legs = []
     overall_m = None
     overall_peak = None
     overall_leg = 0
-    used_fallback = False
+    used_open_meteo = False
+    had_missing = False
+    origins = set()
 
     for i in range(len(clean) - 1):
         a, b = clean[i], clean[i + 1]
         if cancel is not None and cancel():
             return {"available": False, "reason": "cancelado"}
-        best_m, peak, missing = _scan_leg(
-            (a["lat"], a["lon"]), (b["lat"], b["lon"]), corridor_nm, zoom, cache, cancel
-        )
-        if missing:
-            used_fallback = True
+        polar = max(abs(a["lat"]), abs(b["lat"])) > TERRARIUM_MAX_LAT
+        missing = False
+        leg_sources = set()
+        if polar:
+            best_m = peak = None
+            missing = True
+            if globe is not None and globe.available:
+                best_m, peak, missing = _scan_polar_leg(
+                    (a["lat"], a["lon"]), (b["lat"], b["lon"]), corridor_nm, globe, cancel
+                )
+                if best_m is not None:
+                    leg_sources.add("globe")
+        else:
+            best_m, peak, missing, leg_origins = _scan_leg(
+                (a["lat"], a["lon"]), (b["lat"], b["lon"]), corridor_nm, zoom, cache, cancel
+            )
+            leg_sources.update(leg_origins)
+        had_missing = had_missing or bool(missing)
+        if missing and allow_network:
             fallback_points = _sample_points((a["lat"], a["lon"]), (b["lat"], b["lon"]),
                                              corridor_nm, sample_nm)
-            values = _open_meteo(fallback_points, cache.timeout_s, cancel)
+            values = _open_meteo(fallback_points, timeout_s, cancel)
             if values:
+                used_open_meteo = True
+                leg_sources.add("open-meteo")
                 idx = max(range(len(values)), key=lambda k: values[k])
                 if best_m is None or values[idx] > best_m:
                     best_m, peak = values[idx], fallback_points[min(idx, len(fallback_points) - 1)]
         best_ft = None if best_m is None else best_m * FT_PER_M
         if best_ft is not None and (overall_m is None or best_ft > overall_m):
             overall_m, overall_peak, overall_leg = best_ft, peak, i
+        if not leg_sources and best_m is not None:
+            leg_sources.add("local" if getattr(cache, "base_mode", None) == "local" else "online")
+        origins.update(leg_sources)
         legs.append({
             "index": i,
             "from": a["ident"],
@@ -452,19 +512,44 @@ def analyze_route(points, corridor_nm=10.0, clearance_ft=1000.0,
             "peak_lon": peak[1] if peak else None,
             "suggested_fl": suggested_fl(best_ft, clearance_ft, high_clearance_ft, high_threshold_ft),
             "airway_min_fl": limits[i] if i < len(limits) else None,
+            "source": _source_label(leg_sources),
         })
 
+    if not origins:
+        local_base = getattr(cache, "local", None)
+        if getattr(cache, "base_mode", None) == "local" or (local_base and local_base.has_data):
+            origins.add("local")
+        else:
+            origins.add("online")
+    if used_open_meteo:
+        origins.add("open-meteo")
+    source = _source_label(origins)
+    partial = bool(had_missing and not used_open_meteo)
+    degraded = used_open_meteo or "globe" in origins or partial
+    attribution = TERRAIN_ATTRIBUTION
+    if "globe" in origins:
+        attribution = attribution + " | " + GLOBE_ATTRIBUTION
+    base_info = cache.describe_base() if hasattr(cache, "describe_base") else None
+
     if overall_m is None:
+        if getattr(cache, "base_mode", None) == "local":
+            reason = "Relevo indisponível: a base local não cobre esta rota (modo offline)."
+        else:
+            reason = "Relevo indisponível: sem tiles locais ou online para esta rota."
         return {
             "available": False,
-            "reason": "Relevo indisponível",
+            "reason": reason,
             "legs": legs,
-            "source": "open-meteo" if used_fallback else "terrarium",
+            "source": source,
+            "degraded": True,
+            "partial": partial,
+            "base": base_info,
         }
     return {
         "available": True,
-        "source": "terrarium+open-meteo" if used_fallback else "terrarium",
-        "degraded": used_fallback,
+        "source": source,
+        "degraded": degraded,
+        "partial": partial,
         "zoom": zoom,
         "corridor_nm": corridor_nm,
         "clearance_ft": float(clearance_ft),
@@ -479,5 +564,6 @@ def analyze_route(points, corridor_nm=10.0, clearance_ft=1000.0,
         ),
         "suggested_fl": suggested_fl(overall_m, clearance_ft, high_clearance_ft, high_threshold_ft),
         "legs": legs,
-        "attribution": TERRAIN_ATTRIBUTION,
+        "attribution": attribution,
+        "base": base_info,
     }

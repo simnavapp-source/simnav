@@ -14,6 +14,11 @@ recordings/
 # Base de navegação importada pelo usuário (pasta da raiz): fica só no
 # dispositivo dele. O pacote Python simnav/navdata/ não é ignorado.
 /navdata/
+# Base local de relevo (gerada por scripts/install_terrain_base.py).
+/cache/terrain-base/
+# Cartas e tiles baixados/gerados em tempo de execução (grandes, por máquina).
+/simnav/static/charts/
+/simnav/static/chart_tiles/
 tests/*.results.json
 tests/*_results.json
 # Chaves e ajustes locais (por exemplo a API Key da REDEMET): nunca versionar.

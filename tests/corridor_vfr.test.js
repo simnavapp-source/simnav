@@ -194,8 +194,8 @@ ok(app.includes("function ensureCorridorGatePositions(selection)") &&
   app.includes("if (!(await ensureCorridorGatePositions(selection)))"),
   "os portões escolhidos precisam ser posicionados antes de tracear a rota");
 ok(app.includes("if (corridorCapture) return;") &&
-  app.includes("state.basemap === \"chart_corredores\" || corridorHit"),
-  "durante a captura o popup comum não pode sequestrar o clique");
+  app.includes("basemapCoversLatLng(BASEMAPS.chart_corredores, lat, lon)"),
+  "durante a captura o popup comum não pode sequestrar o clique e a carta só abre na cobertura");
 ok(app.includes("function buildCorridorOverlay(map)") &&
   app.includes("return L.layerGroup();") &&
   !app.includes('html: `<span class="corridor-map-marker__dot"></span>`'),

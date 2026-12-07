@@ -347,9 +347,9 @@ ok(app.includes("const FLIGHT_TILE_PREFETCH_MS = 180") &&
 ok(app.includes("tile._simnavPrefetchUntil > now) tile.current = true") &&
   app.includes("=> layer && layer._simnavFlightPrefetch"),
   "tiles antecipados precisam sobreviver ao moveend no centro real");
-ok(app.includes("if (!def.wms) {\n    installFlightTilePrefetch(layer);") &&
+ok(app.includes("if (!def.wms && !def.wmsOverlay) {\n    installFlightTilePrefetch(layer);") &&
   !app.includes("underlayLayer"),
-  "somente OSM/topo/satélite recebem antecipação; nenhuma camada extra é sobreposta");
+  "somente tiles raster recebem antecipação; WMS/sobreposições ficam de fora");
 ok(app.includes("state.crabCache") && app.includes("cached.tel === tel") &&
   app.includes("computeCrabHeading()"),
   "heading com correção de deriva precisa ser cacheado por pacote");

@@ -36,7 +36,10 @@
     "high_clearance_ft": 2000,
     "high_threshold_ft": 5000,
     "cache_dir": "cache/terrain",
-    "timeout_s": 12
+    "timeout_s": 12,
+    "base": "auto",
+    "base_dir": "cache/terrain-base",
+    "globe_dir": ""
   },
   "aircraft": {
     "name": "Generic jet",

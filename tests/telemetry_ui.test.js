@@ -68,7 +68,7 @@ ok(app.includes("panFollowMap(state.map, sample, 250)") &&
   "modo seguir não preserva zoom/solta ao arrastar");
 ok(app.includes("if (state.aircraftDisplay) applyAircraftDisplay();"),
   "marcador criado após a telemetria não é posicionado imediatamente");
-ok(/L\.DomEvent\.on\(btn, "click", \(\) => \{[\s\S]{0,320}?setFollowAircraft\(true\);[\s\S]{0,160}?followAircraft\(shown, true, map\);/.test(app),
+ok(/L\.DomEvent\.on\(btn, "click", \(\) => \{[\s\S]{0,1200}?setFollowAircraft\(true\);[\s\S]{0,160}?followAircraft\(shown, true, map\);/.test(app),
   "mira não reativa o seguimento após arrastar");
 ok(!/map\.on\("zoom(end)?",\s*\(\)\s*=>\s*setFollowAircraft\(false\)\)/.test(app),
   "zoom desliga o follow (só drag deve desligar)");

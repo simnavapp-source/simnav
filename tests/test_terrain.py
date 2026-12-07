@@ -1,11 +1,22 @@
+import importlib.util
 import json
 import struct
 import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest import mock
 
 from simnav.config import load_config, save_config
+from simnav.terrain.base import (
+    GlobePolar,
+    GlobeTile,
+    LocalTileBase,
+    base_status,
+    globe_tile_letter,
+    iter_land_tiles,
+    png_dimensions,
+)
 from simnav.terrain.service import (
     TerrainJobRegistry,
     TerrariumCache,
@@ -40,10 +51,32 @@ def _terrarium_height(r, g, b):
     return r * 256.0 + g + b / 256.0 - 32768.0
 
 
-def _terrarium_png(height_m):
+def _terrarium_png(height_m, size=4):
     encoded = int(round((height_m + 32768.0) * 256.0))
     pixel = [(encoded >> 16) & 0xFF, (encoded >> 8) & 0xFF, encoded & 0xFF]
-    return _png([pixel * 4 for _ in range(4)])
+    return _png([pixel * size for _ in range(size)])
+
+
+def _write_tile(path, height_m):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(_terrarium_png(height_m, size=256))
+
+
+def _quadrant_png(q00, q01, q10, q11):
+    def pixel(height_m):
+        encoded = int(round((height_m + 32768.0) * 256.0))
+        return [(encoded >> 16) & 0xFF, (encoded >> 8) & 0xFF, encoded & 0xFF]
+
+    rows = []
+    for y in range(256):
+        top = y < 128
+        row = []
+        for x in range(256):
+            left = x < 128
+            row.extend(pixel(q00 if top and left else q01 if top else
+                             q10 if left else q11))
+        rows.append(row)
+    return _png(rows)
 
 
 class TerrariumDecodeTest(unittest.TestCase):
@@ -263,6 +296,249 @@ class LegacyScenarioConfigTest(unittest.TestCase):
             self.assertNotIn("scenery", payload["map"]["layers"])
             self.assertNotIn("scenery", payload["map"]["plan"]["layers"])
             self.assertEqual(payload["navdata"]["apt_dat_path"], str(apt))
+
+
+class _Mask:
+    """Máscara sintética: só o tile (2,2) é oceano."""
+
+    available = True
+
+    def is_ocean(self, zoom, x, y):
+        return (int(x), int(y)) == (2, 2)
+
+
+class _FakeGlobe:
+    available = True
+
+    def sample(self, lat, lon):
+        return 2500.0
+
+    def describe(self):
+        return {"dir": "falso", "letters": ["m"], "ready": True}
+
+
+class LocalBaseTest(unittest.TestCase):
+    def test_exact_and_upscaled_tiles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _write_tile(Path(tmp) / "8" / "128" / "128.png", 1000.0)
+            base = LocalTileBase(tmp, land_mask=_Mask())
+            exact = base.get(8, 128, 128)
+            self.assertEqual(len(exact), 256 * 256)
+            self.assertAlmostEqual(exact[0], 1000.0, places=2)
+            upscaled = base.get(9, 256, 256)
+            self.assertEqual(len(upscaled), 256 * 256)
+            self.assertAlmostEqual(upscaled[0], 1000.0, places=2)
+            self.assertIsNone(base.get(8, 1, 1))
+            self.assertEqual(base.get(8, 2, 2), [0.0] * (256 * 256))
+            self.assertEqual(base.get(9, 4, 4), [0.0] * (256 * 256))
+
+    def test_upscaled_child_uses_only_its_quadrant(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "8" / "128" / "128.png"
+            path.parent.mkdir(parents=True)
+            path.write_bytes(_quadrant_png(100.0, 200.0, 300.0, 400.0))
+            base = LocalTileBase(tmp, land_mask=_Mask())
+            cases = {
+                (256, 256): 100.0,  # noroeste
+                (257, 256): 200.0,  # nordeste
+                (256, 257): 300.0,  # sudoeste
+                (257, 257): 400.0,  # sudeste
+            }
+            for (x, y), expected in cases.items():
+                values = base.get(9, x, y)
+                self.assertAlmostEqual(values[0], expected, places=2)
+                self.assertAlmostEqual(values[-1], expected, places=2)
+
+    def test_cache_reports_local_origin_and_offline_mode(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as cache_tmp:
+            _write_tile(Path(tmp) / "8" / "128" / "128.png", 1000.0)
+            cache = TerrariumCache(cache_dir=cache_tmp, base="local", base_dir=tmp)
+            cache.local = LocalTileBase(tmp, land_mask=_Mask())
+            values = cache.get(9, 256, 256)
+            self.assertEqual(len(values), 256 * 256)
+            self.assertEqual(cache.origin(9, 256, 256), "local")
+            self.assertFalse(cache.allow_network)
+            cache.configure(base="online", base_dir=tmp)
+            self.assertIsNone(cache.local)
+            self.assertTrue(cache.allow_network)
+
+
+class OfflineAnalysisTest(unittest.TestCase):
+    POINTS = [
+        {"lat": -0.05, "lon": 0.05, "ident": "A"},
+        {"lat": -0.05, "lon": 0.10, "ident": "B"},
+    ]
+
+    def test_local_base_drives_profile_without_network(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as cache_tmp:
+            _write_tile(Path(tmp) / "8" / "128" / "128.png", 1000.0)
+            cache = TerrariumCache(cache_dir=cache_tmp, base="local", base_dir=tmp)
+            cache.local = LocalTileBase(tmp, land_mask=_Mask())
+            with mock.patch("simnav.terrain.service._open_meteo",
+                            side_effect=AssertionError("não deveria usar a rede")):
+                result = analyze_route(self.POINTS, corridor_nm=2, cache=cache, zoom=9)
+            self.assertTrue(result["available"])
+            self.assertEqual(result["source"], "local")
+            self.assertEqual(result["base"]["mode"], "local")
+            self.assertAlmostEqual(result["peak_elev_ft"], 3281, delta=2)
+
+    def test_offline_missing_tiles_do_not_call_network(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as cache_tmp:
+            cache = TerrariumCache(cache_dir=cache_tmp, base="local", base_dir=tmp)
+            with mock.patch("simnav.terrain.service._open_meteo",
+                            side_effect=AssertionError("não deveria usar a rede")):
+                result = analyze_route(self.POINTS, corridor_nm=2, cache=cache, zoom=9)
+            self.assertFalse(result["available"])
+            self.assertEqual(result["source"], "local")
+
+    def test_partial_local_coverage_is_flagged(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as cache_tmp:
+            _write_tile(Path(tmp) / "8" / "128" / "128.png", 1000.0)
+            cache = TerrariumCache(cache_dir=cache_tmp, base="local", base_dir=tmp)
+            cache.local = LocalTileBase(tmp, land_mask=_Mask())
+            points = [
+                {"lat": -0.05, "lon": 0.05, "ident": "A"},
+                {"lat": -0.05, "lon": 3.0, "ident": "B"},
+            ]
+            result = analyze_route(points, corridor_nm=2, cache=cache, zoom=9)
+            self.assertTrue(result["available"])
+            self.assertTrue(result["partial"])
+            self.assertEqual(result["source"], "local")
+
+    def test_polar_route_uses_globe(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as cache_tmp:
+            cache = TerrariumCache(cache_dir=cache_tmp, base="local", base_dir=tmp)
+            cache.globe = _FakeGlobe()
+            points = [
+                {"lat": -87.0, "lon": -120.0, "ident": "A"},
+                {"lat": -87.0, "lon": -110.0, "ident": "B"},
+            ]
+            with mock.patch("simnav.terrain.service._open_meteo",
+                            side_effect=AssertionError("não deveria usar a rede")):
+                result = analyze_route(points, corridor_nm=5, cache=cache, zoom=9)
+            self.assertTrue(result["available"])
+            self.assertEqual(result["source"], "globe")
+            self.assertTrue(result["degraded"])
+            self.assertAlmostEqual(result["peak_elev_ft"], 8202, delta=2)
+            self.assertIn("GLOBE", result["attribution"])
+
+
+class GlobeTest(unittest.TestCase):
+    def test_tile_letter_mapping(self):
+        self.assertEqual(globe_tile_letter(60, -100), "a")
+        self.assertEqual(globe_tile_letter(10, -10), "f")
+        self.assertEqual(globe_tile_letter(-10, 10), "k")
+        self.assertEqual(globe_tile_letter(-60, 100), "p")
+        self.assertEqual(globe_tile_letter(50, -90), "b")
+        self.assertEqual(globe_tile_letter(0, 0), "g")
+
+    def test_row_col_and_nodata(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "tiny.i2"
+            values = [
+                10, 20, 30, 40,
+                50, 60, 70, 80,
+                90, 100, 110, 120,
+                -500, 140, 150, 160,
+            ]
+            path.write_bytes(b"".join(struct.pack("<h", value) for value in values))
+            tile = GlobeTile("t", path, 0.0, 4.0 / 120.0, 0.0, 4.0 / 120.0,
+                             rows=4, cols=4)
+            self.assertEqual(tile.sample(4.0 / 120.0, 0.0), 10.0)
+            self.assertEqual(tile.sample(2.5 / 120.0, 1.5 / 120.0), 60.0)
+            self.assertEqual(tile.sample(0.0, 0.0), 0.0)  # NODATA vira oceano
+            tile.close()
+
+    def test_polar_directory_reports_invalid_tiles_without_crashing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "a10g.i2").write_bytes(b"\0" * 16)
+            globe = GlobePolar(tmp)
+            self.assertEqual(globe.available_letters, ["a"])
+            self.assertIsNone(globe.sample(80, -100))
+            self.assertIn("dir", globe.describe())
+
+
+class LandTilesTest(unittest.TestCase):
+    def test_land_mask_covers_world_and_bbox(self):
+        brazil = list(iter_land_tiles(8, bbox=(-74.0, -34.0, -34.0, 6.0)))
+        self.assertGreater(len(brazil), 100)
+        self.assertLess(len(brazil), 5000)
+        world = list(iter_land_tiles(8))
+        self.assertGreater(len(world), 20000)
+        self.assertLess(len(world), 40000)
+        with self.assertRaises(ValueError):
+            list(iter_land_tiles(7))
+
+    def test_base_status_prefers_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "globe").mkdir()
+            (root / "globe" / "a10g.i2").write_bytes(b"\0" * 16)
+            (root / "manifest.json").write_text(json.dumps({
+                "zooms": {"8": {"tiles": 10, "bytes": 1234}},
+            }), encoding="utf-8")
+            status = base_status(root)
+            self.assertTrue(status["manifest"])
+            self.assertEqual(status["zooms"]["8"]["tiles"], 10)
+            self.assertEqual(status["globe"], ["a"])
+            self.assertTrue(status["ready"])
+
+
+def _installer_module():
+    path = Path(__file__).resolve().parents[1] / "scripts" / "install_terrain_base.py"
+    spec = importlib.util.spec_from_file_location("install_terrain_base_test", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class InstallerTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.module = _installer_module()
+
+    def test_download_is_atomic_and_resumes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            png = _terrarium_png(123.0, size=256)
+            with mock.patch.object(self.module, "_fetch", return_value=png):
+                self.assertEqual(self.module.install_tile(tmp, 8, 2, 3), "ok")
+            dest = Path(tmp) / "8" / "2" / "3.png"
+            self.assertTrue(dest.is_file())
+            self.assertEqual(png_dimensions(dest.read_bytes()[:64]), (256, 256))
+            with mock.patch.object(self.module, "_fetch",
+                                   side_effect=AssertionError("baixou de novo")):
+                self.assertEqual(self.module.install_tile(tmp, 8, 2, 3), "skip")
+
+    def test_dry_run_and_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(self.module, "iter_land_tiles",
+                                   return_value=iter([(1, 1), (1, 2)])):
+                summary = self.module.install_tiles(
+                    tmp, zoom=8, concurrency=1, dry_run=True, log=lambda *args: None)
+            self.assertEqual(summary["tiles"], 2)
+            self.assertTrue(summary["dry_run"])
+            with mock.patch.object(self.module, "iter_land_tiles",
+                                   return_value=iter([(1, 1), (1, 2)])), \
+                    mock.patch.object(self.module, "_fetch",
+                                      return_value=_terrarium_png(10.0, size=256)):
+                summary = self.module.install_tiles(
+                    tmp, zoom=8, concurrency=1, log=lambda *args: None)
+            self.assertEqual(summary["downloaded"], 2)
+            manifest = json.loads((Path(tmp) / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["zooms"]["8"]["tiles"], 2)
+
+    def test_parse_bbox(self):
+        self.assertEqual(self.module.parse_bbox("1,2,3,4"), (1.0, 2.0, 3.0, 4.0))
+        with self.assertRaises(Exception):
+            self.module.parse_bbox("1,2,3")
+
+
+class ConfigDefaultsTest(unittest.TestCase):
+    def test_terrain_base_defaults(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = load_config(str(Path(tmp) / "missing.json"))
+        self.assertEqual(cfg["terrain"]["base"], "auto")
+        self.assertEqual(cfg["terrain"]["base_dir"], "cache/terrain-base")
 
 
 if __name__ == "__main__":

@@ -9,6 +9,9 @@ from ..flight.geo import haversine_nm
 from . import bgl, cifp, parser
 from .models import Airport, Fix, Navaid
 
+APT_CACHE_VERSION = 5
+APT_CACHE_KEEP = 2
+
 
 class NavDatabase:
     def __init__(self, cache_dir="cache"):
@@ -50,23 +53,67 @@ class NavDatabase:
             return None
         key = hashlib.md5(str(path.resolve()).encode("utf-8")).hexdigest()[:10]
         # v5 inclui os contadores de solo e normaliza a capacidade em 1300.
-        return self.cache_dir / f"apt_v5_{key}_{stamp}.pkl"
+        return self.cache_dir / f"apt_v{APT_CACHE_VERSION}_{key}_{stamp}.pkl"
+
+    def _prune_apt_cache(self, key):
+        """Mantém as gerações recentes deste apt.dat e descarta versões antigas."""
+        try:
+            files = list(self.cache_dir.glob("apt_*.pkl"))
+        except OSError:
+            return
+        pattern = re.compile(rf"^apt_(?:v(\d+)_)?{re.escape(key)}_")
+        current = []
+        for path in files:
+            match = pattern.match(path.name)
+            if not match:
+                continue
+            version = match.group(1)
+            if version is None or int(version) != APT_CACHE_VERSION:
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+                continue
+            try:
+                stat = path.stat()
+            except OSError:
+                continue
+            if stat.st_size <= 0:
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+                continue
+            current.append((stat.st_mtime, path))
+        current.sort(key=lambda item: item[0], reverse=True)
+        for _, old in current[APT_CACHE_KEEP:]:
+            try:
+                old.unlink()
+            except OSError:
+                pass
 
     def _read_apt(self, path):
         cache = self._cache_file(path)
         if cache and cache.exists():
             try:
                 with open(cache, "rb") as handle:
-                    return pickle.load(handle)
-            except (OSError, pickle.PickleError):
-                pass
+                    airports = pickle.load(handle)
+            except (OSError, pickle.PickleError, EOFError, AttributeError):
+                airports = None
+            if airports is not None:
+                try:
+                    self._prune_apt_cache(cache.stem.split("_")[2])
+                except IndexError:
+                    pass
+                return airports
         airports = parser.parse_apt_file(path)
         if cache:
             try:
                 self.cache_dir.mkdir(parents=True, exist_ok=True)
                 with open(cache, "wb") as handle:
                     pickle.dump(airports, handle)
-            except OSError:
+                self._prune_apt_cache(cache.stem.split("_")[2])
+            except (OSError, IndexError):
                 pass
         return airports
 

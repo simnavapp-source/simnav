@@ -3,6 +3,11 @@
     "host": "0.0.0.0",
     "port": 8000
   },
+  "updates": {
+    "manifest_url": "",
+    "channel": "stable",
+    "check_on_start": false
+  },
   "telemetry": {
     "source": "auto",
     "mock": false,
@@ -24,7 +29,11 @@
   "navdata": {
     "xplane_root": "E:\\Steam\\steamapps\\common\\X-Plane 12",
     "custom_data_path": "E:\\Steam\\steamapps\\common\\X-Plane 12\\Custom Data",
-    "apt_dat_path": "E:\\Steam\\steamapps\\common\\X-Plane 12\\Global Scenery\\Global Airports\\Earth nav data\\apt.dat"
+    "apt_dat_path": "E:\\Steam\\steamapps\\common\\X-Plane 12\\Global Scenery\\Global Airports\\Earth nav data\\apt.dat",
+    "bgl_paths": [],
+    "manual_paths": false,
+    "source": "auto",
+    "import_dir": "navdata/imported"
   },
   "terrain": {
     "enabled": true,
@@ -33,7 +42,10 @@
     "high_clearance_ft": 2000,
     "high_threshold_ft": 5000,
     "cache_dir": "cache/terrain",
-    "timeout_s": 12
+    "timeout_s": 12,
+    "base": "auto",
+    "base_dir": "cache/terrain-base",
+    "globe_dir": ""
   },
   "aircraft": {
     "name": "Generic jet",
@@ -51,7 +63,9 @@
       "base": "https://aisweb.decea.mil.br",
       "restrict_to": [
         "S"
-      ]
+      ],
+      "apiKey": "",
+      "apiPass": ""
     },
     "opennav": {
       "enabled": true,
@@ -99,6 +113,33 @@
       "base": "https://ais.anac.gob.ar",
       "cache_seconds": 21600
     },
+    "py_dinac": {
+      "enabled": true,
+      "index_url": "https://rapy.dinac.gov.py/v3/index.php/ais/aip-paraguay",
+      "restrict_to": [
+        "SG"
+      ],
+      "cache_seconds": 21600,
+      "refresh_days": 7
+    },
+    "ec_dgac_ifis3": {
+      "enabled": true,
+      "index_url": "https://www.ais.aviacioncivil.gob.ec/ifis3/aip/",
+      "download_url": "https://www.ais.aviacioncivil.gob.ec/ifis3/aip/download/s/",
+      "restrict_to": [
+        "SE"
+      ],
+      "cache_seconds": 21600
+    },
+    "uy_dinacia": {
+      "enabled": true,
+      "index_url": "https://www.dinacia.gub.uy/ais/aip-uruguay",
+      "restrict_to": [
+        "SU"
+      ],
+      "cache_seconds": 21600,
+      "refresh_days": 7
+    },
     "aim_sg": {
       "enabled": true,
       "index_url": "https://aim-sg.caas.gov.sg/aip/",
@@ -117,10 +158,37 @@
       ],
       "cache_seconds": 21600
     },
+    "ca_cac": {
+      "enabled": true,
+      "index_url": "https://www.navcanada.ca/en/aeronautical-information/operational-guides.aspx",
+      "restrict_to": [
+        "CY"
+      ],
+      "cache_seconds": 21600,
+      "bundle_seconds": 3600
+    },
     "co_aerocivil": {
       "enabled": true,
       "index_url": "https://eaip-colombia.atnaerocivil.gov.co/eaip/",
       "cache_seconds": 3600
+    },
+    "cocesna": {
+      "enabled": true,
+      "restrict_to": [
+        "MZ",
+        "MS",
+        "MH"
+      ],
+      "cache_seconds": 21600
+    },
+    "pa_aac": {
+      "enabled": true,
+      "index_url": "https://www.aeronautica.gob.pa/ais-aip/",
+      "restrict_to": [
+        "MP"
+      ],
+      "cache_seconds": 21600,
+      "bundle_seconds": 3600
     },
     "es_enaire": {
       "enabled": true,
@@ -151,6 +219,7 @@
     "in_aai": {
       "enabled": true,
       "home_url": "https://aim-india.aai.aero/",
+      "base_url": "https://aim-india.aai.aero/eaip/",
       "restrict_to": [
         "V"
       ],
@@ -164,7 +233,10 @@
         "LF": "FRANCE",
         "NT": "PAC-P",
         "NW": "PAC-N",
-        "NL": "PAC-N"
+        "NL": "PAC-N",
+        "SO": "CAR-SAM-NAM",
+        "TF": "CAR-SAM-NAM",
+        "FM": "RUN"
       },
       "restrict_to": [
         "LF",
@@ -176,9 +248,18 @@
     },
     "nz_aip": {
       "enabled": true,
+      "index_url": "https://www.aip.net.nz/",
       "category_url": "https://www.aip.net.nz/document-category/Aerodrome-Charts/",
       "restrict_to": [
         "NZ"
+      ],
+      "cache_seconds": 21600
+    },
+    "vu_aip": {
+      "enabled": true,
+      "pdf_url": "https://vli.vu/wp-content/uploads/2022/11/c48a7-aip_vanuatu_bkmk_17jun21.pdf",
+      "restrict_to": [
+        "NV"
       ],
       "cache_seconds": 21600
     },
@@ -325,6 +406,30 @@
       ],
       "cache_seconds": 21600
     },
+    "sa_sans": {
+      "enabled": true,
+      "history_url": "https://aimss.sans.com.sa/assets/FileManagerFiles/History-en-SA.html",
+      "restrict_to": [
+        "OE"
+      ],
+      "cache_seconds": 21600
+    },
+    "kg_ansp": {
+      "enabled": true,
+      "index_url": "https://ais.ansp.kg/",
+      "restrict_to": [
+        "UC"
+      ],
+      "cache_seconds": 21600
+    },
+    "tm_caica": {
+      "enabled": true,
+      "menu_url": "http://www.caica.ru/aiptkm/validaip/html/menueng.htm",
+      "restrict_to": [
+        "UT"
+      ],
+      "cache_seconds": 21600
+    },
     "tn_dcansp": {
       "enabled": true,
       "index_url": "https://aim.dc-ansp.org/eAIP/default.html",
@@ -418,6 +523,14 @@
       ],
       "cache_seconds": 21600
     },
+    "ei_airnav": {
+      "enabled": true,
+      "history_url": "https://www.airnav.ie/air-traffic-management/aeronautical-information-management",
+      "restrict_to": [
+        "EI"
+      ],
+      "cache_seconds": 21600
+    },
     "cz_rlp": {
       "enabled": true,
       "html_root": "https://aim.rlp.cz/eaip/html/",
@@ -432,6 +545,14 @@
       "restrict_to": [
         "EK",
         "BG"
+      ],
+      "cache_seconds": 21600
+    },
+    "by_ban": {
+      "enabled": true,
+      "history_url": "https://www.ban.by/en/aeronautical-information-aip/amdt",
+      "restrict_to": [
+        "UM"
       ],
       "cache_seconds": 21600
     },
@@ -479,6 +600,22 @@
       "index_url": "https://aim.lps.sk/web/index.php?fn=200&lng=en",
       "restrict_to": [
         "LZ"
+      ],
+      "cache_seconds": 21600
+    },
+    "si_aim": {
+      "enabled": true,
+      "root_url": "https://aim.sloveniacontrol.si/aim/eAIP/Operations/2026-11-04/html/eAIP/",
+      "restrict_to": [
+        "LJ"
+      ],
+      "cache_seconds": 21600
+    },
+    "mk_mnav": {
+      "enabled": true,
+      "tree_url": "https://ais.m-nav.info/eAIP/current/en/tree_items.js",
+      "restrict_to": [
+        "LW"
       ],
       "cache_seconds": 21600
     },
@@ -632,6 +769,14 @@
       "cache_seconds": 21600,
       "bundle_seconds": 3600
     },
+    "bt_doat": {
+      "enabled": true,
+      "index_url": "https://www.doat.gov.bt/aip/",
+      "restrict_to": [
+        "VQ"
+      ],
+      "cache_seconds": 21600
+    },
     "mn_ais": {
       "enabled": true,
       "index_url": "https://ais.mn/files/aip/eAIP/valid/html/index-en-MN.html",
@@ -747,18 +892,12 @@
       ],
       "headers": {
         "www.aip.net.nz": {
-          "Cookie": "disclaimer=1"
+          "Cookie": "disclaimer=1",
+          "Sec-Fetch-Mode": "navigate",
+          "Sec-Fetch-Dest": "document",
+          "Referer": "https://www.aip.net.nz/"
         }
       }
-    },
-    "cocesna": {
-      "enabled": true,
-      "restrict_to": [
-        "MZ",
-        "MS",
-        "MH"
-      ],
-      "cache_seconds": 21600
     },
     "cv_asa": {
       "enabled": true,
@@ -809,15 +948,6 @@
       "restrict_to": [
         "FY"
       ],
-      "bundle_seconds": 3600
-    },
-    "pa_aac": {
-      "enabled": true,
-      "index_url": "https://www.aeronautica.gob.pa/ais-aip/",
-      "restrict_to": [
-        "MP"
-      ],
-      "cache_seconds": 21600,
       "bundle_seconds": 3600
     },
     "de_dfs": {
@@ -893,64 +1023,6 @@
       },
       "simbrief": {},
       "observacoes": "Importado de Phenom 300 - Aerobask .lnmperf (XML).\nDescrição do Little Navmap: Climb: 180 KIAS to 5000 ft, 225 KIAS to FL300, Mach 0.6 to cruise altitude\nCruise: Mach 0.7 \nDescent: Use FLC and idle thrust 0.70 Mach, 270 KIAS below FL300, 250 KIAS below 10000 ft\n\nhttps://www.littlenavmap.org",
-      "iconeId": null
-    },
-    {
-      "id": "pf_mwvd7vni0q2q",
-      "nome": "Van’s Aircraft RV-10",
-      "icao": "RV10",
-      "tipoAeronave": "asa-fixa",
-      "padrao": false,
-      "incompleto": false,
-      "unidade": "kg",
-      "tetoServicoFt": 20000,
-      "pesos": {
-        "oew": null,
-        "mzfw": null,
-        "mtow": null,
-        "mlw": null,
-        "maxCargo": null,
-        "paxWgt": null,
-        "bagWgt": null,
-        "maxPax": null
-      },
-      "combustivel": {
-        "tipo": "avgas",
-        "reserva": 30,
-        "taxi": 5,
-        "extra": null,
-        "capacidade": 165,
-        "capacidadeKg": 165,
-        "autonomiaNm": 700,
-        "rangePublicadoNm": null,
-        "contingenciaPct": 5
-      },
-      "subida": {
-        "ktas": 120,
-        "fpm": 1450,
-        "consumoHora": null
-      },
-      "cruzeiro": {
-        "ktas": 153,
-        "consumoHora": 30,
-        "altitudeFt": 15
-      },
-      "descida": {
-        "ktas": 120,
-        "fpm": 600,
-        "consumoHora": 24
-      },
-      "operacoes": {
-        "minRunwayFt": 500,
-        "surfaces": [
-          "paved",
-          "grass",
-          "dirt",
-          "gravel"
-        ]
-      },
-      "simbrief": {},
-      "observacoes": "",
       "iconeId": null
     },
     {
@@ -1484,6 +1556,140 @@
       },
       "observacoes": "Ficha pública: Base pública whatisflying-db (ICAO Doc 8643) · 30/11/2026, 19:07:05",
       "iconeId": null
+    },
+    {
+      "id": "pf_mx7bgthuxqia",
+      "nome": "Van's Aircraft RV-10",
+      "icao": "RV10",
+      "tipoAeronave": "asa-fixa",
+      "padrao": false,
+      "incompleto": false,
+      "unidade": "kg",
+      "tetoServicoFt": 20000,
+      "pesos": {
+        "oew": 739,
+        "mzfw": 1002,
+        "mtow": 1225,
+        "mlw": 1225,
+        "maxCargo": 313,
+        "paxWgt": 91,
+        "bagWgt": 14,
+        "maxPax": 4
+      },
+      "combustivel": {
+        "tipo": "avgas",
+        "reserva": null,
+        "taxi": null,
+        "extra": null,
+        "capacidade": 165,
+        "capacidadeKg": 165,
+        "autonomiaNm": null,
+        "rangePublicadoNm": 717,
+        "contingenciaPct": null
+      },
+      "subida": {
+        "ktas": 120,
+        "fpm": 1450,
+        "consumoHora": null
+      },
+      "cruzeiro": {
+        "ktas": 153,
+        "consumoHora": 39,
+        "altitudeFt": 8000
+      },
+      "descida": {
+        "ktas": 153,
+        "fpm": 812,
+        "consumoHora": null
+      },
+      "operacoes": {
+        "minRunwayFt": 650,
+        "surfaces": [
+          "paved",
+          "grass",
+          "dirt",
+          "gravel"
+        ]
+      },
+      "simbrief": {
+        "wiki_ref": "Manufacturer<ref name=\"specs\">{{cite web|url = https://www.vansaircraft.com/rv-10/|title = RV-12|access-date = 8 May 2020|author=Van's Aircraft|author-link=Van's Aircraft|work = vansaircraft.com|archive-url = https://web.archive.org/web/20200402141720/https://www.vansaircraft.com/rv-10/|archive-date = 2 April 2020}}</ref>",
+        "wiki_prime_units_": "imp<!-- imp or kts first for US aircraft, and UK aircraft pre-metrification,",
+        "wiki_crew": "one",
+        "wiki_capacity": "four passengers",
+        "wiki_length_ft": "24",
+        "wiki_length_in": "5",
+        "wiki_span_ft": "31",
+        "wiki_span_in": "9",
+        "wiki_height_ft": "8",
+        "wiki_height_in": "8",
+        "wiki_wing_area_sqft": "148",
+        "wiki_empty_weight_lb": "1630",
+        "wiki_gross_weight_lb": "2700",
+        "wiki_fuel_capacity": "{{convert|60|u.s.gal}}",
+        "wiki_eng1_number": "1",
+        "wiki_eng1_name": "[[Lycoming O-540]]",
+        "wiki_eng1_type": "six-cylinder, air-cooled [[aircraft engine]]",
+        "wiki_eng1_hp": "260",
+        "wiki_prop_blade_number": "2",
+        "wiki_prop_name": "constant speed [[Hartzell Propeller]]",
+        "wiki_max_speed_mph": "208",
+        "wiki_cruise_speed_mph": "197",
+        "wiki_cruise_speed_note": "75% power at {{convert|8000|ft|m|0|abbr=on}}",
+        "wiki_stall_speed_mph": "63",
+        "wiki_range_miles": "825",
+        "wiki_range_note": "75% power at {{convert|8000|ft|m|0|abbr=on}}",
+        "wiki_ceiling_ft": "20000",
+        "wiki_climb_rate_ftmin": "1450",
+        "wiki_wing_loading_lb_sqft": "18.6",
+        "fuel_density": "0.72",
+        "ceiling_kind": "publicado",
+        "ceiling_source": "Wikipédia",
+        "vans_source": "Van's Aircraft RV-10 (folheto 10FLY-2-19) — https://vansaircraft.com/wp-content/uploads/2019/01/10FLY-2-19-Screen.pdf",
+        "vans_takeoff_ft": "500",
+        "vans_landing_ft": "650",
+        "vans_useful_load_lb": "1050–1100",
+        "vans_baggage_kg": "45",
+        "vans_cruise_alt_ft": "8000",
+        "vans_cruise_75_kt": "171",
+        "vans_cruise_55_kt": "153",
+        "vans_range_nm": "717",
+        "vans_min_runway_ft": "650",
+        "vans_payload_kg": "313 kg = (1050 lb úteis − 360 lb de combustível) × 0,45359237",
+        "vans_fuel_flow_derived": "39 kg/h = 164 kg ÷ (825 mi = 717 NM ÷ 171 kt, 75% a 8.000 ft); combustível de 60 US gal no perfil",
+        "vans_climb_kt": "120",
+        "vans_climb_source": "70% × 197 mph (75% @ 8.000 ft) = 138 mph ≈ 120 kt — https://www.vansaircraft.com/flying-an-rv/; AOPA: RV-10 a 120 kt em cruise climb — https://www.aopa.org/news-and-media/all-news/2020/july/pilot/sweepstakes-check-out",
+        "vans_descent_kt": "153",
+        "vans_descent_fpm": "812",
+        "vans_descent_source": "Não publicado pelo fabricante: cruzeiro 55% (153 kt @ 8.000 ft) adotado como velocidade de descida; 812 ft/min = 153 kt × 101,27 × tan(3°). Derivação de planejamento.",
+        "lookup_icao": "RV10",
+        "lookup_source": "Wikipédia: Van's Aircraft RV-10",
+        "lookup_date": "03/12/2026, 05:52:35",
+        "name": "Van's Aircraft RV-10",
+        "capacity": "4",
+        "oew": "739",
+        "mtow": "1225",
+        "maxcargo": "313",
+        "fuel_kg": "164",
+        "ceiling": "20000",
+        "cruise_speed": "153",
+        "fuel_flow_kg_h": "30",
+        "range_nm": "825",
+        "operating_range": "825",
+        "cruise_alt": "8000",
+        "takeoff_ft": "650",
+        "climb_kt": "120",
+        "climb_fpm": "1450",
+        "descent_kt": "153",
+        "descent_fpm": "812",
+        "engines": "1 × Lycoming O-540",
+        "per": "A (Vref < 91 kt)",
+        "minrwy": "650",
+        "comments": "Wikipédia: Van's Aircraft RV-10",
+        "vans_range_mi": "825",
+        "vans_fuel_flow_correction": "Fluxo auto-derivado corrigido: 825 mi = 717 NM a 75% (antes 30 kg/h a 55%)."
+      },
+      "observacoes": "Ficha pública: Wikipédia: Van's Aircraft RV-10 · 03/12/2026, 05:52:35",
+      "iconeId": null
     }
   ],
   "perfisCfg": {
@@ -1495,7 +1701,12 @@
   "weather": {
     "enabled": true,
     "cache_seconds": 300,
-    "timeout_s": 12
+    "timeout_s": 12,
+    "redemet": {
+      "enabled": true,
+      "base": "https://api-redemet.decea.mil.br",
+      "timeout_s": 10
+    }
   },
   "simbrief": {
     "enabled": true,
@@ -1504,6 +1715,10 @@
   },
   "storage": {
     "db_path": "simnav.db"
+  },
+  "recorder": {
+    "dir": "recordings",
+    "sample_hz": 1.0
   },
   "map": {
     "orientation": "north",
@@ -1515,13 +1730,27 @@
       "linha_aerea": "#db2777",
       "helicoptero": "#111827",
       "executiva2": "#329fcd",
-      "monomotor": "#3663dd"
+      "monomotor": "#3663dd",
+      "treno": "#dc2626"
     },
-    "aircraft_size": 48,
+    "aircraft_size": 60,
+    "wind_indicator": {
+      "size": 70,
+      "position": "top-center",
+      "offset_x": 0,
+      "offset_y": 0,
+      "symbol_size": 70,
+      "arrow_size": 100,
+      "label_size": 120,
+      "arrow_color": "#38bdf8",
+      "label_bg": "#ffa000",
+      "label_color": "#000000"
+    },
     "simulate_track": false,
-    "simulate_track_speed_kt": 480,
+    "simulate_track_speed_kt": 8970,
     "head_up": false,
-    "navaid_range_nm": 200,
+    "navaid_range_nm": null,
+    "zoom_readout": false,
     "layers": {
       "airports": true,
       "navaids": false,
@@ -1532,20 +1761,19 @@
       "layers": {
         "route": true,
         "etops": false,
-        "airports": false,
+        "airports": true,
         "navaids": false,
         "ndb": false,
-        "fixes": false,
+        "fixes": true,
         "ruler": false,
         "airways": false,
-        "procedures": true,
-        "nats": false,
-        "pacots": false,
+        "procedures": false,
+        "oceanic": false,
         "fir": false,
         "uir": false,
         "theme": false,
         "metar": false,
-        "rainviewer": true,
+        "rainviewer": false,
         "significant": false,
         "sigmet": false,
         "tfr": false,
@@ -1565,7 +1793,7 @@
         "lowcloud": false
       },
       "filters": {
-        "airways": "high",
+        "airways": "low",
         "airports": [
           "principal",
           "secundario",
@@ -1575,8 +1803,8 @@
         ]
       },
       "theme": "light",
-      "cloudLevel": "lowcloud",
-      "jetLevel": "250",
+      "cloudLevel": "midcloud",
+      "jetLevel": "300",
       "showValues": false,
       "valueLayer": "visibility"
     },

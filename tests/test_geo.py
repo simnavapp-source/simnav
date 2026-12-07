@@ -110,6 +110,21 @@ class QueryGeoTest(unittest.TestCase):
         ids = {f["id"] for f in layer["features"]}
         self.assertEqual(ids, {"VEBS", "VYPN"})
 
+    def test_airport_runway_fields_from_ourairports(self):
+        airports_db = Obj(
+            runways={"VEBS": [{"length_ft": 9000, "surface": "ASP"}]},
+            by_ident={},
+        )
+        out = query_geo(
+            self.navdb, (80.0, 15.0, 100.0, 22.0), 7, ["airports"],
+            airports_db=airports_db,
+        )
+        feats = {f["id"]: f for f in out["layers"]["airports"]["features"]}
+        self.assertEqual(feats["VEBS"]["rwy_ft"], 9000)
+        self.assertEqual(feats["VEBS"]["surface"], "ASP")
+        self.assertEqual(feats["VYPN"]["rwy_ft"], 0)
+        self.assertEqual(feats["VYPN"]["surface"], "")
+
     def test_bbox_across_dateline_returns_both_sides(self):
         self.navdb.airports = [
             Obj(icao="UHMA", name="Ugolny", lat=64.73, lon=177.74,

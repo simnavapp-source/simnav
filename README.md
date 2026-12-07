@@ -228,6 +228,23 @@ Configuração relacionada em `config.json`:
 `source: "auto"` prefere a base do simulador/servidor e usa a importada quando
 não há base local. `source: "imported"` força o modo offline.
 
+A **base local de relevo** é opcional e separada da base de navegação. Ela usa
+os tiles Terrarium em z8 (~600 m) ou z9 (~300 m), fica em
+`cache/terrain-base/` e não entra no Git. Para instalar:
+
+```bash
+python scripts/install_terrain_base.py --region brazil   # Brasil, ~50 MB em z8
+python scripts/install_terrain_base.py                  # mundo, ~2,1 GB em z8
+python scripts/install_terrain_base.py --zoom 9         # mundo, ~8,5 GB
+python scripts/install_terrain_base.py --polar-only     # GLOBE acima de 84°
+```
+
+Em **Configurações → Análise de relevo**, escolha **Automática**, **Somente
+local (offline)** ou **Somente online**. No modo automático, a base local tem
+prioridade; se faltar um tile de terra, o app consulta os tiles online. O oceano
+não é baixado: ele entra como elevação 0. O resumo do perfil mostra a fonte usada
+(`base local`, `online`, `GLOBE` ou `Open-Meteo`).
+
 - **Mapa**: posição da aeronave em tempo real, com rota traçada. O ícone fica
   ancorado na linha magenta somente em voo, perto do trecho e com o **track real**
   compatível — é um ajuste visual para o zoom, não uma fixação da aeronave. Ao

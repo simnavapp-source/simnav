@@ -23,7 +23,7 @@
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;cfgfold1&amp;supporttile1&amp;savebtn1&amp;fdrgrid1&amp;fdrbig1&amp;supportbig1&amp;fdrplay1&amp;intro2&amp;updatecard1">
+  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;cfgfold1&amp;supporttile1&amp;savebtn1&amp;fdrgrid1&amp;fdrbig1&amp;supportbig1&amp;fdrplay1&amp;intro2&amp;updatecard1&amp;globe3&amp;linkchip1&amp;oceanic1">
   <link rel="icon" href="data:,">
 <link rel="stylesheet" href="support.css?v=20261206a">
 <link rel="stylesheet" href="help.css?v=20261205m">
@@ -1156,12 +1156,17 @@
         <section class="cfg-card" id="cfg-card-terrain">
           <h2 class="cfg-card__title">Análise de relevo</h2>
           <label class="cfg-switch"><input type="checkbox" id="cfg-terrain-enabled" checked> Calcular altitudes mínimas estimadas no plano de voo</label>
+          <div class="cfg-terrain-base">
+            <label class="cfg-field" for="cfg-terrain-base">Base do relevo</label>
+            <select id="cfg-terrain-base"><option value="auto">Automática (local e online)</option><option value="local">Somente local (offline)</option><option value="online">Somente online</option></select>
+          </div>
           <div class="cfg-terrain-grid">
             <div><label class="cfg-field" for="cfg-terrain-corridor">Faixa lateral</label><select id="cfg-terrain-corridor"><option value="5">±5 NM</option><option value="10" selected>±10 NM</option><option value="20">±20 NM</option></select></div>
             <div><label class="cfg-field" for="cfg-terrain-clearance">Folga padrão (ft)</label><input id="cfg-terrain-clearance" type="number" min="500" step="500" value="1000"></div>
             <div><label class="cfg-field" for="cfg-terrain-high-clearance">Acima de 5.000 ft (ft)</label><input id="cfg-terrain-high-clearance" type="number" min="1000" step="500" value="2000"></div>
           </div>
-          <p class="cfg-help">Estimativa para simulação. Não substitui MORA/MEA oficiais. Falha de rede ou de tile não altera o plano.</p>
+          <p class="cfg-help" id="cfg-terrain-base-status">Base local: verificando…</p>
+          <p class="cfg-help">Estimativa para simulação. Não substitui MORA/MEA oficiais. A base local é instalada por <code>scripts/install_terrain_base.py</code>; sem ela, use o modo online. Falha de rede ou de tile não altera o plano.</p>
         </section>
 
         <section class="cfg-card" id="cfg-card-airac">
@@ -1579,7 +1584,7 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1&amp;gates1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;redes1&amp;icones5&amp;simspeed10x&amp;saveinstant1&amp;support2&amp;fdrclean1&amp;fdrplay1&amp;intro2&amp;updates1&amp;antimerid1&amp;gates1"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;redes1&amp;icones5&amp;simspeed10x&amp;saveinstant1&amp;support2&amp;fdrclean1&amp;fdrplay1&amp;intro2&amp;updates1&amp;antimerid1&amp;gates1&amp;altfit1&amp;followdate1&amp;chartcov1&amp;globe3&amp;etops1&amp;etops2&amp;etops3&amp;oceanic1&amp;sidchip1"></script>
 <script src="support.js?v=20261205j"></script>
 <script src="help.js?v=20261205m"></script>
 </body>

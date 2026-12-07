@@ -31,23 +31,32 @@ const { PLAN_LAYER_DEFS, PLAN_WEATHER_DEFS, pmIcon, PLAN_ICON_PATHS } = context.
 
 const expectedIds = [
   "route", "etops", "airports", "navaids", "ndb", "fixes", "ruler", "airways",
-  "procedures", "nats", "pacots", "fir", "uir", "theme",
+  "oceanic", "fir", "uir", "theme",
 ];
 ok(PLAN_LAYER_DEFS.length === expectedIds.length, "quantidade de chips diferente do esperado");
 ok(expectedIds.every((id) => PLAN_LAYER_DEFS.some((d) => d.id === id)), "chips obrigatórios ausentes");
 ok(PLAN_LAYER_DEFS.every((d) => /^[A-Za-zÀ-ÿ0-9 /().-]+$/.test(d.label)), "rótulo com ícone unicode");
 
-const nats = PLAN_LAYER_DEFS.find((d) => d.id === "nats");
-const pacots = PLAN_LAYER_DEFS.find((d) => d.id === "pacots");
-ok(nats.kind === "unavailable" && nats.unavailable === "Fonte de dados indisponível", "NATS deve estar indisponível");
-ok(pacots.kind === "unavailable" && pacots.unavailable === "Fonte de dados indisponível", "PACOTS deve estar indisponível");
+ok(!PLAN_LAYER_DEFS.some((d) => d.id === "nats" || d.id === "pacots"),
+  "NATS/PACOTS não podem voltar como camadas de mapa sem fonte integrada");
+const oceanic = PLAN_LAYER_DEFS.find((d) => d.id === "oceanic");
+ok(oceanic && oceanic.kind === "vector" &&
+  oceanic.external === "https://www.flycharts.app/oceanictracks",
+  "chip NATS/PACOTS deve desenhar tracks e manter link de consulta");
+ok(app.includes('class="airport-gear-btn pm-external-btn"') &&
+  app.includes('rel="noopener noreferrer"'),
+  "link externo do chip NATS/PACOTS ausente ou sem rel seguro");
+ok(css.includes(".plan-oceanic-label") && css.includes(".pm-toolbar a.airport-gear-btn"),
+  "CSS do overlay/consulta NATS/PACOTS ausente");
 
 const airways = PLAN_LAYER_DEFS.find((d) => d.id === "airways");
 ok(airways.filter === "airways" && airways.minZoom === 6, "filtro/gate de aerovias ausente");
 ok(
   PLAN_LAYER_DEFS.filter((d) => ["nav", "vector"].includes(d.kind)).length === 9,
-  "grupos vetoriais esperados: etops, airports, navaids, ndb, fixes, airways, procedures, fir, uir"
+  "grupos vetoriais esperados: etops, oceanic, airports, navaids, ndb, fixes, airways, fir, uir"
 );
+ok(!PLAN_LAYER_DEFS.some((d) => d.id === "procedures"),
+  "SID/STAR não é chip de camada; o overlay segue o procedimento escolhido");
 
 const EXPECTED_WEATHER_IDS = [
   "metar", "rainviewer", "significant", "sigmet", "tfr", "windbarbs",
@@ -196,7 +205,7 @@ ok(app.includes("const [alat, alon] = ll(a);"), "proximidade de segmentos de aer
 ok(css.includes(".plan-aw-rot span") && css.includes(".plan-aw-arrow svg"),
   "CSS dos rótulos/setas de aerovia ausente");
 
-// Etapa 6: FIR/UIR locais, ETOPS e SID/STAR; NATS/PACOTS permanecem bloqueados.
+// Etapa 6: FIR/UIR locais, ETOPS e SID/STAR; NATS/PACOTS viraram overlay + link.
 ok(app.includes("const planAirspaceLayers = {"), "serviço FIR/UIR ausente");
 ok(app.includes('fetch("data/fir-uir.json")'), "GeoJSON local de FIR/UIR não carregado");
 ok(app.includes('split(["lower", "both"])') && app.includes('split(["upper", "both"])'),
@@ -209,7 +218,28 @@ ok(app.includes("const planRouteExtras = {"), "serviço de ETOPS/SID/STAR ausent
 ok(app.includes("renderEtops()") && app.includes("renderProcedures()"), "renderizações de ETOPS/SID/STAR ausentes");
 ok(app.includes("`/api/procedures?icao=${encodeURIComponent(job.icao)}`"),
   "endpoint /api/procedures não reutilizado");
-ok(app.includes('dashArray: "4 5"'), "círculos ETOPS pontilhados ausentes");
+ok(app.includes('dashArray: "4 5"'), "trechos ETOPS sem cobertura pontilhados ausentes");
+ok(app.includes("activeProfileForPlan(plan)") && app.includes("etopsthreshold") &&
+  app.includes("(perfil)"), "ETOPS deve usar o limiar configurado no perfil");
+ok(app.includes("ETOPS_OEI_FACTOR") && app.includes("etopsAirportAdequate") &&
+  app.includes("minRunwayFt") && app.includes("rwy_ft") && app.includes("surface"),
+  "ETOPS deve considerar velocidade OEI e adequação de pista");
+ok(app.includes("ETOPS_SAMPLE_STEP_NM") && app.includes("pointOnTrack(points, cumulative"),
+  "ETOPS deve amostrar a rota inteira, não só o meio");
+ok(app.includes("Sem alternativa ETOPS") && app.includes("gaps.forEach"),
+  "ETOPS deve marcar trechos sem alternativa");
+ok(app.includes('profileField("pf-oei-speed"') &&
+  app.includes('["pf-oei-speed", "oei_tas_kt"]') &&
+  app.includes("profileSb.oei_tas_kt"),
+  "campo Velocidade OEI do perfil não alimenta o ETOPS");
+ok(app.includes("const planOceanicTracks = {") && app.includes("api.flycharts.app/track"),
+  "overlay NATS/PACOTS não busca a fonte FlyCharts/FAA");
+ok(app.includes("parseCoord") && app.includes("/api/navdata/resolve"),
+  "overlay NATS/PACOTS não resolve waypoints nomeados/coordenadas");
+ok(app.includes("trackTokens(") && app.includes("p0_code") && app.includes("p1_code"),
+  "overlay NATS/PACOTS deve incluir as pontas publicadas da track");
+ok(app.includes("planOceanicTracks.ensure()") && app.includes("planOceanicTracks.updateChip()"),
+  "overlay NATS/PACOTS não é carregado/atualizado com o chip");
 ok(app.includes("procCache: new Map()"), "cache de procedimentos ausente");
 ok(app.includes("planRouteExtras.render(plan)"), "ETOPS/SID/STAR não renderizados na troca de plano");
 ok(app.includes("planRouteExtras.renderEtops()"), "ETOPS não atualizado com a navdata");
@@ -222,7 +252,6 @@ if (fs.existsSync(firPath)) {
   ok(fir.features.every((f) => f.geometry && /Polygon/.test(f.geometry.type)), "geometria FIR/UIR inválida");
 }
 ok(fs.existsSync(path.join(root, "simnav", "static", "data", "README.md")), "attribution do GeoJSON ausente");
-ok(nats.kind === "unavailable" && pacots.kind === "unavailable", "NATS/PACOTS não podem virar funcionais na etapa 6");
 
 // Camadas meteorológicas: apenas fontes 100% gratuitas, sem itens bloqueados.
 const activeWeather = PLAN_WEATHER_DEFS.filter((d) => d.group === "active");

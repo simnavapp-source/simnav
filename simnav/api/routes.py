@@ -47,6 +47,7 @@ from ..telemetry.debug_geo import (
     runway_axis,
     vector as geo_vector,
 )
+from ..terrain.base import base_status
 from ..terrain.service import TERRAIN_ATTRIBUTION, TerrariumCache, analyze_route, terrain_jobs
 from ..navdata.geo import KNOWN_LAYERS, query_geo
 from ..planweather import PlanWeatherClient
@@ -331,6 +332,9 @@ def build_router(state):
     terrain = TerrariumCache(
         cache_dir=terrain_cfg.get("cache_dir", "cache/terrain"),
         timeout_s=float(terrain_cfg.get("timeout_s", 12)),
+        base=terrain_cfg.get("base", "auto"),
+        base_dir=terrain_cfg.get("base_dir", "cache/terrain-base"),
+        globe_dir=terrain_cfg.get("globe_dir") or None,
     )
     plan_weather = PlanWeatherClient(
         timeout_s=float(config.get("weather", {}).get("timeout_s", 12))
@@ -695,6 +699,18 @@ def build_router(state):
     @router.post("/api/terrain/cancel")
     def terrain_cancel(body: TerrainCancelRequest):
         return {"ok": terrain_jobs.cancel(body.request_id)}
+
+    @router.get("/api/terrain/base")
+    def terrain_base():
+        globe_dir = terrain.globe.dir if terrain.globe is not None else None
+        status = base_status(terrain.base_dir, globe_dir)
+        return {
+            "ok": True,
+            "mode": terrain.base_mode,
+            "allow_network": terrain.allow_network,
+            "attribution": TERRAIN_ATTRIBUTION,
+            **status,
+        }
 
     @router.get("/api/procedures")
     def procedures(icao: str = ""):
@@ -1525,7 +1541,12 @@ def build_router(state):
         if body.terrain:
             section = config.setdefault("terrain", {})
             section.update(body.terrain)
-            terrain.timeout_s = float(section.get("timeout_s", terrain.timeout_s))
+            terrain.configure(
+                base=section.get("base", terrain.base_mode),
+                base_dir=section.get("base_dir", terrain.base_dir),
+                globe_dir=section.get("globe_dir") or None,
+                timeout_s=section.get("timeout_s", terrain.timeout_s),
+            )
             if section.get("cache_dir"):
                 terrain.dir = Path(str(section["cache_dir"]))
         if body.map:

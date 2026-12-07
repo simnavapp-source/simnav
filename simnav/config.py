@@ -46,6 +46,12 @@ DEFAULT_CONFIG = {
         "high_threshold_ft": 5000,
         "cache_dir": "cache/terrain",
         "timeout_s": 12,
+        # auto: base local primeiro e, se faltar tile, online.
+        # local: somente a base local (sem rede). online: ignora a base local.
+        "base": "auto",
+        "base_dir": "cache/terrain-base",
+        # Vazio usa <base_dir>/globe para os tiles polares GLOBE.
+        "globe_dir": "",
     },
     "aircraft": {
         "name": "Generic jet",

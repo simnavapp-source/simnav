@@ -163,9 +163,11 @@ ok(app.includes('color: altGenerated ? "#f59e0b" : "#7b8794"') &&
   app.includes('], "plan-alt-tip", 4);') &&
   css.includes(".leaflet-tooltip.plan-alt-tip"),
   "rota destino→alternativa gerada não ficou visível no mapa");
-ok(app.includes("latlngs.push([Number(f.lat), Number(f.lon)])") &&
-  app.includes("const ac = airportCoords(normIcao(altRoute.arr))"),
-  "mapa não enquadra os fixes/aeroporto da rota da alternativa");
+ok(app.includes("latlngs.push([Number(f.lat), fitLon(f.lon)])") &&
+  app.includes("const ac = airportCoords(normIcao(altRoute.arr))") &&
+  app.includes("const fitLon = (lon) => (refLon != null && Number.isFinite(refLon))") &&
+  app.includes("? shiftLonNear(Number(lon), refLon) : Number(lon)"),
+  "mapa não enquadra os fixes/aeroporto da alternativa na mesma cópia da rota");
 ok(app.includes("fmtNumber(Math.round(distNm)) + \" NM\"") &&
   app.includes("fmtNumber(Math.round(num))"),
   "distância/combustível do resumo não foram arredondados");

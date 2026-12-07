@@ -106,6 +106,9 @@ async function runChannel(channel) {
     // Remove apenas o ponto tocado, inclusive quando o marcador do aeroporto
     // cobre o do waypoint (São Lourenço).
     const planResult = await page.evaluate(async () => {
+      // Isola a cópia do mundo da telemetria: sem aeronave o mapa do Plano usa
+      // o centro atual e a rota fica na cópia desenrolada (177°..194°).
+      state.aircraftDisplay = null;
       const plan = {
         id: "antimeridian-test", origem: "manual", dep: "UHMA", arr: "PAOM",
         origin_lat: 64.7349415, origin_lon: 177.741668,
@@ -172,7 +175,9 @@ async function runChannel(channel) {
         destination: [plan.destination_lat, plan.destination_lon],
       };
       removePoint(0);
-      await new Promise((r) => setTimeout(r, 60));
+      // Redesenho da rota é assíncrono; 60 ms ficava no limite e o teste
+      // ocasionalmente lia waypoints já limpos no meio da atualização.
+      await new Promise((r) => setTimeout(r, 180));
       return {
         before,
         origin: [planStore.value.origin_lat, planStore.value.origin_lon],

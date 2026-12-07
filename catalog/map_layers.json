@@ -1,0 +1,284 @@
+{
+  "version": 2,
+  "description": "Catálogo das camadas contínuas de carta aeronáutica (WAC, ENRC, ARC, REA/REH e equivalentes nacionais). Diz, país por país, se existe uma fonte pública georreferenciada que possa virar camada de mapa no SimNav. Cartas de procedimento por aeródromo (VAC, IAC, SID, STAR, ADC) continuam no catálogo de aeroportos (catalog/sources.json) e não entram aqui.",
+  "last_verified": "2026-12-06",
+  "statuses": {
+    "available": "Fonte pública e georreferenciada (WMS/XYZ/GeoTIFF) que pode ser consumida diretamente como camada.",
+    "licensed": "Existe em formato georreferenciado, mas é produto comercial ou exige licença/autorização para uso ou redistribuição.",
+    "document_only": "Publicada oficialmente em PDF/GeoPDF; não há camada contínua pronta para o mapa.",
+    "restricted": "Acesso pago, autenticado ou não público; inviável como camada automática.",
+    "unavailable": "Nenhuma publicação pública localizada."
+  },
+  "implemented_layers": [
+    {
+      "id": "chart_wac",
+      "type": "WAC",
+      "provider": "GeoAISWEB / DECEA",
+      "format": "wms",
+      "url": "https://geoaisweb.decea.mil.br/geoserver/ows",
+      "coverage": ["BR"],
+      "license": "Publicação oficial do DECEA; consumo direto pelo GeoServer público.",
+      "notes": "46 folhas oficiais 1:1.000.000, já consumidas pelo SimNav."
+    },
+    {
+      "id": "chart_arc",
+      "type": "ARC",
+      "provider": "GeoAISWEB / DECEA",
+      "format": "wms",
+      "url": "https://geoaisweb.decea.mil.br/geoserver/ows",
+      "coverage": ["BR"],
+      "license": "Publicação oficial do DECEA; consumo direto pelo GeoServer público.",
+      "notes": "18 folhas de área terminal."
+    },
+    {
+      "id": "chart_enrc_l",
+      "type": "ENRC L",
+      "provider": "GeoAISWEB / DECEA",
+      "format": "wms",
+      "url": "https://geoaisweb.decea.mil.br/geoserver/ows",
+      "coverage": ["BR"],
+      "license": "Publicação oficial do DECEA; consumo direto pelo GeoServer público.",
+      "notes": "ENRC L1–L9, rotas de baixa altitude."
+    },
+    {
+      "id": "chart_enrc_h",
+      "type": "ENRC H",
+      "provider": "GeoAISWEB / DECEA",
+      "format": "wms",
+      "url": "https://geoaisweb.decea.mil.br/geoserver/ows",
+      "coverage": ["BR"],
+      "license": "Publicação oficial do DECEA; consumo direto pelo GeoServer público.",
+      "notes": "ENRC H1–H9, rotas de alta altitude."
+    },
+    {
+      "id": "chart_corredores",
+      "type": "REA / REH",
+      "provider": "GeoAISWEB / DECEA",
+      "format": "wms",
+      "url": "https://geoaisweb.decea.mil.br/geoserver/ows",
+      "coverage": ["BR"],
+      "license": "Publicação oficial do DECEA; consumo direto pelo GeoServer público.",
+      "notes": "23 folhas REA e 9 REH; o clique só abre o card dentro das folhas."
+    },
+    {
+      "id": "chart_us_vfr",
+      "type": "VFR Sectional",
+      "provider": "FAA Aeronautical Information Services",
+      "format": "arcgis-xyz",
+      "url": "https://tiles.arcgis.com/tiles/ssFJjBXIUyZDrSYZ/arcgis/rest/services/VFR_Sectional/MapServer/tile/{z}/{y}/{x}",
+      "coverage": ["US", "PR", "VI"],
+      "license": "Uso público (item público da FAA AIS no ArcGIS Online); sem chave.",
+      "notes": "Carta visual 1:500.000 dos EUA, Alasca, Havaí e territórios."
+    },
+    {
+      "id": "chart_us_vfr_terminal",
+      "type": "VFR Terminal",
+      "provider": "FAA Aeronautical Information Services",
+      "format": "arcgis-xyz",
+      "url": "https://tiles.arcgis.com/tiles/ssFJjBXIUyZDrSYZ/arcgis/rest/services/VFR_Terminal/MapServer/tile/{z}/{y}/{x}",
+      "coverage": ["US"],
+      "license": "Uso público (item público da FAA AIS no ArcGIS Online); sem chave.",
+      "notes": "Áreas terminais densas; detalhe nativo z10–z12."
+    },
+    {
+      "id": "chart_us_ifr_low",
+      "type": "IFR Enroute Low",
+      "provider": "FAA Aeronautical Information Services",
+      "format": "arcgis-xyz",
+      "url": "https://tiles.arcgis.com/tiles/ssFJjBXIUyZDrSYZ/arcgis/rest/services/IFR_AreaLow/MapServer/tile/{z}/{y}/{x}",
+      "coverage": ["US"],
+      "license": "Uso público (item público da FAA AIS no ArcGIS Online); sem chave.",
+      "notes": "Rotas IFR de baixa altitude."
+    },
+    {
+      "id": "chart_us_ifr_high",
+      "type": "IFR Enroute High",
+      "provider": "FAA Aeronautical Information Services",
+      "format": "arcgis-xyz",
+      "url": "https://tiles.arcgis.com/tiles/ssFJjBXIUyZDrSYZ/arcgis/rest/services/IFR_High/MapServer/tile/{z}/{y}/{x}",
+      "coverage": ["US"],
+      "license": "Uso público (item público da FAA AIS no ArcGIS Online); sem chave.",
+      "notes": "Rotas IFR de alta altitude; detalhe nativo z5–z9."
+    },
+    {
+      "id": "chart_ofm",
+      "type": "VFR enroute",
+      "provider": "open flightmaps Association (OFMA)",
+      "format": "xyz",
+      "url": "https://nwy-tiles-api.prod.newaydata.com/tiles/{z}/{x}/{y}.png?path=latest/aero/latest",
+      "coverage": ["AT", "BE", "BG", "CH", "CZ", "DE", "DK", "FI", "FR", "GR", "HR", "HU", "IT", "LI", "LU", "NL", "PL", "RO", "SE", "SI"],
+      "license": "OFMA General Users' License: uso livre, inclusive comercial, com atribuição à OFMA e canal de reporte de erros.",
+      "notes": "Sobreposição aeronáutica transparente sobre o OSM; detalhe nativo até z12."
+    },
+    {
+      "id": "chart_es_ais",
+      "type": "AIS VFR",
+      "provider": "ENAIRE AIS / Insignia (AIP España)",
+      "format": "wms",
+      "url": "https://servais.enaire.es/insignia/services/INSIGNIA_SRV/Aero_SRV_AIRAC_V1/MapServer/WMSServer",
+      "coverage": ["ES"],
+      "license": "Serviço público do AIS espanhol (ENAIRE); sem chave.",
+      "notes": "Espaço aéreo, rotas VFR, radioajudas e aeródromos. As cartas VFR500 oficiais também existem em GeoTIFF/PDF gratuitos, mas não são tiled pelo SimNav."
+    }
+  ],
+  "continents": [
+    {
+      "code": "SA",
+      "name": "América do Sul",
+      "countries": [
+        {"code": "BR", "name": "Brasil", "status": "available", "provider": "DECEA / GeoAISWEB", "notes": "WAC, ARC, ENRC L/H e REA/REH via WMS."},
+        {"code": "AR", "name": "Argentina", "status": "document_only", "provider": "ANAC / EANA", "notes": "AIP em PDF com WAC 1:1.000.000; sem WMS público."},
+        {"code": "CL", "name": "Chile", "status": "licensed", "provider": "SAF (FACH)", "notes": "Cartas GeoTIFF comerciais; AIP pública em PDF."},
+        {"code": "CO", "name": "Colômbia", "status": "document_only", "provider": "Aerocivil", "notes": "ENR 6 em PDF; sem WMS público."},
+        {"code": "UY", "name": "Uruguai", "status": "document_only", "provider": "DINACIA", "notes": "AIP em PDF; cópia restrita pelo aviso legal."},
+        {"code": "PY", "name": "Paraguai", "status": "document_only", "provider": "DINAC", "notes": "AIP em PDF via IFIS."},
+        {"code": "EC", "name": "Equador", "status": "document_only", "provider": "DGAC Equador", "notes": "WAC e cartas en route em PDF."},
+        {"code": "PE", "name": "Peru", "status": "restricted", "provider": "CORPAC", "notes": "AIP digital com usuário e senha pagos."},
+        {"code": "BO", "name": "Bolívia", "status": "restricted", "provider": "NAABOL", "notes": "AIP digital protegida por login."},
+        {"code": "VE", "name": "Venezuela", "status": "document_only", "provider": "INAC", "notes": "AIP em PDF."},
+        {"code": "GY", "name": "Guiana", "status": "document_only", "provider": "GCAA", "notes": "AIP em PDF único."},
+        {"code": "SR", "name": "Suriname", "status": "document_only", "provider": "CADSUR", "notes": "AIS em PDF."},
+        {"code": "GF", "name": "Guiana Francesa", "status": "document_only", "provider": "SIA / DGAC", "notes": "Cartas PDF da região CAR-SAM-NAM."},
+        {"code": "FK", "name": "Malvinas/Falkland", "status": "document_only", "provider": "Falkland Islands CAD", "notes": "AIP em PDF."}
+      ]
+    },
+    {
+      "code": "NA",
+      "name": "América do Norte",
+      "countries": [
+        {"code": "US", "name": "Estados Unidos", "status": "available", "provider": "FAA AIS", "notes": "VFR Sectional/Terminal e IFR Low/High em tiles ArcGIS públicos."},
+        {"code": "PR", "name": "Porto Rico", "status": "available", "provider": "FAA AIS", "notes": "Coberto pelos tiles VFR Sectional dos EUA."},
+        {"code": "VI", "name": "Ilhas Virgens Americanas", "status": "available", "provider": "FAA AIS", "notes": "Coberto pelos tiles VFR Sectional dos EUA."},
+        {"code": "CA", "name": "Canadá", "status": "licensed", "provider": "NAV CANADA", "notes": "VNC (52 folhas 1:500.000) e VTA (1:250.000) proprietárias, vendidas por folha (~CAD 16,50); CFS/CWAS por assinatura; sem WMS/tiles públicos."},
+        {"code": "MX", "name": "México", "status": "restricted", "provider": "SENEAM", "notes": "AIP e cartas exigem compra; sem serviço geoespacial público."},
+        {"code": "GL", "name": "Groenlândia", "status": "document_only", "provider": "Naviair / Dinamarca", "notes": "AIP em PDF; sem camada contínua pública."}
+      ]
+    },
+    {
+      "code": "CA",
+      "name": "América Central e Caribe",
+      "countries": [
+        {"code": "BZ", "name": "Belize", "status": "document_only", "provider": "Belize CAA", "notes": "AIP em PDF."},
+        {"code": "GT", "name": "Guatemala", "status": "document_only", "provider": "DGAC Guatemala", "notes": "AIP em PDF."},
+        {"code": "HN", "name": "Honduras", "status": "document_only", "provider": "AHAC", "notes": "AIP em PDF."},
+        {"code": "SV", "name": "El Salvador", "status": "document_only", "provider": "AAC", "notes": "AIP em PDF."},
+        {"code": "NI", "name": "Nicarágua", "status": "document_only", "provider": "INAC", "notes": "AIP em PDF."},
+        {"code": "CR", "name": "Costa Rica", "status": "document_only", "provider": "DGAC Costa Rica", "notes": "AIP em PDF."},
+        {"code": "PA", "name": "Panamá", "status": "document_only", "provider": "AAC Panamá", "notes": "AIP em PDF."},
+        {"code": "CU", "name": "Cuba", "status": "document_only", "provider": "IACC", "notes": "AIP em PDF."},
+        {"code": "DO", "name": "República Dominicana", "status": "document_only", "provider": "IDAC", "notes": "AIP em PDF."},
+        {"code": "HT", "name": "Haiti", "status": "document_only", "provider": "OFNAC", "notes": "AIP em PDF."},
+        {"code": "JM", "name": "Jamaica", "status": "document_only", "provider": "JCAA", "notes": "AIP em PDF."},
+        {"code": "TT", "name": "Trinidad e Tobago", "status": "document_only", "provider": "TTCAA", "notes": "AIP em PDF."},
+        {"code": "BS", "name": "Bahamas", "status": "document_only", "provider": "BCAA", "notes": "AIP em PDF."},
+        {"code": "BB", "name": "Barbados", "status": "document_only", "provider": "BCAD", "notes": "AIP em PDF."}
+      ]
+    },
+    {
+      "code": "EU",
+      "name": "Europa",
+      "countries": [
+        {"code": "AT", "name": "Áustria", "status": "available", "provider": "open flightmaps", "notes": "Sobreposição VFR OFM."},
+        {"code": "BE", "name": "Bélgica", "status": "available", "provider": "open flightmaps", "notes": "Sobreposição VFR OFM."},
+        {"code": "BG", "name": "Bulgária", "status": "available", "provider": "open flightmaps", "notes": "Sobreposição VFR OFM."},
+        {"code": "CH", "name": "Suíça", "status": "available", "provider": "open flightmaps", "notes": "Sobreposição VFR OFM."},
+        {"code": "CZ", "name": "Chéquia", "status": "available", "provider": "open flightmaps", "notes": "Sobreposição VFR OFM."},
+        {"code": "DE", "name": "Alemanha", "status": "available", "provider": "open flightmaps", "notes": "Sobreposição VFR OFM."},
+        {"code": "DK", "name": "Dinamarca", "status": "available", "provider": "open flightmaps", "notes": "Sobreposição VFR OFM."},
+        {"code": "ES", "name": "Espanha", "status": "available", "provider": "ENAIRE / Insignia", "notes": "WMS oficial do AIS espanhol; VFR500 também em GeoTIFF gratuito."},
+        {"code": "FI", "name": "Finlândia", "status": "available", "provider": "open flightmaps", "notes": "Sobreposição VFR OFM."},
+        {"code": "FR", "name": "França", "status": "available", "provider": "open flightmaps", "notes": "Sobreposição VFR OFM."},
+        {"code": "GR", "name": "Grécia", "status": "available", "provider": "open flightmaps", "notes": "Sobreposição VFR OFM."},
+        {"code": "HR", "name": "Croácia", "status": "available", "provider": "open flightmaps", "notes": "Sobreposição VFR OFM."},
+        {"code": "HU", "name": "Hungria", "status": "available", "provider": "open flightmaps", "notes": "Sobreposição VFR OFM."},
+        {"code": "IT", "name": "Itália", "status": "available", "provider": "open flightmaps", "notes": "Sobreposição VFR OFM."},
+        {"code": "LI", "name": "Liechtenstein", "status": "available", "provider": "open flightmaps", "notes": "Coberto pela folha suíça (LSAS)."},
+        {"code": "LU", "name": "Luxemburgo", "status": "available", "provider": "open flightmaps", "notes": "Coberto pela folha belga (EBBU)."},
+        {"code": "NL", "name": "Países Baixos", "status": "available", "provider": "open flightmaps", "notes": "Sobreposição VFR OFM."},
+        {"code": "PL", "name": "Polônia", "status": "available", "provider": "open flightmaps", "notes": "Sobreposição VFR OFM."},
+        {"code": "RO", "name": "Romênia", "status": "available", "provider": "open flightmaps", "notes": "Sobreposição VFR OFM."},
+        {"code": "SE", "name": "Suécia", "status": "available", "provider": "open flightmaps", "notes": "Sobreposição VFR OFM."},
+        {"code": "SI", "name": "Eslovênia", "status": "available", "provider": "open flightmaps", "notes": "Sobreposição VFR OFM."},
+        {"code": "GB", "name": "Reino Unido", "status": "licensed", "provider": "NATS AIS", "notes": "Cartas VFR 1:500k/1:250k/1:50k vendidas em papel por NATS/stockists; AIP e datasets digitais (AIXM/KML/CSV) gratuitos, mas sem tiles raster públicos."},
+        {"code": "IE", "name": "Irlanda", "status": "document_only", "provider": "IAA", "notes": "AIP em PDF."},
+        {"code": "PT", "name": "Portugal", "status": "document_only", "provider": "NAV Portugal", "notes": "AIP em PDF; sem WMS público."},
+        {"code": "NO", "name": "Noruega", "status": "licensed", "provider": "Avinor", "notes": "Cartas ICAO 1:500.000 em PDF/GeoTIFF sob contrato de uso."},
+        {"code": "IS", "name": "Islândia", "status": "document_only", "provider": "Isavia", "notes": "AIP em PDF."},
+        {"code": "EE", "name": "Estônia", "status": "document_only", "provider": "EANS", "notes": "AIP em PDF."},
+        {"code": "LV", "name": "Letônia", "status": "document_only", "provider": "LGS", "notes": "AIP em PDF."},
+        {"code": "LT", "name": "Lituânia", "status": "document_only", "provider": "Oro Navigacija", "notes": "AIP em PDF."},
+        {"code": "MT", "name": "Malta", "status": "document_only", "provider": "Malta AIS", "notes": "AIP em PDF."},
+        {"code": "RS", "name": "Sérvia", "status": "document_only", "provider": "SMATSA", "notes": "AIP em PDF."},
+        {"code": "BA", "name": "Bósnia", "status": "document_only", "provider": "BHANSA", "notes": "AIP em PDF."},
+        {"code": "ME", "name": "Montenegro", "status": "document_only", "provider": "SMATSA", "notes": "AIP em PDF."},
+        {"code": "MK", "name": "Macedônia do Norte", "status": "document_only", "provider": "M-NAV", "notes": "AIP em PDF."},
+        {"code": "AL", "name": "Albânia", "status": "document_only", "provider": "Albcontrol", "notes": "AIP em PDF."},
+        {"code": "XK", "name": "Kosovo", "status": "document_only", "provider": "Kosovo AIS", "notes": "AIP em PDF."},
+        {"code": "UA", "name": "Ucrânia", "status": "document_only", "provider": "UkSATSE", "notes": "AIP em PDF; acesso afetado pelo conflito."},
+        {"code": "MD", "name": "Moldávia", "status": "document_only", "provider": "MoldATSA", "notes": "AIP em PDF."},
+        {"code": "TR", "name": "Turquia", "status": "document_only", "provider": "DHMİ", "notes": "AIP em PDF."},
+        {"code": "RU", "name": "Rússia", "status": "restricted", "provider": "Rosaviatsia", "notes": "AIP e cartas sem distribuição pública irrestrita."}
+      ]
+    },
+    {
+      "code": "AF",
+      "name": "África",
+      "countries": [
+        {"code": "ZA", "name": "África do Sul", "status": "licensed", "provider": "NGI / SACAA", "notes": "WAC 1:500.000 e 1:1.000.000 produzidas pelo NGI; sem tiles públicos. ATNS publica KMZ de espaço aéreo, não carta."},
+        {"code": "NA", "name": "Namíbia", "status": "document_only", "provider": "Namibia CAA", "notes": "AIP em PDF; WAC sul-africana cobre parte do território."},
+        {"code": "EG", "name": "Egito", "status": "document_only", "provider": "NANSC", "notes": "AIP em PDF."},
+        {"code": "MA", "name": "Marrocos", "status": "document_only", "provider": "ONDA", "notes": "AIP em PDF."},
+        {"code": "DZ", "name": "Argélia", "status": "document_only", "provider": "ENNA", "notes": "AIP em PDF."},
+        {"code": "TN", "name": "Tunísia", "status": "document_only", "provider": "OACA", "notes": "AIP em PDF."},
+        {"code": "LY", "name": "Líbia", "status": "document_only", "provider": "Libyan CAA", "notes": "AIP em PDF."},
+        {"code": "KE", "name": "Quênia", "status": "document_only", "provider": "KCAA", "notes": "AIP em PDF."},
+        {"code": "NG", "name": "Nigéria", "status": "document_only", "provider": "NAMA", "notes": "AIP em PDF."},
+        {"code": "GH", "name": "Gana", "status": "document_only", "provider": "GCAA Ghana", "notes": "AIP em PDF."},
+        {"code": "ET", "name": "Etiópia", "status": "document_only", "provider": "ECAA", "notes": "AIP em PDF."},
+        {"code": "TZ", "name": "Tanzânia", "status": "document_only", "provider": "TCAA", "notes": "AIP em PDF."},
+        {"code": "MZ", "name": "Moçambique", "status": "document_only", "provider": "IACM", "notes": "AIP em PDF."},
+        {"code": "AO", "name": "Angola", "status": "document_only", "provider": "ENANA", "notes": "AIP em PDF."},
+        {"code": "SN", "name": "Senegal", "status": "document_only", "provider": "ANACIM", "notes": "AIP em PDF."}
+      ]
+    },
+    {
+      "code": "AS",
+      "name": "Ásia",
+      "countries": [
+        {"code": "JP", "name": "Japão", "status": "restricted", "provider": "AIS JAPAN / JCAB", "notes": "AIP e AIView exigem conta; ENRC/ARC em PDF e papel."},
+        {"code": "CN", "name": "China", "status": "restricted", "provider": "CAAC", "notes": "AIP e cartas não são públicas."},
+        {"code": "KR", "name": "Coreia do Sul", "status": "document_only", "provider": "KAC", "notes": "AIP em PDF; sem camada pública."},
+        {"code": "IN", "name": "Índia", "status": "document_only", "provider": "AAI / Survey of India", "notes": "eAIP público em PDF; cartas FIR/TMA/ENR vendidas. WAC de 3 folhas em download gratuito, não tiled."},
+        {"code": "PK", "name": "Paquistão", "status": "document_only", "provider": "CAA Pakistan", "notes": "AIP em PDF."},
+        {"code": "BD", "name": "Bangladesh", "status": "document_only", "provider": "CAAB", "notes": "AIP em PDF."},
+        {"code": "LK", "name": "Sri Lanka", "status": "document_only", "provider": "CAASL", "notes": "AIP em PDF."},
+        {"code": "TH", "name": "Tailândia", "status": "document_only", "provider": "AEROTHAI", "notes": "AIP em PDF."},
+        {"code": "VN", "name": "Vietnã", "status": "document_only", "provider": "VATM", "notes": "AIP em PDF."},
+        {"code": "MY", "name": "Malásia", "status": "document_only", "provider": "CAAM", "notes": "AIP em PDF."},
+        {"code": "SG", "name": "Singapura", "status": "document_only", "provider": "CAAS", "notes": "AIP em PDF."},
+        {"code": "ID", "name": "Indonésia", "status": "document_only", "provider": "AirNav Indonesia", "notes": "AIP em PDF."},
+        {"code": "PH", "name": "Filipinas", "status": "document_only", "provider": "CAAP", "notes": "AIP em PDF."},
+        {"code": "SA", "name": "Arábia Saudita", "status": "document_only", "provider": "GACA", "notes": "AIP em PDF."},
+        {"code": "AE", "name": "Emirados Árabes", "status": "document_only", "provider": "GCAA UAE", "notes": "AIP em PDF."},
+        {"code": "QA", "name": "Catar", "status": "document_only", "provider": "QCAA", "notes": "AIP em PDF."},
+        {"code": "IL", "name": "Israel", "status": "document_only", "provider": "CAA Israel", "notes": "AIP em PDF."},
+        {"code": "JO", "name": "Jordânia", "status": "document_only", "provider": "CARc", "notes": "AIP em PDF."},
+        {"code": "LB", "name": "Líbano", "status": "document_only", "provider": "DGCA Lebanon", "notes": "AIP em PDF."},
+        {"code": "IR", "name": "Irã", "status": "restricted", "provider": "CAO Iran", "notes": "AIP sem distribuição pública irrestrita."},
+        {"code": "IQ", "name": "Iraque", "status": "document_only", "provider": "ICAA", "notes": "AIP em PDF."}
+      ]
+    },
+    {
+      "code": "OC",
+      "name": "Oceania",
+      "countries": [
+        {"code": "AU", "name": "Austrália", "status": "licensed", "provider": "Airservices Australia", "notes": "VFR/IFR e WAC em GeoTIFF/PDF no Data.Airservices por AUD 5.000 + royalties; sem WMS/XYZ público."},
+        {"code": "NZ", "name": "Nova Zelândia", "status": "licensed", "provider": "Aeropath / Airways", "notes": "VNC/VPC 1:1M/1:500k/1:250k vendidas pela Aeropath; AIP em PDF gratuito, sem tiles georreferenciados."},
+        {"code": "FJ", "name": "Fiji", "status": "document_only", "provider": "CAAF", "notes": "AIP em PDF."},
+        {"code": "PG", "name": "Papua-Nova Guiné", "status": "document_only", "provider": "PNG CAA", "notes": "AIP em PDF."},
+        {"code": "NC", "name": "Nova Caledônia", "status": "document_only", "provider": "SIA / DGAC", "notes": "Cartas PDF."},
+        {"code": "PF", "name": "Polinésia Francesa", "status": "document_only", "provider": "SIA / DGAC", "notes": "Cartas PDF."}
+      ]
+    }
+  ]
+}

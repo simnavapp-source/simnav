@@ -75,7 +75,13 @@ procedimentos (SID, STAR e aproximação), e acompanha as estimativas.
 - **Combustível**: o resumo considera táxi, subida, cruzeiro, descida, reserva e
   contingência, conforme o perfil de aeronave.
 - **Relevo**: a análise de relevo estima altitudes mínimas na faixa lateral do
-  plano. Não substitui MORA/MEA oficiais.
+  plano. Não substitui MORA/MEA oficiais. Em **Configurações → Análise de
+  relevo** você escolhe entre a base automática, a base local offline e a
+  consulta online. Para instalar a base local, use
+  `python scripts/install_terrain_base.py --region brazil` (Brasil) ou
+  `python scripts/install_terrain_base.py` (mundo). A opção `--polar` inclui
+  os tiles GLOBE para latitudes acima de 84°. O resumo do perfil mostra qual
+  fonte foi usada.
 - **OFP**: o painel de detalhes mostra o OFP importado e permite imprimir.
 
 ## Painel de Voo

@@ -43,7 +43,10 @@ NAV_TYPE_IMPORTANCE = {
 KNOWN_LAYERS = tuple(GATES)
 GRID_CELL = 5.0
 # Mude ao alterar o esquema das feições (ex.: campo de importância).
-GRID_VERSION = 5
+# v6: aeroportos passaram a expor rwy_ft/surface para a adequação ETOPS.
+GRID_VERSION = 6
+# Gerações persistentes do navgrid mantidas (cada arquivo fica em ~40 MB).
+NAVGRID_KEEP = 3
 _QUERY_CACHE = OrderedDict()
 _QUERY_CACHE_LIMIT = 64
 _GRID_CACHE = {}
@@ -224,7 +227,32 @@ def _airport_importance(airport, airports_db):
     return base + real * 12 + rwys + scheduled * 2
 
 
+def _airport_runway_summary(airport, airports_db=None):
+    """Maior pista ativa (ft) e superfície, quando o OurAirports tem o dado.
+
+    O apt.dat/X-Plane usado pelo navdata só traz as cabeceiras; comprimento e
+    superfície vêm do índice OurAirports. Quando não há registro, devolve 0/""
+    para o frontend tratar como "não verificado" em vez de inventar valores.
+    """
+    if airports_db is None:
+        return 0.0, ""
+    icao = str(getattr(airport, "icao", "") or "").upper()
+    rows = (getattr(airports_db, "runways", {}) or {}).get(icao) or []
+    best_ft = 0.0
+    best_surface = ""
+    for row in rows:
+        try:
+            length_ft = float((row or {}).get("length_ft") or 0)
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if length_ft > best_ft:
+            best_ft = length_ft
+            best_surface = str((row or {}).get("surface") or "")
+    return best_ft, best_surface
+
+
 def _airport_feature(airport, airports_db=None):
+    rwy_ft, surface = _airport_runway_summary(airport, airports_db)
     return {
         "id": airport.icao,
         "name": airport.name,
@@ -232,6 +260,8 @@ def _airport_feature(airport, airports_db=None):
         "lon": airport.lon,
         "elev": airport.elevation_ft,
         "rwys": len(airport.runways),
+        "rwy_ft": rwy_ft,
+        "surface": surface,
         "type": getattr(airport, "type", "") or "",
         "importance": _airport_importance(airport, airports_db),
     }
@@ -373,14 +403,51 @@ def build_geo_index(navdb, persist=True, airports_db=None):
     return payload
 
 
+def _airport_cache_signature(airports_db):
+    """Assinatura estável do ourairports, sem o timestamp de carregamento.
+
+    `loaded_at` muda a cada start; usá-lo na chave do arquivo fazia o cache
+    persistente nunca ser reaproveitado e acumular uma geração órfã por boot.
+    """
+    if airports_db is None:
+        return ""
+    parts = []
+    cache_dir = getattr(airports_db, "cache_dir", None)
+    if cache_dir:
+        for name in ("airports.csv", "runways.csv", "airport-frequencies.csv"):
+            try:
+                stat = (Path(cache_dir) / name).stat()
+            except OSError:
+                continue
+            parts.append(f"{name}:{int(stat.st_mtime)}:{stat.st_size}")
+    if not parts:
+        # Sem os CSVs (ex.: fixtures), cai para a contagem — ainda estável.
+        parts.append(f"airports:{len(getattr(airports_db, 'airports', ()) or ())}")
+    return "|ourairports:" + ",".join(parts)
+
+
+def _prune_grid_files(cache_dir, keep=NAVGRID_KEEP):
+    """Mantém só as `keep` gerações mais recentes do navgrid."""
+    try:
+        files = sorted(
+            Path(cache_dir).glob("navgrid_*.pkl"),
+            key=lambda path: path.stat().st_mtime,
+            reverse=True,
+        )
+    except OSError:
+        return
+    for old in files[keep:]:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+
+
 def _grid_file(navdb, airports_db=None):
     cache_dir = getattr(navdb, "cache_dir", None)
     if not cache_dir:
         return None
-    airport_sig = ""
-    if airports_db is not None:
-        airport_sig = f"|ourairports:{len(getattr(airports_db, 'airports', ()))}:" \
-                      f"{getattr(airports_db, 'loaded_at', None)}"
+    airport_sig = _airport_cache_signature(airports_db)
     signature = "|".join(
         [getattr(navdb, "cycle", ""), f"v{GRID_VERSION}", airport_sig] +
         [f"{path}|{os.path.getmtime(path)}|{os.path.getsize(path)}"
@@ -398,6 +465,7 @@ def _persist_grid(navdb, payload, airports_db=None):
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "wb") as handle:
             pickle.dump(payload, handle, protocol=pickle.HIGHEST_PROTOCOL)
+        _prune_grid_files(path.parent)
     except (OSError, pickle.PickleError, TypeError):
         pass
 
