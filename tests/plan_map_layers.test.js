@@ -48,6 +48,14 @@ ok(app.includes('class="airport-gear-btn pm-external-btn"') &&
   "link externo do chip NATS/PACOTS ausente ou sem rel seguro");
 ok(css.includes(".plan-oceanic-label") && css.includes(".pm-toolbar a.airport-gear-btn"),
   "CSS do overlay/consulta NATS/PACOTS ausente");
+ok(css.includes("--maptool-h: 36px") && css.includes("--maptool-radius: 14px") &&
+  css.includes("--maptool-active: #279653"),
+  "tokens visuais da toolbar (altura, raio e verde ativo) ausentes");
+ok(css.includes("font: 600 12px/1 var(--maptool-font)") &&
+  css.includes("background: var(--maptool-active); border-color: var(--maptool-active-line); color: #fff;"),
+  "toolbar deve usar IBM Plex Sans/600 e preenchimento verde no ativo");
+ok(html.includes("IBM+Plex+Sans") && html.includes("wght@500;600"),
+  "IBM Plex Sans não carregada");
 
 const airways = PLAN_LAYER_DEFS.find((d) => d.id === "airways");
 ok(airways.filter === "airways" && airways.minZoom === 6, "filtro/gate de aerovias ausente");
