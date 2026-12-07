@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -84,10 +85,14 @@ class WeatherRedemetTest(unittest.TestCase):
         self.assertEqual(taf["source"], "redemet")
 
     def test_fetch_metar_prefers_redemet_in_brazil(self):
+        now = datetime.now(timezone.utc).replace(microsecond=0)
         payload = {"status": True, "message": 200, "data": {"data": [{
             "id_localidade": "SBNV",
-            "validade_inicial": "2026-12-04 15:00:00",
-            "mens": "METAR SBNV 041500Z 12007KT 9999 SCT030 29/19 Q1020=",
+            "validade_inicial": now.strftime("%Y-%m-%d %H:%M:%S"),
+            "mens": (
+                "METAR SBNV " + now.strftime("%d%H%M") +
+                "Z 12007KT 9999 SCT030 29/19 Q1020="
+            ),
         }]}}
         stub = StubClient({
             "https://api-redemet.decea.mil.br/mensagens/metar/SBNV": Response(payload)

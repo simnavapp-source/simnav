@@ -26,6 +26,13 @@ TAF_URL = "https://aviationweather.gov/api/data/taf"
 # the latest SPECI) plus a header with the observation date/time.
 NOAA_METAR_URL = "https://tgftp.nws.noaa.gov/data/observations/metar/stations/{icao}.TXT"
 
+# A NOAA station file keeps the last report forever, even after the station
+# stops reporting (PAML's file still contains a May/2014 observation marked
+# "NOSPECI LAST"). Presence of the file therefore does not mean a current METAR
+# exists. Six hours covers stations that report every few hours; anything older
+# is treated as an old observation, never as the current weather.
+MAX_METAR_AGE_SECONDS = 6 * 3600
+
 USER_AGENT = "SimNav/0.1 (flight deck)"
 HEADERS = {"User-Agent": USER_AGENT, "Accept": "application/json"}
 
@@ -304,6 +311,45 @@ def _obs_epoch(metar: Optional[dict]) -> float:
         return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
     except ValueError:
         return 0.0
+
+
+def _metar_age_seconds(metar: Optional[dict], now: Optional[float] = None) -> Optional[float]:
+    """Age of the observation, or ``None`` when the timestamp is unknown."""
+    when = _obs_epoch(metar)
+    if when <= 0:
+        return None
+    current = time.time() if now is None else float(now)
+    return max(0.0, current - when)
+
+
+def _metar_is_fresh(
+    metar: Optional[dict],
+    now: Optional[float] = None,
+    max_age_seconds: float = MAX_METAR_AGE_SECONDS,
+) -> bool:
+    """Whether ``metar`` can be shown as current weather.
+
+    Observations without a timestamp are accepted because the source itself
+    did not provide an age; they are not silently dropped. Timestamped reports
+    older than ``max_age_seconds`` are rejected.
+    """
+    if not metar:
+        return False
+    age = _metar_age_seconds(metar, now)
+    return age is None or age <= max_age_seconds
+
+
+def _distance_nm(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance in nautical miles."""
+    radius_nm = 3440.065
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlambda = math.radians(lon2 - lon1)
+    a = (
+        math.sin(dphi / 2.0) ** 2
+        + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2.0) ** 2
+    )
+    return 2.0 * radius_nm * math.asin(min(1.0, math.sqrt(a)))
 
 
 def _latest_metar(payload) -> Optional[dict]:
@@ -779,7 +825,7 @@ class WeatherClient:
                 self._http(), self.redemet_base, icao,
                 self.redemet_key, self.redemet_timeout,
             )
-            if metar:
+            if metar and _metar_is_fresh(metar):
                 result["metar"] = metar
                 result["available"] = True
                 result["source"] = "REDMET"
@@ -788,7 +834,7 @@ class WeatherClient:
             metar_resp, noaa_resp = await _metar_sources(self._http(), icao)
         except Exception as exc:
             result["error"] = str(exc)
-            if previous:
+            if previous and _metar_is_fresh(previous[1].get("metar")):
                 return previous[1]
             return result
 
@@ -799,13 +845,94 @@ class WeatherClient:
         metar = _newest_metar(awc_metar, noaa_metar)
         if metar and not metar.get("name") and awc_metar:
             metar["name"] = awc_metar.get("name")
+        # NOAA keeps the last observation forever. A station that stopped
+        # reporting years ago (PAML) must not return that file as today's METAR.
+        if metar and not _metar_is_fresh(metar):
+            result["error"] = "stale-observation"
+            result["stale_metar"] = metar
+            if previous and _metar_is_fresh(previous[1].get("metar")):
+                return previous[1]
+            return self._store(self._metar_cache, icao, result)
         result["metar"] = metar
         result["available"] = bool(metar)
         if not metar:
             result["error"] = "no-observation"
-            if previous:
+            if previous and _metar_is_fresh(previous[1].get("metar")):
                 return previous[1]
         return self._store(self._metar_cache, icao, result)
+
+    async def fetch_nearest_metar(
+        self, lat, lon, radius_nm: float = 100.0, exclude=()
+    ) -> Optional[dict]:
+        """Closest fresh METAR around a point, used when the field has none.
+
+        The nearest-station fallback mirrors what reference sites show for
+        airports like PAML: the field itself does not report, so display the
+        closest reporting station and label the distance instead of a fossil
+        observation from the station file.
+        """
+        try:
+            lat = float(lat)
+            lon = float(lon)
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(lat) or not math.isfinite(lon):
+            return None
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            return None
+        radius_nm = max(10.0, min(float(radius_nm or 100.0), 300.0))
+        cache_key = f"@{lat:.2f},{lon:.2f},{radius_nm:.0f}"
+        cached = self._cached_entry(
+            self._metar_cache, cache_key, min(self.metar_cache_seconds, 120)
+        )
+        if cached is not None:
+            return cached
+        dlat = radius_nm / 60.0
+        dlon = radius_nm / (60.0 * max(0.15, math.cos(math.radians(lat))))
+        bbox = (
+            f"{lat - dlat:.4f},{lon - dlon:.4f},"
+            f"{lat + dlat:.4f},{lon + dlon:.4f}"
+        )
+        hours = max(3, int(math.ceil(MAX_METAR_AGE_SECONDS / 3600.0)))
+        try:
+            response = await self._http().get(
+                METAR_URL,
+                params={"bbox": bbox, "format": "json", "hours": hours},
+            )
+        except Exception:
+            return None
+        payload = _json(response) if _ok(response) else None
+        items = payload if isinstance(payload, list) else []
+        excluded = {str(code).strip().upper() for code in (exclude or ()) if code}
+        best = None
+        best_distance = None
+        best_code = None
+        best_name = None
+        for item in items:
+            metar = _metar_dict(item)
+            if not metar or not _metar_is_fresh(metar):
+                continue
+            code = str(item.get("icaoId") or "").strip().upper()
+            if not code or code in excluded:
+                continue
+            try:
+                item_lat = float(item.get("lat"))
+                item_lon = float(item.get("lon"))
+            except (TypeError, ValueError):
+                continue
+            distance = _distance_nm(lat, lon, item_lat, item_lon)
+            if best is None or distance < best_distance:
+                best = metar
+                best_distance = distance
+                best_code = code
+                best_name = item.get("name")
+        if best is None:
+            return None
+        best["station_icao"] = best_code
+        best["station_name"] = best_name
+        best["station_distance_km"] = round(float(best_distance) * 1.852, 1)
+        self._metar_cache[cache_key] = (time.time(), best)
+        return best
 
     async def fetch_taf(self, icao: str, force: bool = False) -> dict:
         icao = (icao or "").strip().upper()
@@ -870,6 +997,8 @@ class WeatherClient:
             "source": metar_data.get("source") or taf_data.get("source") or "AWC/NOAA",
             "error": None,
         }
+        if metar_data.get("stale_metar"):
+            result["stale_metar"] = metar_data.get("stale_metar")
         if not result["available"]:
             result["error"] = (
                 metar_data.get("error") or taf_data.get("error") or "no-observation"

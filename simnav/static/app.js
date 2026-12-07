@@ -35749,16 +35749,26 @@ function meteoResultHtml(payload, opts){
   const refresh = opts.refresh === true;
   const compact = !!opts.compact;
   const blockId = (n) => includeIds ? ` id="meteo-block-${n}"` : "";
-  const metar = payload?.metar;
+  const nearest = payload?.nearest_station || payload?.nearest;
+  const directMetar = payload?.metar;
+  const directRaw = String(directMetar?.raw || directMetar?.rawOb || "");
+  const nearestMetar = nearest?.metar || null;
+  const nearestRaw = String(nearestMetar?.raw || nearestMetar?.rawOb || "");
+  const usingNearest = (!directMetar || !directRaw) && !!nearestRaw;
+  const metar = usingNearest ? nearestMetar : directMetar;
   const taf = payload?.taf;
   const airport = payload?.airport || {};
   const icao = String(payload?.icao || meteoState.icao || "").toUpperCase();
   const raw = String(metar?.raw || metar?.rawOb || "");
   if(!metar || !raw){
-    const nearest = payload?.nearest_station || payload?.nearest;
     const nearMsg = nearest?.icao ? `<div class="meteo-empty" style="padding-top:0">Estação mais próxima: ${escHtml(nearest.icao)}${nearest.distance_km!=null?` (${meteoPtNum(nearest.distance_km,0)} km)`:""}</div>` : "";
     return `<div class="meteo-empty">Sem METAR para ${escHtml(icao || "----")}</div>${nearMsg}`;
   }
+  const stationIcao = String(usingNearest ? (nearest?.icao || metar?.station_icao || "") : icao).toUpperCase() || icao;
+  const fallbackNote = usingNearest
+    ? `<div class="meteo-fallback">${escHtml(icao)} não publica METAR atual; exibindo ${escHtml(stationIcao)}${nearest?.distance_km!=null?` a ${meteoPtNum(nearest.distance_km,0)} km`:""}. Condições no aeródromo podem diferir.</div>`
+    : "";
+
   const dec = meteoDecode(raw, metar);
   const obs = metar.obs_time || metar.reportTime || metar.time;
   const ageMin = meteoAgeMinutes(obs);
@@ -35793,11 +35803,12 @@ function meteoResultHtml(payload, opts){
   return `
     <div class="meteo-title-row"${blockId("title")}>
       <div>
-        <div class="meteo-title">METAR ${escHtml(icao)}${name}</div>
+        <div class="meteo-title">METAR ${escHtml(stationIcao)}${name}</div>
         <div class="meteo-meta"><span>${escHtml(local)}</span><span class="meteo-age ${ageCls}">${escHtml(ageLabel)}</span><span class="meteo-source">Fonte: ${escHtml(sourceText)}</span>${refresh ? `<button data-meteo-refresh id="meteo-refresh" class="meteo-copy" type="button">Atualizar</button>` : ""}</div>
       </div>
     </div>
-    <div class="meteo-rawbox"${blockId("metar")}><div class="meteo-rawbox__head"><span class="meteo-rawbox__title">METAR</span><button class="meteo-copy" type="button" data-copy="${escHtml(raw)}">Copiar</button></div><pre class="meteo-raw">${escHtml(raw)}</pre></div>
+    ${fallbackNote}
+    <div class="meteo-rawbox"${blockId("metar")}><div class="meteo-rawbox__head"><span class="meteo-rawbox__title">METAR${usingNearest?` ${escHtml(stationIcao)}`:""}</span><button class="meteo-copy" type="button" data-copy="${escHtml(raw)}">Copiar</button></div><pre class="meteo-raw">${escHtml(raw)}</pre></div>
     <div class="meteo-indicators"${blockId("indicators")}>
       <div class="meteo-ind meteo-ind--box" data-kind="category"><div class="meteo-ind__band meteo-catbg-${dec.cat}"><div class="meteo-ind__value" style="color:inherit">${dec.cat}</div></div><div class="meteo-ind__sub">${escHtml(advText)}</div></div>
       <div class="meteo-ind meteo-ind--box" data-kind="wx"><div class="meteo-ind__band" style="background:rgba(255,255,255,.12)">${meteoWxIconHtml(raw, dec.wx, dec.clouds, airport.lat, airport.lon, obs)}</div><div class="meteo-ind__sub">${escHtml(cond)}</div><div class="meteo-ind__sub" style="padding-top:0">Temperatura ${dec.temp==null?"--":meteoPtNum(dec.temp,0)+" °C"}${dec.dew!=null?` · Orvalho ${meteoPtNum(dec.dew,0)} °C`:""}</div></div>

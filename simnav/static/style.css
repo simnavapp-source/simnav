@@ -5093,6 +5093,7 @@ select.plan-field {
 .meteo-title{font-size:18px;font-weight:700;color:#f8fafc}
 .meteo-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:#94a3b8;font-size:12px}
 .meteo-source{color:#cbd5e1}
+.meteo-fallback{padding:8px 10px;border-left:3px solid #f59e0b;background:rgba(245,158,11,.08);color:#fcd34d;border-radius:6px;font-size:12px;line-height:1.45}
 .meteo-age{padding:2px 8px;border-radius:999px;font-weight:700;background:rgba(34,197,94,.15);color:#86efac}
 .meteo-age.amber{background:rgba(245,158,11,.18);color:#fcd34d}
 .meteo-age.red{background:rgba(239,68,68,.18);color:#fca5a5}

@@ -1394,13 +1394,34 @@ def build_router(state):
                     "lon": ap.get("lon"),
                     "runways": ap.get("runways") or [],
                 }
-                data["suggested_runway"] = suggest_runway(
-                    metar.get("wind_dir"), metar.get("wind_kt"), ap.get("runways") or [],
-                    roles=roles,
-                )
+                if metar:
+                    data["suggested_runway"] = suggest_runway(
+                        metar.get("wind_dir"), metar.get("wind_kt"), ap.get("runways") or [],
+                        roles=roles,
+                    )
+                else:
+                    # Sem observação local não há vento do campo; a pista é
+                    # calculada no cartão a partir da estação vizinha, quando
+                    # existir, e fica vazia quando não existir.
+                    data["suggested_runway"] = []
+                if not data.get("metar"):
+                    # Estação sem observação atual (ex.: PAML, cujo arquivo NOAA
+                    # parou em 2014). Mostra a estação vizinha mais próxima,
+                    # sempre rotulada com a distância, em vez de um METAR velho.
+                    nearest = await weather.fetch_nearest_metar(
+                        ap.get("lat"), ap.get("lon"), exclude=(ident,)
+                    )
+                    if nearest:
+                        data["nearest_station"] = {
+                            "icao": nearest.get("station_icao"),
+                            "name": nearest.get("station_name"),
+                            "distance_km": nearest.get("station_distance_km"),
+                            "metar": nearest,
+                        }
+                        data["error"] = None
         except Exception:
             pass
-        if not data.get("metar") and not data.get("taf"):
+        if not data.get("metar") and not data.get("taf") and not data.get("nearest_station"):
             data["error"] = data.get("error") or "Sem METAR/TAF para este aeroporto."
         return data
 
