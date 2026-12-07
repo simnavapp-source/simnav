@@ -23,18 +23,18 @@ const channels = (process.env.SIMNAV_CHANNELS || "chrome")
 const results = [];
 
 // Launcher e rail usam a mesma sequência de uso; o clima é aberto pela Pesquisar.
+// O botão Início fica apenas na rail: na tela inicial ele não teria função.
 const LAUNCHER_ICONS = [
   ["Pesquisar", "pesquisar.svg"],
-  ["Plano de Voo", "plano-de-voo.svg"],
   ["Mapa", "mapa.svg"],
+  ["Plano de Voo", "plano-de-voo.svg"],
   ["Painel de Voo", "painel-de-voo.svg"],
-  ["Início", "inicio.svg"],
   ["Configurações", "configuracoes.svg"],
 ];
 const RAIL_ICONS = [
   ["Pesquisar", "pesquisar.svg"],
-  ["Plano de Voo", "plano-de-voo.svg"],
   ["Mapa", "mapa.svg"],
+  ["Plano de Voo", "plano-de-voo.svg"],
   ["Painel de Voo", "painel-de-voo.svg"],
   ["Início", "inicio.svg"],
   ["Configurações", "configuracoes.svg"],
@@ -61,10 +61,12 @@ function assertSourceGuards() {
     !html.includes("?v=icones3") && html.includes("?v=icones4"),
   "as URLs dos ícones precisam de cache-bust novo");
 
+  const launcherFiles = new Set(LAUNCHER_ICONS.map(([, file]) => file));
   for (const [label, file] of ALL_ICONS) {
     const src = `assets/icons/${file}?v=icones4`;
-    assert.strictEqual(html.split(src).length - 1, 2,
-      `${label}: esperado rail + launcher usando ${src}`);
+    const expected = launcherFiles.has(file) ? 2 : 1;
+    assert.strictEqual(html.split(src).length - 1, expected,
+      `${label}: esperado ${expected} uso(s) de ${src}`);
     assert(fs.existsSync(path.join(iconDir, file)), `arquivo ausente: ${file}`);
     assert(html.includes(`aria-label="${label}"`), `rótulo ausente: ${label}`);
   }
@@ -79,8 +81,10 @@ function assertSourceGuards() {
     "o Windy deve manter apenas os atalhos de ICAO e o METAR, sem o botão de centralizar na rota");
   assert(!html.includes('data-route="#/clima"'),
     "o clima não deve mais ocupar um ícone próprio na navegação");
-  assert.deepStrictEqual(LAUNCHER_ICONS.map(([label]) => label), RAIL_ICONS.map(([label]) => label),
-    "launcher e rail precisam usar a mesma sequência");
+  assert.deepStrictEqual(
+    RAIL_ICONS.filter(([, file]) => file !== "inicio.svg").map(([label]) => label),
+    LAUNCHER_ICONS.map(([label]) => label),
+    "o launcher precisa espelhar a rail, sem o botão Início (que fica só na rail)");
 
   assert(html.includes('id="intro-overlay"') && html.includes('id="intro-video"') &&
     html.includes("assets/intro/intro.mp4"),
@@ -99,7 +103,7 @@ function assertSourceGuards() {
     "dados_de_voo.png", "icone-clima.png", "icone-gravador.png", "config.png"]) {
     assert(!html.includes(old), `referência antiga ainda em uso: ${old}`);
   }
-  console.log("OK  Código-fonte: 6 SVG na rail/launcher, clima na Pesquisar, atalhos do Windy, introdução em vídeo e cache ficha14/icones4.");
+  console.log("OK  Código-fonte: Início só na rail, demais SVG na rail/launcher, clima na Pesquisar, atalhos do Windy, introdução em vídeo e cache ficha14/icones4.");
 }
 
 async function runChannel(channel) {
