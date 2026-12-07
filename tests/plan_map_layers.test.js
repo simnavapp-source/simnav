@@ -31,7 +31,7 @@ const { PLAN_LAYER_DEFS, PLAN_WEATHER_DEFS, pmIcon, PLAN_ICON_PATHS } = context.
 
 const expectedIds = [
   "route", "etops", "airports", "navaids", "ndb", "fixes", "ruler", "airways",
-  "oceanic", "fir", "uir", "theme",
+  "oceanic", "fir", "uir", "airspace", "theme",
 ];
 ok(PLAN_LAYER_DEFS.length === expectedIds.length, "quantidade de chips diferente do esperado");
 ok(expectedIds.every((id) => PLAN_LAYER_DEFS.some((d) => d.id === id)), "chips obrigatórios ausentes");
@@ -65,8 +65,8 @@ ok(app.includes('setupMapToolbarDock($("map-layers"), "map")') &&
 const airways = PLAN_LAYER_DEFS.find((d) => d.id === "airways");
 ok(airways.filter === "airways" && airways.minZoom === 6, "filtro/gate de aerovias ausente");
 ok(
-  PLAN_LAYER_DEFS.filter((d) => ["nav", "vector"].includes(d.kind)).length === 9,
-  "grupos vetoriais esperados: etops, oceanic, airports, navaids, ndb, fixes, airways, fir, uir"
+  PLAN_LAYER_DEFS.filter((d) => ["nav", "vector"].includes(d.kind)).length === 10,
+  "grupos vetoriais esperados: etops, oceanic, airports, navaids, ndb, fixes, airways, fir, uir, airspace"
 );
 ok(!PLAN_LAYER_DEFS.some((d) => d.id === "procedures"),
   "SID/STAR não é chip de camada; o overlay segue o procedimento escolhido");
@@ -265,6 +265,34 @@ if (fs.existsSync(firPath)) {
   ok(fir.features.every((f) => f.geometry && /Polygon/.test(f.geometry.type)), "geometria FIR/UIR inválida");
 }
 ok(fs.existsSync(path.join(root, "simnav", "static", "data", "README.md")), "attribution do GeoJSON ausente");
+
+// Espaços aéreos: camada própria com snapshot DECEA, tipificação e filtro.
+ok(app.includes("const airspaceBR = {") && app.includes('fetch("data/airspaces-br.json")'),
+  "camada de espaços aéreos/DECEA não carregada");
+ok(app.includes("AIRSPACE_TYPES") && app.includes("AIRSPACE_DEFAULT_TYPES") &&
+  app.includes("data-airspace-filter-gear") && app.includes("airspace-pop"),
+  "tipificação/filtro/popup dos espaços aéreos ausentes");
+ok(html.includes("data-airspace-toggle") && html.includes("data-airspace-filter-gear"),
+  "chips de espaços aéreos ausentes no mapa principal");
+ok(css.includes(".airspace-filter-pop") && css.includes(".airspace-pop__grid"),
+  "visual do filtro/popup de espaços aéreos ausente");
+const airspacePath = path.join(root, "simnav", "static", "data", "airspaces-br.json");
+ok(fs.existsSync(airspacePath), "arquivo simnav/static/data/airspaces-br.json ausente");
+if (fs.existsSync(airspacePath)) {
+  const airspaces = JSON.parse(fs.readFileSync(airspacePath, "utf8"));
+  ok(airspaces.type === "FeatureCollection" && airspaces.features.length > 1000,
+    "GeoJSON de espaços aéreos inesperado");
+  ok(["FIR", "TMA", "CTR", "CTA", "ATZ", "P", "R", "D", "ADIZ"].every(
+    (code) => airspaces.counts && airspaces.counts[code] > 0),
+  "tipos essenciais de espaço aéreo ausentes");
+  ok(airspaces.features.every((f) => f.properties && f.properties.p &&
+    f.properties.id && f.properties.lo && f.properties.hi && Array.isArray(f.properties.b)),
+  "feição de espaço aéreo sem tipificação/limites/bbox");
+  ok(airspaces.features.every((f) => f.geometry && f.geometry.type === "Polygon"),
+    "geometria de espaço aéreo inválida");
+  ok(airspaces.disclaimer && /classe ICAO/i.test(airspaces.disclaimer),
+    "ressalva da classe ICAO ausente no snapshot");
+}
 
 // Camadas meteorológicas: apenas fontes 100% gratuitas, sem itens bloqueados.
 const activeWeather = PLAN_WEATHER_DEFS.filter((d) => d.group === "active");

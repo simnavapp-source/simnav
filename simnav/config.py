@@ -794,6 +794,7 @@ DEFAULT_CONFIG = {
         "simulate_track_speed_kt": 480,
         "head_up": False,
         "navaid_range_nm": None,
+        "airspace_layer": False,
         "zoom_readout": True,
         "layers": {"airports": True, "navaids": True, "fixes": True, "airways": True},
     },

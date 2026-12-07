@@ -2234,6 +2234,9 @@ const state = {
   rwRunways: [],
   mapMode: "north",
   mapLayers: { airports: true, navaids: true, fixes: true, airways: true },
+  airspaceOn: false,
+  airspaceUserSet: false,
+  airspaceLayer: null,
   airportFilter: AIRPORT_FILTER_IDS.slice(),
   navLayers: {},
   navaidRangeNm: loadNavaidRangePref(),
@@ -4083,7 +4086,7 @@ function setupMapToolbarDock(host, placement) {
   // botão âncora desapareça quando o mouse sai para interagir com o popover.
   host.addEventListener("click", (ev) => {
     if (ev.target.closest(".maptool-toggle")) return;
-    if (!ev.target.closest("[data-airport-filter-gear], [data-navaid-filter-gear], [data-awy-legend]")) return;
+    if (!ev.target.closest("[data-airport-filter-gear], [data-navaid-filter-gear], [data-airspace-filter-gear], [data-awy-legend]")) return;
     host._maptoolPinned = true;
     setMapToolbarOpen(host, true);
   });
@@ -4093,6 +4096,440 @@ function setupMapToolbarDock(host, placement) {
     if (ev.target.closest(".airport-filter-pop, .awy-legend-pop, .leaflet-popup, .plan-context-menu")) return;
     host._maptoolPinned = false;
     setMapToolbarOpen(host, false);
+  });
+}
+
+// ---------- Espaços aéreos do Brasil (DECEA GeoAISWEB) ----------------------
+// Snapshot local gerado por scripts/build_airspaces_br.py. A camada é própria,
+// fora do /api/navdata/geo: FIR/TMA/CTR vêm do GeoAISWEB e não do navdata.
+// A classe ICAO A-G não é publicada nessa base do DECEA; o popup diz isso em
+// vez de inferir uma classe que o piloto não pode confirmar no AIP.
+const AIRSPACE_TYPES = {
+  FIR: { label: "FIR", desc: "Região de Informação de Voo", color: "#3b82f6", fill: "#3b82f6", weight: 1.8, fillOpacity: 0.045, minZoom: 0, cat: "Controlado" },
+  UIR: { label: "UIR", desc: "Região de Informação de Voo Superior", color: "#8b5cf6", fill: "#8b5cf6", weight: 1.5, fillOpacity: 0.035, minZoom: 0, dash: "7 4", cat: "Controlado" },
+  UTA: { label: "UTA", desc: "Área de Controle Superior", color: "#a78bfa", fill: "#a78bfa", weight: 1.4, fillOpacity: 0.05, minZoom: 0, dash: "5 3", cat: "Controlado" },
+  CTA: { label: "CTA", desc: "Área de Controle", color: "#14b8a6", fill: "#14b8a6", weight: 1.2, fillOpacity: 0.055, minZoom: 4, cat: "Controlado" },
+  TMA: { label: "TMA", desc: "Área de Controle Terminal", color: "#0ea5e9", fill: "#0ea5e9", weight: 1.2, fillOpacity: 0.07, minZoom: 5, cat: "Controlado" },
+  CTR: { label: "CTR", desc: "Zona de Controle", color: "#22d3ee", fill: "#22d3ee", weight: 1.1, fillOpacity: 0.08, minZoom: 6, cat: "Controlado" },
+  ATZ: { label: "ATZ", desc: "Zona de Tráfego de Aeródromo", color: "#84cc16", fill: "#84cc16", weight: 1.1, fillOpacity: 0.09, minZoom: 6, cat: "Controlado" },
+  P: { label: "P", desc: "Área Proibida", color: "#ef4444", fill: "#ef4444", weight: 1.2, fillOpacity: 0.13, minZoom: 6, cat: "Condicionado" },
+  R: { label: "R", desc: "Área Restrita", color: "#f97316", fill: "#f97316", weight: 1.1, fillOpacity: 0.1, minZoom: 6, cat: "Condicionado" },
+  D: { label: "D", desc: "Área Perigosa", color: "#eab308", fill: "#eab308", weight: 1, fillOpacity: 0.09, minZoom: 6, cat: "Condicionado" },
+  ADIZ: { label: "ADIZ", desc: "Zona de Identificação de Defesa Aérea", color: "#e11d48", fill: "#e11d48", weight: 1.4, fillOpacity: 0.035, minZoom: 0, dash: "9 5", cat: "Defesa" },
+  SECTOR: { label: "Setor", desc: "Setor ATC", color: "#64748b", fill: "#64748b", weight: 1, fillOpacity: 0.03, minZoom: 7, dash: "4 4", cat: "Outros" },
+  OTHER: { label: "Outros", desc: "Outras áreas do GeoAISWEB", color: "#94a3b8", fill: "#94a3b8", weight: 1, fillOpacity: 0.04, minZoom: 7, cat: "Outros" },
+  PART: { label: "Parte", desc: "Parte de espaço aéreo", color: "#fb7185", fill: "#fb7185", weight: 1, fillOpacity: 0.06, minZoom: 7, cat: "Outros" },
+  AMA: { label: "AMA", desc: "Área Mínima de Área", color: "#475569", fill: "#475569", weight: 0.8, fillOpacity: 0.02, minZoom: 8, cat: "Outros" },
+};
+const AIRSPACE_TYPE_ORDER = Object.keys(AIRSPACE_TYPES);
+const AIRSPACE_CATEGORIES = ["Controlado", "Condicionado", "Defesa", "Outros"];
+const AIRSPACE_DEFAULT_TYPES = ["FIR", "UIR", "UTA", "CTA", "TMA", "CTR", "ATZ", "P", "R", "D", "ADIZ"];
+const AIRSPACE_STORAGE_KEY = "simnav.airspaceTypes.v1";
+
+function loadAirspaceTypes() {
+  try {
+    const raw = localStorage.getItem(AIRSPACE_STORAGE_KEY);
+    if (!raw) return new Set(AIRSPACE_DEFAULT_TYPES);
+    const list = JSON.parse(raw);
+    if (!Array.isArray(list)) return new Set(AIRSPACE_DEFAULT_TYPES);
+    return new Set(list.filter((code) => AIRSPACE_TYPES[code]));
+  } catch (e) {
+    return new Set(AIRSPACE_DEFAULT_TYPES);
+  }
+}
+
+function airspaceTypeDef(code) {
+  return AIRSPACE_TYPES[code] || AIRSPACE_TYPES.OTHER;
+}
+
+const airspaceBR = {
+  data: null,
+  loading: null,
+  types: loadAirspaceTypes(),
+  contexts: {},
+  filterPopover: null,
+
+  load() {
+    if (this.data) return Promise.resolve(this.data);
+    if (this.loading) return this.loading;
+    this.loading = fetch("data/airspaces-br.json")
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
+      .then((json) => {
+        this.data = json;
+        this.loading = null;
+        clearFeatureWarning("airspaceBR");
+        this.refreshFilterPopover();
+        return json;
+      })
+      .catch((error) => {
+        this.loading = null;
+        setFeatureWarning(
+          "airspaceBR",
+          "Espaços aéreos indisponíveis: o snapshot local do DECEA não pôde ser lido."
+        );
+        throw error;
+      });
+    return this.loading;
+  },
+
+  attach(key, map, group) {
+    if (!map || !group) return;
+    this.detach(key);
+    const renderer = L.canvas({ padding: 0.4 });
+    const onMove = () => this.schedule(key);
+    const ctx = {
+      map,
+      group,
+      renderer,
+      enabled: false,
+      timer: null,
+      rendered: 0,
+      // Área já desenhada com folga e zoom correspondente: um pan pequeno
+      // (inclusive o autoPan do popup) não precisa limpar e redesenhar tudo.
+      zoom: null,
+      cover: null,
+      dirty: true,
+      handlers: [["moveend", onMove], ["zoomend", onMove]],
+    };
+    ctx.handlers.forEach(([event, fn]) => { try { map.on(event, fn); } catch (e) {} });
+    this.contexts[key] = ctx;
+  },
+
+  detach(key) {
+    const ctx = this.contexts[key];
+    if (!ctx) return;
+    if (ctx.timer) clearTimeout(ctx.timer);
+    ctx.handlers.forEach(([event, fn]) => {
+      try { ctx.map.off(event, fn); } catch (e) {}
+    });
+    try { ctx.group.clearLayers(); } catch (e) {}
+    delete this.contexts[key];
+  },
+
+  setEnabled(key, on) {
+    const ctx = this.contexts[key];
+    if (!ctx) return;
+    const next = !!on;
+    if (ctx.enabled === next) {
+      if (next) this.schedule(key);
+      return;
+    }
+    ctx.enabled = next;
+    if (!next) {
+      if (ctx.timer) clearTimeout(ctx.timer);
+      ctx.timer = null;
+      ctx.rendered = 0;
+      ctx.zoom = null;
+      ctx.cover = null;
+      ctx.dirty = true;
+      try { ctx.group.clearLayers(); } catch (e) {}
+      return;
+    }
+    ctx.dirty = true;
+    this.load()
+      .then(() => { if (ctx.enabled) this.schedule(key); })
+      .catch(() => {});
+  },
+
+  schedule(key, force) {
+    const ctx = this.contexts[key];
+    if (!ctx || !ctx.enabled) return;
+    if (force) ctx.dirty = true;
+    // Se o viewport atual ainda cabe na área desenhada (com folga), deixa as
+    // camadas como estão. Sem isso o autoPan do popup fecharia o próprio popup.
+    if (!ctx.dirty && ctx.cover && ctx.zoom === ctx.map.getZoom() &&
+        ctx.cover.contains(ctx.map.getBounds())) return;
+    if (ctx.timer) clearTimeout(ctx.timer);
+    ctx.timer = setTimeout(() => {
+      ctx.timer = null;
+      this.render(key);
+    }, 160);
+  },
+
+  render(key) {
+    const ctx = this.contexts[key];
+    if (!ctx || !ctx.enabled || !ctx.map || !ctx.group) return;
+    if (!this.data) {
+      this.load().then(() => { if (ctx.enabled) this.schedule(key); }).catch(() => {});
+      return;
+    }
+    const zoom = ctx.map.getZoom();
+    // Desenha uma margem além do viewport para que pequenos pans (e o autoPan
+    // do popup) não descubram buracos nem forcem um redesenho.
+    const bounds = ctx.map.getBounds().pad(0.35);
+    const west = bounds.getWest();
+    const east = bounds.getEast();
+    const south = bounds.getSouth();
+    const north = bounds.getNorth();
+    const wholeWorld = east - west >= 360;
+    const selected = [];
+    this.data.features.forEach((feature) => {
+      const props = feature.properties || {};
+      const def = AIRSPACE_TYPES[props.p];
+      if (!def || !this.types.has(props.p) || zoom < def.minZoom) return;
+      const box = props.b;
+      if (!Array.isArray(box) || box.length < 4) return;
+      if (!wholeWorld && (box[2] < west || box[0] > east ||
+          box[3] < south || box[1] > north)) return;
+      selected.push(feature);
+    });
+    // Se um popup está aberto e o autoPan obrigou um redesenho, reabre o
+    // mesmo espaço aéreo depois de recriar as camadas.
+    const openPopups = [];
+    ctx.group.eachLayer((groupLayer) => {
+      if (typeof groupLayer.eachLayer !== "function") return;
+      groupLayer.eachLayer((layer) => {
+        if (layer.isPopupOpen && layer.isPopupOpen() && layer.feature) {
+          const props = layer.feature.properties || {};
+          openPopups.push({ id: props.id, p: props.p });
+        }
+      });
+    });
+    ctx.group.clearLayers();
+    ctx.rendered = selected.length;
+    ctx.zoom = zoom;
+    ctx.cover = bounds;
+    ctx.dirty = false;
+    if (!selected.length) return;
+    const geoLayer = L.geoJSON({ type: "FeatureCollection", features: selected }, {
+      renderer: ctx.renderer,
+      style: (feature) => this.styleFor(feature.properties.p),
+      onEachFeature: (feature, layer) => {
+        const props = feature.properties || {};
+        layer.bindPopup(() => this.popupHtml(props), {
+          maxWidth: 360,
+          className: "airspace-popup",
+          autoPan: true,
+        });
+        if (zoom >= 7) {
+          layer.bindTooltip(this.shortLabel(props), {
+            className: "plan-nav-tip airspace-tip",
+            sticky: true,
+            direction: "top",
+          });
+        }
+      },
+    }).addTo(ctx.group);
+    if (openPopups.length) {
+      let reopened = false;
+      geoLayer.eachLayer((layer) => {
+        if (reopened || !layer.feature) return;
+        const props = layer.feature.properties || {};
+        if (openPopups.some((o) => o.id === props.id && o.p === props.p)) {
+          reopened = true;
+          layer.openPopup();
+        }
+      });
+    }
+  },
+
+  styleFor(code) {
+    const def = airspaceTypeDef(code);
+    return {
+      color: def.color,
+      weight: def.weight,
+      opacity: 0.9,
+      fillColor: def.fill,
+      fillOpacity: def.fillOpacity,
+      dashArray: def.dash || null,
+      lineCap: "round",
+      lineJoin: "round",
+    };
+  },
+
+  shortLabel(props) {
+    const def = airspaceTypeDef(props.p);
+    return props.id ? `${props.id} · ${def.label}` : def.label;
+  },
+
+  popupHtml(props) {
+    const def = airspaceTypeDef(props.p);
+    const title = props.id
+      ? `${escHtml(props.id)}${props.n ? ` · ${escHtml(props.n)}` : ""}`
+      : escHtml(props.n || def.label);
+    const limits = props.p === "AMA"
+      ? `Mínima: ${escHtml(props.lo || "—")}`
+      : `${escHtml(props.lo || "—")} – ${escHtml(props.hi || "—")}`;
+    const rows = [
+      ["Tipo", `${escHtml(props.p)} · ${escHtml(def.desc)}`],
+      [props.p === "AMA" ? "Altitude" : "Limites", limits],
+    ];
+    if (props.fir) rows.push(["FIR", escHtml(props.fir)]);
+    if (props.lv) rows.push(["Nível", escHtml(props.lv)]);
+    if (props.mil) rows.push(["Uso", escHtml(props.mil)]);
+    if (props.e) rows.push(["AIRAC", escHtml(props.e)]);
+    rows.push(["Classe ICAO", "não publicada nesta camada"]);
+    const remark = props.rmk
+      ? `<div class="airspace-pop__remark">${escHtml(props.rmk)}</div>` : "";
+    return `<div class="airspace-pop">
+      <div class="airspace-pop__kicker" style="--airspace-color:${def.color}">${escHtml(def.label)}</div>
+      <div class="airspace-pop__title">${title}</div>
+      <dl class="airspace-pop__grid">${rows.map(([key, value]) =>
+        `<dt>${key}</dt><dd>${value}</dd>`).join("")}</dl>
+      ${remark}
+      <div class="airspace-pop__note">Fonte: DECEA GeoAISWEB · geometria simplificada. Confirme no AIP e nos NOTAM.</div>
+    </div>`;
+  },
+
+  saveTypes() {
+    try { localStorage.setItem(AIRSPACE_STORAGE_KEY, JSON.stringify(Array.from(this.types))); } catch (e) {}
+    this.syncFilterButtons();
+  },
+
+  setType(code, on) {
+    if (!AIRSPACE_TYPES[code]) return;
+    if (on) this.types.add(code);
+    else this.types.delete(code);
+    this.saveTypes();
+    this.schedule("map", true);
+    this.schedule("plan", true);
+  },
+
+  setAllTypes(on) {
+    this.types = on ? new Set(AIRSPACE_TYPE_ORDER) : new Set();
+    this.saveTypes();
+    this.schedule("map", true);
+    this.schedule("plan", true);
+    this.refreshFilterPopover();
+  },
+
+  syncFilterButtons() {
+    // O conjunto padrão já deixa AMA/setores desligados; o funil só fica
+    // "ativo" quando o usuário tira ou põe algo em relação ao padrão.
+    const standard = new Set(AIRSPACE_DEFAULT_TYPES);
+    const active = AIRSPACE_TYPE_ORDER.some((code) =>
+      this.types.has(code) !== standard.has(code));
+    document.querySelectorAll("[data-airspace-filter-gear]").forEach((btn) => {
+      btn.classList.toggle("on", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+  },
+
+  filterPopoverHtml() {
+    const counts = (this.data && this.data.counts) || {};
+    const allOn = this.types.size === AIRSPACE_TYPE_ORDER.length;
+    const groups = AIRSPACE_CATEGORIES.map((cat) => {
+      const codes = AIRSPACE_TYPE_ORDER.filter((code) => AIRSPACE_TYPES[code].cat === cat);
+      if (!codes.length) return "";
+      return `<div class="airspace-filter-pop__group">` +
+        `<div class="airspace-filter-pop__group-title">${cat}</div>` +
+        codes.map((code) => {
+          const def = AIRSPACE_TYPES[code];
+          const on = this.types.has(code);
+          const count = counts[code] ? String(counts[code]) : "";
+          return `<label class="airport-filter-pop__item airspace-filter-pop__item" ` +
+            `title="${escHtml(def.desc)}">` +
+            `<input type="checkbox" data-airspace-type="${code}" value="${code}"${on ? " checked" : ""}>` +
+            `<span class="airspace-filter-pop__swatch" style="--airspace-color:${def.color}"></span>` +
+            `<span class="airport-filter-pop__label">${escHtml(def.label)}` +
+            `<small>${escHtml(def.desc)}</small></span>` +
+            `<span class="airspace-filter-pop__count">${count}</span></label>`;
+        }).join("") +
+        `</div>`;
+    }).join("");
+    return `<div class="airport-filter-pop__head">
+        <div class="airport-filter-pop__titles">
+          <strong>Espaços aéreos · DECEA</strong>
+          <span>Brasil · tipificação do GeoAISWEB</span>
+        </div>
+        <button type="button" class="airport-filter-pop__all" data-airspace-all aria-pressed="${allOn}">${allOn ? "Limpar" : "Todos"}</button>
+      </div>
+      <div class="airport-filter-pop__list airspace-filter-pop__list">${groups}</div>
+      <div class="airspace-filter-pop__hint">CTR, ATZ e áreas P/R/D aparecem em zoom maior. A classe ICAO A–G não vem nesta base; consulte a AIP ENR 2.1.</div>
+      <div class="airport-filter-pop__foot">
+        <span>Fonte: DECEA · geometria simplificada</span>
+        <b>${this.types.size}/${AIRSPACE_TYPE_ORDER.length}</b>
+      </div>`;
+  },
+
+  toggleFilterPopover(anchor) {
+    const existing = document.getElementById("airspace-filter-pop");
+    if (existing) {
+      if (existing._anchor === anchor) { this.closeFilterPopover(); return; }
+      this.closeFilterPopover();
+    }
+    try {
+      if (typeof planLayerManager !== "undefined") {
+        planLayerManager.closeAirportFilterPopover();
+        planLayerManager.closeAirwayFilterPopover();
+      }
+    } catch (e) {}
+    const pop = document.createElement("div");
+    pop.id = "airspace-filter-pop";
+    pop.className = "airport-filter-pop airspace-filter-pop";
+    pop._anchor = anchor;
+    pop.innerHTML = this.filterPopoverHtml();
+    document.body.appendChild(pop);
+    this.filterPopover = pop;
+    const rect = anchor.getBoundingClientRect();
+    const left = Math.max(8, Math.min(window.innerWidth - pop.offsetWidth - 8,
+      rect.right - pop.offsetWidth));
+    const below = rect.bottom + 6;
+    const top = below + pop.offsetHeight > window.innerHeight
+      ? Math.max(8, rect.top - pop.offsetHeight - 6) : below;
+    pop.style.left = left + "px";
+    pop.style.top = top + "px";
+    pop.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const all = ev.target && ev.target.closest ? ev.target.closest("[data-airspace-all]") : null;
+      if (all) this.setAllTypes(this.types.size !== AIRSPACE_TYPE_ORDER.length);
+    });
+    pop.addEventListener("change", (ev) => {
+      ev.stopPropagation();
+      const input = ev.target && ev.target.closest ? ev.target.closest("input[data-airspace-type]") : null;
+      if (!input) return;
+      this.setType(input.value, input.checked);
+      const all = pop.querySelector("[data-airspace-all]");
+      const allOn = this.types.size === AIRSPACE_TYPE_ORDER.length;
+      if (all) {
+        all.textContent = allOn ? "Limpar" : "Todos";
+        all.setAttribute("aria-pressed", String(allOn));
+      }
+      const foot = pop.querySelector(".airport-filter-pop__foot b");
+      if (foot) foot.textContent = `${this.types.size}/${AIRSPACE_TYPE_ORDER.length}`;
+    });
+    pop._outsideHandler = (ev) => {
+      if (pop.contains(ev.target) || anchor === ev.target || anchor.contains(ev.target)) return;
+      this.closeFilterPopover();
+    };
+    pop._keyHandler = (ev) => {
+      if (ev.key !== "Escape") return;
+      ev.preventDefault();
+      this.closeFilterPopover();
+      if (anchor && anchor.focus) anchor.focus();
+    };
+    setTimeout(() => {
+      if (!pop.isConnected) return;
+      document.addEventListener("click", pop._outsideHandler);
+      document.addEventListener("keydown", pop._keyHandler);
+    }, 0);
+    this.load().catch(() => {});
+  },
+
+  refreshFilterPopover() {
+    const pop = this.filterPopover;
+    if (!pop || !pop.isConnected) return;
+    pop.innerHTML = this.filterPopoverHtml();
+  },
+
+  closeFilterPopover() {
+    const pop = this.filterPopover || document.getElementById("airspace-filter-pop");
+    if (!pop) return;
+    if (pop._outsideHandler) document.removeEventListener("click", pop._outsideHandler);
+    if (pop._keyHandler) document.removeEventListener("keydown", pop._keyHandler);
+    pop.remove();
+    this.filterPopover = null;
+  },
+};
+
+function syncAirspaceChip() {
+  const on = !!state.airspaceOn;
+  document.querySelectorAll("[data-airspace-toggle]").forEach((btn) => {
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-pressed", String(on));
   });
 }
 
@@ -4122,6 +4559,10 @@ function initMap() {
   ["airports", "navaids", "fixes", "airways"].forEach((name) => {
     state.navLayers[name] = L.layerGroup().addTo(state.map);
   });
+  state.airspaceLayer = L.layerGroup().addTo(state.map);
+  airspaceBR.attach("map", state.map, state.airspaceLayer);
+  airspaceBR.setEnabled("map", !!state.airspaceOn);
+  syncAirspaceChip();
   state.navaidRangeLayer = L.layerGroup().addTo(state.map);
   state.map.on("dragstart", () => setFollowAircraft(false));
   state.map.on("moveend", scheduleGeoRefresh);
@@ -4208,6 +4649,18 @@ function initMap() {
   if (mapGear) mapGear.onclick = () => planLayerManager.toggleAirportFilterPopover(mapGear);
   const navaidGear = document.querySelector("#map-layers [data-navaid-filter-gear]");
   if (navaidGear) navaidGear.onclick = () => toggleNavaidFilterPopover(navaidGear);
+  document.querySelectorAll("[data-airspace-toggle]").forEach((btn) => {
+    btn.onclick = () => {
+      state.airspaceOn = !state.airspaceOn;
+      state.airspaceUserSet = true;
+      airspaceBR.setEnabled("map", state.airspaceOn);
+      syncAirspaceChip();
+      persistMapConfig();
+    };
+  });
+  const airspaceGear = document.querySelector("#map-layers [data-airspace-filter-gear]");
+  if (airspaceGear) airspaceGear.onclick = () => airspaceBR.toggleFilterPopover(airspaceGear);
+  airspaceBR.syncFilterButtons();
   const navaidClose = $("navaid-filter-close");
   if (navaidClose) navaidClose.onclick = () => $("navaid-filter-pop").classList.add("hidden");
   const navaidClear = $("navaid-filter-clear");
@@ -4278,6 +4731,7 @@ function persistMapConfig() {
         simulate_track_speed_kt: normalizeSimTrackSpeedKt(state.simTrack.speedKt),
         wind_source: state.wind ? (state.wind.source || "sim") : "sim",
         navaid_range_nm: state.navaidRangeNm,
+        airspace_layer: !!state.airspaceOn,
         zoom_readout: !!state.showScaleReadout,
         layers: state.mapLayers,
       },
@@ -10736,6 +11190,13 @@ async function loadConfig() {
       { airports: false, navaids: false, fixes: false, airways: false },
       mp.layers || {}
     );
+    // Se o usuário já mexeu no chip enquanto a config carregava, a escolha
+    // dele vale mais do que o valor antigo do arquivo.
+    if (!state.airspaceUserSet) {
+      state.airspaceOn = mp.airspace_layer === true;
+      if (state.airspaceLayer) airspaceBR.setEnabled("map", state.airspaceOn);
+      syncAirspaceChip();
+    }
     // Servidor manda: um alcance salvo em outra sessão prevalece. Sem valor
     // salvo, o localStorage apenas cobre o intervalo até a config chegar.
     const configuredRange = normalizeNavaidRange(mp.navaid_range_nm);
@@ -29628,6 +30089,8 @@ const PLAN_LAYER_DEFS = [
     title: "Tracks oceânicas NAT/PACOTS (FlyCharts/FAA). Clique para desenhar; ↗ abre o site." },
   { id: "fir", label: "FIR", icon: "fir", kind: "vector", on: false },
   { id: "uir", label: "UIR", icon: "uir", kind: "vector", on: false },
+  { id: "airspace", label: "Espaços", icon: "fir", kind: "vector", on: false, filter: "airspace",
+    title: "Espaços aéreos do Brasil (DECEA GeoAISWEB): FIR, TMA, CTR, CTA, ATZ, P, R, D e ADIZ" },
   { id: "theme", label: "Tema", icon: "theme", kind: "theme", on: false },
 ];
 
@@ -29874,6 +30337,12 @@ const planLayerManager = {
             planLayerManager.toggleAirwayFilterPopover(awyFilter);
             return;
           }
+          const airspaceGear = ev.target && ev.target.closest ? ev.target.closest("[data-airspace-filter-gear]") : null;
+          if (airspaceGear) {
+            ev.preventDefault(); ev.stopPropagation();
+            airspaceBR.toggleFilterPopover(airspaceGear);
+            return;
+          }
           const gear = ev.target && ev.target.closest ? ev.target.closest("[data-airport-filter-gear]") : null;
           if (gear) {
             ev.preventDefault(); ev.stopPropagation();
@@ -29894,6 +30363,7 @@ const planLayerManager = {
         window.addEventListener("hashchange", () => {
           planLayerManager.closeAirportFilterPopover();
           planLayerManager.closeAirwayFilterPopover();
+          if (typeof airspaceBR !== "undefined") airspaceBR.closeFilterPopover();
         });
         // Cardzinho de ajuda da Measuring Tape: mouse/foco no chip mostram
         // como limpar a fita; no tablet o próprio chip desarma e limpa.
@@ -30187,6 +30657,12 @@ const planLayerManager = {
           `${pmIcon("external", 14)}</a></span>`;
       }
       if (!def.filter) return chip;
+      if (def.filter === "airspace") {
+        return `<span class="pm-filter-group">${chip}` +
+          `<button type="button" class="airport-gear-btn" data-airspace-filter-gear ` +
+          `aria-label="Filtrar espaços aéreos" title="Filtrar espaços aéreos">` +
+          `${pmIcon("filter", 14)}</button></span>`;
+      }
       if (def.filter === "airports") {
         return `<span class="pm-filter-group">${chip}` +
           `<button type="button" class="airport-gear-btn" data-airport-filter-gear ` +
@@ -30202,6 +30678,7 @@ const planLayerManager = {
     }).join("");
     this.syncAirwayFilterButton();
     syncAirportFilterPopover();
+    if (typeof airspaceBR !== "undefined") airspaceBR.syncFilterButtons();
     const legBtn = host.querySelector("[data-awy-legend]");
     if (legBtn && !legBtn._awyBound) {
       legBtn._awyBound = true;
@@ -30355,11 +30832,16 @@ const planLayerManager = {
       if (this.prefs.layers.oceanic && typeof planOceanicTracks !== "undefined") {
         planOceanicTracks.ensure();
       }
+      if (typeof airspaceBR !== "undefined") {
+        airspaceBR.attach("plan", map, this.groups.airspace);
+        airspaceBR.setEnabled("plan", !!this.prefs.layers.airspace);
+      }
       return true;
     }, "Grupos de camadas indisponíveis");
   },
 
   unmount() {
+    if (typeof airspaceBR !== "undefined") airspaceBR.detach("plan");
     this.listeners.forEach(([event, fn]) => {
       if (!this.map) return;
       try { this.map.off(event, fn); } catch (e) { /* mapa já removido */ }
@@ -30407,6 +30889,9 @@ const planLayerManager = {
       this.prefs.layers[id] = def.kind === "route" ? true : !!on;
       this.applyLayer(def);
       this.syncChip(def);
+      if (def.id === "airspace" && typeof airspaceBR !== "undefined") {
+        airspaceBR.setEnabled("plan", !!on);
+      }
       if (def.id === "oceanic" && on && typeof planOceanicTracks !== "undefined") {
         planOceanicTracks.ensure();
       }
@@ -30564,6 +31049,9 @@ const planLayerManager = {
           if (def.kind !== "theme" && def.kind !== "unavailable" &&
             def.kind !== "link") this.applyLayer(def);
         });
+        if (typeof airspaceBR !== "undefined") {
+          airspaceBR.setEnabled("plan", !!this.prefs.layers.airspace);
+        }
       }
       if (this.prefs.layers.oceanic && typeof planOceanicTracks !== "undefined") {
         planOceanicTracks.ensure();
