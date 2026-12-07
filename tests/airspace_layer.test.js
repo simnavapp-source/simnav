@@ -85,6 +85,10 @@ async function runChannel(channel) {
     });
 
     await step(channel, "Mapa principal desenha espaços aéreos", async () => {
+      // Garante viewport sobre o Brasil (o teste não deve depender da última
+      // posição salva no config do servidor).
+      await page.evaluate(() => { state.map.setView([-15.78, -47.93], 5); });
+      await page.waitForTimeout(300);
       const dock = page.locator('#map-layers [data-maptool-toggle="map"]');
       if (await dock.getAttribute("aria-expanded") !== "true") await dock.click();
       if (!(await page.evaluate(() => state.airspaceOn))) {

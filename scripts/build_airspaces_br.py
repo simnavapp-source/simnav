@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import urllib.parse
 import urllib.request
 from datetime import date
@@ -262,6 +263,9 @@ def _normalize_feature(feature: dict, tolerance: float):
     remark = _text(props.get("txtrmk"))
     if remark:
         properties["rmk"] = remark[:280]
+        m = re.search(r"\b(\d{2,3}\.\d{1,3})\s*(?:MHZ|MHz|mhz)?\b", remark)
+        if m:
+            properties["fq"] = m.group(1)
 
     return {
         "type": "Feature",

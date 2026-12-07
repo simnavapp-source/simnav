@@ -4249,6 +4249,22 @@ const airspaceBR = {
     }, 160);
   },
 
+  featureArea(feature) {
+    const box = feature && feature.properties && feature.properties.b;
+    if (!Array.isArray(box) || box.length < 4) return 0;
+    return Math.max(0, (box[2] - box[0]) * (box[3] - box[1]));
+  },
+
+  // Ordem de desenho: grandes/fundo primeiro, pequenos/específicos por cima.
+  // Isso evita que TMA/CTA cubram CTR/ATZ/P/R/D e bloqueiem hover/clique.
+  drawRank(code) {
+    const rank = {
+      FIR: 10, UIR: 20, ADIZ: 30, SECTOR: 40, AMA: 45, OTHER: 46, PART: 47,
+      UTA: 50, CTA: 60, TMA: 70, D: 80, R: 90, P: 100, CTR: 110, ATZ: 120,
+    };
+    return rank[code] || 55;
+  },
+
   render(key) {
     const ctx = this.contexts[key];
     if (!ctx || !ctx.enabled || !ctx.map || !ctx.group) return;
@@ -4276,6 +4292,15 @@ const airspaceBR = {
           box[3] < south || box[1] > north)) return;
       selected.push(feature);
     });
+    // Áreas maiores primeiro (fundo) e menores/específicas por cima.
+    // Assim CTR/ATZ/P/R/D não ficam escondidos por TMA/CTA no hover/clique.
+    selected.sort((a, b) => {
+      const pa = a.properties || {};
+      const pb = b.properties || {};
+      const areaDiff = this.featureArea(b) - this.featureArea(a);
+      if (Math.abs(areaDiff) > 0.0001) return areaDiff;
+      return this.drawRank(pa.p) - this.drawRank(pb.p);
+    });
     // Se um popup está aberto e o autoPan obrigou um redesenho, reabre o
     // mesmo espaço aéreo depois de recriar as camadas.
     const openPopups = [];
@@ -4299,16 +4324,32 @@ const airspaceBR = {
       style: (feature) => this.styleFor(feature.properties.p),
       onEachFeature: (feature, layer) => {
         const props = feature.properties || {};
+        const def = airspaceTypeDef(props.p);
         layer.bindPopup(() => this.popupHtml(props), {
           maxWidth: 360,
           className: "airspace-popup",
           autoPan: true,
         });
-        if (zoom >= 7) {
+        // Destaque discreto no hover para identificar qual pol?gono est? sob o cursor.
+        layer.on("mouseover", () => {
+          try {
+            const d = airspaceTypeDef(props.p);
+            layer.setStyle({ weight: Math.max(2.2, (d.weight || 1) + 1.4), fillOpacity: Math.min(0.24, (d.fillOpacity || 0.05) + 0.08), opacity: 1 });
+            if (layer.bringToFront) layer.bringToFront();
+          } catch (e) {}
+        });
+        layer.on("mouseout", () => {
+          try { layer.setStyle(airspaceBR.styleFor(props.p)); } catch (e) {}
+        });
+        // R?tulo no hover: CTR/ATZ/P/R/D precisam aparecer assim que a camada
+        // entra (zoom 6), sen?o ficam invis?veis sob espa?os maiores.
+        const labelMinZoom = ["P", "R", "D", "CTR", "ATZ", "TMA"].includes(props.p) ? 6 : 7;
+        if (zoom >= Math.max(def.minZoom, labelMinZoom) || zoom >= 7) {
           layer.bindTooltip(this.shortLabel(props), {
             className: "plan-nav-tip airspace-tip",
             sticky: true,
             direction: "top",
+            opacity: 0.96,
           });
         }
       },
@@ -4340,9 +4381,28 @@ const airspaceBR = {
     };
   },
 
+  extractFreq(text) {
+    const m = String(text || "").match(/\b(\d{2,3}\.\d{1,3})\s*(?:MHZ|MHz|mhz)?\b/);
+    return m ? `${m[1]} MHz` : "";
+  },
+
+  freqOf(props) {
+    if (props && props.fq) return String(props.fq) + " MHz";
+    return this.extractFreq(props && props.rmk);
+  },
+
   shortLabel(props) {
     const def = airspaceTypeDef(props.p);
-    return props.id ? `${props.id} · ${def.label}` : def.label;
+    let base = props.id ? String(props.id) : def.label;
+    // Rótulo operacional: "SBBU-CTR" fica claro no hover. Para P/R/D o ID
+    // já traz o tipo (SBR101), então não duplica.
+    if (props.id && props.p && !["P", "R", "D"].includes(props.p)
+        && !base.endsWith(props.p) && !base.endsWith("-" + props.p)) {
+      base = `${base}-${props.p}`;
+    }
+    const freq = this.freqOf(props);
+    // Frequência só aparece quando publicada no GeoAISWEB (poucas feições trazem).
+    return freq ? `${base} · ${freq}` : base;
   },
 
   popupHtml(props) {
@@ -4361,7 +4421,9 @@ const airspaceBR = {
     if (props.lv) rows.push(["Nível", escHtml(props.lv)]);
     if (props.mil) rows.push(["Uso", escHtml(props.mil)]);
     if (props.e) rows.push(["AIRAC", escHtml(props.e)]);
-    rows.push(["Classe ICAO", "não publicada nesta camada"]);
+    const freq = this.freqOf(props);
+    if (freq) rows.push(["Frequência", escHtml(freq + " (quando publicada na observação)")]);
+    rows.push(["Classe ICAO", "não publicada nesta camada (GeoAISWEB)"]);
     const remark = props.rmk
       ? `<div class="airspace-pop__remark">${escHtml(props.rmk)}</div>` : "";
     return `<div class="airspace-pop">
@@ -4409,7 +4471,6 @@ const airspaceBR = {
   },
 
   filterPopoverHtml() {
-    const counts = (this.data && this.data.counts) || {};
     const allOn = this.types.size === AIRSPACE_TYPE_ORDER.length;
     const groups = AIRSPACE_CATEGORIES.map((cat) => {
       const codes = AIRSPACE_TYPE_ORDER.filter((code) => AIRSPACE_TYPES[code].cat === cat);
@@ -4419,14 +4480,12 @@ const airspaceBR = {
         codes.map((code) => {
           const def = AIRSPACE_TYPES[code];
           const on = this.types.has(code);
-          const count = counts[code] ? String(counts[code]) : "";
           return `<label class="airport-filter-pop__item airspace-filter-pop__item" ` +
             `title="${escHtml(def.desc)}">` +
             `<input type="checkbox" data-airspace-type="${code}" value="${code}"${on ? " checked" : ""}>` +
             `<span class="airspace-filter-pop__swatch" style="--airspace-color:${def.color}"></span>` +
             `<span class="airport-filter-pop__label">${escHtml(def.label)}` +
-            `<small>${escHtml(def.desc)}</small></span>` +
-            `<span class="airspace-filter-pop__count">${count}</span></label>`;
+            `<small>${escHtml(def.desc)}</small></span></label>`;
         }).join("") +
         `</div>`;
     }).join("");
@@ -4438,10 +4497,9 @@ const airspaceBR = {
         <button type="button" class="airport-filter-pop__all" data-airspace-all aria-pressed="${allOn}">${allOn ? "Limpar" : "Todos"}</button>
       </div>
       <div class="airport-filter-pop__list airspace-filter-pop__list">${groups}</div>
-      <div class="airspace-filter-pop__hint">CTR, ATZ e áreas P/R/D aparecem em zoom maior. A classe ICAO A–G não vem nesta base; consulte a AIP ENR 2.1.</div>
+      <div class="airspace-filter-pop__hint">CTR, ATZ e áreas P/R/D aparecem em zoom maior. Passe o mouse sobre a área para ver o rótulo; clique para detalhes. Frequência só aparece quando publicada na observação do GeoAISWEB.</div>
       <div class="airport-filter-pop__foot">
-        <span>Fonte: DECEA · geometria simplificada</span>
-        <b>${this.types.size}/${AIRSPACE_TYPE_ORDER.length}</b>
+        <span>Fonte: DECEA GeoAISWEB · geometria simplificada. Confirme na AIP/NOTAM.</span>
       </div>`;
   },
 
@@ -4488,8 +4546,6 @@ const airspaceBR = {
         all.textContent = allOn ? "Limpar" : "Todos";
         all.setAttribute("aria-pressed", String(allOn));
       }
-      const foot = pop.querySelector(".airport-filter-pop__foot b");
-      if (foot) foot.textContent = `${this.types.size}/${AIRSPACE_TYPE_ORDER.length}`;
     });
     pop._outsideHandler = (ev) => {
       if (pop.contains(ev.target) || anchor === ev.target || anchor.contains(ev.target)) return;

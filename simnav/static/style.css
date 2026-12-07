@@ -2635,6 +2635,7 @@ body.plan-resizing, body.plan-resizing * { cursor: col-resize !important; user-s
   line-height: 1.4;
 }
 .airspace-filter-pop .airport-filter-pop__foot b { color: #bae6fd; }
+.airspace-filter-pop .airport-filter-pop__foot span { color: #cbd5e1; }
 
 /* Popup do polígono: painel claro, que funciona no mapa escuro e no Plano. */
 .airspace-popup .leaflet-popup-content-wrapper {
@@ -2682,6 +2683,16 @@ body.plan-resizing, body.plan-resizing * { cursor: col-resize !important; user-s
   font-weight: 800;
   line-height: 1.3;
 }
+.plan-nav-tip.airspace-tip {
+  background: rgba(15, 23, 42, .94);
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, .55);
+  border-radius: 6px;
+  padding: 4px 7px;
+  font: 700 10px/1.25 var(--maptool-font);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .35);
+}
+.plan-nav-tip.airspace-tip::before { display: none; }
 .airspace-pop__grid {
   display: grid;
   grid-template-columns: auto 1fr;
