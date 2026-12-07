@@ -51,6 +51,10 @@ async function runChannel(channel) {
         { ident: "UHMA", lat: a.lat, lon: a.lon },
         { ident: "PAOM", lat: b.lat, lon: b.lon },
       ];
+      const legNm = distanceNm(pts[0], pts[1]);
+      const track = trackCumulative(pts);
+      const half = pointOnTrack(pts, track, legNm / 2);
+      const projected = projectRoutePositionNm(64.8291185, -179.5306553, pts);
       drawRoute(pts, {
         map: routeMap, layer: planLayer, plan: null, planStyle: true,
         variant: "plan", tocTod: [], fit: null,
@@ -81,6 +85,10 @@ async function runChannel(channel) {
         normalizedLon: normalizeLon180(194.5579618),
         nearLegNm: pointSegmentNm(64.6, 186.0, 64.7349415, 177.741668,
           64.5143062, 194.5579618),
+        legNm,
+        trackTotal: track[track.length - 1],
+        half,
+        projected,
       };
     });
 
@@ -101,6 +109,15 @@ async function runChannel(channel) {
     assert.strictEqual(data.normalizedLon, -165.4420382, "longitude não foi normalizada");
     assert(data.nearLegNm < 20,
       `trecho na linha de data não reconhece o clique: ${data.nearLegNm} NM`);
+    assert(Math.abs(data.legNm - 431.62) < 1,
+      `distância UHMA-PAOM errada: ${data.legNm} NM`);
+    assert(Math.abs(data.trackTotal - data.legNm) < 1e-6,
+      `distância acumulada diverge da perna: ${data.trackTotal}`);
+    assert(data.half && Math.abs(data.half.lon) > 170,
+      `posição no meio da rota caiu fora da linha de data: ${data.half && data.half.lon}`);
+    assert(data.projected && data.projected.offNm < 20 &&
+      Math.abs(data.projected.alongNm - 70) < 3,
+      `projeção na linha de data errada: ${JSON.stringify(data.projected)}`);
     console.log(`OK  [${channel}] antimeridiano: ${data.count} pontos, span ${data.span.toFixed(1)}°`);
 
     // Remove apenas o ponto tocado, inclusive quando o marcador do aeroporto

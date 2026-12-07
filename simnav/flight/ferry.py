@@ -126,6 +126,8 @@ def fast_nm(a: dict, b: dict) -> float:
         return haversine_nm(pos_a[0], pos_a[1], pos_b[0], pos_b[1])
     dlat = b["_lat_rad"] - a["_lat_rad"]
     dlon = b["_lon_rad"] - a["_lon_rad"]
+    # Menor arco (a rota pode cruzar o antimeridiano).
+    dlon = (dlon + math.pi) % (2.0 * math.pi) - math.pi
     h = (math.sin(dlat / 2.0) ** 2 +
          a["_cos_lat"] * b["_cos_lat"] * math.sin(dlon / 2.0) ** 2)
     return NM_PER_RAD * 2.0 * math.asin(min(1.0, math.sqrt(h)))

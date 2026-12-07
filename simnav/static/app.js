@@ -2167,7 +2167,10 @@ function distanceNm(a, b) {
   const p1 = Number(a.lat) * Math.PI / 180;
   const p2 = Number(b.lat) * Math.PI / 180;
   const dp = p2 - p1;
-  const dl = (Number(b.lon) - Number(a.lon)) * Math.PI / 180;
+  // Normaliza a diferen?a de longitude para o menor arco (cruza antimeridiano).
+  let dlon = Number(b.lon) - Number(a.lon);
+  dlon = ((dlon + 540) % 360) - 180;
+  const dl = dlon * Math.PI / 180;
   const h = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
   return 2 * r * Math.asin(Math.min(1, Math.sqrt(h)));
 }
@@ -2189,10 +2192,14 @@ function pointOnTrack(points, cumulative, distance) {
   const a = points[i], b = points[i + 1];
   const span = Math.max(1e-9, cumulative[i + 1] - cumulative[i]);
   const f = Math.max(0, Math.min(1, (d - cumulative[i]) / span));
+  // Interpola longitude pelo arco menor (antimeridiano).
+  let dlon = Number(b.lon) - Number(a.lon);
+  dlon = ((dlon + 540) % 360) - 180;
+  const lon = normalizeLon180(Number(a.lon) + dlon * f);
   return {
     lat: Number(a.lat) + (Number(b.lat) - Number(a.lat)) * f,
-    lon: Number(a.lon) + (Number(b.lon) - Number(a.lon)) * f,
-    heading: normalizeHeading(bearing(Number(a.lat), Number(a.lon), Number(b.lat), Number(b.lon))),
+    lon,
+    heading: normalizeHeading(bearing(Number(a.lat), Number(a.lon), Number(b.lat), Number(a.lon) + dlon)),
   };
 }
 
@@ -2319,12 +2326,14 @@ const AIRCRAFT_TINT_CACHE_MAX = 64;
 let aircraftRedrawScheduled = false;
 
 function bearing(lat1, lon1, lat2, lon2) {
-  const dlon = ((lon2 - lon1) * Math.PI) / 180;
+  let dlonDeg = Number(lon2) - Number(lon1);
+  dlonDeg = ((dlonDeg + 540) % 360) - 180;
+  const dlon = (dlonDeg * Math.PI) / 180;
   const p1 = (lat1 * Math.PI) / 180;
   const p2 = (lat2 * Math.PI) / 180;
   const y = Math.sin(dlon) * Math.cos(p2);
   const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dlon);
-  return (Math.atan2(y, x) * 180) / Math.PI;
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
 // Um redesenho por microtask: a telemetria nunca reprocessa os PNGs.
@@ -6498,10 +6507,15 @@ function projectRoutePositionNm(lat, lon, pts) {
     if (![aLat, aLon, bLat, bLon].every(Number.isFinite)) continue;
     const segNm = _haversineNm(aLat, aLon, bLat, bLon);
     // Plano local: 1° de latitude = 60 NM; longitude corrigida pelo cosseno.
+    // Diferenças de longitude normalizadas para o menor arco (antimeridiano).
     const kx = Math.cos(((aLat + bLat) / 2) * Math.PI / 180) * 60;
-    const bx = (bLon - aLon) * kx;
+    let dlonAB = bLon - aLon;
+    dlonAB = ((dlonAB + 540) % 360) - 180;
+    let dlonAP = pLon - aLon;
+    dlonAP = ((dlonAP + 540) % 360) - 180;
+    const bx = dlonAB * kx;
     const by = (bLat - aLat) * 60;
-    const px = (pLon - aLon) * kx;
+    const px = dlonAP * kx;
     const py = (pLat - aLat) * 60;
     const len2 = bx * bx + by * by;
     const t = len2 > 0 ? Math.max(0, Math.min(1, (px * bx + py * by) / len2)) : 0;
@@ -7974,7 +7988,9 @@ function airwayColor(aw) {
 function _haversineNm(lat1, lon1, lat2, lon2) {
   const r = Math.PI / 180;
   const dLat = (lat2 - lat1) * r;
-  const dLon = (lon2 - lon1) * r;
+  let dlon = Number(lon2) - Number(lon1);
+  dlon = ((dlon + 540) % 360) - 180;
+  const dLon = dlon * r;
   const a = Math.sin(dLat / 2) ** 2 +
     Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(dLon / 2) ** 2;
   return 3440.065 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
@@ -7983,7 +7999,9 @@ function _haversineNm(lat1, lon1, lat2, lon2) {
 function _bearingDeg(lat1, lon1, lat2, lon2) {
   const r = Math.PI / 180;
   const p1 = lat1 * r, p2 = lat2 * r;
-  const dl = (lon2 - lon1) * r;
+  let dlon = Number(lon2) - Number(lon1);
+  dlon = ((dlon + 540) % 360) - 180;
+  const dl = dlon * r;
   const y = Math.sin(dl) * Math.cos(p2);
   const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
   return (Math.atan2(y, x) / r + 360) % 360;
@@ -11827,7 +11845,9 @@ function renderRecorderPlayback(data) {
 function recorderPlaybackBearing(a, b) {
   const lat1 = Number(a && a.lat) * Math.PI / 180;
   const lat2 = Number(b && b.lat) * Math.PI / 180;
-  const dLon = (Number(b && b.lon) - Number(a && a.lon)) * Math.PI / 180;
+  let dLonDeg = Number(b && b.lon) - Number(a && a.lon);
+  dLonDeg = ((dLonDeg + 540) % 360) - 180;
+  const dLon = dLonDeg * Math.PI / 180;
   if (!Number.isFinite(lat1) || !Number.isFinite(lat2) || !Number.isFinite(dLon)) return 0;
   const y = Math.sin(dLon) * Math.cos(lat2);
   const x = Math.cos(lat1) * Math.sin(lat2) -
@@ -22074,7 +22094,10 @@ function nmBetween(lat1, lon1, lat2, lon2) {
   if (!isFiniteCoord(lat1, lon1) || !isFiniteCoord(lat2, lon2)) return null;
   const rad = Math.PI / 180, R = 3440.065;
   const p1 = Number(lat1) * rad, p2 = Number(lat2) * rad;
-  const dp = p2 - p1, dl = (Number(lon2) - Number(lon1)) * rad;
+  const dp = p2 - p1;
+  let dlon = Number(lon2) - Number(lon1);
+  dlon = ((dlon + 540) % 360) - 180;
+  const dl = dlon * rad;
   const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
 }

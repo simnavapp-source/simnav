@@ -129,6 +129,45 @@ near(gcAlong.lon, gcMid[1], 1e-6, "TOC/TOD no arco: longitude");
 assert.ok(gcAlong.lat > 60.05,
   `TOC/TOD deveria subir no arco, mas ficou em ${gcAlong.lat}`);
 
+// Rota que cruza a linha de data (UHMA -> PAOM): a projeção no plano local
+// precisa usar o menor arco. Sem isso o ponto no meio da rota cai no fim da
+// perna e o TOD aparece como já ultrapassado.
+const dlPts = [
+  { lat: 64.7349415, lon: 177.741668 },
+  { lat: 64.5143062, lon: -165.4420382 },
+];
+const dlTotal = lib._haversineNm(dlPts[0].lat, dlPts[0].lon, dlPts[1].lat, dlPts[1].lon);
+near(dlTotal, 431.62, 1, "linha de data: distância UHMA-PAOM");
+const dlEarly = lib.projectRoutePositionNm(64.8291185, -179.5306553, dlPts);
+assert.ok(dlEarly && dlEarly.offNm < 20,
+  `linha de data: ponto inicial fora da rota (${dlEarly && dlEarly.offNm} NM)`);
+near(dlEarly.alongNm, 70, 3, "linha de data: distância percorrida no início");
+const dlLate = lib.projectRoutePositionNm(64.6407033, -167.4229648, dlPts);
+assert.ok(dlLate && dlLate.offNm < 20,
+  `linha de data: ponto final fora da rota (${dlLate && dlLate.offNm} NM)`);
+near(dlLate.alongNm, 380, 3, "linha de data: distância percorrida no fim");
+
+const dlPlan = {
+  dep: "UHMA", arr: "PAOM",
+  origin_lat: 64.7349415, origin_lon: 177.741668,
+  destination_lat: 64.5143062, destination_lon: -165.4420382,
+  waypoints: [],
+  ofp: { summary: { initial_altitude: 32000, avg_wind_comp: 0 } },
+  _elevOrigemFt: 0, _elevDestinoFt: 0,
+};
+const dlPerf = {
+  subida: { ktas: 400, fpm: 2000 }, cruzeiro: { ktas: 400 },
+  descida: { ktas: 400, fpm: 1500 },
+};
+const dlCalc = lib.computeTocTod(dlPlan, dlPerf);
+assert.ok(dlCalc && dlCalc.points.length === 2,
+  "linha de data: TOC/TOD não calculado no cruzamento");
+near(dlCalc.total, 431.62, 1, "linha de data: distância total do perfil");
+near(dlCalc.climbNm, 106.67, 0.2, "linha de data: distância de subida");
+const dlTocLon = ((Number(dlCalc.points[0].lon) + 540) % 360) - 180;
+assert.ok(Math.abs(dlTocLon) > 160,
+  `linha de data: TOC longe do cruzamento (${dlTocLon}°)`);
+
 // SimBrief: distância acumulada desde a origem e tempo total de cada ponto.
 const sbPoints = lib.tocTodFromSimbrief({
   ofp: {

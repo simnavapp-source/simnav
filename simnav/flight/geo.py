@@ -15,10 +15,17 @@ def _deg(rad):
     return rad * 180.0 / math.pi
 
 
+def normalize_delta_lon_deg(delta):
+    """Menor arco de longitude em graus, no intervalo [-180, 180)."""
+    return ((delta + 540.0) % 360.0) - 180.0
+
+
 def haversine_nm(lat1, lon1, lat2, lon2):
     phi1, phi2 = _rad(lat1), _rad(lat2)
     dphi = _rad(lat2 - lat1)
-    dlambda = _rad(lon2 - lon1)
+    # Normaliza o delta para o menor arco: sem isso um trecho que cruza o
+    # antimeridiano (ex.: 178° -> -166°) vira 344° e a distância dá ~0 NM.
+    dlambda = _rad(normalize_delta_lon_deg(lon2 - lon1))
     a = (
         math.sin(dphi / 2.0) ** 2
         + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2.0) ** 2
@@ -28,7 +35,7 @@ def haversine_nm(lat1, lon1, lat2, lon2):
 
 def initial_bearing_deg(lat1, lon1, lat2, lon2):
     phi1, phi2 = _rad(lat1), _rad(lat2)
-    dlambda = _rad(lon2 - lon1)
+    dlambda = _rad(normalize_delta_lon_deg(lon2 - lon1))
     x = math.sin(dlambda) * math.cos(phi2)
     y = math.cos(phi1) * math.sin(phi2) - math.sin(phi1) * math.cos(phi2) * math.cos(dlambda)
     return (_deg(math.atan2(x, y)) + 360.0) % 360.0
