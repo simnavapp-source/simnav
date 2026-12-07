@@ -147,7 +147,7 @@ async function runChannel(channel) {
       const snap = await page.evaluate(() => {
         const at = (alt) => {
           const found = airspaceClassBR.find(-23.627, -46.656, alt);
-          const chosen = found.find((item) => item.band);
+          const chosen = found.find((item) => item.applies);
           return chosen ? `${chosen.props.p}|${chosen.props.id}|${chosen.band.c}` : null;
         };
         state.airspaceClassOn = true;
@@ -189,6 +189,40 @@ async function runChannel(channel) {
       assert.strictEqual(snap.panelHidden, false);
       assert(snap.firTooltip.some((text) => /SBAO-FIR/.test(text) && /Atlântico/.test(text)),
         `rótulo da FIR não aparece no hover: ${JSON.stringify(snap.firTooltip)}`);
+    });
+
+    await step(channel, "CTR sem classe não vira G", async () => {
+      const snap = await page.evaluate(() => {
+        state.airspaceClassOn = true;
+        syncAirspaceClassChip();
+        const read = (lat, lon, alt) => {
+          updateTelemetry({
+            connected: true, latitude: lat, longitude: lon,
+            altitude_msl_ft: alt, groundspeed_kt: 120,
+            heading_true_deg: 90, track_deg: 90, on_ground: false,
+          });
+          return {
+            cls: document.getElementById("airspace-now-class").textContent,
+            name: document.getElementById("airspace-now-name").textContent,
+            note: document.getElementById("airspace-now-note").textContent,
+          };
+        };
+        return {
+          ilheusLow: read(-14.8, -39.03, 2000),
+          ilheusTma: read(-14.8, -39.03, 4000),
+          remote: read(-5.0, -60.0, 2000),
+        };
+      });
+      assert.strictEqual(snap.ilheusLow.cls, "?",
+        "CTR Ilhéus sem classe AIP não pode ser rotulado como G");
+      assert(/CTR.*Ilh/.test(snap.ilheusLow.name), snap.ilheusLow.name);
+      assert(/publicada/i.test(snap.ilheusLow.note), snap.ilheusLow.note);
+      assert.strictEqual(snap.ilheusTma.cls, "D",
+        "acima do teto do CTR, o TMA Ilhéus deve assumir a classe D");
+      assert(/TMA.*Ilh/.test(snap.ilheusTma.name), snap.ilheusTma.name);
+      assert.strictEqual(snap.remote.cls, "G",
+        "fora de área controlada abaixo de FL145 a FIR continua G");
+      assert(/FIR/.test(snap.remote.name), snap.remote.name);
     });
 
     await step(channel, "Filtro por tipo redesenha e volta ao padrão", async () => {

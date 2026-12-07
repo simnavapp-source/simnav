@@ -4719,21 +4719,47 @@ const airspaceClassBR = {
     return null;
   },
 
+  geoAltFt(value) {
+    const raw = String(value || "").trim().toUpperCase();
+    if (!raw) return null;
+    if (raw === "UNL" || raw === "UNLIMITED") return Infinity;
+    if (raw === "SFC" || raw === "GND" || raw === "GROUND" || raw === "SURFACE") return 0;
+    const fl = raw.match(/FL\s*(\d{1,3})/);
+    if (fl) return Number(fl[1]) * 100;
+    const digits = raw.replace(/\./g, "").match(/\d+/);
+    return digits ? Number(digits[0]) : null;
+  },
+
   find(lat, lon, altFt) {
     if (!this.data || !airspaceBR.data) return [];
+    // Áreas ATS que classificam o espaço. Um CTR sem classe publicada ainda é
+    // uma área controlada: não pode ser ignorado e cair no G da FIR.
+    const classifiedTypes = new Set(["FIR", "UIR", "UTA", "CTA", "TMA", "CTR"]);
+    const alt = Number(altFt);
     const found = [];
     for (const feature of airspaceBR.data.features) {
       const props = feature.properties || {};
       const entry = this.entry(props.p, props.id);
-      if (!entry) continue;
+      if (!entry && !classifiedTypes.has(props.p)) continue;
       const box = props.b;
       if (!Array.isArray(box) || box.length < 4) continue;
       if (lat < box[1] || lat > box[3] || lon < box[0] || lon > box[2]) continue;
       if (!this.pointInFeature(feature, lat, lon)) continue;
+      const band = entry ? this.bandFor(entry, altFt) : null;
+      let applies = !!band;
+      if (!entry) {
+        // Sem tabela AIP, usa os limites verticais do GeoAISWEB só para saber
+        // se a área está ativa nesta altitude; a classe continua desconhecida.
+        const lo = this.geoAltFt(props.lo);
+        const hi = this.geoAltFt(props.hi);
+        applies = !Number.isFinite(alt) || lo === null || hi === null
+          ? true : (alt >= lo && alt < hi);
+      }
       found.push({
         props,
         entry,
-        band: this.bandFor(entry, altFt),
+        band,
+        applies,
         area: airspaceBR.featureArea(feature),
         rank: this.rank(props.p),
       });
@@ -4784,15 +4810,18 @@ const airspaceClassBR = {
     }
 
     const found = this.find(lat, lon, alt);
-    const chosen = found.find((item) => item.band);
+    const chosen = found.find((item) => item.applies);
     panel.title = found.length
       ? found.map((item) => {
           const p = item.props || {};
-          return `${p.p || "?"} ${p.id || ""} ${p.n || ""}: ${item.band ? item.band.c : "classe não publicada para esta altitude"}`;
+          const cls = item.band ? item.band.c
+            : item.entry ? "classe não publicada para esta altitude"
+            : "classe não publicada na tabela AIP";
+          return `${p.p || "?"} ${p.id || ""} ${p.n || ""}: ${cls}`;
         }).join("\n")
       : "Nenhum espaço aéreo da tabela contém esta posição";
 
-    if (chosen) {
+    if (chosen && chosen.band) {
       const band = chosen.band;
       const props = chosen.props;
       set(classEl, band.c);
@@ -4805,15 +4834,21 @@ const airspaceClassBR = {
 
     if (classEl) classEl.dataset.class = "";
     if (found.length) {
-      const first = found[0];
+      const first = chosen || found[0];
       const props = first.props;
       set(classEl, "?");
       if (classEl) classEl.dataset.class = "?";
       set(nameEl, `${props.p || "?"} ${props.n || ""} · ${props.id || ""}`.trim());
-      const ranges = (first.entry.classes || [])
-        .map((band) => `${band.c} ${this.rangeText(band)}`).join(" / ");
-      set(limitsEl, ranges || "faixa não publicada");
-      set(noteEl, "Classe não publicada para esta altitude/área na tabela AIP carregada.");
+      if (!first.entry) {
+        const span = [props.lo, props.hi].filter(Boolean).join("–") || "faixa GeoAISWEB";
+        set(limitsEl, `${span} · agora ${this.fmtAlt(alt)}`);
+        set(noteEl, "Classe não publicada na tabela AIP carregada para esta área. Confirme na AIP/ROTAER.");
+      } else {
+        const ranges = (first.entry.classes || [])
+          .map((band) => `${band.c} ${this.rangeText(band)}`).join(" / ");
+        set(limitsEl, ranges || "faixa não publicada");
+        set(noteEl, "Classe não publicada para esta altitude/área na tabela AIP carregada.");
+      }
       return;
     }
 
@@ -4824,7 +4859,7 @@ const airspaceClassBR = {
       if (classEl) classEl.dataset.class = "G";
       set(nameEl, "Fora de área controlada mapeada");
       set(limitsEl, `abaixo de FL145 · agora ${this.fmtAlt(alt)}`);
-      set(noteEl, `Classe G da FIR fora de áreas controladas · AIRAC ${this.data.airac}. Confirme na AIP.`);
+      set(noteEl, `G estimado: a FIR é classe G abaixo de FL145 fora das áreas controladas · AIRAC ${this.data.airac}. Confirme na AIP.`);
     } else {
       set(classEl, "—");
       if (classEl) classEl.dataset.class = "";
