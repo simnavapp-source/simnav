@@ -70,6 +70,8 @@ async function runChannel(channel) {
     });
 
     await step(channel, "Toggle off/on continua desenhando", async () => {
+      const dock = page.locator('#map-layers [data-maptool-toggle="map"]');
+      if (await dock.getAttribute("aria-expanded") !== "true") await dock.click();
       await page.click('#map-layers [data-layer="airports"]');
       await page.waitForFunction(() => {
         const g = state.navLayers.airports;

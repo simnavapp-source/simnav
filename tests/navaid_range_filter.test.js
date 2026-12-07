@@ -65,7 +65,7 @@ function checkSource() {
     app.includes("function navaidRangeHits()") &&
     app.includes("function refreshNavaidRangeOverlay(opts)") &&
     app.includes("function isVorNdbFeature(f)") &&
-    app.includes("if (!isVorNdbFeature(f)) return;"),
+    app.includes("if (!isVorNdbFeature(feature)) return;"),
   "lógica do filtro de alcance ausente ou incluindo ILS/LOC/DME");
   assert(app.includes("radius: nm * 1852") && app.includes('dashArray: "6 7"') &&
     app.includes("fillOpacity: 0.04") && app.includes("weight: 2") &&
@@ -198,6 +198,7 @@ async function runChannel(channel) {
       await page.waitForFunction(() => typeof state !== "undefined" && !!state.map,
         null, { timeout: 20000 });
       assert.strictEqual(await page.locator("#navaid-filter-pop").evaluate((el) => el.classList.contains("hidden")), true);
+      await page.locator('#map-layers [data-maptool-toggle="map"]').click();
       await page.click("#map-navaid-filter-gear");
       assert.strictEqual(await page.locator("#navaid-filter-pop").evaluate((el) => el.classList.contains("hidden")), false);
     });
@@ -288,6 +289,7 @@ async function runChannel(channel) {
     });
 
     await step(channel, "Limpar volta a mostrar todos os VOR/NDB", async () => {
+      await page.locator('#map-layers [data-maptool-toggle="map"]').click();
       await page.click("#map-navaid-filter-gear");
       await page.click("#navaid-filter-clear");
       const out = await readOverlay(page);

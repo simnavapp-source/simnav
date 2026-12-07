@@ -186,6 +186,8 @@ async function runChannel(channel) {
         document.getElementById("candidate-dialog").classList.contains("hidden"),
       null, { timeout: 5000 });
       assert.strictEqual(await parentName(page, "plan-map-toolbar"), "route-map");
+      const dock = page.locator('#plan-map-toolbar [data-maptool-toggle="plan"]');
+      if (await dock.getAttribute("aria-expanded") !== "true") await dock.click();
       const chip = '#plan-map-toolbar [data-plan-layer="ruler"]';
       await page.click(chip);
       await page.waitForFunction(() =>

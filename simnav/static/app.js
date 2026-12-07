@@ -3978,6 +3978,124 @@ function showMapInfoPopup(map, latlng) {
     });
 }
 
+// Toolbar flutuante dos mapas: recolhida mostra só o botão de camadas; aberta
+// revela os chips. O Plano reconstrói os chips em syncToolbar(), então o
+// estado aberto/fixado é preservado no próprio host.
+function maptoolToggleElement(placement) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "maptool-toggle";
+  btn.dataset.maptoolToggle = placement;
+  btn.setAttribute("aria-expanded", "false");
+  btn.setAttribute("aria-pressed", "false");
+  btn.setAttribute("aria-label", "Mostrar camadas");
+  btn.title = "Mostrar camadas";
+  btn.innerHTML = pmIcon("layers", 14) +
+    '<svg class="maptool-toggle__chevron" width="9" height="9" viewBox="0 0 24 24" ' +
+    'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+    'stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  return btn;
+}
+
+function setMapToolbarOpen(host, open) {
+  if (!host) return;
+  host.classList.toggle("is-collapsed", !open);
+  const toggle = host.querySelector(":scope > .maptool-toggle");
+  if (!toggle) return;
+  toggle.setAttribute("aria-expanded", String(!!open));
+  toggle.setAttribute("aria-pressed", String(!!host._maptoolPinned));
+  const label = open ? "Ocultar camadas" : "Mostrar camadas";
+  toggle.setAttribute("aria-label", label);
+  toggle.title = label;
+}
+
+function setupMapToolbarDock(host, placement) {
+  if (!host) return;
+  const wasDocked = host.classList.contains("maptool-dock");
+  const wasOpen = wasDocked && !host.classList.contains("is-collapsed");
+  const wasPinned = !!host._maptoolPinned;
+  let toggle = host.querySelector(":scope > .maptool-toggle");
+  if (!toggle) {
+    const items = document.createElement("div");
+    items.className = "maptool-items";
+    items.id = placement === "map" ? "map-layers-items" : "plan-map-toolbar-items";
+    while (host.firstChild) items.appendChild(host.firstChild);
+    toggle = maptoolToggleElement(placement);
+    toggle.setAttribute("aria-controls", items.id);
+    if (placement === "map") {
+      host.appendChild(items);
+      host.appendChild(toggle);
+    } else {
+      host.appendChild(toggle);
+      host.appendChild(items);
+    }
+    toggle.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (host._maptoolPinned) {
+        host._maptoolPinned = false;
+        setMapToolbarOpen(host, false);
+      } else {
+        host._maptoolPinned = true;
+        setMapToolbarOpen(host, true);
+      }
+    });
+  }
+  host.classList.add("maptool-dock");
+  host._maptoolPinned = wasPinned;
+  setMapToolbarOpen(host, wasPinned || wasOpen);
+  if (host.dataset.maptoolBound) return;
+  host.dataset.maptoolBound = "1";
+  let hideTimer = null;
+  const cancelHide = () => {
+    if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+  };
+  host.addEventListener("mouseenter", () => {
+    cancelHide();
+    if (!host._maptoolPinned) setMapToolbarOpen(host, true);
+  });
+  host.addEventListener("mouseleave", () => {
+    if (host._maptoolPinned) return;
+    cancelHide();
+    hideTimer = setTimeout(() => {
+      if (!host._maptoolPinned && !host.matches(":hover")) setMapToolbarOpen(host, false);
+    }, 350);
+  });
+  host.addEventListener("focusin", () => {
+    cancelHide();
+    if (!host._maptoolPinned) setMapToolbarOpen(host, true);
+  });
+  host.addEventListener("focusout", () => {
+    if (host._maptoolPinned) return;
+    cancelHide();
+    hideTimer = setTimeout(() => {
+      if (!host.contains(document.activeElement)) setMapToolbarOpen(host, false);
+    }, 120);
+  });
+  host.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape") return;
+    host._maptoolPinned = false;
+    setMapToolbarOpen(host, false);
+    const btn = host.querySelector(":scope > .maptool-toggle");
+    if (btn) btn.focus();
+  });
+  // Filtros e legenda abrem popovers fora da barra; fixar o painel evita que o
+  // botão âncora desapareça quando o mouse sai para interagir com o popover.
+  host.addEventListener("click", (ev) => {
+    if (ev.target.closest(".maptool-toggle")) return;
+    if (!ev.target.closest("[data-airport-filter-gear], [data-navaid-filter-gear], [data-awy-legend]")) return;
+    host._maptoolPinned = true;
+    setMapToolbarOpen(host, true);
+  });
+  document.addEventListener("click", (ev) => {
+    if (host.classList.contains("is-collapsed")) return;
+    if (host.contains(ev.target)) return;
+    if (ev.target.closest(".airport-filter-pop, .awy-legend-pop, .leaflet-popup, .plan-context-menu")) return;
+    host._maptoolPinned = false;
+    setMapToolbarOpen(host, false);
+  });
+}
+
 function initMap() {
   if (typeof L === "undefined") return;
   const el = $("map");
@@ -4117,6 +4235,7 @@ function initMap() {
   // O primeiro desenho não pode depender de um moveend: o setView inicial
   // acontece antes destes handlers. Sem isto as camadas vinham "ligadas" no
   // chip mas vazias até o usuário desativar/ativar novamente.
+  setupMapToolbarDock($("map-layers"), "map");
   scheduleGeoRefresh();
   const modeBtn = $("map-mode");
   if (modeBtn) modeBtn.onclick = cycleMapMode;
@@ -30109,6 +30228,7 @@ const planLayerManager = {
         }, 0);
       });
     }
+    setupMapToolbarDock(host, "plan");
     if (typeof planOceanicTracks !== "undefined") planOceanicTracks.updateChip();
   },
 

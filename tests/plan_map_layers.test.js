@@ -56,6 +56,11 @@ ok(css.includes("font: 600 12px/1 var(--maptool-font)") &&
   "toolbar deve usar IBM Plex Sans/600 e preenchimento verde no ativo");
 ok(html.includes("IBM+Plex+Sans") && html.includes("wght@500;600"),
   "IBM Plex Sans não carregada");
+ok(css.includes("--maptool-idle") && css.includes(".maptool-dock.is-collapsed .maptool-items"),
+  "toolbar recolhível/inativa sem fundo cinza definido");
+ok(app.includes('setupMapToolbarDock($("map-layers"), "map")') &&
+  app.includes('setupMapToolbarDock(host, "plan")'),
+  "toolbar flutuante não inicializada nos dois mapas");
 
 const airways = PLAN_LAYER_DEFS.find((d) => d.id === "airways");
 ok(airways.filter === "airways" && airways.minZoom === 6, "filtro/gate de aerovias ausente");
