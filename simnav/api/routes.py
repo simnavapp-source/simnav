@@ -51,6 +51,7 @@ from ..terrain.base import base_status
 from ..terrain.service import TERRAIN_ATTRIBUTION, TerrariumCache, analyze_route, terrain_jobs
 from ..navdata.geo import KNOWN_LAYERS, query_geo
 from ..planweather import PlanWeatherClient
+from ..runway_headings import enrich_runways
 from ..simbrief import SimBriefError, fetch_plan
 from ..weather import suggest_runway
 
@@ -1338,6 +1339,17 @@ def build_router(state):
         }
         if found:
             payload.update(found)
+        # Proa magnética de cada cabeceira. O OurAirports só publica a proa
+        # verdadeira; a magnética é derivada do WMM-2025 e fica marcada como
+        # calculada para não se confundir com um valor publicado na AIP.
+        for key in ("runways", "closed_runways"):
+            if payload.get(key):
+                payload[key] = enrich_runways(
+                    payload[key],
+                    payload.get("lat"),
+                    payload.get("lon"),
+                    payload.get("elevation_ft"),
+                )
         # Contadores de solo do apt.dat (quando o aeroporto existe no navdata).
         payload["ground"] = (local_dict or {}).get("ground") or {}
         if weather_q:

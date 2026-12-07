@@ -33,11 +33,11 @@ const context = {
   }),
 };
 vm.runInNewContext(
-  helpers + "\n" + firHelpers + "\n;globalThis.__f = { airportSurfaceLabel, airportTrueHeading, airportRunwayClosed, airportLargestRunway, airportSunTimes, airportFacilities, airportFirRingContains, airportFirGeometryContains };",
+  helpers + "\n" + firHelpers + "\n;globalThis.__f = { airportSurfaceLabel, airportTrueHeading, airportMagHeading, airportRunwayClosed, airportLargestRunway, airportSunTimes, airportFacilities, airportFirRingContains, airportFirGeometryContains };",
   context
 );
 const {
-  airportSurfaceLabel, airportTrueHeading, airportRunwayClosed, airportLargestRunway,
+  airportSurfaceLabel, airportTrueHeading, airportMagHeading, airportRunwayClosed, airportLargestRunway,
   airportSunTimes, airportFacilities, airportFirRingContains,
   airportFirGeometryContains,
 } = context.__f;
@@ -46,16 +46,21 @@ ok(airportSurfaceLabel("CON") === "cimento", "CON deveria virar cimento");
 ok(airportSurfaceLabel("ASP") === "asfalto", "ASP deveria virar asfalto");
 ok(airportTrueHeading(42.8) === "043°T", "proa verdadeira deveria ser 043°T");
 ok(airportTrueHeading(-1) === "359°T", "proa negativa deveria normalizar para 359°T");
+ok(airportMagHeading(142.2) === "142°M", "proa magnética deveria ser 142°M");
+ok(airportMagHeading(-1) === "359°M", "proa magnética negativa deveria normalizar para 359°M");
 ok(airportRunwayClosed("0") === false && airportRunwayClosed("1") === true,
   "closed string do OurAirports precisa ser interpretado corretamente");
 
 const largest = airportLargestRunway([
   { length_ft: 4000, width_ft: 100, surface: "ASP", le_heading_degT: 90, he_heading_degT: 270, closed: "0" },
-  { length_ft: 8202, width_ft: 148, surface: "CON", le_heading_degT: 42.8, he_heading_degT: 222.8, closed: "0" },
+  { length_ft: 8202, width_ft: 148, surface: "CON", le_heading_degT: 42.8, he_heading_degT: 222.8,
+    le_heading_degM: 22.9, he_heading_degM: 202.9, closed: "0" },
   { length_ft: 7000, width_ft: 148, surface: "ASP", closed: "1" },
 ]);
 ok(largest && largest.length_ft === 8202, "maior pista deveria ignorar pista fechada");
 ok(largest.le_heading === "043°T" && largest.he_heading === "223°T", "proas da maior pista");
+ok(largest.le_heading_mag === "023°M" && largest.he_heading_mag === "203°M",
+  "proas magnéticas da maior pista");
 
 const sun = airportSunTimes(52.194982, 77.073088);
 ok(sun.sunrise === "01:47" && sun.sunset === "11:28", "nascer/pôr em UTC");
@@ -114,6 +119,10 @@ for (const label of [
 ]) {
   ok(cardFn.includes(label), `rótulo ausente no card: ${label}`);
 }
+ok(cardFn.includes("airportMagHeading") && cardFn.includes("le_heading_degM") &&
+   cardFn.includes("he_heading_degM") && cardFn.includes("ap-rwy-mag") &&
+   cardFn.includes("Proa magnética calculada com"),
+  "o card das pistas precisa mostrar a proa magnética e a origem do cálculo");
 for (const label of ["Combustível", "Estacionamento ", "Taxiways ", "Iluminação"]) {
   ok(helpers.includes(label), `rótulo ausente nas facilidades: ${label}`);
 }

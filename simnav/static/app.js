@@ -9672,6 +9672,13 @@ function airportTrueHeading(value) {
   return pad3(((Math.round(n) % 360) + 360) % 360) + "°T";
 }
 
+function airportMagHeading(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  if (!isFinite(n)) return null;
+  return pad3(((Math.round(n) % 360) + 360) % 360) + "°M";
+}
+
 function airportRunwayClosed(value) {
   if (value === true || Number(value) === 1) return true;
   return ["1", "true", "yes", "y"].includes(String(value || "").trim().toLowerCase());
@@ -9689,6 +9696,8 @@ function airportLargestRunway(runways) {
     surface: best.surface || "",
     le_heading: airportTrueHeading(best.le_heading_degT),
     he_heading: airportTrueHeading(best.he_heading_degT),
+    le_heading_mag: airportMagHeading(best.le_heading_degM),
+    he_heading_mag: airportMagHeading(best.he_heading_degM),
   };
 }
 
@@ -9720,9 +9729,13 @@ function airportRunwayDiagram(runways) {
       `<text transform="translate(${x} ${MID}) rotate(-90)" text-anchor="middle" font-size="13" font-weight="800" fill="#f8fafc" font-family="system-ui, sans-serif">${escHtml(ident)}</text>`;
     const dimText = `<text x="${W / 2}" y="${MID - 3}" text-anchor="middle" font-size="12" font-weight="700" fill="#f8fafc" font-family="system-ui, sans-serif">${escHtml(dims)}</text>`;
     const surfText = `<text x="${W / 2}" y="${MID + 14}" text-anchor="middle" font-size="9" fill="#cbd5e1" font-family="system-ui, sans-serif">${escHtml(airportSurfaceLabel(r.surface))}${closed ? " · FECHADA" : ""}</text>`;
-    const svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Pista ${escHtml(le)}/${escHtml(he)} · ${escHtml(dims)}">` +
+    const magEnds = [airportMagHeading(r.le_heading_degM), airportMagHeading(r.he_heading_degM)].filter(Boolean);
+    const magText = magEnds.length
+      ? `<text x="${W / 2}" y="${MID + 26}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#a7f3d0" font-family="system-ui, sans-serif">proa ${escHtml(magEnds.join(" / "))}</text>`
+      : "";
+    const svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Pista ${escHtml(le)}/${escHtml(he)} · ${escHtml(dims)}${magEnds.length ? " · proa magnética " + escHtml(magEnds.join(" / ")) : ""}">` +
       `<rect x="6" y="${Y1}" width="${W - 12}" height="${Y2 - Y1}" rx="6" fill="${fill}" stroke="#64748b" stroke-width="1.3"${closed ? ' stroke-dasharray="8 5" opacity=".55"' : ""}/>` +
-      centerline + stripes + number(le, 54) + number(he, W - 54) + dimText + surfText + `</svg>`;
+      centerline + stripes + number(le, 54) + number(he, W - 54) + dimText + surfText + magText + `</svg>`;
     return `<div class="ap-rw-item" data-le="${escHtml(le)}" data-he="${escHtml(he)}"${closed ? ' data-closed="1"' : ""}>${svg}</div>`;
   }).join("");
   return `<div class="ap-rw-diagram">${items}</div>`;
@@ -9901,13 +9914,25 @@ function AirportInfoCard(info, opts) {
       const closed = airportRunwayClosed(r.closed);
       const cls = active ? " best" : closed ? " muted ap-rwy-closed" : "";
       const note = closed ? " \u00b7 FECHADA" : "";
-      const title = closed
-        ? ' title="Pista fechada no OurAirports; não entra na pista sugerida nem no planejamento"'
-        : "";
-      return `<span class="chip${cls}"${title}>${escHtml(r.le_ident)}/${escHtml(r.he_ident)} - ${escHtml(dims)} - ${escHtml(r.surface || "")}${note}</span>`;
+      const magEnds = [airportMagHeading(r.le_heading_degM), airportMagHeading(r.he_heading_degM)].filter(Boolean);
+      const trueEnds = [airportTrueHeading(r.le_heading_degT), airportTrueHeading(r.he_heading_degT)].filter(Boolean);
+      const magText = magEnds.length ? ` \u00b7 proa ${magEnds.join(" / ")}` : "";
+      const titleBits = [];
+      if (closed) titleBits.push("Pista fechada no OurAirports; não entra na pista sugerida nem no planejamento");
+      if (trueEnds.length) titleBits.push(`Proa verdadeira: ${trueEnds.join(" / ")}`);
+      if (!magEnds.length) titleBits.push("Proa magnética indisponível para esta pista");
+      const title = titleBits.length ? ` title="${escHtml(titleBits.join(" \u00b7 "))}"` : "";
+      return `<span class="chip${cls}"${title}>${escHtml(r.le_ident)}/${escHtml(r.he_ident)} - ${escHtml(dims)} - ${escHtml(r.surface || "")}${note}${magText}</span>`;
     }).join("") || `<span class="chip muted">sem dados de pistas</span>`;
   const rwyNote = closedRunways.length
     ? `<div class="ap-rwy-note">FECHADA: consta como desativada no OurAirports; não entra na pista sugerida nem no planejamento.</div>`
+    : "";
+  const magRunway = runwaysAll.find((r) => r.magnetic_model && r.magnetic_variation_deg != null);
+  const magVariation = magRunway ? Number(magRunway.magnetic_variation_deg) : NaN;
+  const magNote = magRunway
+    ? `<div class="ap-rwy-note ap-rwy-mag">Proa magnética calculada com ${escHtml(magRunway.magnetic_model)}` +
+      (isFinite(magVariation) ? ` (variação ${escHtml(fmt(Math.abs(magVariation), 1))}°${magVariation < 0 ? "W" : "E"})` : "") +
+      `. Confirme na AIP/ROTAER.</div>`
     : "";
   const metarRaw = metar.raw || (weather.error ? `sem observacao (${weather.error})` : "--");
   const tafRaw = taf.raw || (weather.taf_pending ? "Carregando TAF..." : "--");
@@ -9919,9 +9944,16 @@ function AirportInfoCard(info, opts) {
   const sun = airportSunTimes(lat, lon);
   const largest = airportLargestRunway(openRunways);
   const sunLabel = sun ? `${sun.sunrise} / ${sun.sunset} UTC` : "--";
+  const largestHeading = largest
+    ? ([largest.le_heading_mag || largest.le_heading, largest.he_heading_mag || largest.he_heading]
+        .filter(Boolean).join(" / ") || "?")
+    : "";
+  const largestTrue = largest
+    ? ([largest.le_heading, largest.he_heading].filter(Boolean).join(" / "))
+    : "";
   const largestLabel = largest
     ? `${fmt(largest.length_ft, 0)} ft × ${largest.width_ft != null ? fmt(largest.width_ft, 0) + " ft" : "?"} · ` +
-      `${largest.le_heading || "?"} / ${largest.he_heading || "?"} · ${airportSurfaceLabel(largest.surface)}`
+      `${largestHeading} · ${airportSurfaceLabel(largest.surface)}`
     : "--";
   const facilities = compact ? [] : airportFacilities(data, o.charts);
   const facilitiesHtml = compact ? "" :
@@ -9936,7 +9968,7 @@ function AirportInfoCard(info, opts) {
     `<div class="ap-box"><label>Nascer / pôr</label><span${attr("ap-sun-val")}>${escHtml(sunLabel)}</span>` +
       `<small class="ap-box__note">data real</small></div>`;
   const largestHtml = compact ? "" :
-    `<div class="ap-largest"${attr("ap-largest-rw")}><b>Maior pista:</b> ${escHtml(largestLabel)}</div>`;
+    `<div class="ap-largest"${attr("ap-largest-rw")}${largestTrue ? ` title="Proa verdadeira: ${escHtml(largestTrue)}"` : ""}><b>Maior pista:</b> ${escHtml(largestLabel)}</div>`;
   const categoryRaw = String(metar.flight_category || "").trim().toUpperCase();
   const categoryClass = /^LIFR$/.test(categoryRaw) ? "lifr"
     : /^IFR$/.test(categoryRaw) ? "ifr"
@@ -10003,7 +10035,7 @@ function AirportInfoCard(info, opts) {
     `<div class="ap-section${compact ? " ap-section--weather" : ""}"><label>TAF</label><pre${attr("ap-taf")} class="metar${compact ? " metar--clamp" : ""}">${escHtml(tafRaw)}</pre>${tools("taf")}</div>`;
   const runwaysHtml = `<div class="ap-section"><label>Pistas</label>` +
     `${compact ? "" : airportRunwayDiagram(runwaysAll) + largestHtml}` +
-    `<div${attr("ap-runways")} class="chip-list">${rwyHtml}</div>${rwyNote}</div>`;
+    `<div${attr("ap-runways")} class="chip-list">${rwyHtml}</div>${rwyNote}${magNote}</div>`;
   if (compact) return headHtml + gridHtml + weatherHtml + freqHtmlFull + runwaysHtml;
   return `<div class="ap-layout">` +
       `<section class="ap-col ap-col--ident">${headHtml}${gridHtml}</section>` +

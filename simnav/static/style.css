@@ -1691,6 +1691,7 @@ table.legs tr:hover td { background: rgba(255, 255, 255, 0.03); }
   line-height: 1.4;
   color: var(--muted);
 }
+.ap-rwy-note.ap-rwy-mag { color: #a7f3d0; }
 #airport-card .ap-col--runways .ap-rwy-note { text-align: center; }
 
 /* ---------- chart categories ---------- */
