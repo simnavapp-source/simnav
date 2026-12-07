@@ -2243,6 +2243,7 @@ const state = {
   mapLayers: { airports: true, navaids: true, fixes: true, airways: true },
   airspaceOn: false,
   airspaceUserSet: false,
+  airspaceClassOn: loadAirspaceClassPref(),
   airspaceLayer: null,
   airportFilter: AIRPORT_FILTER_IDS.slice(),
   navLayers: {},
@@ -4171,6 +4172,7 @@ const airspaceBR = {
         this.loading = null;
         clearFeatureWarning("airspaceBR");
         this.refreshFilterPopover();
+        if (typeof airspaceClassBR !== "undefined") airspaceClassBR.render(state.lastTelemetry);
         return json;
       })
       .catch((error) => {
@@ -4350,17 +4352,15 @@ const airspaceBR = {
         layer.on("mouseout", () => {
           try { layer.setStyle(airspaceBR.styleFor(props.p)); } catch (e) {}
         });
-        // R?tulo no hover: CTR/ATZ/P/R/D precisam aparecer assim que a camada
-        // entra (zoom 6), sen?o ficam invis?veis sob espa?os maiores.
-        const labelMinZoom = ["P", "R", "D", "CTR", "ATZ", "TMA"].includes(props.p) ? 6 : 7;
-        if (zoom >= Math.max(def.minZoom, labelMinZoom) || zoom >= 7) {
-          layer.bindTooltip(this.shortLabel(props), {
-            className: "plan-nav-tip airspace-tip",
-            sticky: true,
-            direction: "top",
-            opacity: 0.96,
-          });
-        }
+        // Rótulo no hover: vale para todos os tipos, inclusive FIR/UIR/UTA/CTA.
+        // Áreas grandes (FIR) são justamente as que precisam do nome no cursor,
+        // pois o contorno pode estar longe do clique.
+        layer.bindTooltip(this.shortLabel(props), {
+          className: "plan-nav-tip airspace-tip",
+          sticky: true,
+          direction: "top",
+          opacity: 0.96,
+        });
       },
     }).addTo(ctx.group);
     if (openPopups.length) {
@@ -4409,6 +4409,8 @@ const airspaceBR = {
         && !base.endsWith(props.p) && !base.endsWith("-" + props.p)) {
       base = `${base}-${props.p}`;
     }
+    const name = props.n ? String(props.n).trim() : "";
+    if (name && name !== base && !base.includes(name)) base = `${base} · ${name}`;
     const freq = this.freqOf(props);
     // Frequência só aparece quando publicada no GeoAISWEB (poucas feições trazem).
     return freq ? `${base} · ${freq}` : base;
@@ -4432,7 +4434,7 @@ const airspaceBR = {
     if (props.e) rows.push(["AIRAC", escHtml(props.e)]);
     const freq = this.freqOf(props);
     if (freq) rows.push(["Frequência", escHtml(freq + " (quando publicada na observação)")]);
-    rows.push(["Classe ICAO", "não publicada nesta camada (GeoAISWEB)"]);
+    rows.push(["Classe ICAO", escHtml(airspaceClassBR.popupText(props))]);
     const remark = props.rmk
       ? `<div class="airspace-pop__remark">${escHtml(props.rmk)}</div>` : "";
     return `<div class="airspace-pop">
@@ -4500,13 +4502,13 @@ const airspaceBR = {
     }).join("");
     return `<div class="airport-filter-pop__head">
         <div class="airport-filter-pop__titles">
-          <strong>Espaços aéreos · DECEA</strong>
-          <span>Brasil · tipificação do GeoAISWEB</span>
+          <strong>Espaço aéreo · DECEA</strong>
+          <span>Estrutura ATS · FIR/UIR/UTA/CTA/TMA/CTR/ATZ</span>
         </div>
         <button type="button" class="airport-filter-pop__all" data-airspace-all aria-pressed="${allOn}">${allOn ? "Limpar" : "Todos"}</button>
       </div>
       <div class="airport-filter-pop__list airspace-filter-pop__list">${groups}</div>
-      <div class="airspace-filter-pop__hint">CTR, ATZ e áreas P/R/D aparecem em zoom maior. Passe o mouse sobre a área para ver o rótulo; clique para detalhes. Frequência só aparece quando publicada na observação do GeoAISWEB.</div>
+      <div class="airspace-filter-pop__hint">FIR, UIR, UTA, CTA, TMA, CTR e ATZ são áreas ATS; P/R/D e ADIZ são áreas reguladas. Passe o mouse para ver o rótulo; clique para detalhes e classe A–G publicada na AIP. A classe do ponto atual aparece no painel “Classe”.</div>
       <div class="airport-filter-pop__foot">
         <span>Fonte: DECEA GeoAISWEB · geometria simplificada. Confirme na AIP/NOTAM.</span>
       </div>`;
@@ -4590,12 +4592,265 @@ const airspaceBR = {
   },
 };
 
+function loadAirspaceClassPref() {
+  try {
+    const raw = localStorage.getItem("simnav.airspaceClass.v1");
+    return raw === null ? true : raw === "1";
+  } catch (e) {
+    return true;
+  }
+}
+
+// Classe A-G na posição atual. A geometria continua vindo do GeoAISWEB; a
+// classe vem de uma tabela separada gerada da AIP (ENR 2.1 e AD 2.17), porque
+// o GeoAISWEB não publica codeclass. Quando a AIP não publica a classe, o
+// painel mostra isso explicitamente em vez de inventar.
+const airspaceClassBR = {
+  data: null,
+  loading: null,
+
+  load() {
+    if (this.data) return Promise.resolve(this.data);
+    if (this.loading) return this.loading;
+    if (typeof airspaceBR !== "undefined") airspaceBR.load().catch(() => {});
+    this.loading = fetch("data/airspace-classes-br.json")
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
+      .then((json) => {
+        this.data = json;
+        this.loading = null;
+        this.render(state.lastTelemetry);
+        return json;
+      })
+      .catch((error) => {
+        this.loading = null;
+        console.warn("Classes de espaço aéreo indisponíveis:", error);
+        this.render(state.lastTelemetry);
+        return null;
+      });
+    return this.loading;
+  },
+
+  key(p, id) {
+    return `${p || ""}|${id || ""}`;
+  },
+
+  entry(p, id) {
+    if (!this.data || !this.data.airspaces) return null;
+    return this.data.airspaces[this.key(p, id)] || null;
+  },
+
+  fmtAlt(ft) {
+    const value = Number(ft);
+    if (!Number.isFinite(value)) return "--";
+    if (value === 0) return "SFC";
+    if (value >= 10000 && value % 100 === 0) return `FL${String(value / 100).padStart(3, "0")}`;
+    return `${String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} ft`;
+  },
+
+  rangeText(band) {
+    if (!band) return "";
+    const lo = band.lo === null || band.lo === undefined ? null : Number(band.lo);
+    const hi = band.hi === null || band.hi === undefined ? null : Number(band.hi);
+    if (lo === null && hi === null) return "faixa do espaço";
+    return `${lo === null ? "SFC" : this.fmtAlt(lo)}–${hi === null ? "UNL" : this.fmtAlt(hi)}`;
+  },
+
+  popupText(props) {
+    if (!this.data) return "carregando tabela AIP…";
+    const entry = this.entry(props && props.p, props && props.id);
+    if (!entry) return "não publicada na tabela AIP carregada";
+    if (!entry.classes || !entry.classes.length) return "não publicada na tabela AIP carregada";
+    const classes = entry.classes
+      .map((band) => `${band.c} · ${this.rangeText(band)}`)
+      .join(" / ");
+    return `${classes} — ${entry.source}`;
+  },
+
+  rank(p) {
+    const rank = {
+      FIR: 10, UIR: 20, ADIZ: 30, UTA: 50, CTA: 60, TMA: 70,
+      D: 80, R: 90, P: 100, CTR: 110, ATZ: 120,
+    };
+    return rank[p] || 55;
+  },
+
+  pointInRing(lon, lat, ring) {
+    if (!Array.isArray(ring) || ring.length < 3) return false;
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const xi = Number(ring[i][0]), yi = Number(ring[i][1]);
+      const xj = Number(ring[j][0]), yj = Number(ring[j][1]);
+      if (![xi, yi, xj, yj].every((n) => Number.isFinite(n))) continue;
+      const crosses = (yi > lat) !== (yj > lat);
+      if (crosses && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  },
+
+  pointInFeature(feature, lat, lon) {
+    const geometry = feature && feature.geometry;
+    if (!geometry || !Array.isArray(geometry.coordinates)) return false;
+    const polygons = geometry.type === "Polygon" ? [geometry.coordinates]
+      : geometry.type === "MultiPolygon" ? geometry.coordinates : [];
+    for (const polygon of polygons) {
+      if (!Array.isArray(polygon) || !polygon.length) continue;
+      if (!this.pointInRing(lon, lat, polygon[0])) continue;
+      let inHole = false;
+      for (let i = 1; i < polygon.length; i += 1) {
+        if (this.pointInRing(lon, lat, polygon[i])) { inHole = true; break; }
+      }
+      if (!inHole) return true;
+    }
+    return false;
+  },
+
+  bandFor(entry, altFt) {
+    if (!entry || !entry.classes) return null;
+    const alt = Number(altFt);
+    if (!Number.isFinite(alt)) return null;
+    for (const band of entry.classes) {
+      const lo = band.lo === null || band.lo === undefined ? -Infinity : Number(band.lo);
+      const hi = band.hi === null || band.hi === undefined ? Infinity : Number(band.hi);
+      if (alt >= lo && alt < hi) return band;
+    }
+    return null;
+  },
+
+  find(lat, lon, altFt) {
+    if (!this.data || !airspaceBR.data) return [];
+    const found = [];
+    for (const feature of airspaceBR.data.features) {
+      const props = feature.properties || {};
+      const entry = this.entry(props.p, props.id);
+      if (!entry) continue;
+      const box = props.b;
+      if (!Array.isArray(box) || box.length < 4) continue;
+      if (lat < box[1] || lat > box[3] || lon < box[0] || lon > box[2]) continue;
+      if (!this.pointInFeature(feature, lat, lon)) continue;
+      found.push({
+        props,
+        entry,
+        band: this.bandFor(entry, altFt),
+        area: airspaceBR.featureArea(feature),
+        rank: this.rank(props.p),
+      });
+    }
+    found.sort((a, b) => (a.area - b.area) || (b.rank - a.rank));
+    return found;
+  },
+
+  render(s) {
+    const panel = $("airspace-now");
+    if (!panel) return;
+    const on = !!state.airspaceClassOn;
+    panel.classList.toggle("hidden", !on);
+    if (!on) return;
+
+    const classEl = $("airspace-now-class");
+    const nameEl = $("airspace-now-name");
+    const limitsEl = $("airspace-now-limits");
+    const noteEl = $("airspace-now-note");
+    const set = (el, text) => { if (el) el.textContent = text; };
+    if (!this.data) {
+      set(classEl, "…");
+      set(nameEl, "Carregando classes da AIP…");
+      set(limitsEl, "");
+      set(noteEl, "Geometria: GeoAISWEB. Classes: AIP ENR 2.1 / AD 2.17.");
+      panel.title = "Tabela de classes ainda não carregada";
+      return;
+    }
+    if (!airspaceBR.data) {
+      set(classEl, "…");
+      set(nameEl, "Carregando geometria do GeoAISWEB…");
+      set(limitsEl, "");
+      set(noteEl, "A classe só é calculada quando a geometria local terminar de carregar.");
+      panel.title = "Geometria de espaços aéreos ainda não carregada";
+      return;
+    }
+
+    const lat = s ? Number(s.latitude) : NaN;
+    const lon = s ? Number(s.longitude) : NaN;
+    const alt = hudNum(s && s.altitude_msl_ft);
+    if (!s || !validTelemetryPosition(s) || alt === null) {
+      set(classEl, "--");
+      set(nameEl, "Aguardando posição da aeronave");
+      set(limitsEl, "");
+      set(noteEl, "Ative a telemetria/GPS para ver a classe no ponto atual.");
+      panel.title = "Sem posição válida";
+      return;
+    }
+
+    const found = this.find(lat, lon, alt);
+    const chosen = found.find((item) => item.band);
+    panel.title = found.length
+      ? found.map((item) => {
+          const p = item.props || {};
+          return `${p.p || "?"} ${p.id || ""} ${p.n || ""}: ${item.band ? item.band.c : "classe não publicada para esta altitude"}`;
+        }).join("\n")
+      : "Nenhum espaço aéreo da tabela contém esta posição";
+
+    if (chosen) {
+      const band = chosen.band;
+      const props = chosen.props;
+      set(classEl, band.c);
+      if (classEl) classEl.dataset.class = band.c;
+      set(nameEl, `${props.p || "?"} ${props.n || ""} · ${props.id || ""}`.trim());
+      set(limitsEl, `${this.rangeText(band)} · agora ${this.fmtAlt(alt)}`);
+      set(noteEl, `Fonte: ${chosen.entry.source} · AIRAC ${this.data.airac}`);
+      return;
+    }
+
+    if (classEl) classEl.dataset.class = "";
+    if (found.length) {
+      const first = found[0];
+      const props = first.props;
+      set(classEl, "?");
+      if (classEl) classEl.dataset.class = "?";
+      set(nameEl, `${props.p || "?"} ${props.n || ""} · ${props.id || ""}`.trim());
+      const ranges = (first.entry.classes || [])
+        .map((band) => `${band.c} ${this.rangeText(band)}`).join(" / ");
+      set(limitsEl, ranges || "faixa não publicada");
+      set(noteEl, "Classe não publicada para esta altitude/área na tabela AIP carregada.");
+      return;
+    }
+
+    // Fora de área controlada mapeada. Abaixo de FL145 a FIR é classe G;
+    // acima disso a AIP não define classe única fora das áreas controladas.
+    if (alt < 14500) {
+      set(classEl, "G");
+      if (classEl) classEl.dataset.class = "G";
+      set(nameEl, "Fora de área controlada mapeada");
+      set(limitsEl, `abaixo de FL145 · agora ${this.fmtAlt(alt)}`);
+      set(noteEl, `Classe G da FIR fora de áreas controladas · AIRAC ${this.data.airac}. Confirme na AIP.`);
+    } else {
+      set(classEl, "—");
+      if (classEl) classEl.dataset.class = "";
+      set(nameEl, "Fora de área controlada mapeada");
+      set(limitsEl, `agora ${this.fmtAlt(alt)}`);
+      set(noteEl, `A AIP não define classe única para esta posição na tabela carregada · AIRAC ${this.data.airac}.`);
+    }
+  },
+};
+
 function syncAirspaceChip() {
   const on = !!state.airspaceOn;
   document.querySelectorAll("[data-airspace-toggle]").forEach((btn) => {
     btn.classList.toggle("on", on);
     btn.setAttribute("aria-pressed", String(on));
   });
+}
+
+function syncAirspaceClassChip() {
+  const on = !!state.airspaceClassOn;
+  document.querySelectorAll("[data-airspace-class-toggle]").forEach((btn) => {
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-pressed", String(on));
+  });
+  const panel = $("airspace-now");
+  if (panel) panel.classList.toggle("hidden", !on);
 }
 
 function initMap() {
@@ -4628,6 +4883,8 @@ function initMap() {
   airspaceBR.attach("map", state.map, state.airspaceLayer);
   airspaceBR.setEnabled("map", !!state.airspaceOn);
   syncAirspaceChip();
+  syncAirspaceClassChip();
+  airspaceClassBR.load();
   state.navaidRangeLayer = L.layerGroup().addTo(state.map);
   state.map.on("dragstart", () => setFollowAircraft(false));
   state.map.on("moveend", scheduleGeoRefresh);
@@ -4721,6 +4978,14 @@ function initMap() {
       airspaceBR.setEnabled("map", state.airspaceOn);
       syncAirspaceChip();
       persistMapConfig();
+    };
+  });
+  document.querySelectorAll("[data-airspace-class-toggle]").forEach((btn) => {
+    btn.onclick = () => {
+      state.airspaceClassOn = !state.airspaceClassOn;
+      try { localStorage.setItem("simnav.airspaceClass.v1", state.airspaceClassOn ? "1" : "0"); } catch (e) {}
+      syncAirspaceClassChip();
+      airspaceClassBR.render(state.lastTelemetry);
     };
   });
   const airspaceGear = document.querySelector("#map-layers [data-airspace-filter-gear]");
@@ -5992,6 +6257,7 @@ function updateTelemetry(s) {
 
   updateEndurance(s);
   updateAdvancedHud(s, connected);
+  airspaceClassBR.render(s);
   // Rotação do ícone: heading verdadeiro → ground track → heading magnético.
   // Campo X-Plane: sim/flightmodel/position/true_psi (heading_true_deg);
   // MSFS: PLANE_HEADING_DEGREES_TRUE.
@@ -30168,7 +30434,7 @@ const PLAN_LAYER_DEFS = [
     title: "Tracks oceânicas NAT/PACOTS (FlyCharts/FAA). Clique para desenhar; ↗ abre o site." },
   { id: "fir", label: "FIR", icon: "fir", kind: "vector", on: false },
   { id: "uir", label: "UIR", icon: "uir", kind: "vector", on: false },
-  { id: "airspace", label: "Espaços", icon: "fir", kind: "vector", on: false, filter: "airspace",
+  { id: "airspace", label: "Espaço Aéreo", icon: "fir", kind: "vector", on: false, filter: "airspace",
     title: "Espaços aéreos do Brasil (DECEA GeoAISWEB): FIR, TMA, CTR, CTA, ATZ, P, R, D e ADIZ" },
   { id: "theme", label: "Tema", icon: "theme", kind: "theme", on: false },
 ];
@@ -30915,6 +31181,7 @@ const planLayerManager = {
         airspaceBR.attach("plan", map, this.groups.airspace);
         airspaceBR.setEnabled("plan", !!this.prefs.layers.airspace);
       }
+      if (typeof airspaceClassBR !== "undefined") airspaceClassBR.load();
       return true;
     }, "Grupos de camadas indisponíveis");
   },

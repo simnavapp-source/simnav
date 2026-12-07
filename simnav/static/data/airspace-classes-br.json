@@ -1,0 +1,2017 @@
+{
+ "source": "AIP-Brasil ENR 2.1 e AD 2.17 (DECEA/AISWEB)",
+ "airac": "2026-10-29",
+ "generated": "2026-12-07",
+ "note": "Classes A-G publicadas na AIP. O GeoAISWEB nao publica codeclass; esta tabela e separada da geometria e nao substitui a AIP/NOTAM.",
+ "airspaces": {
+  "CTA|SBCTA001": {
+   "p": "CTA",
+   "id": "SBCTA001",
+   "n": "CURITIBA 1",
+   "name": "CURITIBA 1",
+   "type": "CTA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 24500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "CTA|SBCTA003": {
+   "p": "CTA",
+   "id": "SBCTA003",
+   "n": "AMAZÔNICA 1",
+   "name": "AMAZÔNICA 1",
+   "type": "CTA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 24500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "CTA|SBCTA006": {
+   "p": "CTA",
+   "id": "SBCTA006",
+   "n": "AMAZÔNICA 4",
+   "name": "AMAZÔNICA 4",
+   "type": "CTA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 10000,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "CTA|SBCTA007": {
+   "p": "CTA",
+   "id": "SBCTA007",
+   "n": "AMAZÔNICA 5",
+   "name": "AMAZÔNICA 5",
+   "type": "CTA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 10000,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "CTA|SBCTA008": {
+   "p": "CTA",
+   "id": "SBCTA008",
+   "n": "AMAZÔNICA 6",
+   "name": "AMAZÔNICA 6",
+   "type": "CTA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 10000,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "CTA|SBCTA009": {
+   "p": "CTA",
+   "id": "SBCTA009",
+   "n": "AMAZÔNICA 7",
+   "name": "AMAZÔNICA 7",
+   "type": "CTA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 10000,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "CTA|SBCTA018": {
+   "p": "CTA",
+   "id": "SBCTA018",
+   "n": "BRASÍLIA 1",
+   "name": "BRASÍLIA 1",
+   "type": "CTA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 24500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "CTA|SBCTA020": {
+   "p": "CTA",
+   "id": "SBCTA020",
+   "n": "RECIFE 1",
+   "name": "RECIFE 1",
+   "type": "CTA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 24500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "CTA|SBCTA021": {
+   "p": "CTA",
+   "id": "SBCTA021",
+   "n": "RECIFE 2",
+   "name": "RECIFE 2",
+   "type": "CTA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 10000,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "CTA|SBCTA028": {
+   "p": "CTA",
+   "id": "SBCTA028",
+   "n": "RECIFE 9",
+   "name": "RECIFE 9",
+   "type": "CTA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 10000,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "CTA|SBCTA029": {
+   "p": "CTA",
+   "id": "SBCTA029",
+   "n": "CURITIBA 4",
+   "name": "CURITIBA 4",
+   "type": "CTA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 11500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "CTA|SBCTA030": {
+   "p": "CTA",
+   "id": "SBCTA030",
+   "n": "CURITIBA T-8 N",
+   "name": "CURITIBA T-8 N",
+   "type": "CTA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 10500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "CTA|SBCTA031": {
+   "p": "CTA",
+   "id": "SBCTA031",
+   "n": "CURITIBA T-8 S",
+   "name": "CURITIBA T-8 S",
+   "type": "CTA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 10500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "CTA|SBCTA040": {
+   "p": "CTA",
+   "id": "SBCTA040",
+   "n": "CURITIBA 2",
+   "name": "CURITIBA 2",
+   "type": "CTA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 11500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "CTA|SBCTA041": {
+   "p": "CTA",
+   "id": "SBCTA041",
+   "n": "BRASÍLIA 2",
+   "name": "BRASÍLIA 2",
+   "type": "CTA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 10000,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "FIR|SBAO": {
+   "p": "FIR",
+   "id": "SBAO",
+   "n": "Atlântico",
+   "name": "Atlântico",
+   "type": "FIR",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 24500,
+     "hi": null
+    },
+    {
+     "c": "G",
+     "lo": null,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "FIR|SBAZ": {
+   "p": "FIR",
+   "id": "SBAZ",
+   "n": "Amazônica",
+   "name": "Amazônica",
+   "type": "FIR",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 24500,
+     "hi": null
+    },
+    {
+     "c": "G",
+     "lo": null,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "FIR|SBBS": {
+   "p": "FIR",
+   "id": "SBBS",
+   "n": "Brasília",
+   "name": "Brasília",
+   "type": "FIR",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 24500,
+     "hi": null
+    },
+    {
+     "c": "G",
+     "lo": null,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "FIR|SBCW": {
+   "p": "FIR",
+   "id": "SBCW",
+   "n": "Curitiba",
+   "name": "Curitiba",
+   "type": "FIR",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 24500,
+     "hi": null
+    },
+    {
+     "c": "G",
+     "lo": null,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "FIR|SBRE": {
+   "p": "FIR",
+   "id": "SBRE",
+   "n": "Recife",
+   "name": "Recife",
+   "type": "FIR",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 24500,
+     "hi": null
+    },
+    {
+     "c": "G",
+     "lo": null,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWA": {
+   "p": "TMA",
+   "id": "SBWA",
+   "n": "Amazônica",
+   "name": "Amazônica",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 3500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWB": {
+   "p": "TMA",
+   "id": "SBWB",
+   "n": "Belém",
+   "name": "Belém 1",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 2700,
+     "hi": 6500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWB_01": {
+   "p": "TMA",
+   "id": "SBWB_01",
+   "n": "Belém 1",
+   "name": "Belém 1",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 2700,
+     "hi": 6500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWB_02": {
+   "p": "TMA",
+   "id": "SBWB_02",
+   "n": "Belém 2",
+   "name": "Belém 2",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 6500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWE": {
+   "p": "TMA",
+   "id": "SBWE",
+   "n": "Macaé",
+   "name": "Macaé 1",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWE_01": {
+   "p": "TMA",
+   "id": "SBWE_01",
+   "n": "Macaé 1",
+   "name": "Macaé 1",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWE_02": {
+   "p": "TMA",
+   "id": "SBWE_02",
+   "n": "Macaé 2",
+   "name": "Macaé 2",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 500,
+     "hi": 10500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWF": {
+   "p": "TMA",
+   "id": "SBWF",
+   "n": "Recife",
+   "name": "Recife",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 3500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWG": {
+   "p": "TMA",
+   "id": "SBWG",
+   "n": "Campo Grande",
+   "name": "Campo Grande",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 4500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWH": {
+   "p": "TMA",
+   "id": "SBWH",
+   "n": "Belo Horizonte",
+   "name": "Belo Horizonte 1",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 5500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWH_01": {
+   "p": "TMA",
+   "id": "SBWH_01",
+   "n": "Belo Horizonte 1",
+   "name": "Belo Horizonte 1",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 5500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWH_02": {
+   "p": "TMA",
+   "id": "SBWH_02",
+   "n": "Belo Horizonte 2",
+   "name": "Belo Horizonte 2",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 4100,
+     "hi": 5500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWI": {
+   "p": "TMA",
+   "id": "SBWI",
+   "n": "Foz",
+   "name": "Foz",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 3500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWJ": {
+   "p": "TMA",
+   "id": "SBWJ",
+   "n": "Rio de Janeiro",
+   "name": "Rio de Janeiro 1",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 24500
+    },
+    {
+     "c": "C",
+     "lo": 6500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWJ_01": {
+   "p": "TMA",
+   "id": "SBWJ_01",
+   "n": "Rio de Janeiro 1",
+   "name": "Rio de Janeiro 1",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 24500
+    },
+    {
+     "c": "C",
+     "lo": 6500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWJ_02": {
+   "p": "TMA",
+   "id": "SBWJ_02",
+   "n": "Rio de Janeiro 2",
+   "name": "Rio de Janeiro 2",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 3500,
+     "hi": 6500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWJ_03": {
+   "p": "TMA",
+   "id": "SBWJ_03",
+   "n": "Rio de Janeiro 3",
+   "name": "Rio de Janeiro 3",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 1000,
+     "hi": 3500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWK": {
+   "p": "TMA",
+   "id": "SBWK",
+   "n": "Porto Seguro",
+   "name": "Porto Seguro",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 3500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWL": {
+   "p": "TMA",
+   "id": "SBWL",
+   "n": "Ilhéus",
+   "name": "Ilhéus",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "D",
+     "lo": 3500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWM": {
+   "p": "TMA",
+   "id": "SBWM",
+   "n": "Santa Maria",
+   "name": "Santa Maria",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 4500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWN": {
+   "p": "TMA",
+   "id": "SBWN",
+   "n": "Manaus",
+   "name": "Manaus 1",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 2000,
+     "hi": 4000
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWN_01": {
+   "p": "TMA",
+   "id": "SBWN_01",
+   "n": "Manaus 1",
+   "name": "Manaus 1",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 2000,
+     "hi": 4000
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWN_02": {
+   "p": "TMA",
+   "id": "SBWN_02",
+   "n": "Manaus 2",
+   "name": "Manaus 2",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 4000,
+     "hi": 6500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWN_03": {
+   "p": "TMA",
+   "id": "SBWN_03",
+   "n": "Manaus 3",
+   "name": "Manaus 3",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": null
+    },
+    {
+     "c": "C",
+     "lo": 6500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWP": {
+   "p": "TMA",
+   "id": "SBWP",
+   "n": "Porto Alegre",
+   "name": "Porto Alegre 1",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 3500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWP_01": {
+   "p": "TMA",
+   "id": "SBWP_01",
+   "n": "Porto Alegre 1",
+   "name": "Porto Alegre 1",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 3500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWP_02": {
+   "p": "TMA",
+   "id": "SBWP_02",
+   "n": "Porto Alegre 2",
+   "name": "Porto Alegre 2",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 5500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWQ": {
+   "p": "TMA",
+   "id": "SBWQ",
+   "n": "Boa Vista",
+   "name": "Boa Vista",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 3500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWR": {
+   "p": "TMA",
+   "id": "SBWR",
+   "n": "Brasília",
+   "name": "Brasília",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 6500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWS": {
+   "p": "TMA",
+   "id": "SBWS",
+   "n": "São Luís",
+   "name": "São Luís",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 2500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWT": {
+   "p": "TMA",
+   "id": "SBWT",
+   "n": "Curitiba",
+   "name": "Curitiba 1",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 5500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWT_01": {
+   "p": "TMA",
+   "id": "SBWT_01",
+   "n": "Curitiba 1",
+   "name": "Curitiba 1",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 5500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWT_02": {
+   "p": "TMA",
+   "id": "SBWT_02",
+   "n": "Curitiba 2",
+   "name": "Curitiba 2",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 4500,
+     "hi": 5500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWU": {
+   "p": "TMA",
+   "id": "SBWU",
+   "n": "Bauru",
+   "name": "Bauru",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "D",
+     "lo": 4500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWV": {
+   "p": "TMA",
+   "id": "SBWV",
+   "n": "Porto Velho",
+   "name": "Porto Velho",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 2500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWX": {
+   "p": "TMA",
+   "id": "SBWX",
+   "n": "Santarém",
+   "name": "Santarém",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 2500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWY": {
+   "p": "TMA",
+   "id": "SBWY",
+   "n": "Cuiabá",
+   "name": "Cuiabá",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 3500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBWZ": {
+   "p": "TMA",
+   "id": "SBWZ",
+   "n": "Fortaleza",
+   "name": "Fortaleza",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 3500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXA": {
+   "p": "TMA",
+   "id": "SBXA",
+   "n": "Aracaju",
+   "name": "Aracaju",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "D",
+     "lo": 3500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXB": {
+   "p": "TMA",
+   "id": "SBXB",
+   "n": "Rio Branco",
+   "name": "Rio Branco",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 3500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXD": {
+   "p": "TMA",
+   "id": "SBXD",
+   "n": "Palmas",
+   "name": "Palmas",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 3500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXE": {
+   "p": "TMA",
+   "id": "SBXE",
+   "n": "Teresina",
+   "name": "Teresina",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "D",
+     "lo": 3500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXF_01": {
+   "p": "TMA",
+   "id": "SBXF_01",
+   "n": "Florianópolis 1",
+   "name": "Florianópolis 1",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 5500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXF_02": {
+   "p": "TMA",
+   "id": "SBXF_02",
+   "n": "Florianópolis 2",
+   "name": "Florianópolis 2",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 1500,
+     "hi": 5500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXF_03": {
+   "p": "TMA",
+   "id": "SBXF_03",
+   "n": "Florianópolis 3",
+   "name": "Florianópolis 3",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 1500,
+     "hi": 5500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXG": {
+   "p": "TMA",
+   "id": "SBXG",
+   "n": "Presidente Prudente",
+   "name": "Presidente Prudente",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 4500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXJ": {
+   "p": "TMA",
+   "id": "SBXJ",
+   "n": "Marabá",
+   "name": "Marabá",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 2500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXK": {
+   "p": "TMA",
+   "id": "SBXK",
+   "n": "Macapá",
+   "name": "Macapá",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 2500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXL": {
+   "p": "TMA",
+   "id": "SBXL",
+   "n": "Paso de Los Libres",
+   "name": "Paso de Los Libres",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 3500,
+     "hi": 9500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXM": {
+   "p": "TMA",
+   "id": "SBXM",
+   "n": "Maceió",
+   "name": "Maceió",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 3500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXN": {
+   "p": "TMA",
+   "id": "SBXN",
+   "n": "Anápolis",
+   "name": "Anápolis",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 6500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXO": {
+   "p": "TMA",
+   "id": "SBXO",
+   "n": "Londrina",
+   "name": "Londrina",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 4500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXP": {
+   "p": "TMA",
+   "id": "SBXP",
+   "n": "São Paulo",
+   "name": "São Paulo 1",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 24500
+    },
+    {
+     "c": "C",
+     "lo": 5500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXP_01": {
+   "p": "TMA",
+   "id": "SBXP_01",
+   "n": "São Paulo 1",
+   "name": "São Paulo 1",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 24500
+    },
+    {
+     "c": "C",
+     "lo": 5500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXP_02": {
+   "p": "TMA",
+   "id": "SBXP_02",
+   "n": "São Paulo 2",
+   "name": "São Paulo 2",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 3600,
+     "hi": 5500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXQ": {
+   "p": "TMA",
+   "id": "SBXQ",
+   "n": "Academia",
+   "name": "Academia",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 5500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXR": {
+   "p": "TMA",
+   "id": "SBXR",
+   "n": "Vitória",
+   "name": "Vitória",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 4500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXS": {
+   "p": "TMA",
+   "id": "SBXS",
+   "n": "Salvador",
+   "name": "Salvador",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 3500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXT": {
+   "p": "TMA",
+   "id": "SBXT",
+   "n": "Natal",
+   "name": "Natal",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "C",
+     "lo": 3500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXU": {
+   "p": "TMA",
+   "id": "SBXU",
+   "n": "Uberaba",
+   "name": "Uberaba",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "D",
+     "lo": 5500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "TMA|SBXW": {
+   "p": "TMA",
+   "id": "SBXW",
+   "n": "Uberlândia",
+   "name": "Uberlândia",
+   "type": "TMA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 14500,
+     "hi": 19500
+    },
+    {
+     "c": "D",
+     "lo": 5500,
+     "hi": 14500
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "UIR|SBAO": {
+   "p": "UIR",
+   "id": "SBAO",
+   "n": "Atlântico",
+   "name": "Atlântico",
+   "type": "UIR",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 24500,
+     "hi": null
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "UTA|SBAZ": {
+   "p": "UTA",
+   "id": "SBAZ",
+   "n": "Amazônica",
+   "name": "Amazônica",
+   "type": "UTA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 24500,
+     "hi": null
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "UTA|SBBS": {
+   "p": "UTA",
+   "id": "SBBS",
+   "n": "Brasília",
+   "name": "Brasília",
+   "type": "UTA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 24500,
+     "hi": null
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "UTA|SBCW": {
+   "p": "UTA",
+   "id": "SBCW",
+   "n": "Curitiba",
+   "name": "Curitiba",
+   "type": "UTA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 24500,
+     "hi": null
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "UTA|SBCWT8N": {
+   "p": "UTA",
+   "id": "SBCWT8N",
+   "n": "Curitiba T-8 N",
+   "name": "Curitiba T-8 N",
+   "type": "UTA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 24500,
+     "hi": null
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "UTA|SBCWT8S": {
+   "p": "UTA",
+   "id": "SBCWT8S",
+   "n": "Curitiba T-8 S",
+   "name": "Curitiba T-8 S",
+   "type": "UTA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 24500,
+     "hi": null
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "UTA|SBRE": {
+   "p": "UTA",
+   "id": "SBRE",
+   "n": "Recife",
+   "name": "Recife",
+   "type": "UTA",
+   "classes": [
+    {
+     "c": "A",
+     "lo": 24500,
+     "hi": null
+    }
+   ],
+   "source": "AIP ENR 2.1"
+  },
+  "CTR|SBAR": {
+   "p": "CTR",
+   "id": "SBAR",
+   "n": "Aracaju",
+   "name": "Aracaju",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 3500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBBE": {
+   "p": "CTR",
+   "id": "SBBE",
+   "n": "Belém",
+   "name": "Belém",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 2700
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBBH": {
+   "p": "CTR",
+   "id": "SBBH",
+   "n": "Belo Horizonte",
+   "name": "Belo Horizonte",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 0,
+     "hi": 5500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBBR": {
+   "p": "CTR",
+   "id": "SBBR",
+   "n": "Brasília",
+   "name": "Brasília",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 0,
+     "hi": 6500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBBV": {
+   "p": "CTR",
+   "id": "SBBV",
+   "n": "Boa Vista",
+   "name": "Boa Vista",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 3500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBCF": {
+   "p": "CTR",
+   "id": "SBCF",
+   "n": "Confins",
+   "name": "Confins",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 5500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBCG": {
+   "p": "CTR",
+   "id": "SBCG",
+   "n": "Campo grande",
+   "name": "Campo Grande",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 0,
+     "hi": 4500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBCT": {
+   "p": "CTR",
+   "id": "SBCT",
+   "n": "Curitiba",
+   "name": "Curitiba",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 4500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBCY": {
+   "p": "CTR",
+   "id": "SBCY",
+   "n": "Cuiabá",
+   "name": "Cuiabá",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 0,
+     "hi": 3500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBFI_1": {
+   "p": "CTR",
+   "id": "SBFI_1",
+   "n": "Foz 1",
+   "name": "Foz 1",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 0,
+     "hi": 3500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBFI_2": {
+   "p": "CTR",
+   "id": "SBFI_2",
+   "n": "Foz 2",
+   "name": "Foz 2",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 2000,
+     "hi": 3500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBFL": {
+   "p": "CTR",
+   "id": "SBFL",
+   "n": "Florianópolis",
+   "name": "Florianópolis",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 1500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBFZ": {
+   "p": "CTR",
+   "id": "SBFZ",
+   "n": "Fortaleza",
+   "name": "Fortaleza",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 0,
+     "hi": 3500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBGL": {
+   "p": "CTR",
+   "id": "SBGL",
+   "n": "Galeão",
+   "name": "Galeão",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 2000
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBGR": {
+   "p": "CTR",
+   "id": "SBGR",
+   "n": "Guarulhos",
+   "name": "Guarulhos",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 3600
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBJP": {
+   "p": "CTR",
+   "id": "SBJP",
+   "n": "João Pessoa",
+   "name": "João Pessoa",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 3500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBKP": {
+   "p": "CTR",
+   "id": "SBKP",
+   "n": "Campinas",
+   "name": "Campinas",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 3700
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBMG": {
+   "p": "CTR",
+   "id": "SBMG",
+   "n": "Maringá",
+   "name": "Maringá",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 3500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBMO": {
+   "p": "CTR",
+   "id": "SBMO",
+   "n": "Maceió",
+   "name": "Maceió",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 3500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBMQ": {
+   "p": "CTR",
+   "id": "SBMQ",
+   "n": "Macapá",
+   "name": "Macapá",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 2500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBNF": {
+   "p": "CTR",
+   "id": "SBNF",
+   "n": "Navegantes",
+   "name": "Navegantes",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 0,
+     "hi": 1500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBPA_1": {
+   "p": "CTR",
+   "id": "SBPA_1",
+   "n": "Porto Alegre 1",
+   "name": "Porto Alegre 1",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 0,
+     "hi": 1500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBPA_2": {
+   "p": "CTR",
+   "id": "SBPA_2",
+   "n": "Porto Alegre 2",
+   "name": "Porto Alegre 2",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 1500,
+     "hi": 3500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBPJ": {
+   "p": "CTR",
+   "id": "SBPJ",
+   "n": "Palmas",
+   "name": "Palmas",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 3500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBPS": {
+   "p": "CTR",
+   "id": "SBPS",
+   "n": "Porto Seguro",
+   "name": "Porto Seguro",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 0,
+     "hi": 3500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBPV": {
+   "p": "CTR",
+   "id": "SBPV",
+   "n": "Porto Velho",
+   "name": "Porto Velho",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 2500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBRB": {
+   "p": "CTR",
+   "id": "SBRB",
+   "n": "Rio Branco",
+   "name": "Rio Branco",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 3500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBRF": {
+   "p": "CTR",
+   "id": "SBRF",
+   "n": "Recife",
+   "name": "Recife",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 0,
+     "hi": 3500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBRJ": {
+   "p": "CTR",
+   "id": "SBRJ",
+   "n": "Rio",
+   "name": "Rio",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 2000
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBRP": {
+   "p": "CTR",
+   "id": "SBRP",
+   "n": "Ribeirão",
+   "name": "Ribeirão",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 0,
+     "hi": 5500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBSJ": {
+   "p": "CTR",
+   "id": "SBSJ",
+   "n": "São José",
+   "name": "São José",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 5500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBSL": {
+   "p": "CTR",
+   "id": "SBSL",
+   "n": "São Luís",
+   "name": "São Luís",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 2500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBSN": {
+   "p": "CTR",
+   "id": "SBSN",
+   "n": "Santarém",
+   "name": "Santarém",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 2500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBSP": {
+   "p": "CTR",
+   "id": "SBSP",
+   "n": "São Paulo",
+   "name": "São Paulo",
+   "classes": [
+    {
+     "c": "D",
+     "lo": 0,
+     "hi": 3600
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBSV": {
+   "p": "CTR",
+   "id": "SBSV",
+   "n": "Salvador",
+   "name": "Salvador",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 0,
+     "hi": 3500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  },
+  "CTR|SBVT": {
+   "p": "CTR",
+   "id": "SBVT",
+   "n": "Vitória",
+   "name": "Vitória",
+   "classes": [
+    {
+     "c": "C",
+     "lo": 0,
+     "hi": 4500
+    }
+   ],
+   "source": "AIP AD 2.17"
+  }
+ }
+}

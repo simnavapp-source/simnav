@@ -64,6 +64,17 @@ function checkSource() {
   "feição sem tipo/limites/bbox");
   assert(data.features.every((f) => f.geometry && f.geometry.type === "Polygon"),
     "geometria inválida no snapshot");
+
+  const classesPath = path.join(ROOT, "simnav/static/data/airspace-classes-br.json");
+  assert(fs.existsSync(classesPath), "tabela airspace-classes-br.json ausente");
+  const classes = JSON.parse(fs.readFileSync(classesPath, "utf8"));
+  assert(classes.airspaces && classes.airspaces["CTR|SBSP"]?.classes[0]?.c === "D",
+    "classe D do CTR São Paulo ausente");
+  assert(classes.airspaces["TMA|SBXP_02"]?.classes[0]?.c === "C",
+    "classe C do TMA São Paulo 2 ausente");
+  assert(app.includes('fetch("data/airspace-classes-br.json")') &&
+    html.includes("data-airspace-class-toggle") && css.includes(".airspace-now"),
+  "painel de classe do espaço aéreo ausente");
 }
 
 async function runChannel(channel) {
@@ -123,12 +134,61 @@ async function runChannel(channel) {
       assert.strictEqual(snap.types, 11, "conjunto padrão de tipos mudou");
       assert(/Área de Controle Terminal/.test(snap.popup),
         "popup não mostra a tipificação do espaço aéreo");
-      assert(/não publicada nesta camada/.test(snap.popup),
-        "popup não ressalva a ausência da classe ICAO");
+      assert(/não publicada nesta camada/.test(snap.popup) ||
+        /AIP ENR 2\.1|AIP AD 2\.17/.test(snap.popup),
+        "popup não mostra a classe ICAO publicada na AIP");
       // O autoPan do popup dispara moveend; o redesenho não pode fechá-lo.
       await page.waitForTimeout(900);
       assert(await page.evaluate(() => !!document.querySelector(".airspace-pop")),
         "popup fechou sozinho depois do autoPan");
+    });
+
+    await step(channel, "Classe A-G e rótulo de FIR no hover", async () => {
+      const snap = await page.evaluate(() => {
+        const at = (alt) => {
+          const found = airspaceClassBR.find(-23.627, -46.656, alt);
+          const chosen = found.find((item) => item.band);
+          return chosen ? `${chosen.props.p}|${chosen.props.id}|${chosen.band.c}` : null;
+        };
+        state.airspaceClassOn = true;
+        syncAirspaceClassChip();
+        updateTelemetry({
+          connected: true, latitude: -23.627, longitude: -46.656,
+          altitude_msl_ft: 8000, groundspeed_kt: 120,
+          heading_true_deg: 90, track_deg: 90, on_ground: false,
+        });
+        const firTooltip = [];
+        airspaceBR.contexts.map.group.eachLayer((geo) => {
+          if (typeof geo.eachLayer !== "function") return;
+          geo.eachLayer((layer) => {
+            const props = layer.feature && layer.feature.properties;
+            if (props && props.p === "FIR" && props.id === "SBAO" && layer.getTooltip()) {
+              firTooltip.push(layer.getTooltip().getContent());
+            }
+          });
+        });
+        return {
+          ctr: at(2000),
+          tma2: at(4000),
+          tma1: at(8000),
+          high: at(20000),
+          popup: airspaceClassBR.popupText({ p: "TMA", id: "SBXP_02" }),
+          panelClass: document.getElementById("airspace-now-class").textContent,
+          panelName: document.getElementById("airspace-now-name").textContent,
+          panelHidden: document.getElementById("airspace-now").classList.contains("hidden"),
+          firTooltip,
+        };
+      });
+      assert.strictEqual(snap.ctr, "CTR|SBSP|D");
+      assert.strictEqual(snap.tma2, "TMA|SBXP_02|C");
+      assert(/^TMA\|SBXP(_01)?\|C$/.test(snap.tma1), snap.tma1);
+      assert(/^TMA\|SBXP(_01)?\|A$/.test(snap.high), snap.high);
+      assert(snap.popup.includes("C · 3.600 ft–5.500 ft"), snap.popup);
+      assert.strictEqual(snap.panelClass, "C");
+      assert(snap.panelName.includes("São Paulo"), snap.panelName);
+      assert.strictEqual(snap.panelHidden, false);
+      assert(snap.firTooltip.some((text) => /SBAO-FIR/.test(text) && /Atlântico/.test(text)),
+        `rótulo da FIR não aparece no hover: ${JSON.stringify(snap.firTooltip)}`);
     });
 
     await step(channel, "Filtro por tipo redesenha e volta ao padrão", async () => {

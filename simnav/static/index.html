@@ -27,7 +27,7 @@
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;cfgfold1&amp;supporttile1&amp;savebtn1&amp;fdrgrid1&amp;fdrbig1&amp;supportbig1&amp;fdrplay1&amp;intro2&amp;updatecard1&amp;globe3&amp;linkchip1&amp;oceanic1&amp;maptool5">
+  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;cfgfold1&amp;supporttile1&amp;savebtn1&amp;fdrgrid1&amp;fdrbig1&amp;supportbig1&amp;fdrplay1&amp;intro2&amp;updatecard1&amp;globe3&amp;linkchip1&amp;oceanic1&amp;maptool5&amp;airspaceclass1">
   <link rel="icon" href="data:,">
 <link rel="stylesheet" href="support.css?v=20261206a">
 <link rel="stylesheet" href="help.css?v=20261205m">
@@ -208,10 +208,11 @@
         </button>
         <button class="chip on" data-layer="fixes">Fixos</button>
         <button class="chip on" data-layer="airways">Aerovias</button>
-        <button class="chip" type="button" data-airspace-toggle aria-pressed="false" title="Espaços aéreos do Brasil (DECEA)">Espaços</button>
+        <button class="chip" type="button" data-airspace-toggle aria-pressed="false" title="Espaço aéreo do Brasil (DECEA) — estrutura ATS">Espaço Aéreo</button>
         <button type="button" id="map-airspace-filter-gear" class="chip airport-gear-btn" data-airspace-filter-gear aria-label="Filtrar tipos de espaço aéreo" aria-pressed="false" title="Filtrar tipos de espaço aéreo">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7z"/></svg>
         </button>
+        <button class="chip on" type="button" data-airspace-class-toggle aria-pressed="true" title="Classe do espaço aéreo na posição atual (AIP ENR 2.1/AD 2.17)">Classe</button>
         <button id="map-mode" class="chip best">N <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
         <button id="basemap-btn-map" class="chip basemap-btn" type="button" data-basemap-anchor="map" title="Mapa base" aria-label="Mapa base" aria-pressed="false">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg>
@@ -230,6 +231,19 @@
             <span id="map-wind-speed">-- kts</span>
           </span>
         </div>
+      </div>
+      <div id="airspace-now" class="airspace-now hidden" role="group" aria-label="Classe do espaço aéreo na posição atual">
+        <div class="airspace-now__head">
+          <span class="airspace-now__kicker">Espaço aéreo agora</span>
+        </div>
+        <div class="airspace-now__body">
+          <div id="airspace-now-class" class="airspace-now__class">--</div>
+          <div class="airspace-now__info">
+            <div id="airspace-now-name" class="airspace-now__name">Aguardando posição</div>
+            <div id="airspace-now-limits" class="airspace-now__limits"></div>
+          </div>
+        </div>
+        <div id="airspace-now-note" class="airspace-now__note">Fonte: AIP ENR 2.1 / AD 2.17. Geometria: GeoAISWEB.</div>
       </div>
       <div id="navaid-filter-pop" class="airport-filter-pop navaid-filter-pop hidden" role="dialog" aria-label="Filtro de alcance dos VOR/NDB">
         <div class="airport-filter-pop__head">
@@ -1592,7 +1606,7 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1&amp;gates1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;redes1&amp;icones5&amp;simspeed10x&amp;saveinstant1&amp;support2&amp;fdrclean1&amp;fdrplay1&amp;intro2&amp;updates1&amp;antimerid1&amp;gates1&amp;altfit1&amp;followdate1&amp;chartcov1&amp;globe3&amp;etops1&amp;etops2&amp;etops3&amp;oceanic1&amp;sidchip1&amp;maptool5"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;redes1&amp;icones5&amp;simspeed10x&amp;saveinstant1&amp;support2&amp;fdrclean1&amp;fdrplay1&amp;intro2&amp;updates1&amp;antimerid1&amp;gates1&amp;altfit1&amp;followdate1&amp;chartcov1&amp;globe3&amp;etops1&amp;etops2&amp;etops3&amp;oceanic1&amp;sidchip1&amp;maptool5&amp;airspaceclass1"></script>
 <script src="support.js?v=20261205j"></script>
 <script src="help.js?v=20261205m"></script>
 </body>

@@ -774,6 +774,78 @@ main { flex: 1; position: relative; overflow: hidden; }
 .basemap-btn svg { width: 15px; height: 15px; }
 #map-layers .chip svg { width: 15px; height: 15px; flex: none; }
 
+/* ---------- classe do espaço aéreo na posição atual ---------- */
+.airspace-now {
+  position: absolute;
+  top: 56px;
+  right: 10px;
+  z-index: 610;
+  width: 246px;
+  max-width: calc(100vw - 20px);
+  padding: 9px 11px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--glass);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--shadow);
+  font-family: var(--maptool-font);
+  color: var(--text);
+}
+.airspace-now.hidden { display: none; }
+.airspace-now__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.airspace-now__kicker {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.airspace-now__body { display: flex; align-items: center; gap: 10px; margin-top: 5px; }
+.airspace-now__class {
+  flex: 0 0 42px;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(148, 163, 184, .32);
+  border-radius: 10px;
+  background: rgba(148, 163, 184, .08);
+  font: 800 26px/1 var(--mono);
+  color: #cbd5e1;
+}
+.airspace-now__class[data-class="A"],
+.airspace-now__class[data-class="B"] { color: #93c5fd; border-color: rgba(147, 197, 253, .5); }
+.airspace-now__class[data-class="C"] { color: #86efac; border-color: rgba(134, 239, 172, .5); }
+.airspace-now__class[data-class="D"] { color: #fde047; border-color: rgba(253, 224, 71, .5); }
+.airspace-now__class[data-class="E"] { color: #fdba74; border-color: rgba(253, 186, 116, .5); }
+.airspace-now__class[data-class="F"],
+.airspace-now__class[data-class="G"] { color: #cbd5e1; border-color: rgba(203, 213, 225, .36); }
+.airspace-now__class[data-class="?"] { color: var(--warn); border-color: rgba(255, 207, 92, .45); }
+.airspace-now__info { min-width: 0; }
+.airspace-now__name {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text);
+}
+.airspace-now__limits {
+  margin-top: 2px;
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.airspace-now__note {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(148, 163, 184, .16);
+  font-size: 9px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+@media (max-width: 760px) {
+  .airspace-now { top: 100px; width: 220px; }
+}
+
 /* Indicador de vento do Mapa ao Vivo: símbolo preto acima da seta laranja e
    label laranja à direita, sem cartão, borda ou fundo externo. O compose é
    96×74 e escalado por --wind-scale; a posição é escolhida em Configurações. */
