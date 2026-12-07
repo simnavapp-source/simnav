@@ -72,6 +72,11 @@ const executiva2 = api.AIRCRAFT_MODELS.find((m) => m.id === "executiva2");
 ok(executiva.file === "JATO EXEC 1" && executiva2.file === "JATO EXEC 2" &&
   executiva2.path.endsWith("/executiva2.png"),
   "executiva e executiva leve não são arquivos distintos do conjunto de ícones");
+// JATO EXEC 1 é o jato leve (E55P) e JATO EXEC 2 é o executivo maior (E145/GLF6).
+ok(executiva.name === "Jato leve", "o ícone de jato leve está com o nome errado");
+ok(executiva2.name === "Jato executivo", "o ícone de jato executivo maior está com o nome errado");
+ok(api.normalizeAircraftModel("jato leve") === "executiva", "alias do jato leve falhou");
+ok(api.normalizeAircraftModel("jato executivo") === "executiva2", "alias do jato executivo maior falhou");
 ok(api.normalizeAircraftModel("inexistente") === "monomotor", "fallback de modelo ausente");
 ok(api.normalizeAircraftModel("BIMOTOR") === "bimotor", "modelo por nome de arquivo falhou");
 ok(api.normalizeAircraftColor("#ff0000") === "#ff0000", "cor válida rejeitada");

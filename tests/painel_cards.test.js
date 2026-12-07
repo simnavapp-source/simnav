@@ -109,7 +109,7 @@ async function run() {
     await wait(600);
     ok((await page.locator(".mw-slot-catalog").count()) === 0, "Salvar fecha o catálogo");
     const savedNow = await page.evaluate(() =>
-      JSON.parse(localStorage.getItem("simnav.painel.v1")).perfis.Cruzeiro.slots[0].paginas.slice());
+      JSON.parse(localStorage.getItem("simnav.painel.v1")).perfis.Padrão.slots[0].paginas.slice());
     ok(savedNow.length === 3, "Salvar persiste imediatamente, sem esperar o debounce");
     ok(!(await page.locator("#monitor-sidepanel").evaluate((el) => el.classList.contains("open"))) &&
       (await page.evaluate(() => getComputedStyle(document.querySelector(".monitor-toolbar")).display)) !== "none",
@@ -118,11 +118,11 @@ async function run() {
     await cfg.click();
     await page.waitForSelector(".mw-slot-catalog__current");
     const orderBefore = await page.evaluate(() =>
-      JSON.parse(localStorage.getItem("simnav.painel.v1")).perfis.Cruzeiro.slots[0].paginas.slice());
+      JSON.parse(localStorage.getItem("simnav.painel.v1")).perfis.Padrão.slots[0].paginas.slice());
     await page.locator(".mw-slot-catalog__row").nth(0).locator('[data-act="down"]').click();
     await wait(400);
     const orderAfter = await page.evaluate(() =>
-      JSON.parse(localStorage.getItem("simnav.painel.v1")).perfis.Cruzeiro.slots[0].paginas.slice());
+      JSON.parse(localStorage.getItem("simnav.painel.v1")).perfis.Padrão.slots[0].paginas.slice());
     ok(orderAfter[0] === orderBefore[1] && orderAfter[1] === orderBefore[0],
       "seta para baixo reordena as páginas e persiste no perfil");
 
@@ -147,7 +147,7 @@ async function run() {
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector("#monitor .monitor-slot", { timeout: 20000 });
     const restored = await page.evaluate(() =>
-      JSON.parse(localStorage.getItem("simnav.painel.v1")).perfis.Cruzeiro.slots[0].paginas.slice());
+      JSON.parse(localStorage.getItem("simnav.painel.v1")).perfis.Padrão.slots[0].paginas.slice());
     ok(JSON.stringify(restored) === JSON.stringify(orderAfter.slice(1)),
       "disposição volta exatamente como foi salva no perfil, por perfil e no dispositivo");
     ok((await slots.nth(1).locator(".mw-empty-card").getAttribute("data-panel-label")) === "PAINEL 2" &&

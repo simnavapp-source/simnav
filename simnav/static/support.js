@@ -70,7 +70,7 @@
         el("img", { class: "support-modal__icon", src: "assets/icons/suporte.png", alt: "" }),
         el("div", { class: "support-modal__titles" }, [
           el("h2", { class: "support-modal__title", text: "Suporte SimNav" }),
-          el("p", { class: "support-modal__sub", text: "Fale com a equipe de suporte" }),
+          el("p", { class: "support-modal__sub", text: "Fale com Alex e a equipe de suporte" }),
         ]),
         els.close,
       ]),

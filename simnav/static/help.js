@@ -10,9 +10,10 @@
       : "https://simnav-bot.onrender.com";
   var ASK_TIMEOUT_MS = 70000;
   var SLOW_NOTICE_MS = 9000;
-  var SUPPORT_ICON = "assets/icons/suporte.png";
   var HELP_ICON = "assets/icons/ajuda.png";
-  var BOT_NAME = "Alex";
+  // O suporte humano se chama Alex; a assistente virtual tem nome próprio para
+  // o piloto saber com quem está falando em cada janela.
+  var BOT_NAME = "Nina";
 
   var SCREENS = {
     "#/": {
@@ -20,23 +21,23 @@
       tips: [
         "Como começo um planejamento de voo?",
         "Como conecto o simulador?",
-        "Para que serve cada ícone da tela inicial?",
+        "O que tem em cada tela?",
       ],
     },
     "#/mapa": {
       name: "Mapa",
       tips: [
         "A aeronave não aparece no mapa",
-        "Como centralizar o mapa na aeronave?",
-        "O que são os ícones do mapa?",
+        "Como ligo as camadas do mapa?",
+        "Como funciona o indicador de vento?",
       ],
     },
     "#/plano-voo": {
       name: "Plano de Voo",
       tips: [
         "Como importo o OFP do SimBrief?",
-        "O plano não mostra as cartas",
         "Como adiciono um waypoint na rota?",
+        "Como exporto para VATSIM ou IVAO?",
       ],
     },
     "#/painel-voo": {
@@ -74,9 +75,9 @@
     "#/config": {
       name: "Configurações",
       tips: [
-        "Como conecto o simulador?",
-        "Como troco o ícone da aeronave?",
         "Como configuro a base de navegação?",
+        "Como troco o ícone da aeronave?",
+        "O que é o AIRAC?",
       ],
     },
   };
@@ -178,7 +179,8 @@
       el("div", { class: "help-compose" }, [els.input, els.send]),
       els.status,
       el("p", { class: "help-hint" }, [
-        "A IA usa a documentação de ajuda e não responde sobre código. Se não resolver, ",
+        "A " + BOT_NAME + " é a assistente virtual e responde com base na documentação. " +
+          "Para falar com o Alex e a equipe humana, ",
         els.supportLink,
         ".",
       ]),
@@ -206,7 +208,9 @@
 
   function botRow(bubble) {
     return el("div", { class: "help-row help-row--bot" }, [
-      el("img", { class: "help-avatar", src: SUPPORT_ICON, alt: "" }),
+      // Ícone de ajuda (não o headset do suporte) para separar visualmente a
+      // Nina do atendimento humano do Alex.
+      el("img", { class: "help-avatar", src: HELP_ICON, alt: "" }),
       bubble,
     ]);
   }
@@ -252,7 +256,7 @@
     var info = screenInfo();
     els.tips.hidden = false;
     addBot(
-      "Olá! Sou o " + BOT_NAME + ", assistente do SimNav. Estou vendo a tela " +
+      "Olá! Sou a " + BOT_NAME + ", assistente virtual do SimNav. Estou vendo a tela " +
         info.name + ". Descreva o problema ou o que você quer fazer nessa tela " +
         "que eu tento ajudar."
     );
@@ -266,11 +270,15 @@
   }
 
   // Na tela de Configurações o rodapé com Salvar/Descartar ocupa o canto
-  // inferior direito. Sobe o botão de ajuda para não cobrir o Salvar.
-  function updateFabRaised() {
+  // inferior direito. No mapa, a fita HUD ocupa o rodapé inteiro e tem o
+  // botão + no canto. Sobe o "?" para não cobrir nenhum dos dois.
+  function updateFabPosition() {
     if (!fab) return;
-    var raised = routeKey() === "#/config";
-    fab.classList.toggle("help-fab--raised", raised);
+    var route = routeKey();
+    fab.classList.toggle("help-fab--raised", route === "#/config");
+    var hud = document.getElementById("map-hud");
+    var hudVisible = route === "#/mapa" && hud && !hud.classList.contains("hud--hidden");
+    fab.classList.toggle("help-fab--hud", !!hudVisible);
   }
 
   function clearChat() {
@@ -349,6 +357,8 @@
       history.push({ role: "assistant", content: data.answer || "" });
       if (data.available === false) {
         setStatus("IA não configurada — use o suporte.", "warn");
+      } else if (data.fallback) {
+        setStatus("Resposta da documentação local (IA indisponível).", "warn");
       } else {
         setStatus("", "");
       }
@@ -412,16 +422,19 @@
       el("img", { class: "help-fab__icon", src: HELP_ICON, alt: "" }),
     ]);
     document.body.appendChild(fab);
-    updateFabRaised();
+    updateFabPosition();
 
     if (typeof MutationObserver !== "undefined") {
       var observer = new MutationObserver(function () {
-        updateFabRaised();
+        updateFabPosition();
         if (overlay && overlay.classList.contains("is-open")) syncScreen();
       });
       document.querySelectorAll(".view").forEach(function (view) {
         observer.observe(view, { attributes: true, attributeFilter: ["class"] });
       });
+      // O HUD pode ser mostrado/ocultado pelo botão HUD sem trocar de tela.
+      var hud = document.getElementById("map-hud");
+      if (hud) observer.observe(hud, { attributes: true, attributeFilter: ["class"] });
     }
   }
 

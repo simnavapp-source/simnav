@@ -14,6 +14,42 @@ combustível e relevo, e pode gravar o voo em uma caixa preta (FDR).
 As telas principais são: Início, Mapa, Plano de Voo, Painel de Voo, METEO,
 Configurações e Suporte.
 
+## Primeiros passos do planejamento
+
+Para montar um voo do zero:
+
+1. Em **Configurações → Geral → Simulador de voo**, escolha a conexão
+   **Automática** e abra o simulador.
+2. Em **Configurações → Geral → SimBrief**, clique em **Definir Pilot ID** e
+   informe o seu Pilot ID. O SimNav importa o último OFP gerado.
+3. Em **Configurações → Geral → Aeronaves → Perfis de aeronave**, selecione ou
+   crie o perfil da aeronave que você vai voar.
+4. Abra **Plano de Voo**, informe origem e destino, escolha o nível de cruzeiro
+   e monte a rota com waypoints, aerovias e procedimentos.
+5. Confira as cartas em **Pesquisar** e o METAR/TAF em **METEO**.
+6. Use o **Painel de Voo** para acompanhar a telemetria e, se quiser, inicie o
+   **FDR** para gravar o voo.
+
+Você pode começar sem o SimBrief: o plano funciona com a rota digitada e com o
+perfil de aeronave. O OFP apenas preenche os dados do voo automaticamente.
+
+## Tela inicial
+
+A tela inicial reúne os atalhos das telas e alguns cartões de estado.
+
+- **Mapa**: posição da aeronave, aeroportos, navaids, fixes e camadas.
+- **Plano de Voo**: rota, procedimentos, combustível, relevo e OFP.
+- **Painel de Voo**: widgets de telemetria, METAR, cartas e mapas auxiliares.
+- **Pesquisar**: cartas de aeródromos por país e por tipo.
+- **METEO**: METAR/TAF e o mapa meteorológico do Windy.
+- **Configurações**: conexão, SimBrief, aeronaves, aparência, base de
+  navegação, AIRAC e suporte.
+- **Suporte**: conversa com o **Alex** e a equipe de suporte.
+
+Os cartões mostram, por exemplo, a versão do app, o ciclo AIRAC e o estado da
+base de navegação. Se um cartão indicar base vencida, abra **Base de navegação**
+ou **AIRAC** para atualizar.
+
 ## Conectar o simulador
 
 Abra **Configurações → Geral → Simulador de voo** e escolha a conexão:
@@ -62,6 +98,26 @@ camadas ativas. Use a busca para localizar aeroportos, navaids ou fixes.
 - **Modo de teste**: em **Configurações → Avançado**, a aeronave virtual
   percorre o plano ativo sem simulador. A velocidade é ajustável ao vivo.
 
+### Camadas e ícones do mapa
+
+No topo direito do mapa ficam os chips das camadas. Um chip aceso mostra a
+camada; clicar de novo desliga.
+
+- **Aeroportos**, **VOR/NDB**, **Fixos** e **Aerovias** ligam os símbolos e
+  nomes correspondentes.
+- **Espaço Aéreo** mostra a estrutura ATS do Brasil; o chip **Classe** mostra a
+  classe do espaço aéreo na posição atual.
+- Os ícones de engrenagem ao lado de **Aeroportos**, **VOR/NDB** e **Espaço
+  Aéreo** abrem filtros de tipo e de alcance.
+- **HUD** mostra ou oculta a fita de telemetria no rodapé.
+- O seletor **N** volta o mapa para o norte; os botões de mapa base e 3D mudam
+  o fundo e o relevo.
+
+O ícone da aeronave segue o rumo. O indicador de vento pode ser movido em
+**Configurações → Aeronave e gravação → Indicador de vento**. Para centralizar
+de novo na aeronave, arraste o mapa para soltar o seguimento e use o botão de
+centralizar; no modo head-up a aeronave fica presa no topo.
+
 ## Plano de Voo
 
 Na tela **Plano de Voo** você monta a rota, adiciona waypoints, aerovias e
@@ -87,15 +143,55 @@ procedimentos (SID, STAR e aproximação), e acompanha as estimativas.
 ## Painel de Voo
 
 O **Painel de Voo** mostra widgets configuráveis, como dados do voo, METAR,
-cartas e mapas auxiliares. Em **Configurações → Mapa e dados → Painel de Voo**
-você escolhe o perfil de layout, edita os widgets ou abre o painel em tela
-cheia (útil para um segundo monitor).
+cartas e mapas auxiliares. O painel começa com quatro quadros vazios.
+
+- Clique em **Editar** para abrir o editor e escolher os widgets de cada quadro.
+- Cada quadro pode ter várias páginas; os pontinhos embaixo alternam entre elas.
+- **Salvar** confirma as escolhas e fecha o catálogo do quadro.
+- Em **Configurações → Mapa e dados → Painel de Voo**, o seletor **Layout do
+  painel** escolhe o layout ativo. O perfil **Padrão** vem de fábrica; os outros
+  são criados por você.
+- **Editar layout** abre o editor e **Abrir em tela cheia** esconde o menu e
+  mostra só o painel, útil em um segundo monitor.
+
+Os widgets de telemetria só mostram números quando o simulador está conectado ou
+quando o **modo de teste** está ligado em **Configurações → Avançado**. Sem
+telemetria, os campos aparecem como `--`, o que é normal. Os widgets de METAR e
+de cartas dependem de internet.
 
 ## METEO
 
 A tela **METEO** reúne METAR/TAF, pesquisas de clima e camadas do Windy. Os
 dados são consultados pela internet. Se uma consulta falhar, tente novamente;
 o app não altera o plano por causa de falha de rede.
+
+### METAR e TAF
+
+Escolha o cartão **METAR**, digite o ICAO no campo de busca e confirme. O
+resultado mostra as condições, o vento, a visibilidade e as pistas. Use
+**METAR** e **TAF** para alternar entre a observação e a previsão.
+
+### Windy e camadas do tempo
+
+Escolha o cartão **Windy** para abrir o mapa meteorológico. Os chips acima do
+mapa escolhem o produto (vento, temperatura, chuva etc.) e o nível de altitude.
+Os chips do plano usam a rota ativa para levar o mapa ao trecho do voo. O Windy
+carrega em um painel separado e precisa de internet; se ficar em
+**Carregando Windy...**, confira a conexão e tente reabrir a tela.
+
+## Cartas
+
+Abra **Pesquisar** pelo menu lateral ou pela tela inicial. Digite o ICAO do
+aeródromo e confirme para ver as cartas disponíveis.
+
+- Use os filtros por tipo para separar **SID**, **STAR**, **aproximação** (IAC),
+  **aeródromo** (VAC) e outras cartas.
+- Clique em uma carta para abrir o visualizador; nele você imprime, salva em PDF
+  ou abre o portal do provedor.
+- As cartas vêm de provedores por país e dependem de internet. Se uma carta não
+  abrir, tente novamente ou abra o portal do provedor pelo próprio cartão.
+- Se o aeródromo não aparecer, confira o ICAO e se o país tem cobertura na lista
+  de provedores.
 
 ## Base de navegação
 
@@ -200,11 +296,15 @@ clicar em qualquer área da vinheta ou teclar também libera o áudio. A introdu
 não tem mais o botão **Pular**: ela faz parte da identidade do app e roda até o
 fim antes de abrir a tela inicial.
 
-## Como o assistente Alex encontra as respostas
+## Como a assistente Nina encontra as respostas
 
-O **Alex** é o assistente do botão **?**. Ele consulta esta documentação de
-ajuda (`AJUDA_SIMNAV.md`) e usa a tela em que você está como contexto. Não
+A **Nina** é a assistente virtual do botão **?**. Ela consulta esta documentação
+de ajuda (`AJUDA_SIMNAV.md`) e usa a tela em que você está como contexto. Não
 pesquisa na internet, não lê o código-fonte e não inventa telas ou botões.
+
+O suporte humano é separado: a conversa em **Configurações → Suporte** é
+atendida pelo **Alex** e pela equipe. Se a Nina não resolver, use o link
+**fale com o suporte** dentro da janela de ajuda.
 
 - Perguntas de **uso** têm prioridade: onde fica um botão, como gravar, como
   exportar, o que significa um campo.
@@ -238,16 +338,17 @@ configurada.
 
 ## Suporte
 
-Na tela **Configurações** há o cartão **Suporte** com uma conversa direta com a
-equipe. Descreva o problema com o máximo de detalhes e anexe prints, vídeos ou
-arquivos (até 20 MB por arquivo). As respostas aparecem na própria conversa do
-app.
+Na tela **Configurações** há o cartão **Fale Conosco** com uma conversa direta
+com o **Alex** e a equipe de suporte. Descreva o problema com o máximo de
+detalhes e anexe prints, vídeos ou arquivos (até 20 MB por arquivo). As respostas
+aparecem na própria conversa do app.
 
 ## Ajuda com IA (botão ?)
 
 Em todas as telas há um botão flutuante **?** no canto inferior direito. Ele abre
-o assistente **Alex**, que responde dúvidas de uso com base nesta documentação e
-leva em conta a tela em que você está.
+a assistente **Nina**, que responde dúvidas de uso com base nesta documentação e
+leva em conta a tela em que você está. O botão sobe automaticamente no mapa e em
+Configurações para não cobrir a telemetria nem os botões de salvar.
 
 - Descreva o que está tentando fazer ou o problema que está vendo na tela.
 - Se a resposta não resolver, use **fale com o suporte** para abrir a conversa
@@ -269,6 +370,25 @@ As cartas dependem de internet e do provedor do país. Tente novamente; se o
 provedor estiver fora do ar, o app avisa. Você também pode abrir o portal do
 provedor pelo próprio cartão da carta.
 
+### A carta não abre
+
+Confira a internet e tente reabrir a carta. Alguns provedores exigem abrir o
+portal externo; use o botão do cartão da carta. Se o aeródromo não aparecer na
+busca, confira o ICAO e se o país tem cobertura na lista de provedores.
+
+### O mapa de vento não carrega
+
+O Windy abre em um painel separado e precisa de internet. Se ficar em
+**Carregando Windy...**, confira a conexão, feche e abra o cartão **Windy** de
+novo. As camadas e o nível de altitude são escolhidos nos chips acima do mapa.
+
+### O Painel de Voo está vazio ou mostra apenas --
+
+O painel começa com quatro quadros vazios. Clique em **Editar** e escolha os
+widgets. Os números de telemetria só aparecem com o simulador conectado ou com o
+**modo de teste** ligado; sem isso, os campos ficam em `--`. Os widgets de METAR
+e cartas também dependem de internet.
+
 ### O SimBrief não importa
 
 Gere um OFP no SimBrief e confira o Pilot ID em Configurações. O SimNav usa o
@@ -286,9 +406,9 @@ Use **Restaurar padrão** no indicador de vento e confira a pré-visualização 
 
 ### Como falo com uma pessoa?
 
-Abra **Configurações → Suporte** e escreva na conversa. Descreva o problema com
-detalhes e anexe prints, vídeos ou arquivos se precisar (até 20 MB por arquivo).
-A equipe responde na própria conversa do app.
+Abra **Configurações → Fale Conosco** e escreva na conversa com o **Alex** e a
+equipe. Descreva o problema com detalhes e anexe prints, vídeos ou arquivos se
+precisar (até 20 MB por arquivo). A equipe responde na própria conversa do app.
 
 ### O som da introdução não toca
 
@@ -317,12 +437,16 @@ simulador durante o voo. Abra **Abrir FDR**, escolha o voo e use **▶** para
 reproduzir. Se o mapa ficar em branco, confira a internet (as imagens do mapa
 vêm do OpenStreetMap) e tente reabrir o voo.
 
-### O Alex não soube responder
+### A Nina não soube responder
 
-O Alex só responde com base na documentação de ajuda. Se a sua dúvida for de uso
-e ele não encontrou, reformule com as palavras da tela (por exemplo, “FDR”,
+A Nina só responde com base na documentação de ajuda. Se a sua dúvida for de uso
+e ela não encontrou, reformule com as palavras da tela (por exemplo, “FDR”,
 “KML”, “VATSIM”, “indicador de vento”). Se continuar sem resposta, envie a
 pergunta pelo **Suporte** para que o assunto seja documentado.
+
+Quando a IA está indisponível, a Nina ainda tenta responder com o trecho mais
+relevante desta documentação. Nesse caso a resposta aparece marcada como
+“Resposta da documentação local”.
 
 ### O VATSIM acusa altitude ou velocidade de cruzeiro
 

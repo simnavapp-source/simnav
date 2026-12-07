@@ -35,7 +35,7 @@ ok(html.includes('class="cfg-cat">Geral') && html.includes('class="cfg-cat">Mapa
 ok(reguaCard.includes('id="cfg-zoom-readout"') && !interfaceCard.includes('id="cfg-zoom-readout"'),
   "a régua de zoom precisa de um cartão próprio");
 ok(html.includes("Editar layout") && html.includes("Abrir em tela cheia") &&
-  html.includes("Escolhe o perfil ativo do Painel de Voo"),
+  html.includes("Layout do painel") && html.includes("O perfil <b>Padrão</b> vem pronto"),
   "cartão do Painel de Voo precisa explicar perfil, edição e tela cheia");
 ok(!/\.cfg-body\s*\{[^}]*max-width/.test(css),
   "a área de configurações não pode ficar centralizada com margem extra à esquerda");

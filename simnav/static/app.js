@@ -51,8 +51,11 @@ const AIRCRAFT_MODELS = [
   { id: "instrucao", name: "Instrução", file: "INSTRUÇÃO", path: "/assets/aircraft-icons/base/instrucao.png", baseSize: 48, pivotX: 0.5004, pivotY: 0.3654, aliases: ["instrução", "instrucao"] },
   { id: "bimotor", name: "Bimotor", file: "BIMOTOR", path: "/assets/aircraft-icons/base/bimotor.png", baseSize: 48, pivotX: 0.5012, pivotY: 0.3865, aliases: ["twin"] },
   { id: "regional", name: "Regional (turboélice)", file: "COMERCIAL REGIONAL", path: "/assets/aircraft-icons/base/regional.png", baseSize: 48, pivotX: 0.4995, pivotY: 0.4383, aliases: ["comercial", "comercial_regional", "turboélice", "turboelice", "jet"] },
-  { id: "executiva", name: "Jato executivo", file: "JATO EXEC 1", path: "/assets/aircraft-icons/base/executiva.png", baseSize: 48, pivotX: 0.5000, pivotY: 0.4663, aliases: ["executivo", "exec", "jato executivo"] },
-  { id: "executiva2", name: "Exec. leve", file: "JATO EXEC 2", path: "/assets/aircraft-icons/base/executiva2.png", baseSize: 48, pivotX: 0.5000, pivotY: 0.4860, aliases: ["executivo 2", "executiva 2", "jato exec 2", "exec2", "exec leve"] },
+  // JATO EXEC 1 é a silhueta mais curta, de asa proporcionalmente maior (jato
+  // leve, ex.: E55P/Phenom). JATO EXEC 2 é a mais longa (executivo maior, ex.:
+  // E145/GLF6). Os ids antigos são mantidos para não perder cor/tamanho salvos.
+  { id: "executiva", name: "Jato leve", file: "JATO EXEC 1", path: "/assets/aircraft-icons/base/executiva.png", baseSize: 48, pivotX: 0.5000, pivotY: 0.4663, aliases: ["executivo", "exec", "exec leve", "jato leve", "jato leve executivo", "e55p", "phenom", "light jet"] },
+  { id: "executiva2", name: "Jato executivo", file: "JATO EXEC 2", path: "/assets/aircraft-icons/base/executiva2.png", baseSize: 48, pivotX: 0.5000, pivotY: 0.4860, aliases: ["executivo 2", "executiva 2", "jato exec 2", "exec2", "jato executivo", "executivo grande", "e145", "glf6", "heavy jet"] },
   { id: "linha_aerea", name: "Linha aérea", file: "LINHA AEREA", path: "/assets/aircraft-icons/base/linha_aerea.png", baseSize: 48, pivotX: 0.5010, pivotY: 0.5121, aliases: ["linha aérea", "airliner"] },
   { id: "heavy", name: "Jato pesado", file: "HEAVY", path: "/assets/aircraft-icons/base/heavy.png", baseSize: 48, pivotX: 0.5005, pivotY: 0.4642, aliases: ["widebody", "pesado"] },
   { id: "helicoptero", name: "Helicóptero", file: "ASA ROTATIVA", path: "/assets/aircraft-icons/base/helicoptero.png", baseSize: 48, pivotX: 0.5006, pivotY: 0.2381, aliases: ["heli", "asa rotativa", "asa_rotativa"] },
@@ -16227,10 +16230,14 @@ function initRouting() {
 const MONITOR_STORAGE_KEY = "simnav.painel.v1";
 const MONITOR_STATE_KEY = "simnav.painel.estado.v1";
 
+// "Padrão" descreve o layout inicial; "Cruzeiro" parecia uma fase do voo e
+// confundia o piloto no seletor de layout.
+const MONITOR_DEFAULT_PROFILE_NAME = "Padrão";
+const MONITOR_FACTORY_PROFILE_NAMES = ["Cruzeiro", "Aproximação"];
 const MONITOR_DEFAULT_PROFILE = {
-  "perfilAtivo": "Cruzeiro",
+  "perfilAtivo": MONITOR_DEFAULT_PROFILE_NAME,
   "perfis": {
-    "Cruzeiro": {
+    [MONITOR_DEFAULT_PROFILE_NAME]: {
       "layout": "2x2",
       "slots": [
         {"id":1,"paginas":[]},
@@ -16241,6 +16248,22 @@ const MONITOR_DEFAULT_PROFILE = {
     }
   }
 };
+
+// Só migra o perfil de fábrica intocado (2x2, quatro quadros vazios). Se o
+// piloto já colocou widgets ou renomeou algo, o perfil dele fica como está.
+function monitorMigrateFactoryProfileName(p) {
+  if (!p || !p.perfis || p.perfis[MONITOR_DEFAULT_PROFILE_NAME]) return p;
+  const legacy = p.perfis.Cruzeiro;
+  const slots = (legacy && legacy.slots) || [];
+  const untouched = legacy && legacy.layout === "2x2" && slots.length === 4 &&
+    slots.every((s) => s && Array.isArray(s.paginas) && s.paginas.length === 0);
+  if (!untouched) return p;
+  p.perfis[MONITOR_DEFAULT_PROFILE_NAME] = legacy;
+  delete p.perfis.Cruzeiro;
+  if (p.perfilAtivo === "Cruzeiro") p.perfilAtivo = MONITOR_DEFAULT_PROFILE_NAME;
+  try { localStorage.setItem(MONITOR_STORAGE_KEY, JSON.stringify(p)); } catch (e) {}
+  return p;
+}
 
 const MONITOR_WIDGETS = {
   "mapa": { id: "mapa", titulo: "MAPA", interactive: true, fundo: "#0a111c" },
@@ -16265,7 +16288,7 @@ function monitorLoadProfile() {
   try {
     const raw = localStorage.getItem(MONITOR_STORAGE_KEY);
     if (raw) {
-      const p = JSON.parse(raw);
+      const p = monitorMigrateFactoryProfileName(JSON.parse(raw));
       if (p && p.perfis) return p;
     }
   } catch (e) {}
@@ -18155,7 +18178,7 @@ function monitorLoadProfileSafe() {
       }
       if (p) {
         const v = monitorValidateProfile(p);
-        if (v) return v;
+        if (v) return monitorMigrateFactoryProfileName(v);
       }
     }
   } catch (e) {}
@@ -18384,10 +18407,13 @@ function monitorRenderSidePanel() {
     // keep user profiles
     const userProfiles = {};
     Object.keys(monitorState.profile.perfis).forEach((n) => {
-      if (n !== "Cruzeiro" && n !== "Aproximação") userProfiles[n] = monitorState.profile.perfis[n];
+      if (n !== MONITOR_DEFAULT_PROFILE_NAME && MONITOR_FACTORY_PROFILE_NAMES.indexOf(n) === -1) {
+        userProfiles[n] = monitorState.profile.perfis[n];
+      }
     });
     monitorState.profile.perfis = Object.assign({}, factory.perfis, userProfiles);
-    monitorSwitchProfile(monitorState.profile.perfilAtivo in monitorState.profile.perfis ? monitorState.profile.perfilAtivo : "Cruzeiro");
+    monitorSwitchProfile(monitorState.profile.perfilAtivo in monitorState.profile.perfis
+      ? monitorState.profile.perfilAtivo : MONITOR_DEFAULT_PROFILE_NAME);
   };
   const exportBtn = document.getElementById("monitor-export-profile");
   if (exportBtn) exportBtn.onclick = () => {
@@ -18640,6 +18666,10 @@ document.addEventListener("DOMContentLoaded", () => {
   if (openMirror) openMirror.addEventListener("click", () => navigate("#/monitor"));
   const profSel = document.getElementById("cfg-monitor-profile");
   if (profSel) {
+    // O seletor de Configurações deve já mostrar o layout ativo mesmo antes de
+    // o piloto abrir o Painel de Voo uma vez.
+    if (!monitorState.profile) monitorState.profile = monitorLoadProfile();
+    monitorUpdateConfigProfileSelector();
     profSel.addEventListener("change", () => {
       if (monitorState.profile && monitorState.profile.perfis[profSel.value]) {
         monitorState.profile.perfilAtivo = profSel.value;

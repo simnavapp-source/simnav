@@ -29,13 +29,13 @@
     },
     {
       "id": "executiva",
-      "name": "Jato executivo",
+      "name": "Jato leve",
       "file": "JATO EXEC 1.png",
       "aliases": ["executivo", "exec", "jato executivo"]
     },
     {
       "id": "executiva2",
-      "name": "Exec. leve",
+      "name": "Jato executivo",
       "file": "JATO EXEC 2.png",
       "aliases": ["executivo 2", "executiva 2", "jato exec 2", "exec2", "exec leve"]
     },

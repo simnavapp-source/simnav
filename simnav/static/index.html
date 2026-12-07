@@ -27,10 +27,10 @@
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;cfgfold1&amp;supporttile1&amp;savebtn1&amp;fdrgrid1&amp;fdrbig1&amp;supportbig1&amp;fdrplay1&amp;intro2&amp;updatecard1&amp;globe3&amp;linkchip1&amp;oceanic1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;proamag1">
+  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;cfgfold1&amp;supporttile1&amp;savebtn1&amp;fdrgrid1&amp;fdrbig1&amp;supportbig1&amp;fdrplay1&amp;intro2&amp;updatecard1&amp;globe3&amp;linkchip1&amp;oceanic1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;proamag1&amp;cfgcompact5&amp;fab1">
   <link rel="icon" href="data:,">
 <link rel="stylesheet" href="support.css?v=20261206a">
-<link rel="stylesheet" href="help.css?v=20261205m">
+<link rel="stylesheet" href="help.css?v=20261207a">
 </head>
 <body>
 
@@ -359,7 +359,7 @@
       <div class="telemetry-warning hidden" id="instr-invalid" title="Telemetria inconsistente">⚠ TELEMETRIA INVÁLIDA — os valores abaixo podem estar corrompidos; veja Configurações → Avançado</div>
       <div class="monitor-toolbar">
         <button class="monitor-profile-btn" id="monitor-profile-btn">
-          <span id="monitor-profile-name">Cruzeiro</span>
+          <span id="monitor-profile-name">Padrão</span>
           <svg width="14" height="14" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
         </button>
         <div class="monitor-profile-menu" id="monitor-profile-menu"></div>
@@ -1094,7 +1094,7 @@
         <h1>Configurações</h1>
         <button id="support-open" class="support-tile" type="button" aria-label="Abrir suporte">
           <img class="support-tile__icon" src="assets/icons/suporte.png" alt="" draggable="false">
-          <span class="support-tile__label">Fale conosco</span>
+          <span class="support-tile__label">Fale Conosco</span>
         </button>
       </header>
       <div class="cfg-body" id="cfg-body">
@@ -1158,40 +1158,25 @@
         </section>
 
         <h2 class="cfg-cat">Mapa e dados</h2>
-        <section class="cfg-card" id="cfg-card-regua">
+        <div class="cfg-dados">
+        <section class="cfg-card cfg-card--compact" id="cfg-card-regua">
           <h2 class="cfg-card__title">Régua de zoom</h2>
           <label class="cfg-switch"><input type="checkbox" id="cfg-zoom-readout" checked> Mostrar régua no mapa</label>
-          <p class="cfg-help">Exibe ZOOM, escala em m/px e tamanho do ícone no topo do mapa principal e do Plano de Voo. Desligue para liberar a área do mapa; a preferência fica salva.</p>
+          <p class="cfg-help">Exibe ZOOM, escala em m/px e tamanho do ícone no topo do mapa. A preferência fica salva.</p>
         </section>
 
-        <section class="cfg-card" id="cfg-card-monitor">
+        <section class="cfg-card cfg-card--compact" id="cfg-card-monitor">
           <h2 class="cfg-card__title">Painel de Voo</h2>
-          <label class="cfg-field" for="cfg-monitor-profile">Perfil de layout</label>
+          <label class="cfg-field" for="cfg-monitor-profile">Layout do painel</label>
           <select id="cfg-monitor-profile"></select>
           <div class="cfg-row">
             <button id="cfg-edit-monitor" class="btn small" type="button">Editar layout</button>
             <button id="cfg-open-mirror" class="btn small" type="button">Abrir em tela cheia</button>
           </div>
-          <p class="cfg-help">Escolhe o perfil ativo do Painel de Voo. <b>Editar layout</b> abre o editor de widgets; <b>Abrir em tela cheia</b> esconde o menu e mostra só o painel, útil em um segundo monitor.</p>
+          <p class="cfg-help">O perfil <b>Padrão</b> vem pronto; os demais são criados no editor. <b>Editar layout</b> abre os widgets; <b>Abrir em tela cheia</b> usa um segundo monitor.</p>
         </section>
 
-        <section class="cfg-card" id="cfg-card-terrain">
-          <h2 class="cfg-card__title">Análise de relevo</h2>
-          <label class="cfg-switch"><input type="checkbox" id="cfg-terrain-enabled" checked> Calcular altitudes mínimas estimadas no plano de voo</label>
-          <div class="cfg-terrain-base">
-            <label class="cfg-field" for="cfg-terrain-base">Base do relevo</label>
-            <select id="cfg-terrain-base"><option value="auto">Automática (local e online)</option><option value="local">Somente local (offline)</option><option value="online">Somente online</option></select>
-          </div>
-          <div class="cfg-terrain-grid">
-            <div><label class="cfg-field" for="cfg-terrain-corridor">Faixa lateral</label><select id="cfg-terrain-corridor"><option value="5">±5 NM</option><option value="10" selected>±10 NM</option><option value="20">±20 NM</option></select></div>
-            <div><label class="cfg-field" for="cfg-terrain-clearance">Folga padrão (ft)</label><input id="cfg-terrain-clearance" type="number" min="500" step="500" value="1000"></div>
-            <div><label class="cfg-field" for="cfg-terrain-high-clearance">Acima de 5.000 ft (ft)</label><input id="cfg-terrain-high-clearance" type="number" min="1000" step="500" value="2000"></div>
-          </div>
-          <p class="cfg-help" id="cfg-terrain-base-status">Base local: verificando…</p>
-          <p class="cfg-help">Estimativa para simulação. Não substitui MORA/MEA oficiais. A base local é instalada por <code>scripts/install_terrain_base.py</code>; sem ela, use o modo online. Falha de rede ou de tile não altera o plano.</p>
-        </section>
-
-        <section class="cfg-card" id="cfg-card-airac">
+        <section class="cfg-card cfg-card--compact" id="cfg-card-airac">
           <h2 class="cfg-card__title">AIRAC</h2>
           <div class="airac-head"><span class="airac-main" id="cfg-airac-main">AIRAC --</span><span class="airac-chip" id="cfg-airac-chip">—</span></div>
           <div class="airac-dates" id="cfg-airac-dates"></div>
@@ -1206,7 +1191,23 @@
           <p class="cfg-help">Atualize a base no simulador (ou importe em <b>Base de navegação</b>); o app detecta e recarrega sozinho. A base importada é de responsabilidade do usuário.</p>
         </section>
 
-        <section class="cfg-card cfg-card--full cfg-navsrc" id="cfg-card-navsource">
+        <section class="cfg-card cfg-card--compact" id="cfg-card-terrain">
+          <h2 class="cfg-card__title">Análise de relevo</h2>
+          <label class="cfg-switch"><input type="checkbox" id="cfg-terrain-enabled" checked> Calcular altitudes mínimas estimadas no plano de voo</label>
+          <div class="cfg-terrain-base">
+            <label class="cfg-field" for="cfg-terrain-base">Base do relevo</label>
+            <select id="cfg-terrain-base"><option value="auto">Automática (local e online)</option><option value="local">Somente local (offline)</option><option value="online">Somente online</option></select>
+          </div>
+          <div class="cfg-terrain-grid">
+            <div><label class="cfg-field" for="cfg-terrain-corridor">Faixa lateral</label><select id="cfg-terrain-corridor"><option value="5">±5 NM</option><option value="10" selected>±10 NM</option><option value="20">±20 NM</option></select></div>
+            <div><label class="cfg-field" for="cfg-terrain-clearance">Folga padrão (ft)</label><input id="cfg-terrain-clearance" type="number" min="500" step="500" value="1000"></div>
+            <div><label class="cfg-field" for="cfg-terrain-high-clearance">Acima de 5.000 ft (ft)</label><input id="cfg-terrain-high-clearance" type="number" min="1000" step="500" value="2000"></div>
+          </div>
+          <p class="cfg-help" id="cfg-terrain-base-status">Base local: verificando…</p>
+          <p class="cfg-help">Estimativa para simulação; não substitui MORA/MEA oficiais. Sem a base local (<code>scripts/install_terrain_base.py</code>), use o modo online. Falha de rede não altera o plano.</p>
+        </section>
+
+        <section class="cfg-card cfg-navsrc" id="cfg-card-navsource">
           <div class="cfg-navsrc__head">
             <div>
               <h2 class="cfg-card__title">Base de navegação</h2>
@@ -1232,6 +1233,7 @@
           <p class="cfg-help cfg-navsrc-legal">O SimNav não fornece, não vende, não baixa e não redistribui bases de navegação. O usuário é responsável por possuir a licença de uso da base importada. O SimNav não é afiliado, patrocinado ou endossado por provedores de dados de navegação.</p>
           <div class="cfg-error" data-error="navsource"></div>
         </section>
+        </div>
 
         <h2 class="cfg-cat">Aeronave e gravação</h2>
         <div class="cfg-tools">
@@ -1606,8 +1608,8 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1&amp;gates1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;redes1&amp;icones5&amp;simspeed10x&amp;saveinstant1&amp;support2&amp;fdrclean1&amp;fdrplay1&amp;intro2&amp;updates1&amp;antimerid1&amp;gates1&amp;altfit1&amp;followdate1&amp;chartcov1&amp;globe3&amp;etops1&amp;etops2&amp;etops3&amp;oceanic1&amp;sidchip1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;classgap1&amp;proamag1"></script>
-<script src="support.js?v=20261205j"></script>
-<script src="help.js?v=20261205m"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;redes1&amp;icones5&amp;simspeed10x&amp;saveinstant1&amp;support2&amp;fdrclean1&amp;fdrplay1&amp;intro2&amp;updates1&amp;antimerid1&amp;gates1&amp;altfit1&amp;followdate1&amp;chartcov1&amp;globe3&amp;etops1&amp;etops2&amp;etops3&amp;oceanic1&amp;sidchip1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;classgap1&amp;proamag1&amp;cfgcompact1&amp;jatos2&amp;painelpadrao2"></script>
+<script src="support.js?v=20261207a"></script>
+<script src="help.js?v=20261207b"></script>
 </body>
 </html>

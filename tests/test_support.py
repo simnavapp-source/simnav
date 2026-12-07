@@ -71,11 +71,34 @@ def test_submit_report_rejects_empty_message(tmp_path):
         raise AssertionError("deveria recusar mensagem vazia")
 
 
-def test_ask_without_key_is_unavailable(tmp_path):
+def test_ask_without_key_uses_doc_fallback(tmp_path):
     service = SupportService(env={"SIMNAV_SUPPORT_DIR": str(tmp_path)})
     result = run(service.ask("como importo o OFP do SimBrief?"))
-    assert result["available"] is False
-    assert result["provider"] is None
+    assert result["available"] is True
+    assert result["provider"] == "doc"
+    assert result["fallback"] is True
+    assert "Pilot ID" in result["answer"]
+    assert "**" not in result["answer"]
+
+
+def test_ask_falls_back_to_doc_when_provider_fails(tmp_path):
+    service = SupportService(
+        env={
+            "SIMNAV_SUPPORT_DIR": str(tmp_path),
+            "SIMNAV_GEMINI_API_KEY": "chave-de-teste",
+        }
+    )
+
+    async def fail(prompt):
+        raise RuntimeError("provedor fora do ar")
+
+    service._ask_gemini = fail
+    result = run(service.ask("como conecto o simulador?"))
+    assert result["available"] is True
+    assert result["provider"] == "doc"
+    assert result["fallback"] is True
+    assert "Automática" in result["answer"]
+    assert result["errors"] == ["gemini:RuntimeError"]
 
 
 def test_guardrail_refuses_code_and_allows_usage(tmp_path):
@@ -117,7 +140,7 @@ def test_ask_sends_full_help_doc_when_retrieval_misses(tmp_path):
     result = run(service.ask("zzzz pergunta sem palavra conhecida"))
     assert result["provider"] == "gemini"
     # Mesmo sem casamento lexical, o modelo recebe a documentação inteira.
-    assert "Como o assistente Alex encontra as respostas" in captured["prompt"]
+    assert "Como a assistente Nina encontra as respostas" in captured["prompt"]
     assert "Flight Data Recorder (FDR)" in captured["prompt"]
 
 
@@ -152,7 +175,10 @@ def test_api_report_and_ask(tmp_path, monkeypatch):
         },
     )
     assert ask.status_code == 200
-    assert ask.json()["available"] is False
+    ask_body = ask.json()
+    assert ask_body["available"] is True
+    assert ask_body["provider"] == "doc"
+    assert "Flight Data Recorder" in ask_body["answer"] or "FDR" in ask_body["answer"]
 
 
 def test_ask_uses_screen_context(tmp_path):
