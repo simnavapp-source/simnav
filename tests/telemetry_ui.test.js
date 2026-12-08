@@ -248,12 +248,17 @@ ok(html.includes("<label>HDG MAG</label>") &&
   html.includes("H/M"),
   "rótulos/unidades do HUD não seguem o padrão de aviação");
 
-ok(html.includes('id="open-glossary"') && html.includes("navigate('#/glossario')") &&
-  html.includes('id="view-glossario"') &&
-  html.indexOf('id="view-glossario"') > html.indexOf('id="view-miscelaneos"') &&
+ok(html.includes('class="misc-tile"') &&
+  html.includes("navigate('#/conversoes')") && html.includes("navigate('#/glossario')") &&
+  html.includes('id="view-conversoes"') && html.includes('id="view-glossario"') &&
+  !html.includes('id="open-glossary"') &&
+  html.indexOf('id="view-miscelaneos"') < html.indexOf('id="view-conversoes"') &&
+  html.indexOf('id="view-conversoes"') < html.indexOf('id="view-glossario"') &&
+  !html.slice(html.indexOf('id="view-miscelaneos"'), html.indexOf('id="view-conversoes"')).includes('id="conv-results"') &&
   !html.slice(html.indexOf('id="view-miscelaneos"'), html.indexOf('id="view-glossario"')).includes('id="glossary-list"') &&
-  app.includes('"#/glossario": "glossario"') &&
+  app.includes('"#/conversoes": "conversoes"') && app.includes('"#/glossario": "glossario"') &&
+  app.includes("document.getElementById('view-conversoes')") &&
   app.includes("document.getElementById('view-glossario')"),
-  "glossário precisa abrir em página isolada, fora de Miscelâneos");
+  "Miscelâneos deve ser um hub com conversor e glossário em telas separadas");
 
 console.log(`${checks} checks OK`);

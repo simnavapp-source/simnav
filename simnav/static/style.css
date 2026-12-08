@@ -2017,6 +2017,20 @@ body:not(.launcher-active) .view > .back-btn { left: calc(clamp(88px, 9vw, 120px
 .tools-head h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: -.01em; }
 .tools-head p { margin: 0; max-width: 700px; color: var(--muted); font-size: 13px; line-height: 1.5; }
 
+.misc-hub { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 18px; }
+.misc-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 14px; background: linear-gradient(155deg, rgba(45,212,191,.10), rgba(8,16,30,.55) 58%); color: var(--text); text-align: left; font: inherit; cursor: pointer; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; -webkit-tap-highlight-color: transparent; }
+.misc-tile:hover { border-color: rgba(45,212,191,.55); transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,.16); }
+.misc-tile:focus-visible { outline: 2px solid rgba(45,212,191,.65); outline-offset: 3px; }
+.misc-tile__icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; border: 1px solid rgba(45,212,191,.22); background: rgba(45,212,191,.14); color: #7dd3fc; }
+.misc-tile__icon svg { width: 23px; height: 23px; }
+.misc-tile__body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.misc-tile__eyebrow { color: #7dd3fc; font-size: 9px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.misc-tile__title { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+.misc-tile__desc { max-width: 48ch; color: var(--muted); font-size: 12px; line-height: 1.45; }
+@media (max-width: 760px) {
+  .misc-hub { grid-template-columns: minmax(0, 1fr); }
+}
+
 .conv-card { margin-top: 18px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); }
 .conv-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .conv-card__title { margin: 0; font-size: 15px; font-weight: 700; }

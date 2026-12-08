@@ -16149,6 +16149,7 @@ const ROUTE_MAP = {
   "#/dados-voo": "instr",
   "#/painel-voo": "instr",
   "#/miscelaneos": "miscelaneos",
+  "#/conversoes": "conversoes",
   "#/glossario": "glossario",
   "#/clima": "clima",
   "#/config": "settings",
@@ -36710,7 +36711,7 @@ function convSetCategory(catId) {
 }
 
 function initConverter() {
-  const root = document.getElementById('view-miscelaneos');
+  const root = document.getElementById('view-conversoes');
   if (!root || root.dataset.convInit === '1') return;
   root.dataset.convInit = '1';
   const valueEl = document.getElementById('conv-value');

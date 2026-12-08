@@ -59,14 +59,26 @@
     "#/miscelaneos": {
       name: "Miscelâneos",
       tips: [
+        "O que tem em Miscelâneos?",
+        "Como abro o Conversor Aeronáutico?",
+        "Como consulto o Glossário Aeronáutico?",
+      ],
+    },
+    "#/conversoes": {
+      name: "Conversor Aeronáutico",
+      tips: [
         "Como converter kg de combustível em litros?",
         "Quanto é 1013 hPa em inHg?",
         "Como converter nós em km/h?",
       ],
     },
     "#/glossario": {
-      name: "Glossário",
-      tips: [],
+      name: "Glossário Aeronáutico",
+      tips: [
+        "Como busco um termo ou sigla?",
+        "O que significa QNH?",
+        "Como encontro os códigos de transponder?",
+      ],
     },
     "#/pesquisar": {
       name: "Pesquisar cartas",
@@ -128,6 +140,7 @@
     "view-route": "#/plano-voo",
     "view-instr": "#/painel-voo",
     "view-miscelaneos": "#/miscelaneos",
+    "view-conversoes": "#/conversoes",
     "view-glossario": "#/glossario",
     "view-charts": "#/pesquisar",
     "view-clima": "#/clima",

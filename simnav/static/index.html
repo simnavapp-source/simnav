@@ -27,7 +27,7 @@
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;cfgfold1&amp;supporttile1&amp;savebtn1&amp;fdrgrid1&amp;fdrbig1&amp;supportbig1&amp;fdrplay1&amp;intro2&amp;updatecard1&amp;globe3&amp;linkchip1&amp;oceanic1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;proamag1&amp;cfgcompact5&amp;fab1&amp;glossario2">
+  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;cfgfold1&amp;supporttile1&amp;savebtn1&amp;fdrgrid1&amp;fdrbig1&amp;supportbig1&amp;fdrplay1&amp;intro2&amp;updatecard1&amp;globe3&amp;linkchip1&amp;oceanic1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;proamag1&amp;cfgcompact5&amp;fab1&amp;misc2">
   <link rel="icon" href="data:,">
 <link rel="stylesheet" href="support.css?v=20261206a">
 <link rel="stylesheet" href="help.css?v=20261207a">
@@ -420,16 +420,47 @@
         <header class="tools-head">
           <div>
             <h1>Miscelâneos</h1>
-            <p>Conversões e utilidades rápidas para o planejamento e o voo.</p>
+            <p>Escolha uma ferramenta para converter valores ou consultar termos da aviação.</p>
           </div>
-          <button class="btn small" id="open-glossary" type="button" onclick="navigate('#/glossario')">Abrir glossário</button>
+        </header>
+
+        <nav class="misc-hub" aria-label="Ferramentas de Miscelâneos">
+          <button type="button" class="misc-tile" onclick="navigate('#/conversoes')" aria-label="Abrir Conversor Aeronáutico">
+            <span class="misc-tile__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M8 6.5h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h.01M16 19h.01"/></svg></span>
+            <span class="misc-tile__body">
+              <span class="misc-tile__eyebrow">Conversões</span>
+              <span class="misc-tile__title">Conversor Aeronáutico</span>
+              <span class="misc-tile__desc">Combustível, pressão, distância, velocidade, volume, massa e temperatura em um só lugar.</span>
+            </span>
+          </button>
+
+          <button type="button" class="misc-tile" onclick="navigate('#/glossario')" aria-label="Abrir Glossário Aeronáutico">
+            <span class="misc-tile__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10.5 5.2 8.4 4.5 4 4.5v14c4.4 0 6.5.7 8 2 1.5-1.3 3.6-2 8-2v-14c-4.4 0-6.5.7-8 2Z"/><path d="M12 6.5v14"/></svg></span>
+            <span class="misc-tile__body">
+              <span class="misc-tile__eyebrow">Consulta</span>
+              <span class="misc-tile__title">Glossário Aeronáutico</span>
+              <span class="misc-tile__desc">Termos técnicos, siglas, códigos e abreviações da aviação, com busca rápida.</span>
+            </span>
+          </button>
+        </nav>
+      </div>
+    </section>
+
+    <section id="view-conversoes" class="view">
+      <button class="back-btn" data-route="#/miscelaneos" onclick="navigate('#/miscelaneos')"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg> Miscelâneos</button>
+      <div class="tools-page">
+        <header class="tools-head">
+          <div>
+            <h1>Conversor Aeronáutico</h1>
+            <p>Digite um valor, escolha a unidade e veja todas as conversões da categoria.</p>
+          </div>
         </header>
 
         <section class="conv-card" aria-labelledby="conv-title">
           <div class="conv-card__head">
             <div>
-              <h2 id="conv-title" class="conv-card__title">Conversões de unidades</h2>
-              <p class="conv-card__sub">Digite um valor, escolha a unidade e veja todas as conversões da categoria.</p>
+              <h2 id="conv-title" class="conv-card__title">Conversões rápidas</h2>
+              <p class="conv-card__sub">Escolha a categoria, digite o valor e compare os resultados.</p>
             </div>
           </div>
 
@@ -470,7 +501,6 @@
           <p class="conv-note" id="conv-note"></p>
           <div class="conv-results" id="conv-results" aria-live="polite"></div>
         </section>
-
       </div>
     </section>
 
@@ -479,8 +509,8 @@
       <div class="tools-page">
         <header class="tools-head">
           <div>
-            <h1>Glossário</h1>
-            <p>Termos e siglas usados no planejamento e no voo. Use a busca para filtrar.</p>
+            <h1>Glossário Aeronáutico</h1>
+            <p>Termos, siglas e códigos usados no planejamento e no voo. Use a busca para filtrar.</p>
           </div>
         </header>
 
@@ -1714,8 +1744,8 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1&amp;gates1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;redes1&amp;icones5&amp;simspeed10x&amp;saveinstant1&amp;support2&amp;fdrclean1&amp;fdrplay1&amp;intro2&amp;updates1&amp;antimerid1&amp;gates1&amp;altfit1&amp;followdate1&amp;chartcov1&amp;globe3&amp;etops1&amp;etops2&amp;etops3&amp;oceanic1&amp;sidchip1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;classgap1&amp;proamag1&amp;cfgcompact1&amp;jatos2&amp;painelpadrao2&amp;glossario2"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;redes1&amp;icones5&amp;simspeed10x&amp;saveinstant1&amp;support2&amp;fdrclean1&amp;fdrplay1&amp;intro2&amp;updates1&amp;antimerid1&amp;gates1&amp;altfit1&amp;followdate1&amp;chartcov1&amp;globe3&amp;etops1&amp;etops2&amp;etops3&amp;oceanic1&amp;sidchip1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;classgap1&amp;proamag1&amp;cfgcompact1&amp;jatos2&amp;painelpadrao2&amp;misc2"></script>
 <script src="support.js?v=20261207a"></script>
-<script src="help.js?v=20261207c"></script>
+<script src="help.js?v=20261208a"></script>
 </body>
 </html>
