@@ -107,3 +107,5 @@ jobs:
         with:
           name: simnav-release
           path: build/release/*
+
+# workflow de release
