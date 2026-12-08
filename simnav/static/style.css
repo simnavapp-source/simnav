@@ -2386,7 +2386,7 @@ body.plan-resizing, body.plan-resizing * { cursor: col-resize !important; user-s
 .plan-iconbtn:hover { border-color: #2dd4bf; color: #2dd4bf; }
 .plan-iconbtn.danger:hover { border-color: #ef4444; color: #ef4444; }
 .plan-foot-primary, .plan-foot-secondary { appearance: none; -webkit-appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; }
-.plan-foot-primary { flex: 1 1 auto; background: #2dd4bf; color: #06201c; border: 1px solid #2dd4bf; }
+.plan-foot-primary { flex: 0 0 auto; background: #2dd4bf; color: #06201c; border: 1px solid #2dd4bf; }
 .plan-foot-primary:hover { filter: brightness(1.06); }
 .plan-foot-secondary { background: #182335; color: #e8eef7; border: 1px solid #243247; }
 .plan-foot-secondary:hover { border-color: #2dd4bf; }
@@ -3364,6 +3364,8 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 .plan-kv span { display: block; font-size: 12px; color: #e8eef7; word-break: break-word; margin-top: 2px; }
 .plan-kv input.plan-field { margin-top: 3px; padding: 6px 8px; font-size: 12px; }
 .plan-ofp-profile { margin-top: 10px; font-size: 10px; line-height: 1.5; color: var(--muted); }
+.plan-ofp-fuel-auto { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.plan-ofp-fuel-auto .ap-note { margin: 0; }
 .plan-route-string { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px; line-height: 1.6; color: #e8eef7; word-break: break-word; }
 .plan-route-string b { color: #2dd4bf; }
@@ -3879,7 +3881,6 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 .route-table tr.proc-warn td { color: #facc15; background: rgba(250,204,21,.08); font-weight: 700; }
 
 /* Rodapé */
-.plan-foot-distance { margin-right: auto; font-size: 11px; color: #b9d9d4; white-space: nowrap; }
 
 /* ---- Etapa 5B: prévia × inserção no plano ---- */
 .proc-item.in-plan { border-color: #22c55e; background: rgba(34,197,94,.08); }

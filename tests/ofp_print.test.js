@@ -15,7 +15,7 @@ function ok(condition, message) {
   checks += 1;
 }
 
-const start = app.indexOf("function printOfp(plan) {");
+const start = app.indexOf("function simnavPrintLogoUrl() {");
 const end = app.indexOf("\nfunction renderPlanFooter(plan, hasHtml) {", start + 1);
 ok(start >= 0 && end > start, "função printOfp não encontrada");
 const fnSrc = app.slice(start, end);
@@ -50,6 +50,8 @@ ok(footerSrc.includes('data-foot="generate-ofp"') && footerSrc.includes("Gerar p
   "o rodapé precisa manter geração + download + impressão + exportação + SimBrief + VATSIM + IVAO");
 ok(footerSrc.includes("generateBtn + pdf + htmlDl + printBtn + exportBtn + simbriefBtn + vatsimBtn + ivaoBtn"),
   "a ordem das ações do rodapé mudou");
+ok(!footerSrc.includes("plan-foot-distance"),
+  "a distância OFP não deve aparecer ao lado do botão de gerar");
 
 // Executa a função com stubs para validar o HTML gerado.
 let captured = "";
@@ -140,6 +142,11 @@ ok(captured.includes("Faixas oficiais do corredor") &&
   "a faixa comum do corredor deve acompanhar o nível informado no OFP impresso");
 ok(captured.includes("SBGO 231000Z 09010KT"), "METAR da origem ausente");
 ok(captured.includes("TAF SBGO 230900Z"), "TAF da origem ausente");
+ok(captured.includes("simnav-wm") && captured.includes("simnav-brandmark"),
+  "marca d'água/logotipo do SimNav ausente no OFP impresso");
+ok(fnSrc.includes("logo-simnav.png") && !fnSrc.includes("grayscale(1)") &&
+   fs.existsSync(path.join(root, "simnav", "static", "assets", "icons", "logo-simnav.png")),
+  "a marca d'água precisa usar o logotipo colorido do SimNav");
 ok(captured.includes("SBGO ESBOD UZ31 UTLOT SBSP"), "rota impressa não foi limpa");
 ok(!captured.includes("SID") && !captured.includes("STAR"), "SID/STAR apareceram no HTML impresso");
 ok(!captured.includes("AIRAC"), "AIRAC apareceu no cabeçalho impresso");

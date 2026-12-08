@@ -127,9 +127,14 @@ ok(app.includes("plan-fuel-deficit-chip") && css.includes(".plan-fuel-deficit-ch
    app.includes("Plano gerado, mas não aprovável") &&
    app.includes("missing += fuelCapacityWarningChip(plan)"),
   "déficit de combustível precisa gerar alerta visível, sem bloquear a geração");
-ok(app.includes("plan.fuelCalculated = true;") &&
+ok(app.includes("plan.fuelCalculated = Number(plan.fuel_ramp_kg) > 0;") &&
    app.includes('"route-ifr-rule-hint", "ofp-fuel-rule-hint"'),
   "o alerta só pode aparecer depois do cálculo e precisa sumir ao limpar o plano");
+ok(app.includes("function unmarkPilotOfpField(") &&
+   app.includes("function resetPlanFuelToAuto(") &&
+   app.includes('data-action="fuel-auto"') &&
+   app.includes("if (autoAgain) unmarkPilotOfpField(key);"),
+  "campo de combustível esvaziado precisa voltar ao automático e zerar o déficit antigo");
 ok(app.includes("Nível do perfil atípico:") &&
    app.includes("Não use ponto milhar.") &&
    app.includes("15000 para FL150"),

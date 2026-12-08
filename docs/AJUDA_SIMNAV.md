@@ -296,14 +296,14 @@ clicar em qualquer área da vinheta ou teclar também libera o áudio. A introdu
 não tem mais o botão **Pular**: ela faz parte da identidade do app e roda até o
 fim antes de abrir a tela inicial.
 
-## Como a assistente Nina encontra as respostas
+## Como a assistente Marina encontra as respostas
 
-A **Nina** é a assistente virtual do botão **?**. Ela consulta esta documentação
+A **Marina** é a assistente virtual do botão **?**. Ela consulta esta documentação
 de ajuda (`AJUDA_SIMNAV.md`) e usa a tela em que você está como contexto. Não
 pesquisa na internet, não lê o código-fonte e não inventa telas ou botões.
 
 O suporte humano é separado: a conversa em **Configurações → Suporte** é
-atendida pelo **Alex** e pela equipe. Se a Nina não resolver, use o link
+atendida pelo **Alex** e pela equipe. Se a Marina não resolver, use o link
 **fale com o suporte** dentro da janela de ajuda.
 
 - Perguntas de **uso** têm prioridade: onde fica um botão, como gravar, como
@@ -346,7 +346,7 @@ aparecem na própria conversa do app.
 ## Ajuda com IA (botão ?)
 
 Em todas as telas há um botão flutuante **?** no canto inferior direito. Ele abre
-a assistente **Nina**, que responde dúvidas de uso com base nesta documentação e
+a assistente **Marina**, que responde dúvidas de uso com base nesta documentação e
 leva em conta a tela em que você está. O botão sobe automaticamente no mapa e em
 Configurações para não cobrir a telemetria nem os botões de salvar.
 
@@ -437,14 +437,14 @@ simulador durante o voo. Abra **Abrir FDR**, escolha o voo e use **▶** para
 reproduzir. Se o mapa ficar em branco, confira a internet (as imagens do mapa
 vêm do OpenStreetMap) e tente reabrir o voo.
 
-### A Nina não soube responder
+### A Marina não soube responder
 
-A Nina só responde com base na documentação de ajuda. Se a sua dúvida for de uso
+A Marina só responde com base na documentação de ajuda. Se a sua dúvida for de uso
 e ela não encontrou, reformule com as palavras da tela (por exemplo, “FDR”,
 “KML”, “VATSIM”, “indicador de vento”). Se continuar sem resposta, envie a
 pergunta pelo **Suporte** para que o assunto seja documentado.
 
-Quando a IA está indisponível, a Nina ainda tenta responder com o trecho mais
+Quando a IA está indisponível, a Marina ainda tenta responder com o trecho mais
 relevante desta documentação. Nesse caso a resposta aparece marcada como
 “Resposta da documentação local”.
 

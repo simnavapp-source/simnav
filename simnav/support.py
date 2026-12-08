@@ -53,7 +53,7 @@ KIND_LABELS = {
 }
 
 SYSTEM_PROMPT = (
-    "Você é a Nina, a assistente de ajuda do SimNav, um app de planejamento e "
+    "Você é a Marina, a assistente de ajuda do SimNav, um app de planejamento e "
     "acompanhamento de voo para simuladores. Responda em português do Brasil, de forma "
     "curta e direta, SOMENTE sobre como usar o SimNav e seus procedimentos, usando "
     "exclusivamente o CONTEXTO abaixo.\n\n"

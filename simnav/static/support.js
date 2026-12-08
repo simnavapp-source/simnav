@@ -12,6 +12,7 @@
   var CHAT_POLL_MS = 5000;
   var FILE_LIMIT = 20 * 1024 * 1024;
   var BOT_NAME = "Alex";
+  var BOT_AVATAR = "assets/icons/avatar-alex.png";
 
   var overlay = null;
   var els = {};
@@ -67,7 +68,7 @@
 
     var modal = el("div", { class: "support-modal", role: "dialog", "aria-modal": "true", "aria-label": "Suporte SimNav" }, [
       el("header", { class: "support-modal__head" }, [
-        el("img", { class: "support-modal__icon", src: "assets/icons/suporte.png", alt: "" }),
+        el("img", { class: "support-modal__icon support-modal__avatar", src: BOT_AVATAR, alt: "" }),
         el("div", { class: "support-modal__titles" }, [
           el("h2", { class: "support-modal__title", text: "Suporte SimNav" }),
           el("p", { class: "support-modal__sub", text: "Fale com Alex e a equipe de suporte" }),
@@ -170,7 +171,7 @@
     var wrap = el("span", { class: "support-avatar", "aria-hidden": "true" });
     wrap.appendChild(el("img", {
       class: "support-avatar__img",
-      src: "assets/icons/suporte.png",
+      src: BOT_AVATAR,
       alt: "",
     }));
     return wrap;
@@ -181,7 +182,10 @@
     if ((kind || "bot") === "bot") {
       row = el("div", { class: "support-row support-row--bot" }, [
         chatAvatarNode(),
-        bubble,
+        el("div", { class: "support-row__content" }, [
+          el("span", { class: "support-row__name", text: BOT_NAME }),
+          bubble,
+        ]),
       ]);
     }
     els.chatLog.appendChild(row);

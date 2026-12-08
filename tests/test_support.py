@@ -140,7 +140,7 @@ def test_ask_sends_full_help_doc_when_retrieval_misses(tmp_path):
     result = run(service.ask("zzzz pergunta sem palavra conhecida"))
     assert result["provider"] == "gemini"
     # Mesmo sem casamento lexical, o modelo recebe a documentação inteira.
-    assert "Como a assistente Nina encontra as respostas" in captured["prompt"]
+    assert "Como a assistente Marina encontra as respostas" in captured["prompt"]
     assert "Flight Data Recorder (FDR)" in captured["prompt"]
 
 

@@ -250,7 +250,7 @@ o servidor do app). Nesse caso o vigia local não é necessário.
 ## Ajuda com IA nas telas
 
 Cada tela tem um botão flutuante **?** no canto inferior direito. Ao clicar, abre
-a assistente **Nina**, que responde dúvidas de uso com base em
+a assistente **Marina**, que responde dúvidas de uso com base em
 `docs/AJUDA_SIMNAV.md` e recebe o contexto da tela atual (nome e rota). Assim,
 perguntas vagas como "não aparece nada" são interpretadas no contexto da tela.
 O suporte humano continua separado: a conversa em **Configurações → Fale
@@ -265,7 +265,7 @@ A IA usa **RAG lexical** sobre `docs/AJUDA_SIMNAV.md`: a pergunta é comparada
 com as seções do documento e os trechos mais relevantes vão para o modelo. O
 documento inteiro também é enviado quando cabe no limite, para o modelo achar
 respostas que o casamento de palavras não ranqueou. Se o provedor de IA estiver
-indisponível ou sem chave, a Nina devolve o trecho mais relevante da própria
+indisponível ou sem chave, a Marina devolve o trecho mais relevante da própria
 documentação (resposta local) em vez de apenas dizer que não conseguiu. Se nada
 casar, ela responde que não encontrou e sugere o suporte humano.
 

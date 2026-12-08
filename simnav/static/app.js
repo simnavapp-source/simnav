@@ -19009,11 +19009,42 @@ let pilotOfpPlanId = null;
 let pilotOfpKeys = new Set();
 
 function markPilotOfpField(key) {
-  pilotOfpKeys.add(String(key));
+  const k = String(key);
+  pilotOfpKeys.add(k);
+  if (pilotOfpPlanId != null) {
+    const set = pilotOfpKeysByPlan.get(pilotOfpPlanId) || new Set();
+    set.add(k);
+    pilotOfpKeysByPlan.set(pilotOfpPlanId, set);
+  }
   const field = PLAN_OFP_FIELDS.find((f) => f[0] === key);
-  if (!field) return;
-  const el = document.getElementById(field[3]);
-  if (el) el.dataset.pilotOfp = "1";
+  if (field) {
+    const el = document.getElementById(field[3]);
+    if (el) el.dataset.pilotOfp = "1";
+  }
+  const plan = typeof planStore !== "undefined" ? planStore.value : null;
+  if (plan && k.indexOf("fuel_") === 0) {
+    plan.fuelManualKeys = Object.assign({}, plan.fuelManualKeys || {}, { [k]: true });
+  }
+}
+
+// Campo esvaziado volta a ser automático. Sem isso, um valor digitado uma vez
+// continuava "manual" para sempre e o déficit de combustível não zerava.
+function unmarkPilotOfpField(key) {
+  const k = String(key);
+  pilotOfpKeys.delete(k);
+  if (pilotOfpPlanId != null) {
+    const set = pilotOfpKeysByPlan.get(pilotOfpPlanId);
+    if (set) set.delete(k);
+  }
+  const field = PLAN_OFP_FIELDS.find((f) => f[0] === key);
+  if (field) {
+    const el = document.getElementById(field[3]);
+    if (el && el.dataset) delete el.dataset.pilotOfp;
+  }
+  const plan = typeof planStore !== "undefined" ? planStore.value : null;
+  if (plan && plan.fuelManualKeys && plan.fuelManualKeys[k]) {
+    delete plan.fuelManualKeys[k];
+  }
 }
 
 function pilotOfpManualKeys() {
@@ -19046,7 +19077,13 @@ function initManualOfpTracking() {
     ["input", "change"].forEach((evt) => {
       el.addEventListener(evt, () => {
         activatePilotOfpForPlan(typeof planStore !== "undefined" ? planStore.value : null);
-        markPilotOfpField(key);
+        // Esvaziar o campo significa "usar o automático" (o placeholder é
+        // "auto"); digitar qualquer valor mantém a prioridade do piloto.
+        if (String(key).indexOf("fuel_") === 0 && String(el.value || "").trim() === "") {
+          unmarkPilotOfpField(key);
+        } else {
+          markPilotOfpField(key);
+        }
       });
     });
   });
@@ -19226,7 +19263,28 @@ function planOfpDataSection(plan) {
     `<span>Dados do OFP (identidade, pesos e combustível)</span>${PLAN_ICON_CHEVRON}</summary>` +
     `<div class="plan-section__body"><div class="plan-grid">${fields}</div>` +
     `<div class="plan-ofp-profile">Aeronave (perfil): ${escHtml(profileName || "padrão")}. ` +
-    `Estes valores alimentam o cálculo de combustível, a ficha de carga e a impressão do OFP.</div></div></details>`;
+    `Estes valores alimentam o cálculo de combustível, a ficha de carga e a impressão do OFP.</div>` +
+    `<div class="plan-ofp-fuel-auto"><button class="plan-foot-btn" type="button" data-action="fuel-auto">` +
+    `Restaurar combustível automático</button>` +
+    `<span class="ap-note">Descarta os valores digitados no combustível e recalcula pelo perfil e pela rota.</span>` +
+    `</div></div></details>`;
+}
+
+// Botão de emergência do combustível: limpa todas as marcas de edição manual e
+// manda o perfil/rota recalcularem a rampa. É o caminho explícito para zerar um
+// déficit antigo que ficou preso a um valor digitado numa sessão anterior.
+function resetPlanFuelToAuto(plan) {
+  if (!plan) return;
+  PLAN_OFP_FIELDS.filter((f) => String(f[0]).indexOf("fuel_") === 0).forEach(([key, , , formId]) => {
+    pilotOfpKeys.delete(key);
+    const el = document.getElementById(formId);
+    if (el && el.dataset) delete el.dataset.pilotOfp;
+  });
+  pilotOfpKeysByPlan.set(String(plan.id || "__form__"), new Set());
+  plan.fuelManualKeys = {};
+  applyProfileFuelToPlan(plan, { total_distance_nm: plan.total_distance_nm });
+  planStore.set(plan);
+  showActionToast("Combustível recalculado pelo perfil e pela rota.", null, { duration: 2600 });
 }
 function syncPlanOfpDerived(plan) {
   const ofp = plan.ofp || (plan.ofp = {});
@@ -19251,19 +19309,23 @@ function updatePlanOfpField(plan, el) {
   const key = String(el.dataset.planOfp || "");
   if (!PLAN_OFP_FIELDS.some((f) => f[0] === key)) return;
   activatePilotOfpForPlan(plan);
-  markPilotOfpField(key);
-  plan.fuelManualKeys = Object.assign({}, plan.fuelManualKeys || {}, pilotOfpManualKeys());
   const raw = String(el.value || "").trim();
   let value = raw || null;
   if (PLAN_OFP_NUMERIC.has(key)) {
     value = raw === "" || !isFinite(Number(raw)) ? null : Number(raw);
   }
+  // Campo numérico esvaziado deixa de ser manual e volta ao cálculo do perfil.
+  const autoAgain = PLAN_OFP_NUMERIC.has(key) && raw === "";
+  if (autoAgain) unmarkPilotOfpField(key);
+  else markPilotOfpField(key);
+  plan.fuelManualKeys = pilotOfpManualKeys();
   plan[key] = value;
   const formEl = document.getElementById(String(el.dataset.formId || ""));
-  if (formEl) formEl.value = value == null ? "" : String(value);
+  if (formEl && !autoAgain) formEl.value = value == null ? "" : String(value);
   applyProfileFuelToPlan(plan, { total_distance_nm: plan.total_distance_nm });
-  // Edição explícita do piloto tem prioridade sobre o valor do perfil.
-  plan[key] = value;
+  // Edição explícita do piloto tem prioridade sobre o valor do perfil; quando o
+  // campo foi esvaziado, o valor automático recém-calculado é mantido.
+  if (!autoAgain) plan[key] = value;
   if (String(key).startsWith("fuel_")) {
     const zfw = Number(plan.zfw_kg);
     if (isFinite(zfw)) {
@@ -19578,6 +19640,8 @@ function renderPlanState(plan) {
   content.querySelectorAll("[data-plan-ofp]").forEach((el) => {
     el.addEventListener("change", () => updatePlanOfpField(plan, el));
   });
+  const fuelAutoBtn = content.querySelector('[data-action="fuel-auto"]');
+  if (fuelAutoBtn) fuelAutoBtn.addEventListener("click", () => resetPlanFuelToAuto(plan));
   bindPlanSummaryActions();
   bindOfpSheetActions();
 
@@ -24792,10 +24856,11 @@ function buildLocalOfpHtml(plan) {
     ".k{color:#555;font-size:8px;text-transform:uppercase}.v{font-weight:600}.full{grid-column:1/-1}.wrap{overflow-wrap:anywhere}" +
     "table{width:100%;border-collapse:collapse;font-size:9px;margin-top:4px}" +
     "th,td{border:1px solid #888;padding:2px 4px;text-align:left}th{background:#eee;font-size:8px}" +
-    "footer{margin-top:14px;border-top:1px solid #999;padding-top:4px;font-size:8px;color:#555}";
+    "footer{margin-top:14px;border-top:1px solid #999;padding-top:4px;font-size:8px;color:#555}" +
+    SIMNAV_PRINT_BRAND_CSS;
   return "<!doctype html><html><head><meta charset='utf-8'><title>OFP " + escHtml(dep) + " - " + escHtml(arr) + "</title>" +
-    "<style>" + css + "</style></head><body>" +
-    "<header><div><h1>SIMNAV · OPERATIONAL FLIGHT PLAN</h1><div class='sub'>Gerado localmente em " +
+    "<style>" + css + "</style></head><body>" + simnavPrintWatermark() +
+    "<header><div><h1>" + simnavPrintBrandmark() + "SIMNAV · OPERATIONAL FLIGHT PLAN</h1><div class='sub'>Gerado localmente em " +
     escHtml(new Date().toLocaleString("pt-BR")) + "</div></div>" +
     "<div style='text-align:right'><b style='font-size:13px'>" + escHtml(dep || "?") + " → " + escHtml(arr || "?") +
     "</b><div class='sub'>Voo " + escHtml(p.flight_number || ofp.callsign || "—") + "</div></div></header>" +
@@ -24878,6 +24943,38 @@ async function regeneratePlanOfp(btn) {
   } finally {
     if (btn && btn.isConnected) btn.disabled = false;
   }
+}
+
+// Marca do SimNav usada nos documentos impressos. Usa o logotipo oficial do app
+// (fundo preto recortado, cores preservadas); a URL absoluta garante que a janela
+// de impressão (about:blank) consiga carregá-lo. Sem DOM (testes em Node),
+// devolve o caminho relativo.
+function simnavPrintLogoUrl() {
+  const fallback = "assets/icons/logo-simnav.png?v=color2";
+  try {
+    if (typeof document !== "undefined" && document.baseURI) {
+      return new URL(fallback, document.baseURI).href;
+    }
+  } catch (e) { /* usa o caminho relativo */ }
+  return fallback;
+}
+
+// Marca d'água colorida bem fraca + assinatura no cabeçalho, compartilhada pelos
+// dois geradores de OFP impresso.
+const SIMNAV_PRINT_BRAND_CSS =
+  ".simnav-wm{position:fixed;top:50%;left:50%;width:58%;max-width:560px;" +
+  "transform:translate(-50%,-50%);opacity:.14;" +
+  "z-index:-1;pointer-events:none}" +
+  ".simnav-brandmark{height:26px;width:auto;vertical-align:middle;margin-right:9px;" +
+  "filter:drop-shadow(0 0 .8px rgba(4,20,40,.55))}" +
+  "h1{display:flex;align-items:center}";
+
+function simnavPrintWatermark() {
+  return "<img class='simnav-wm' src='" + escHtml(simnavPrintLogoUrl()) + "' alt='' aria-hidden='true'>";
+}
+
+function simnavPrintBrandmark() {
+  return "<img class='simnav-brandmark' src='" + escHtml(simnavPrintLogoUrl()) + "' alt='SimNav'>";
 }
 
 function printOfp(plan) {
@@ -24996,11 +25093,12 @@ function printOfp(plan) {
     ".wxbox{border:1px solid #bbb;padding:4px 6px;break-inside:avoid}" +
     ".wxbox b{font-size:9px}pre{font-family:Consolas,monospace;font-size:9px;white-space:pre-wrap;margin:2px 0 0}" +
     ".note{font-size:8px;color:#444;margin:4px 0 0}" +
-    "footer{margin-top:14px;border-top:1px solid #999;padding-top:4px;font-size:8px;color:#555}";
+    "footer{margin-top:14px;border-top:1px solid #999;padding-top:4px;font-size:8px;color:#555}" +
+    SIMNAV_PRINT_BRAND_CSS;
 
   const html = "<!doctype html><html><head><meta charset='utf-8'><title>OFP " + escHtml(dep) + " - " + escHtml(arr) + "</title>" +
-    "<style>" + css + "</style></head><body>" +
-    "<header><div><h1>SIMNAV · OPERATIONAL FLIGHT PLAN</h1>" +
+    "<style>" + css + "</style></head><body>" + simnavPrintWatermark() +
+    "<header><div><h1>" + simnavPrintBrandmark() + "SIMNAV · OPERATIONAL FLIGHT PLAN</h1>" +
     "<div class='sub'>Emitido em " + escHtml(new Date().toLocaleString("pt-BR")) + "</div></div>" +
     "<div style='text-align:right'><div class='route-title'>" + escHtml(dep || "?") + " → " + escHtml(arr || "?") + "</div>" +
     "<div class='sub'>Voo " + escHtml(pick(plan.flight_number, ofp.callsign, s.flight_number, "—")) + "</div></div></header>" +
@@ -25080,6 +25178,22 @@ function printOfp(plan) {
 function renderPlanFooter(plan, hasHtml) {
   const foot = document.getElementById("plan-footer");
   if (!foot) return;
+  if (routeState === "b") {
+    // Enquanto o piloto monta a rota, o único botão do rodapé é o gerador
+    // explícito. O Autoroute do topo apenas desenha; nada de OFP automático.
+    foot.innerHTML =
+      `<button class="plan-foot-primary" type="button" data-foot="generate-manual" title="Calcula o OFP a partir da rota desenhada">Gerar plano de voo</button>`;
+    const make = foot.querySelector('[data-foot="generate-manual"]');
+    if (make) make.addEventListener("click", async () => {
+      const label = make.textContent;
+      make.disabled = true;
+      make.textContent = "Gerando...";
+      try { await submitManualPlanFromForm(); }
+      catch (e) { /* a mensagem já aparece no resumo da rota */ }
+      finally { if (make.isConnected) { make.disabled = false; make.textContent = label; } }
+    });
+    return;
+  }
   if (!plan || routeState !== "c") { foot.innerHTML = ""; return; }
   const pdf = (plan.ofp && plan.ofp.pdf_url)
     ? `<a class="plan-foot-secondary" href="${escHtml(plan.ofp.pdf_url)}" target="_blank" rel="noopener">${PLAN_ICON_PDF}Abrir PDF</a>`
@@ -25094,10 +25208,7 @@ function renderPlanFooter(plan, hasHtml) {
   const printBtn = `<button class="plan-foot-secondary" type="button" data-foot="print-ofp" title="Abre o OFP para impressão ou salvar em PDF">Imprimir OFP</button>`;
   const generateBtn = `<button class="plan-foot-primary" type="button" data-foot="generate-ofp" title="Gera o OFP localmente a partir da rota do plano">` +
     (hasHtml ? "Gerar novamente" : "Gerar plano de voo") + `</button>`;
-  const dist = planDistanceSummary(plan);
-  const distText = `OFP ${dist.original} NM` + (dist.withProc != null ? ` · com procedimentos ≈ ${dist.withProc} NM` : "");
   foot.innerHTML =
-    `<span class="plan-foot-distance">${escHtml(distText)}</span>` +
     generateBtn + pdf + htmlDl + printBtn + exportBtn + simbriefBtn + vatsimBtn + ivaoBtn;
   const gen = foot.querySelector('[data-foot="generate-ofp"]');
   if (gen) gen.addEventListener("click", async () => {
@@ -25961,6 +26072,7 @@ function clearPlan(ask, opts = {}) {
   });
   const autoSummary = document.getElementById("auto-route-summary");
   if (autoSummary) { autoSummary.textContent = ""; delete autoSummary.dataset.pick; }
+  autoPreviewPlan = null;
   manualAlternateRoute = null;
   renderAlternateRouteSummary();
   ["route-summary", "route-airways", "route-sb-status", "legs", "choice-status",
@@ -27238,7 +27350,18 @@ async function buildManualPlanFromForm() {
     dep: String(((document.getElementById("route-orig") || {}).value) || "").trim().toUpperCase(),
     ...manualPlanCommonFields(),
   });
-  let result = await planRoute(null, { silent: true, perf: formPerf });
+  // Sem rota digitada, o plano DCT ainda usa os dois aeroportos confirmados.
+  // Antes disso o gerador manual falhava quando o piloto pulava o Autoroute.
+  const routeFieldForPlan = document.getElementById("route-input");
+  const routeRawForPlan = String((routeFieldForPlan && routeFieldForPlan.value) || "").trim();
+  const origState = airportFieldState.orig, destState = airportFieldState.dest;
+  const endpointTokens = (origState && destState)
+    ? [{ ident: origState.ident, lat: origState.lat, lon: origState.lon },
+       { ident: destState.ident, lat: destState.lat, lon: destState.lon }]
+    : null;
+  let result = routeRawForPlan || !endpointTokens
+    ? await planRoute(null, { silent: true, perf: formPerf })
+    : await planRoute(endpointTokens, { silent: true, perf: formPerf });
   if (!result || !result.points || !result.points.length) throw new Error("Nenhum ponto válido na rota.");
   let pts = result.points;
   let ofpResult = result;
@@ -27477,6 +27600,9 @@ function setAirportFieldFromPlan(key, ident, lat, lon, icao, simIdent) {
 let airportPickTarget = null;
 let autoRouteTimer = null;
 let autoRouteSeq = 0;
+// Rota apenas desenhada (sem OFP). O plano de voo só nasce no clique em
+// "Gerar plano de voo"; até lá o mapa mostra só o traçado em prévia.
+let autoPreviewPlan = null;
 
 function airportEls(key) {
   const ids = AIRPORT_FIELDS[key];
@@ -28352,9 +28478,12 @@ function applyProfileFuelToPlan(plan, result) {
 
   const set = (id, value) => {
     const el = document.getElementById(id);
-    if (el && (el.value === "" || el.value == null)) {
-      el.value = value === null || value === undefined ? "" : String(value);
-    }
+    if (!el) return;
+    // Campos digitados pelo piloto continuam com prioridade; os automáticos
+    // acompanham o perfil/rota (antes só preenchiam se estivessem vazios e
+    // ficavam congelados no valor antigo depois de uma troca de aeronave).
+    if (el.dataset && el.dataset.pilotOfp === "1") return;
+    el.value = value === null || value === undefined ? "" : String(value);
   };
   set("ofp-fuel-taxi", plan.fuel_taxi_kg);
   set("ofp-fuel-trip", plan.fuel_trip_kg);
@@ -28367,7 +28496,9 @@ function applyProfileFuelToPlan(plan, result) {
   set("ofp-zfw", plan.zfw_kg);
   set("ofp-tow", plan.tow_kg);
   set("ofp-ldw", plan.ldw_kg);
-  plan.fuelCalculated = true;
+  // Sem rampa positiva não existe cálculo de combustível: o chip de déficit
+  // também precisa sumir quando o piloto zera/limpa os valores.
+  plan.fuelCalculated = Number(plan.fuel_ramp_kg) > 0;
   renderIfrRuleHint(plan);
   syncPlanOfpDerived(plan);
   return plan;
@@ -28562,10 +28693,11 @@ function renderAutoRouteSummary(plan) {
   const profileHint = activeProfileForPlan(plan)
     ? "" : `<span class="plan-default-tas"> · usando TAS padrão de ${Math.round(tas)} kt · ` +
       `<button type="button" data-action="create-profile">Criar perfil</button></span>`;
-  el.innerHTML = `<b>Rota automática DCT</b><br>` +
+  el.innerHTML = `<b>Rota desenhada</b><br>` +
     `${dist.toFixed(0)} nm · proa inicial ${Math.round(brg)}° · ` +
     `${minutes == null ? "tempo indisponível" : minutes + " min estimados"} ` +
-    `(TAS ${Math.round(tas)} kt)${profileHint}`;
+    `(TAS ${Math.round(tas)} kt)${profileHint}` +
+    `<br><span class="plan-default-tas">OFP não gerado: clique em Gerar plano de voo.</span>`;
   // O atalho "Criar perfil" usa a mesma delegação do card do plano.
   bindPlanSummaryActions();
 }
@@ -28643,10 +28775,11 @@ async function buildAutoPlanFromAirports() {
     return { ...w, distance: r.distance != null ? Number(r.distance) : w.distance,
       track_mag: r.track_mag != null ? Number(r.track_mag) : w.track_mag };
   });
-  const plan = {
-    id: current && current.origem === "manual" && current.id ? current.id : "manual_" + Date.now(),
+  // A partir daqui a rota é só uma prévia: nenhum OFP, combustível ou plano
+  // persistido é criado. Igual ao SimBrief, o planejamento completo só nasce
+  // quando o piloto clica em "Gerar plano de voo".
+  const preview = {
     origem: "manual",
-    criado: (current && current.criado) || new Date().toISOString(),
     dep: orig.ident, arr: dest.ident, alt: alt ? alt.ident : "",
     dep_icao: orig.icao || orig.ident || "",
     arr_icao: dest.icao || dest.ident || "",
@@ -28656,7 +28789,6 @@ async function buildAutoPlanFromAirports() {
     alt_sim: alt ? (alt.sim_ident || alt.ident || "") : "",
     route: routeText || planToRouteText({ waypoints: midPoints }),
     ...common,
-    ...manualFlightDataFields(),
     waypoints: midPoints,
     origin_lat: orig.lat, origin_lon: orig.lon,
     destination_lat: dest.lat, destination_lon: dest.lon,
@@ -28664,21 +28796,16 @@ async function buildAutoPlanFromAirports() {
     alternate_lat: alt ? alt.lat : null, alternate_lon: alt ? alt.lon : null,
     alternates: alt ? [{ icao: alt.ident, name: alt.name || "", lat: alt.lat, lon: alt.lon }] : [],
     total_distance_nm: result.total_distance_nm,
-    routeDiag: routeDiagnostics(result),
-    block_time: result.ete_hours ? `${Math.round(result.ete_hours * 60)} min` : "",
-    ete_min: result.ete_min != null ? Number(result.ete_min) : null,
-    fuelManualKeys: pilotOfpManualKeys(),
   };
-  plan.ofp = buildManualOfp(plan, result);
-  applyProfileFuelToPlan(plan, result);
-  pilotOfpKeysByPlan.set(String(plan.id), new Set(pilotOfpKeys));
-  pilotOfpPlanId = String(plan.id);
-  normalizeFlightPlanShape(plan);
-  planStore.set(plan);
-  renderMyPlans();
-  flashAutosave();
-  renderAutoRouteSummary(plan);
-  return plan;
+  autoPreviewPlan = preview;
+  if (typeof drawRouteOnRouteMap === "function") {
+    try { drawRouteOnRouteMap(preview); } catch (e) { /* mapa ainda sem tamanho */ }
+  }
+  renderAutoRouteSummary(preview);
+  if (typeof renderPlanFooter === "function") renderPlanFooter(planStore.value, false);
+  const routeStatus = document.getElementById("route-summary");
+  if (routeStatus) routeStatus.textContent = "Rota desenhada. Clique em Gerar plano de voo para calcular o OFP.";
+  return preview;
 }
 
 // Se o usuário digitou o ICAO sem escolher a sugestão, resolve antes de gerar.
@@ -28697,10 +28824,19 @@ async function submitManualPlanFromForm() {
   const status = document.getElementById("route-summary");
   if (status) status.textContent = "Calculando a rota...";
   try {
+    await resolveManualAirportFields();
     await maybeSelectCorridor();
     const levelCheck = applyCorridorLevelSuggestion();
     if (levelCheck && levelCheck.error) throw new Error(levelCheck.error);
     const plan = await buildManualPlanFromForm();
+    // O clique em "Gerar plano de voo" entrega o plano e o OFP local juntos,
+    // como no SimBrief. Sem isso o rodapé ainda pediria uma segunda geração.
+    if (plan && plan.ofp) {
+      plan.ofp.plan_html = buildLocalOfpHtml(plan);
+      plan.ofp.source = "manual";
+      plan.ofp.generator = "simnav-local";
+      plan.ofp.generated_at = new Date().toISOString();
+    }
     // O campo de rota acompanha o plano traceado, inclusive quando o corredor
     // substituiu a rota direta/autoroute anterior.
     if (plan && plan.corridor) {
@@ -28840,10 +28976,11 @@ async function runAutoroute() {
       summary.innerHTML = "<b>" + label + " · AIRAC " + escHtml(resp.cycle || "--") + "</b><br>" +
         escHtml(routeText) + (resp.warning ? `<br><span class="ap-note">${escHtml(resp.warning)}</span>` : "");
     }
-    await submitManualPlanFromForm();
+    await buildAutoPlanFromAirports();
+    if (status) status.textContent = "Rota desenhada. Clique em Gerar plano de voo para calcular o OFP.";
     showActionToast(resp.source === "routefinder"
-      ? "Rota otimizada do Route Finder gerada e desenhada no mapa."
-      : "Rota local gerada e desenhada no mapa.", null, { duration: 2500 });
+      ? "Rota otimizada do Route Finder desenhada. Clique em Gerar plano de voo."
+      : "Rota local desenhada. Clique em Gerar plano de voo.", null, { duration: 3000 });
   } catch (e) {
     if (status) status.innerHTML = `<span style="color:var(--warn)">${escHtml(e.message || "Falha ao gerar a rota.")}</span>`;
   }
@@ -28885,9 +29022,10 @@ async function runCorridorAutoroute() {
     showActionToast(levelCheck.error, null, { duration: 4000 });
     return;
   }
-  if (status) status.textContent = "Calculando a rota do corredor...";
-  await submitManualPlanFromForm();
-  showActionToast("Autoroute VFR: rota do corredor traceada no mapa.", null, { duration: 2500 });
+  if (status) status.textContent = "Desenhando a rota do corredor...";
+  await buildAutoPlanFromAirports();
+  if (status) status.textContent = "Rota do corredor desenhada. Clique em Gerar plano de voo para calcular o OFP.";
+  showActionToast("Autoroute VFR: rota do corredor desenhada. Clique em Gerar plano de voo.", null, { duration: 3000 });
 }
 
 // Autoroute do trecho destino → alternativa. Não mexe na rota principal: o

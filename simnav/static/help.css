@@ -75,7 +75,13 @@
   padding: 13px 16px;
   border-bottom: 1px solid var(--border);
 }
-.help-head__icon { width: 34px; height: 34px; flex: none; object-fit: contain; border-radius: 9px; }
+.help-head__icon { width: 60px; height: 60px; flex: none; object-fit: contain; border-radius: 9px; }
+.help-head__avatar {
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid rgba(45, 212, 191, .45);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .4);
+}
 .help-head__titles { min-width: 0; flex: 1 1 auto; }
 .help-head__title { margin: 0; font-size: 14px; font-weight: 800; color: var(--text); }
 .help-head__sub { margin: 1px 0 0; font-size: 10.5px; color: var(--muted); }
@@ -123,20 +129,20 @@
 .help-row {
   display: flex;
   align-items: flex-end;
-  gap: 7px;
+  gap: 9px;
   align-self: flex-start;
   max-width: 94%;
 }
 .help-avatar {
   flex: none;
-  width: 26px;
-  height: 26px;
+  width: 52px;
+  height: 52px;
   display: block;
   overflow: hidden;
   border: 1px solid rgba(45, 212, 191, .38);
   border-radius: 50%;
   background: rgba(45, 212, 191, .1);
-  object-fit: contain;
+  object-fit: cover;
   box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
 }
 .help-msg {

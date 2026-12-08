@@ -7,6 +7,7 @@ const path = require("path");
 const root = path.join(__dirname, "..");
 const app = fs.readFileSync(path.join(root, "simnav", "static", "app.js"), "utf8");
 const html = fs.readFileSync(path.join(root, "simnav", "static", "index.html"), "utf8");
+const css = fs.readFileSync(path.join(root, "simnav", "static", "style.css"), "utf8");
 
 let checks = 0;
 function ok(condition, message) {
@@ -61,5 +62,25 @@ ok(app.includes('data-foot="generate-ofp"') &&
 ok(app.includes("Nenhuma carta encontrada") && app.includes("data && data.country") &&
    app.includes("CHART_STATUS_LABELS[country.status]"),
   "a ausência de cartas precisa mostrar o contexto do país/portal");
+
+// Fluxo explícito: Autoroute/rota apenas desenham; o OFP só nasce no clique.
+const autoFn = app.slice(app.indexOf("async function buildAutoPlanFromAirports()"),
+  app.indexOf("async function submitManualPlanFromForm()"));
+ok(autoFn.includes("autoPreviewPlan = preview") &&
+   autoFn.includes("drawRouteOnRouteMap(preview)") &&
+   !autoFn.includes("buildManualOfp(") && !autoFn.includes("planStore.set("),
+  "inserir a rota não pode gerar o plano/OFP automaticamente");
+const autorouteFn = app.slice(app.indexOf("async function runAutoroute()"),
+  app.indexOf("// Autoroute dedicado ao corredor visual"));
+ok(autorouteFn.includes("await buildAutoPlanFromAirports()") &&
+   !autorouteFn.includes("submitManualPlanFromForm()"),
+  "o botão verde do topo precisa apenas desenhar a rota");
+ok(app.includes('data-foot="generate-manual"') &&
+   app.includes('if (routeState === "b")') &&
+   app.includes("Gerar plano de voo"),
+  "o rodapé do formulário precisa oferecer o gerador explícito");
+ok(css.includes(".plan-foot-primary { flex: 0 0 auto;") &&
+   css.includes("height: 44px; padding: 0 16px") ,
+  "as ações do rodapé precisam ter o mesmo tamanho, sem o botão Gerar gigante");
 
 console.log(`OK: ${checks} verificações de rótulos do Plano de Voo.`);
