@@ -16148,6 +16148,8 @@ const ROUTE_MAP = {
   "#/plano-voo": "route",
   "#/dados-voo": "instr",
   "#/painel-voo": "instr",
+  "#/miscelaneos": "miscelaneos",
+  "#/glossario": "glossario",
   "#/clima": "clima",
   "#/config": "settings",
   "#/mapa": "map",
@@ -36430,5 +36432,858 @@ function bootstrap() {
 }
 
 initIntro();
+const convState = { cat: 'fuel', unit: 'kg' };
+
+const CONV_FUEL_TYPES = {
+  jeta1: { label: 'Jet A-1', kgPerL: 0.8 },
+  avgas: { label: 'Avgas 100LL', kgPerL: 0.72 },
+  custom: { label: 'Personalizado', kgPerL: 0.8 },
+};
+
+const CONV_CATS = {
+  fuel: {
+    label: 'Combustível',
+    note: 'Conversão de massa e volume para combustível. O resultado volume↔massa depende da densidade.',
+    defaultUnit: 'kg',
+    units: [
+      { id: 'kg', label: 'Quilogramas', suffix: 'kg', kind: 'mass' },
+      { id: 'lb', label: 'Libras', suffix: 'lb', kind: 'mass' },
+      { id: 'l', label: 'Litros', suffix: 'L', kind: 'vol' },
+      { id: 'usgal', label: 'Galões US', suffix: 'US gal', kind: 'vol' },
+      { id: 'impgal', label: 'Galões imperiais', suffix: 'Imp gal', kind: 'vol' },
+    ],
+  },
+  pressure: {
+    label: 'Pressão',
+    note: 'Referência: 1013,25 hPa = 29,92 inHg. hPa é exibido sem separador de milhar.',
+    defaultUnit: 'hpa',
+    units: [
+      { id: 'hpa', label: 'Hectopascal', suffix: 'hPa', factor: 1 },
+      { id: 'inhg', label: 'Polegadas de mercúrio', suffix: 'inHg', factor: 33.8638866667 },
+      { id: 'mmhg', label: 'Milímetros de mercúrio', suffix: 'mmHg', factor: 1.333223684 },
+    ],
+    unitFmt: (item) => {
+      if (item.id === 'hpa') return { decimals: 0, group: false };
+      if (item.id === 'inhg') return { decimals: 2 };
+      if (item.id === 'mmhg') return { decimals: 1 };
+      return null;
+    },
+  },
+  distance: {
+    label: 'Distância / comprimento',
+    note: '',
+    defaultUnit: 'nm',
+    units: [
+      { id: 'nm', label: 'Milhas náuticas', suffix: 'NM', factor: 1852 },
+      { id: 'km', label: 'Quilômetros', suffix: 'km', factor: 1000 },
+      { id: 'm', label: 'Metros', suffix: 'm', factor: 1 },
+      { id: 'mi', label: 'Milhas terrestres', suffix: 'mi', factor: 1609.344 },
+      { id: 'ft', label: 'Pés', suffix: 'ft', factor: 0.3048 },
+      { id: 'yd', label: 'Jardas', suffix: 'yd', factor: 0.9144 },
+      { id: 'in', label: 'Polegadas', suffix: 'in', factor: 0.0254 },
+      { id: 'cm', label: 'Centímetros', suffix: 'cm', factor: 0.01 },
+      { id: 'mm', label: 'Milímetros', suffix: 'mm', factor: 0.001 },
+    ],
+  },
+  speed: {
+    label: 'Velocidade',
+    note: '',
+    defaultUnit: 'kt',
+    units: [
+      { id: 'kt', label: 'Nós', suffix: 'kt', factor: 0.514444444 },
+      { id: 'kmh', label: 'Quilômetros por hora', suffix: 'km/h', factor: 0.277777778 },
+      { id: 'mph', label: 'Milhas por hora', suffix: 'mph', factor: 0.44704 },
+      { id: 'ms', label: 'Metros por segundo', suffix: 'm/s', factor: 1 },
+    ],
+  },
+  vspeed: {
+    label: 'Velocidade vertical',
+    note: '',
+    defaultUnit: 'ftmin',
+    units: [
+      { id: 'ftmin', label: 'Pés por minuto', suffix: 'ft/min', factor: 0.00508 },
+      { id: 'ms', label: 'Metros por segundo', suffix: 'm/s', factor: 1 },
+      { id: 'fts', label: 'Pés por segundo', suffix: 'ft/s', factor: 0.3048 },
+    ],
+  },
+  volume: {
+    label: 'Volume',
+    note: '',
+    defaultUnit: 'l',
+    units: [
+      { id: 'l', label: 'Litros', suffix: 'L', factor: 1 },
+      { id: 'ml', label: 'Mililitros', suffix: 'mL', factor: 0.001 },
+      { id: 'm3', label: 'Metros cúbicos', suffix: 'm³', factor: 1000 },
+      { id: 'usgal', label: 'Galões US', suffix: 'US gal', factor: 3.785411784 },
+      { id: 'impgal', label: 'Galões imperiais', suffix: 'Imp gal', factor: 4.54609 },
+    ],
+  },
+  mass: {
+    label: 'Massa',
+    note: '',
+    defaultUnit: 'kg',
+    units: [
+      { id: 'kg', label: 'Quilogramas', suffix: 'kg', factor: 1 },
+      { id: 'lb', label: 'Libras', suffix: 'lb', factor: 0.45359237 },
+      { id: 'g', label: 'Gramas', suffix: 'g', factor: 0.001 },
+      { id: 't', label: 'Toneladas', suffix: 't', factor: 1000 },
+      { id: 'oz', label: 'Onças', suffix: 'oz', factor: 0.028349523125 },
+    ],
+  },
+  temperature: {
+    label: 'Temperatura',
+    note: '',
+    defaultUnit: 'c',
+    units: [
+      { id: 'c', label: 'Celsius', suffix: '°C' },
+      { id: 'f', label: 'Fahrenheit', suffix: '°F' },
+      { id: 'k', label: 'Kelvin', suffix: 'K' },
+    ],
+  },
+};
+
+function convParseNumber(raw) {
+  if (raw == null) return NaN;
+  const s = String(raw).trim().replace(/\s+/g, '').replace(',', '.');
+  if (!s || s === '-' || s === '+' || s === '.' || s === '-.' || s === '+.') return NaN;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+function convFormatNumber(n, opts) {
+  if (!Number.isFinite(n)) return '—';
+  const o = opts || {};
+  let decimals;
+  if (typeof o.decimals === 'number') {
+    decimals = o.decimals;
+  } else {
+    const abs = Math.abs(n);
+    if (abs === 0) decimals = 2;
+    else if (abs >= 1000) decimals = 2;
+    else if (abs >= 100) decimals = 3;
+    else if (abs >= 1) decimals = 4;
+    else if (abs >= 0.01) decimals = 5;
+    else decimals = 6;
+  }
+  let s = Number(n).toFixed(decimals);
+  if (decimals > 0 && s.indexOf('.') !== -1) {
+    s = s.replace(/0+$/, '').replace(/\.$/, '');
+  }
+  const parts = s.split('.');
+  if (o.group !== false) {
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+  return parts.join(',');
+}
+
+function convFuelKgPerL() {
+  const type = document.getElementById('conv-fuel-type');
+  const key = type ? type.value : 'jeta1';
+  if (key === 'custom') {
+    const d = convParseNumber(document.getElementById('conv-density')?.value);
+    return d > 0 ? d : NaN;
+  }
+  return (CONV_FUEL_TYPES[key] || CONV_FUEL_TYPES.jeta1).kgPerL;
+}
+
+function convToKg(value, unitId, kgPerL) {
+  if (unitId === 'kg') return value;
+  if (unitId === 'lb') return value * 0.45359237;
+  if (unitId === 'l') return value * kgPerL;
+  if (unitId === 'usgal') return value * 3.785411784 * kgPerL;
+  if (unitId === 'impgal') return value * 4.54609 * kgPerL;
+  return NaN;
+}
+
+function convFromKg(kg, unitId, kgPerL) {
+  if (unitId === 'kg') return kg;
+  if (unitId === 'lb') return kg / 0.45359237;
+  if (unitId === 'l') return kg / kgPerL;
+  if (unitId === 'usgal') return kg / (3.785411784 * kgPerL);
+  if (unitId === 'impgal') return kg / (4.54609 * kgPerL);
+  return NaN;
+}
+
+function convTempToC(value, unitId) {
+  if (unitId === 'c') return value;
+  if (unitId === 'f') return (value - 32) * 5 / 9;
+  if (unitId === 'k') return value - 273.15;
+  return NaN;
+}
+
+function convTempFromC(c, unitId) {
+  if (unitId === 'c') return c;
+  if (unitId === 'f') return c * 9 / 5 + 32;
+  if (unitId === 'k') return c + 273.15;
+  return NaN;
+}
+
+function convRender() {
+  const cat = CONV_CATS[convState.cat] || CONV_CATS.fuel;
+  const valueEl = document.getElementById('conv-value');
+  const unitEl = document.getElementById('conv-unit');
+  const noteEl = document.getElementById('conv-note');
+  const resultsEl = document.getElementById('conv-results');
+  const fuelWrap = document.getElementById('conv-fuel-wrap');
+  const densityWrap = document.getElementById('conv-density-wrap');
+  const fuelTypeEl = document.getElementById('conv-fuel-type');
+  if (!valueEl || !unitEl || !resultsEl) return;
+
+  const raw = convParseNumber(valueEl.value);
+  const fromUnit = unitEl.value || cat.defaultUnit;
+  convState.unit = fromUnit;
+
+  const isFuel = convState.cat === 'fuel';
+  if (fuelWrap) fuelWrap.classList.toggle('hidden', !isFuel);
+  const custom = isFuel && fuelTypeEl && fuelTypeEl.value === 'custom';
+  if (densityWrap) densityWrap.classList.toggle('hidden', !custom);
+
+  let note = cat.note || '';
+  let kgPerL = NaN;
+  if (isFuel) {
+    kgPerL = convFuelKgPerL();
+    const fuelKey = fuelTypeEl ? fuelTypeEl.value : 'jeta1';
+    const fuelName = fuelKey === 'custom' ? 'Personalizado' : (CONV_FUEL_TYPES[fuelKey]?.label || 'Jet A-1');
+    if (Number.isFinite(kgPerL) && kgPerL > 0) {
+      note = fuelName + ': ' + convFormatNumber(kgPerL) + ' kg/L. ' + (cat.note || '');
+    } else {
+      note = 'Informe uma densidade válida em kg/L (maior que zero).';
+    }
+  }
+  if (noteEl) noteEl.textContent = note;
+
+  const items = [];
+  cat.units.forEach((u) => {
+    let out = NaN;
+    if (!Number.isFinite(raw)) {
+      out = NaN;
+    } else if (convState.cat === 'temperature') {
+      out = convTempFromC(convTempToC(raw, fromUnit), u.id);
+    } else if (convState.cat === 'fuel') {
+      if (Number.isFinite(kgPerL) && kgPerL > 0) {
+        out = convFromKg(convToKg(raw, fromUnit, kgPerL), u.id, kgPerL);
+      }
+    } else {
+      const base = raw * (cat.units.find((x) => x.id === fromUnit)?.factor || 1);
+      out = base / u.factor;
+    }
+    items.push({ ...u, value: out, source: u.id === fromUnit });
+  });
+
+  // source first, then others in defined order
+  items.sort((a, b) => (a.source === b.source ? 0 : a.source ? -1 : 1));
+  resultsEl.innerHTML = items.map((item) => {
+    const fmt = item.fmt || (cat.unitFmt ? cat.unitFmt(item) : null);
+    return (
+      '<div class="conv-result' + (item.source ? ' is-source' : '') + '">' +
+        '<span class="conv-result__label">' + item.label + '</span>' +
+        '<span class="conv-result__value">' + convFormatNumber(item.value, fmt) +
+          '<span class="conv-result__unit">' + item.suffix + '</span>' +
+        '</span>' +
+      '</div>'
+    );
+  }).join('');
+}
+
+function convSyncUnitSelect() {
+  const cat = CONV_CATS[convState.cat] || CONV_CATS.fuel;
+  const unitEl = document.getElementById('conv-unit');
+  if (!unitEl) return;
+  const current = convState.unit;
+  const has = cat.units.some((u) => u.id === current);
+  const next = has ? current : cat.defaultUnit;
+  convState.unit = next;
+  unitEl.innerHTML = cat.units.map((u) => '<option value="' + u.id + '">' + u.label + ' (' + u.suffix + ')</option>').join('');
+  unitEl.value = next;
+}
+
+function convSetCategory(catId) {
+  if (!CONV_CATS[catId]) return;
+  convState.cat = catId;
+  convSyncUnitSelect();
+  document.querySelectorAll('.conv-cat[data-cat]').forEach((btn) => {
+    const active = btn.getAttribute('data-cat') === catId;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  convRender();
+}
+
+function initConverter() {
+  const root = document.getElementById('view-miscelaneos');
+  if (!root || root.dataset.convInit === '1') return;
+  root.dataset.convInit = '1';
+  const valueEl = document.getElementById('conv-value');
+  const unitEl = document.getElementById('conv-unit');
+  const fuelTypeEl = document.getElementById('conv-fuel-type');
+  const densityEl = document.getElementById('conv-density');
+  document.querySelectorAll('.conv-cat[data-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => convSetCategory(btn.getAttribute('data-cat')));
+  });
+  if (valueEl) valueEl.addEventListener('input', convRender);
+  if (unitEl) unitEl.addEventListener('change', convRender);
+  if (fuelTypeEl) fuelTypeEl.addEventListener('change', convRender);
+  if (densityEl) densityEl.addEventListener('input', convRender);
+  convSetCategory('fuel');
+}
+
+
+const GLOSSARY_CATS = {
+  all: 'Todos',
+  plan: 'Plano / Navegação',
+  meteo: 'Meteorologia',
+  metar: 'METAR / SPECI',
+  ops: 'Operação / Regras',
+  inst: 'Instrumentos / Unidades',
+  comms: 'Comunicação',
+  simnav: 'SimNav',
+};
+
+const GLOSSARY_ITEMS = [
+  { cat:'plan', abbr:'AIRAC', term:'Aeronautical Information Regulation And Control', def:'Ciclo de atualização dos dados de navegação (28 dias). Mantém rotas, waypoints, procedimentos e frequências alinhados com a base vigente.' },
+  { cat:'plan', abbr:'SID', term:'Standard Instrument Departure', def:'Saída padrão por instrumentos: procedimento publicado que conecta a pista a uma rota/saída. Usado no planejamento IFR.' },
+  { cat:'plan', abbr:'STAR', term:'Standard Terminal Arrival Route', def:'Chegada padrão por instrumentos: procedimento publicado que leva a aeronave da rota até a aproximação/terminal.' },
+  { cat:'plan', abbr:'DEP', term:'Departure (saída)', def:'Saída/decolagem de um aeródromo. Em planejamento IFR, a saída publicada normalmente é identificada como SID (Standard Instrument Departure).' },
+  { cat:'plan', abbr:'ARR', term:'Arrival / Arrive (chegada)', def:'Chegada a um aeródromo/terminal. Em planejamento IFR, a chegada publicada normalmente é identificada como STAR (Standard Terminal Arrival Route).' },
+  { cat:'plan', abbr:'APP', term:'Approach (aproximação)', def:'Fase/procedimento de aproximação para pouso. Pode ser visual (VFR) ou por instrumentos (IFR, conforme carta/procedimento publicado).' },
+  { cat:'plan', abbr:'ADC', term:'Aerodrome Chart (carta de aeródromo)', def:'Carta do aeródromo com pista(s), taxiways, pátios, posições e referências para operação em solo e no circuito.' },
+  { cat:'plan', abbr:'VAC', term:'Visual Approach Chart (carta de aproximação visual)', def:'Carta para operação/aproximação VFR, com referências visuais, circuitos, obstáculos e informações do aeródromo.' },
+  { cat:'plan', abbr:'IAC', term:'Instrument Approach Chart (carta de aproximação por instrumentos)', def:'Carta de procedimento de aproximação IFR (ILS, VOR, RNAV etc.), com trajetórias, altitudes, mínimos e instruções.' },
+  { cat:'plan', abbr:'WAC', term:'World Aeronautical Chart', def:'Carta aeronáutica mundial (escala padrão 1:1.000.000), usada para planejamento e navegação geral.' },
+  { cat:'plan', abbr:'ENRC L', term:'Enroute Chart Low (ENRCL, carta de rota baixa)', def:'Carta de rota/enroute para voos em altitudes mais baixas. Mostra aerovias, fixos, navaids e informações de rota. Também referida como ENRCL.' },
+  { cat:'plan', abbr:'ENRC H', term:'Enroute Chart High (ENRCH, carta de rota alta)', def:'Carta de rota/enroute para voos em altitudes mais altas (níveis superiores). Mostra aerovias, fixos e estrutura de rota. Também referida como ENRCH.' },
+  { cat:'plan', abbr:'ARC', term:'Area Chart (carta de área)', def:'Carta de área terminal com maior detalhe que a carta enroute, usada na transição entre rota e aeródromo.' },
+  { cat:'plan', abbr:'REA', term:'REA / carta de rota-área (conforme publicação)', def:'Carta de área/rota usada em algumas publicações aeronáuticas para detalhar rotas e espaços em uma região. A designação exata pode variar conforme o órgão/publicação (também vista como REA).' },
+  { cat:'plan', abbr:'REH', term:'REH / REAH (carta de rota-área alta, conforme publicação)', def:'Variação de carta de rota/área para altitudes mais altas em algumas publicações aeronáuticas. A designação exata pode variar conforme o órgão/publicação (também vista como REAH).' },
+  { cat:'plan', abbr:'OFP', term:'Operational Flight Plan', def:'Plano operacional de voo com rota, níveis, tempos, combustível e pesos. No SimNav pode ser importado do SimBrief.' },
+  { cat:'plan', abbr:'FPL', term:'Filed Flight Plan', def:'Plano de voo preenchido/enviado para ATS (ex.: rede online). Contém rota, regra de voo, equipamento e outros dados.' },
+  { cat:'plan', abbr:'RTE', term:'Route / Rota', def:'Caminho planejado do voo: sequência de aeroportos, fixos/waypoints, aerovias e procedimentos (SID/STAR) que descrevem a trajetória.' },
+  { cat:'plan', abbr:'AWY', term:'Aerovia / Airway', def:'Rota ATS publicada entre fixos/navaids, identificada por nome (ex.: UL123). Usada para montar a rota.' },
+  { cat:'plan', abbr:'FIX / WPT', term:'Fixo / Waypoint / Fixos (ponto de navegação)', def:'Ponto geográfico usado na navegação (coordenada nomeada). Pode ser definido por navaid, interseção ou coordenada. Plural: fixos/waypoints.' },
+  { cat:'plan', abbr:'VOR', term:'VHF Omnidirectional Range', def:'Navaid que fornece radiais (azimutes magnéticos) para a aeronave. Usado para navegação e definição de fixos.' },
+  { cat:'plan', abbr:'DME', term:'Distance Measuring Equipment', def:'Equipamento que mede a distância oblíqua (NM) entre a aeronave e uma estação. Frequentemente associado a VOR/ILS.' },
+  { cat:'plan', abbr:'NDB', term:'Non-Directional Beacon', def:'Radiofarol não direcional. O ADF aponta para a estação; menos preciso que VOR/GNSS.' },
+  { cat:'plan', abbr:'ILS', term:'Instrument Landing System', def:'Sistema de aproximação por instrumentos com localizador (LOC) e rampa (GS) para guiagem lateral/vertical.' },
+  { cat:'plan', abbr:'RNAV', term:'Area Navigation', def:'Navegação de área: permite voar trajetórias diretas entre pontos definidos, sem depender só de radiais de navaids.' },
+  { cat:'plan', abbr:'GNSS', term:'Global Navigation Satellite System', def:'Navegação por satélite (GPS, Galileo etc.). Fonte comum de posição em RNAV.' },
+  { cat:'plan', abbr:'ETA', term:'Estimated Time of Arrival', def:'Hora estimada de chegada a um ponto/destino.' },
+  { cat:'plan', abbr:'ETE', term:'Estimated Time En Route', def:'Tempo estimado em rota até um ponto/destino.' },
+  { cat:'plan', abbr:'TOD', term:'Top of Descent', def:'Ponto de início da descida, calculado para chegar à altitude desejada com a razão de descida planejada.' },
+  { cat:'plan', abbr:'TOC', term:'Top of Climb', def:'Ponto onde a aeronave atinge o nível de cruzeiro após a subida.' },
+  { cat:'plan', abbr:'MEA', term:'Minimum Enroute Altitude', def:'Altitude mínima em rota publicada, garantindo cobertura de navegação e margem sobre obstáculos (conforme carta).' },
+  { cat:'plan', abbr:'MORA', term:'Minimum Off Route Altitude', def:'Altitude mínima fora de rota (referência de terreno/obstáculos por área). Usada como margem de planejamento.' },
+  { cat:'plan', abbr:'MSA', term:'Minimum Sector Altitude', def:'Altitude mínima por setor ao redor de um rádio auxílio/aeródromo, para separação de obstáculos em área terminal.' },
+  { cat:'plan', abbr:'ALTN', term:'Alternado / Alternate', def:'Aeródromo de alternativa planejado para o caso de não ser possível pousar no destino.' },
+
+  { cat:'meteo', abbr:'METAR', term:'Meteorological Aerodrome Report', def:'Observação meteorológica de aeródromo em formato padronizado (vento, visibilidade, nuvens, temperatura, QNH etc.).' },
+  { cat:'meteo', abbr:'TAF', term:'Terminal Aerodrome Forecast', def:'Previsão meteorológica de aeródromo em formato padronizado, com tendência/variações no período.' },
+  { cat:'meteo', abbr:'QNH', term:'Ajuste de altímetro (nível do mar)', def:'Pressão ajustada ao nível médio do mar. Com QNH setado, o altímetro indica altitude aproximada (MSL) no solo local.' },
+  { cat:'meteo', abbr:'QFE', term:'Ajuste de altímetro (aeródromo)', def:'Pressão de referência no aeródromo. Com QFE setado, o altímetro tende a indicar zero no solo local.' },
+  { cat:'meteo', abbr:'QNE', term:'Pressão padrão 1013,25 hPa', def:'Ajuste padrão (29,92 inHg). Usado para níveis de voo (FL) acima da altitude/nível de transição.' },
+  { cat:'meteo', abbr:'CAVOK', term:'Ceiling and Visibility OK', def:'Condição simplificada no METAR: visibilidade boa, sem nuvens significativas abaixo do limite e sem fenômenos relevantes.' },
+  { cat:'meteo', abbr:'TEMPO', term:'Variação temporária', def:'Indica condição temporária prevista no TAF/METAR tendência, por período limitado.' },
+  { cat:'meteo', abbr:'BECMG', term:'Becoming (tornando-se)', def:'Indica mudança gradual para novas condições previstas no TAF.' },
+  { cat:'meteo', abbr:'NOSIG', term:'No Significant Change', def:'Sem mudança significativa prevista no período indicado.' },
+  { cat:'meteo', abbr:'WIND', term:'Vento de proa / través / cauda', def:'Componente do vento em relação à aeronave/pista: proa (contrário), cauda (a favor), través (lateral).' },
+  { cat:'meteo', abbr:'ISA', term:'International Standard Atmosphere', def:'Atmosfera padrão de referência (15°C ao nível do mar, 1013,25 hPa, gradiente padrão). Base para cálculos de performance.' },
+
+  { cat:'ops', abbr:'VFR', term:'Visual Flight Rules', def:'Regras de voo visual: operação baseada em referência visual ao solo e separação visual, sujeita a condições mínimas.' },
+  { cat:'ops', abbr:'IFR', term:'Instrument Flight Rules', def:'Regras de voo por instrumentos: operação conduzida por instrumentos e procedimentos/autorizações ATS.' },
+  { cat:'ops', abbr:'VMC', term:'Visual Meteorological Conditions', def:'Condições meteorológicas visuais (visibilidade/teto/nuvens) que permitem voo VFR, conforme classe de espaço aéreo.' },
+  { cat:'ops', abbr:'IMC', term:'Instrument Meteorological Conditions', def:'Condições meteorológicas por instrumentos, abaixo dos mínimos visuais; requer operação IFR.' },
+  { cat:'ops', abbr:'FL', term:'Flight Level (nível de voo)', def:'Nível baseado na pressão padrão 1013,25 hPa. Ex.: FL350 corresponde a 35.000 ft na pressão padrão.' },
+  { cat:'ops', abbr:'TL/TA', term:'Nível/altitude de transição', def:'Referências onde se muda o ajuste: QNH abaixo e QNE (1013,25) acima. Valores variam por local/procedimento.' },
+  { cat:'ops', abbr:'HDG', term:'Proa (heading)', def:'Direção para onde o nariz da aeronave aponta. Pode ser magnética ou verdadeira, conforme referência.' },
+  { cat:'ops', abbr:'TRK', term:'Rota/Trajetória (track)', def:'Caminho efetivo da aeronave sobre o solo, que pode diferir da proa por causa do vento (deriva).' },
+  { cat:'ops', abbr:'NOTAM', term:'Notice to Air Missions', def:'Aviso com informação aeronáutica temporária ou não publicada em tempo hábil (restrições, obras, auxílios inoperantes etc.).' },
+  { cat:'ops', abbr:'AIP', term:'Aeronautical Information Publication', def:'Publicação oficial de informação aeronáutica permanente/essencial de um país.' },
+  { cat:'ops', abbr:'ATC', term:'Air Traffic Control', def:'Controle de tráfego aéreo: serviço que provê separação/instruções conforme o espaço e a operação.' },
+  { cat:'ops', abbr:'CTR', term:'Control Zone', def:'Zona de controle ao redor de aeródromo controlado (definição e classe variam por local).' },
+  { cat:'ops', abbr:'TMA', term:'Terminal Control Area', def:'Área terminal de controle, normalmente conectando aeródromos à estrutura em rota.' },
+  { cat:'ops', abbr:'FIR', term:'Flight Information Region', def:'Região de informação de voo: grande divisão do espaço aéreo para serviços ATS/FIS.' },
+
+  { cat:'inst', abbr:'IAS', term:'Indicated Airspeed', def:'Velocidade indicada no instrumento, sem correções de erro de posição/compressibilidade.' },
+  { cat:'inst', abbr:'CAS', term:'Calibrated Airspeed', def:'IAS corrigida por erros de posição/instalação do sistema de pitot-estática.' },
+  { cat:'inst', abbr:'TAS', term:'True Airspeed', def:'Velocidade verdadeira em relação à massa de ar, corrigida por altitude e temperatura.' },
+  { cat:'inst', abbr:'GS', term:'Ground Speed', def:'Velocidade em relação ao solo. TAS ajustada pelo efeito do vento.' },
+  { cat:'inst', abbr:'VS', term:'Vertical Speed (VSI)', def:'Velocidade vertical de subida/descida, normalmente em pés por minuto (ft/min).' },
+  { cat:'inst', abbr:'ALT', term:'Altitude / Altimeter', def:'Altitude indicada pelo altímetro conforme o ajuste de pressão selecionado (QNH/QFE/QNE).' },
+  { cat:'inst', abbr:'hPa', term:'Hectopascal', def:'Unidade de pressão usada no ajuste do altímetro. 1 hPa = 1 mbar; 1013,25 hPa = 29,92 inHg.' },
+  { cat:'inst', abbr:'inHg', term:'Polegadas de mercúrio', def:'Unidade de pressão usada no altímetro (comum nos EUA). 29,92 inHg = 1013,25 hPa.' },
+  { cat:'inst', abbr:'NM', term:'Milha náutica', def:'Unidade de distância na aviação. 1 NM = 1852 m = 1,852 km.' },
+  { cat:'inst', abbr:'kt', term:'Nó (knot)', def:'Unidade de velocidade. 1 kt = 1 NM por hora = 1,852 km/h.' },
+  { cat:'inst', abbr:'ft', term:'Pé (foot)', def:'Unidade de altitude/comprimento. 1 ft = 0,3048 m.' },
+
+  { cat:'comms', abbr:'ATIS', term:'Automatic Terminal Information Service', def:'Transmissão automática com informações do aeródromo (tempo, pista em uso, ajustes etc.).' },
+  { cat:'comms', abbr:'CTAF', term:'Common Traffic Advisory Frequency', def:'Frequência comum para coordenação/avisos de tráfego em aeródromos não controlados (uso varia por país).' },
+  { cat:'comms', abbr:'UNICOM', term:'Universal Communications', def:'Frequência de comunicações/local em aeródromos sem torre ou para serviços locais (uso varia por país).' },
+  { cat:'comms', abbr:'SQWK', term:'Squawk / Transponder code', def:'Código do transponder. Códigos de emergência internacionais: 7500 (interferência ilícita), 7600 (falha de comunicação), 7700 (emergência).' },
+  { cat:'comms', abbr:'READBACK', term:'Readback', def:'Leitura de volta de instruções críticas para confirmação (altitude, proa, pista, código etc.).' },
+  { cat:'comms', abbr:'MAYDAY', term:'Mayday / Pan-Pan', def:'Mayday indica emergência grave e iminente; Pan-Pan indica urgência. Usados em radiotelefonia padrão.' },
+
+  { cat:'simnav', abbr:'FDR', term:'Flight Data Recorder (SimNav)', def:'Gravação do voo no SimNav. Permite salvar, revisar e exportar o voo (ex.: KML). Também chamado de “caixa preta” no app.' },
+  { cat:'simnav', abbr:'OFP', term:'Importar OFP do SimBrief', def:'No SimNav, o plano do SimBrief é importado pelo Pilot ID/usuário para preencher rota e dados do voo.' },
+  { cat:'simnav', abbr:'HUD', term:'HUD do mapa', def:'Faixa de telemetria no mapa do SimNav (velocidade, altitude, rumo, vento etc.), com botão para mostrar/ocultar.' },
+  { cat:'simnav', abbr:'PNL', term:'Painel de Voo', def:'Tela com quadros/widgets configuráveis (PFD, mapa, clima, tempos etc.). O layout pode ser editado e salvo por perfil.' },
+
+  // ---- METAR / SPECI: códigos ----
+  { cat:'metar', abbr:'METAR', term:'Mensagem METAR (observação regular)', def:'Observação meteorológica aeronáutica regular de aeródromo, emitida em horários fixos (normalmente a cada 30 ou 60 min). Contém vento, visibilidade, tempo presente, nuvens, temperatura/ponto de orvalho e QNH.' },
+  { cat:'metar', abbr:'SPECI', term:'Mensagem SPECI (observação especial)', def:'Observação meteorológica especial, emitida quando há mudança significativa (piora/melhora) fora do horário regular do METAR.' },
+  { cat:'metar', abbr:'AUTO', term:'Observação automática', def:'Indica que o relatório foi gerado por estação automática, sem intervenção humana. Pode faltar fenômenos não detectados pelo sensor.' },
+  { cat:'metar', abbr:'COR', term:'Correção (Corrected)', def:'Relatório corrigido que substitui uma mensagem anterior com erro.' },
+  { cat:'metar', abbr:'NIL', term:'Sem mensagem (Nil)', def:'Indica que nenhuma observação METAR/SPECI foi recebida no período esperado.' },
+  { cat:'metar', abbr:'CCA/CCB', term:'Correção A/B (Canadá/alguns formatos)', def:'Indica primeira/segunda correção da mensagem, conforme convenção local.' },
+
+  { cat:'metar', abbr:'dddffKT', term:'Vento (direção e velocidade)', def:'Grupo de vento: 3 dígitos de direção verdadeira (graus, de onde vem), 2-3 de velocidade e unidade. Ex.: 24015KT = vento de 240° com 15 nós.' },
+  { cat:'metar', abbr:'G', term:'Rajada (Gust)', def:'Rajada no vento. Ex.: 24015G25KT = 15 kt com rajadas de 25 kt.' },
+  { cat:'metar', abbr:'VRB', term:'Vento variável (Variable)', def:'Direção do vento variável quando não se pode determinar direção média (geralmente com velocidade baixa). Ex.: VRB02KT.' },
+  { cat:'metar', abbr:'dddVddd', term:'Variação de direção do vento', def:'Indica extremos de variação da direção do vento. Ex.: 24015KT 210V270 = variando entre 210° e 270°.' },
+  { cat:'metar', abbr:'00000KT', term:'Vento calmo', def:'Vento calmo (sem vento significativo).' },
+  { cat:'metar', abbr:'KT / MPS / KMH', term:'Unidades de vento', def:'KT = nós (mais comum na aviação), MPS = metros por segundo, KMH = quilômetros por hora.' },
+
+  { cat:'metar', abbr:'9999', term:'Visibilidade 10 km ou mais', def:'Visibilidade horizontal predominante igual ou superior a 10 km (ou valor máximo reportável).' },
+  { cat:'metar', abbr:'Vis (m)', term:'Visibilidade em metros', def:'Visibilidade predominante em metros (0000 a 9999). Ex.: 8000 = 8000 m; 0500 = 500 m.' },
+  { cat:'metar', abbr:'SM', term:'Visibilidade em milhas terrestres', def:'Visibilidade em statute miles (formato comum nos EUA). Ex.: 3SM, 1/2SM, P6SM (mais de 6 SM).' },
+  { cat:'metar', abbr:'NDV', term:'No Directional Variation', def:'Sem variação direcional reportada para visibilidade (uso local/automático).' },
+  { cat:'metar', abbr:'CAVOK', term:'Ceiling And Visibility OK', def:'Visibilidade ≥ 10 km, sem nuvens abaixo de 5000 ft (ou abaixo do setor mínimo), sem CB/TCU e sem fenômenos significativos.' },
+
+  { cat:'metar', abbr:'RVR R', term:'Alcance Visual na Pista (RVR)', def:'RVR da pista. Ex.: R27/1200 = pista 27 com RVR 1200 m. Pode aparecer em FT nos EUA.' },
+  { cat:'metar', abbr:'RVR P/M', term:'RVR acima/abaixo do limite', def:'P = acima (more than) do valor máximo reportável; M = abaixo (less than) do valor mínimo reportável. Ex.: R09/P2000, R27/M0050.' },
+  { cat:'metar', abbr:'RVR U/D/N', term:'Tendência do RVR', def:'Tendência do RVR: U = subindo (up), D = descendo (down), N = sem variação (no change). Ex.: R18/0900U.' },
+  { cat:'metar', abbr:'RVR V', term:'RVR variável', def:'Indica variação do RVR entre dois valores. Ex.: R18/0600V1000.' },
+
+  { cat:'metar', abbr:'-', term:'Intensidade leve (-)', def:'Prefixo de intensidade leve para fenômenos de tempo presente. Ex.: -RA = chuva fraca.' },
+  { cat:'metar', abbr:'+', term:'Intensidade forte (+)', def:'Prefixo de intensidade forte. Ex.: +TSRA = trovoada com chuva forte. (Sem sinal = moderado.)' },
+  { cat:'metar', abbr:'VC', term:'Na vizinhança (Vicinity)', def:'Fenômeno observado na vizinhança do aeródromo (aprox. 8 a 16 km), não sobre o aeródromo. Ex.: VCSH.' },
+
+  { cat:'metar', abbr:'MI', term:'Raso (Shallow)', def:'Descritor: raso. Ex.: MIFG = nevoeiro raso.' },
+  { cat:'metar', abbr:'BC', term:'Bancos (Patches)', def:'Descritor: bancos/áreas dispersas. Ex.: BCFG = bancos de nevoeiro.' },
+  { cat:'metar', abbr:'PR', term:'Parcial (Partial)', def:'Descritor: parcial (cobrindo parte do aeródromo). Ex.: PRFG.' },
+  { cat:'metar', abbr:'DR', term:'Flutuante baixo (Drifting)', def:'Descritor: arrastado pelo vento a baixa altura (< 2 m). Ex.: DRSN = neve flutuante baixa.' },
+  { cat:'metar', abbr:'BL', term:'Soprando (Blowing)', def:'Descritor: soprando/levado pelo vento a altura significativa. Ex.: BLSN = neve soprada.' },
+  { cat:'metar', abbr:'SH', term:'Pancada (Shower)', def:'Descritor: pancada(s). Ex.: SHRA = pancada de chuva, VCSH = pancadas na vizinhança.' },
+  { cat:'metar', abbr:'TS', term:'Trovoada (Thunderstorm)', def:'Descritor: trovoada. Ex.: TSRA = trovoada com chuva.' },
+  { cat:'metar', abbr:'FZ', term:'Congelante (Freezing)', def:'Descritor: congelante/super-resfriado. Ex.: FZRA = chuva congelante, FZFG = nevoeiro congelante.' },
+
+  { cat:'metar', abbr:'DZ', term:'Chuvisco (Drizzle)', def:'Precipitação: chuvisco/garoa.' },
+  { cat:'metar', abbr:'RA', term:'Chuva (Rain)', def:'Precipitação: chuva.' },
+  { cat:'metar', abbr:'SN', term:'Neve (Snow)', def:'Precipitação: neve.' },
+  { cat:'metar', abbr:'SG', term:'Grãos de neve (Snow grains)', def:'Precipitação: grãos de neve.' },
+  { cat:'metar', abbr:'IC', term:'Cristais de gelo (Ice crystals)', def:'Precipitação: cristais de gelo (diamante de gelo).' },
+  { cat:'metar', abbr:'PL', term:'Pelotas de gelo (Ice pellets)', def:'Precipitação: pellets de gelo.' },
+  { cat:'metar', abbr:'GR', term:'Granizo (Hail)', def:'Precipitação: granizo (geralmente associado a TS).' },
+  { cat:'metar', abbr:'GS', term:'Granizo pequeno / neve granulada', def:'Precipitação: granizo pequeno ou neve granulada.' },
+  { cat:'metar', abbr:'UP', term:'Precipitação desconhecida', def:'Precipitação desconhecida (usado por estações automáticas quando não identificam o tipo).' },
+
+  { cat:'metar', abbr:'BR', term:'Névoa úmida (Mist)', def:'Obscurecedor: névoa úmida (visibilidade 1000–5000 m). Cuidado: não é “bruma” forte como nevoeiro.' },
+  { cat:'metar', abbr:'FG', term:'Nevoeiro (Fog)', def:'Obscurecedor: nevoeiro (visibilidade < 1000 m).' },
+  { cat:'metar', abbr:'FU', term:'Fumaça (Smoke)', def:'Obscurecedor: fumaça.' },
+  { cat:'metar', abbr:'VA', term:'Cinza vulcânica (Volcanic ash)', def:'Obscurecedor: cinza vulcânica. Relevante para segurança de voo.' },
+  { cat:'metar', abbr:'DU', term:'Poeira extensa (Dust)', def:'Obscurecedor: poeira extensa em suspensão.' },
+  { cat:'metar', abbr:'SA', term:'Areia (Sand)', def:'Obscurecedor: areia.' },
+  { cat:'metar', abbr:'HZ', term:'Névoa seca (Haze)', def:'Obscurecedor: névoa seca.' },
+  { cat:'metar', abbr:'PY', term:'Spray', def:'Obscurecedor: spray de água (gotículas levantadas pelo vento).' },
+
+  { cat:'metar', abbr:'PO', term:'Redemoinhos de poeira/areia', def:'Outros: redemoinhos de poeira/areia (dust/sand whirls).' },
+  { cat:'metar', abbr:'SQ', term:'Linha de instabilidade (Squall)', def:'Outros: rajada/linha de instabilidade forte súbita.' },
+  { cat:'metar', abbr:'FC', term:'Funil / tornado / tromba', def:'Outros: nuvem funil, tornado ou tromba d’água. +FC indica tornado/tromba.' },
+  { cat:'metar', abbr:'SS', term:'Tempestade de areia (Sandstorm)', def:'Outros: tempestade de areia.' },
+  { cat:'metar', abbr:'DS', term:'Tempestade de poeira (Duststorm)', def:'Outros: tempestade de poeira.' },
+
+  { cat:'metar', abbr:'NSW', term:'Sem tempo significativo (No Significant Weather)', def:'Usado em tendência para indicar fim de fenômenos significativos.' },
+  { cat:'metar', abbr:'RE', term:'Tempo recente (Recent)', def:'Prefixo para fenômenos recentes (desde a última observação, mas não no momento). Ex.: RERA = chuva recente.' },
+
+  { cat:'metar', abbr:'SKC', term:'Céu claro (Sky Clear)', def:'Sem nuvens (usado principalmente em automáticas). CLR também pode aparecer em algumas mensagens.' },
+  { cat:'metar', abbr:'CLR', term:'Céu claro (Clear)', def:'Sem nuvens detectadas abaixo de 12.000 ft (usado em estações automáticas, formato comum nos EUA).'},
+  { cat:'metar', abbr:'FEW', term:'Poucas nuvens (1-2 oitavos)', def:'Cobertura de 1 a 2 oitavos.' },
+  { cat:'metar', abbr:'SCT', term:'Nuvens esparsas (3-4 oitavos)', def:'Cobertura de 3 a 4 oitavos.' },
+  { cat:'metar', abbr:'BKN', term:'Nublado (5-7 oitavos)', def:'Cobertura de 5 a 7 oitavos; pode definir teto (ceiling).' },
+  { cat:'metar', abbr:'OVC', term:'Encoberto (8 oitavos)', def:'Cobertura de 8 oitavos; céu totalmente encoberto.' },
+  { cat:'metar', abbr:'NSC', term:'Sem nuvens significativas', def:'Sem nuvens abaixo de 5000 ft / abaixo do mínimo setorial e sem CB/TCU.' },
+  { cat:'metar', abbr:'NCD', term:'Sem nuvens detectadas', def:'Usado em mensagens automáticas quando nenhum cloud é detectado.' },
+  { cat:'metar', abbr:'VV', term:'Visibilidade vertical (céu obscurecido)', def:'Céu obscurecido; VV seguido da altura em centenas de pés. Ex.: VV003. VV/// quando não medida.' },
+  { cat:'metar', abbr:'CB', term:'Cumulonimbus', def:'Tipo de nuvem convectiva significativa (trovoada). Ex.: SCT025CB.' },
+  { cat:'metar', abbr:'TCU', term:'Towering Cumulus', def:'Cumulus em torre (convecção forte). Ex.: BKN030TCU.' },
+  { cat:'metar', abbr:'///', term:'Não reportado / não medido', def:'Barras indicam dado não disponível (ex.: nuvem não medida, visibilidade não disponível conforme grupo).' },
+
+  { cat:'metar', abbr:'TT/TdTd', term:'Temperatura e ponto de orvalho', def:'Temperatura do ar e ponto de orvalho em °C. M indica negativo. Ex.: 25/18 = 25°C e 18°C; M02/M05 = -2°C e -5°C.' },
+  { cat:'metar', abbr:'M (temp)', term:'Temperatura negativa', def:'Prefixo M indica valor negativo na temperatura/ponto de orvalho. Ex.: M01.' },
+
+  { cat:'metar', abbr:'Q', term:'QNH em hectopascal', def:'Ajuste de altímetro em hPa. Ex.: Q1013.' },
+  { cat:'metar', abbr:'A', term:'Altímetro em polegadas de mercúrio', def:'Ajuste de altímetro em inHg (formato EUA). Ex.: A2992 = 29,92 inHg.' },
+
+  { cat:'metar', abbr:'WS', term:'Windshear (cisalhamento de vento)', def:'Cisalhamento de vento reportado. Ex.: WS RWY18L ou WS ALL RWY.' },
+  { cat:'metar', abbr:'WS ALL RWY', term:'Windshear em todas as pistas', def:'Indica cisalhamento de vento reportado em todas as pistas.' },
+
+  { cat:'metar', abbr:'RMK', term:'Remarks (observações)', def:'Seção de observações adicionais. O conteúdo varia por país/estação e pode incluir códigos específicos.' },
+  { cat:'metar', abbr:'AO1 / AO2', term:'Estação automática (tipo)', def:'AO1 = estação automática sem discriminador de tipo de precipitação; AO2 = com discriminador de precipitação.' },
+  { cat:'metar', abbr:'SLP', term:'Pressão ao nível do mar (SLP)', def:'Pressão ao nível do mar em décimos de hPa no RMK (formato EUA). Ex.: SLP134 = 1013,4 hPa.' },
+  { cat:'metar', abbr:'Txxxxxxxx', term:'Temperatura/ponto de orvalho detalhado (RMK)', def:'Grupo T no RMK com temperatura e ponto de orvalho em décimos de °C (inclui sinal). Formato EUA.' },
+  { cat:'metar', abbr:'Prrrr', term:'Precipitação na última hora (RMK)', def:'Precipitação em polegadas na última hora (formato EUA). Ex.: P0005.' },
+  { cat:'metar', abbr:'NOSIG', term:'No Significant Change (tendência)', def:'Nenhuma mudança significativa prevista nas próximas 2 horas (tendência METAR).' },
+  { cat:'metar', abbr:'TEMPO', term:'Temporário (tendência)', def:'Flutuações temporárias previstas (geralmente < 1 h por episódio) em condições específicas.' },
+  { cat:'metar', abbr:'BECMG', term:'Becoming (tendência)', def:'Mudança gradual/permanente para novas condições no período indicado.' },
+  { cat:'metar', abbr:'NSW', term:'No Significant Weather', def:'Nenhum fenômeno significativo de tempo presente (usado principalmente em tendência).' },
+
+  // ---- Procedimentos / circuito / superfícies de comando ----
+  { cat:'plan', abbr:'IAF', term:'Initial Approach Fix', def:'Fixo inicial da aproximação por instrumentos: ponto onde começa o procedimento de aproximação publicado.' },
+  { cat:'plan', abbr:'IF', term:'Intermediate Fix', def:'Fixo intermediário da aproximação, entre o IAF e o FAF (quando aplicável).' },
+  { cat:'plan', abbr:'FAF', term:'Final Approach Fix', def:'Fixo de aproximação final: ponto a partir do qual começa o segmento final da aproximação por instrumentos.' },
+  { cat:'plan', abbr:'MAPt', term:'Missed Approach Point', def:'Ponto de aproximação perdida: onde se inicia o procedimento de arremetida se os requisitos visuais não forem atendidos.' },
+  { cat:'plan', abbr:'LOC', term:'Localizer (localizador ILS)', def:'Componente do ILS que fornece guiagem lateral ao eixo da pista. Também pode ser usado como aproximação não-precisão (somente LOC).' },
+  { cat:'plan', abbr:'DA', term:'Decision Altitude / Altitude de decisão', def:'Altitude/altura de decisão em aproximação de precisão: ao atingir esse valor, continuar o pouso só com referência visual adequada; caso contrário, arremeter.' },
+  { cat:'plan', abbr:'MDA', term:'Minimum Descent Altitude', def:'Altitude mínima de descida em aproximação não-precisão: não descer abaixo sem a referência visual exigida.' },
+  { cat:'plan', abbr:'MÍNIMOS', term:'Mínimos de aproximação (minimums/minima/minimus)', def:'Valores mínimos (DA/DH ou MDA/MDH, visibilidade/RVR) que condicionam a continuidade da aproximação para pouso.' },
+  { cat:'ops', abbr:'AD', term:'Aeródromo (Aerodrome)', def:'Área definida em terra ou água destinada à chegada, partida e movimentação de aeronaves.' },
+  { cat:'ops', abbr:'ELEV', term:'Elevação do aeródromo', def:'Elevação do ponto de referência do aeródromo acima do nível médio do mar (MSL), normalmente em pés (ft).' },
+  { cat:'ops', abbr:'RWY', term:'Runway / Pista de pouso e decolagem', def:'Pista de pouso e decolagem. Identificada pelo rumo magnético aproximado (ex.: 09/27, 18L/36R).' },
+  { cat:'ops', abbr:'THR', term:'Threshold (cabeceira/pista)', def:'Início da área utilizável para pouso na pista. A elevação do threshold pode aparecer nas cartas.' },
+
+  { cat:'comms', abbr:'APP', term:'Aproximação (Controle APP / Approach)', def:'Posição/frequência de controle de aproximação. Responsável por sequenciar chegadas e saídas na área terminal, conforme o espaço aéreo.' },
+  { cat:'comms', abbr:'TWR', term:'Torre (Tower)', def:'Controle de torre: responsável pela pista, circuito de tráfego e operações no aeródromo controlado.' },
+  { cat:'comms', abbr:'GND', term:'Solo (Ground)', def:'Controle de solo: orienta e autoriza o taxiamento fora da pista em aeródromo controlado.' },
+  { cat:'comms', abbr:'DEL', term:'Clearance Delivery', def:'Posição de autorização de tráfego/plano IFR (onde existente). Em alguns locais a função é combinada com solo/torre.' },
+  { cat:'comms', abbr:'ATC CLR', term:'Autorização ATC (clearance)', def:'Autorização do controle de tráfego aéreo para rota, nível, procedimento ou taxiamento, conforme o contexto.' },
+
+  { cat:'ops', abbr:'PARK', term:'Parking / Estacionamento', def:'Posição/área de estacionamento de aeronave no pátio (gate/stand/posição). Também usado em comunicações de solo.' },
+  { cat:'ops', abbr:'APRON', term:'Apron / Pátio', def:'Área destinada a estacionamento, embarque/desembarque, abastecimento e serviços de aeronaves.' },
+  { cat:'ops', abbr:'TAXI', term:'Táxi / Taxiamento', def:'Movimentação da aeronave no solo entre pátio, pistas de táxi e pista de pouso/decolagem.' },
+
+  { cat:'ops', abbr:'TAKEOFF', term:'Takeoff (decolagem)', def:'Fase de decolagem: aceleração, rotação e saída inicial da aeronave.' },
+  { cat:'ops', abbr:'LDG', term:'Landing (pouso)', def:'Pouso/aterrissagem da aeronave.' },
+  { cat:'ops', abbr:'CIRCUITO', term:'Circuito de tráfego', def:'Trajetória padrão para operação visual: decolagem, través, perna do vento, base e final.' },
+  { cat:'ops', abbr:'UPWIND', term:'Contra o vento / perna de decolagem (upwind)', def:'Trecho alinhado com a pista no sentido da decolagem (ou extensão da final no sentido oposto ao pouso, conforme referência local).' },
+  { cat:'ops', abbr:'CROSSWIND', term:'Perna de través (crosswind)', def:'Trecho perpendicular à pista após a decolagem, conectando à perna do vento.' },
+  { cat:'ops', abbr:'DOWNWIND', term:'Perna do vento (downwind)', def:'Trecho paralelo à pista, no sentido oposto ao pouso, usado para configurar a aeronave para base/final.' },
+  { cat:'ops', abbr:'BASE', term:'Perna base (base leg)', def:'Trecho que conecta a perna do vento à final, normalmente perpendicular ao eixo da pista.' },
+  { cat:'ops', abbr:'FINAL', term:'Final (final approach)', def:'Último trecho do circuito/aproximação, alinhado com o eixo da pista no sentido do pouso.' },
+  { cat:'ops', abbr:'LINE UP', term:'Alinhar e manter / alinhar na pista', def:'Instrução/ação de entrar e alinhar na pista para decolagem (line up and wait / alinhar). "Alinhar" é o termo comum em português.' },
+  { cat:'ops', abbr:'GO-AROUND', term:'Arremetida', def:'Interrupção da aproximação/pouso e subida para novo circuito ou procedimento de aproximação perdida.' },
+
+  { cat:'inst', abbr:'AP', term:'Autopilot (piloto automático)', def:'Sistema que controla automaticamente atitude, rumo, altitude e/ou trajetória conforme modos selecionados.' },
+  { cat:'inst', abbr:'FD', term:'Flight Director', def:'Barras/comandos no PFD que indicam a atitude/tração a seguir para cumprir o modo selecionado.' },
+  { cat:'inst', abbr:'FLAP', term:'Flap / Flape', def:'Superfície de hipersustentação que aumenta sustentação e arrasto; usada em decolagem, aproximação e pouso conforme perfil.' },
+  { cat:'inst', abbr:'AIL', term:'Aileron', def:'Superfície de comando nas asas que controla a rolagem (inclinação lateral).' },
+  { cat:'inst', abbr:'ELEV CTL', term:'Profundor (elevator)', def:'Superfície de comando na empenagem horizontal que controla a arfagem/tangagem (nariz sobe/desce).' },
+  { cat:'inst', abbr:'RUD', term:'Leme de direção (rudder)', def:'Superfície de comando vertical que controla a guinada (yaw), auxiliando coordenação e controle direcional.' },
+  { cat:'inst', abbr:'TRIM', term:'Compensador (trim)', def:'Ajuste aerodinâmico que alivia a força nos comandos para manter atitude/velocidade sem esforço contínuo.' },
+  { cat:'inst', abbr:'ROLL', term:'Rolagem / rolar (roll)', def:'Movimento da aeronave em torno do eixo longitudinal (inclinar as asas).' },
+  { cat:'inst', abbr:'PITCH', term:'Arfagem / tangagem (pitch)', def:'Movimento da aeronave em torno do eixo lateral (nariz para cima ou para baixo).' },
+  { cat:'inst', abbr:'YAW', term:'Guinada / deriva (yaw)', def:'Movimento da aeronave em torno do eixo vertical (nariz para esquerda/direita).' },
+  { cat:'inst', abbr:'HDG BUG', term:'Bug de proa / heading bug', def:'Seletor de proa no indicador, usado como referência para o piloto ou para o modo HDG do autopilot.' },
+
+  { cat:'inst', abbr:'LDG LT', term:'Luzes de pouso (landing lights)', def:'Luzes de alta intensidade usadas na decolagem/pouso e para aumentar a visibilidade da aeronave.' },
+  { cat:'inst', abbr:'STROBE', term:'Strobe lights', def:'Luzes estroboscópicas anti-colisão de alta intensidade, usadas conforme procedimento (normalmente ao entrar na pista/em voo).' },
+  { cat:'inst', abbr:'BCN', term:'Beacon (luz de baliza)', def:'Luz anti-colisão rotativa/piscante que indica operação/motores ligados, conforme procedimento.' },
+  { cat:'inst', abbr:'NAV LT', term:'Luzes de navegação (nav/position lights)', def:'Luzes de posição (vermelha na esquerda, verde na direita, branca na cauda) que indicam a orientação da aeronave.' },
+  { cat:'inst', abbr:'TAXI LT', term:'Luz de táxi (taxi light)', def:'Luz usada para taxiamento no solo, menos intensa que a de pouso.' },
+
+  { cat:'comms', abbr:'RADIO', term:'Radio / rádio', def:'Comunicação por rádio com ATC ou outro aeródromo. Inclui frequências, chamadas, autorizações e readbacks conforme a operação.' },
+  { cat:'comms', abbr:'PUSH', term:'Pushback / rebocado', def:'Rebocamento da aeronave para trás, normalmente do gate/pátio para a posição de taxiamento ou partida.' },
+  { cat:'ops', abbr:'DESCEND', term:'Descend / descer', def:'Instrução ou ação de descer para nível/altitude inferior, conforme autorização e procedimento.' },
+  { cat:'ops', abbr:'CRUISE', term:'Cruzeiro / cruise', def:'Fase de voo entre subida e descida, normalmente no nível ou altitude planejada de cruzeiro.' },
+  { cat:'meteo', abbr:'TURB', term:'Turbulência / turbulence', def:'Movimento irregular do ar que causa solavancos na aeronave. Pode vir de convecção, vento, cisalhamento, esteira turbulenta ou relevo.' },
+  { cat:'plan', abbr:'INTCP', term:'Interceptação / intercept', def:'Ponto ou ação de ingressar em uma rota, radial, aerovia, procedimento ou trajetória final a partir de outra direção.' },
+  { cat:'ops', abbr:'DEV', term:'Desvio / desviar', def:'Mudança temporária da rota, proa, nível ou procedimento planejado, normalmente por condições de tempo, tráfego, restrição ou instrução ATC.' },
+  { cat:'plan', abbr:'ALTERNATE', term:'Alternativo / alternate', def:'Aeródromo alternado escolhido para o caso de não ser possível pousar no destino. Em cartas/plano pode aparecer como ALTN.' },
+  { cat:'comms', abbr:'VECTOR', term:'Vetoração / vetoramento', def:'Instrução radar do ATC com proas para guiar a aeronave, sequenciar tráfego ou interceptar a aproximação final.' },
+  { cat:'comms', abbr:'RADAR', term:'Vigilância radar / radar surveillance', def:'Serviço de vigilância por radar (primário/secundário) usado pelo ATC para acompanhar posição, proa, altitude e velocidade das aeronaves.' },
+  { cat:'comms', abbr:'OWN NAV', term:'Manter a navegação / resume own navigation', def:'Instrução para que a aeronave deixe de seguir vetores do radar e continue pela rota/procedimento por conta própria.' },
+  { cat:'comms', abbr:'XPDR', term:'Transponder / respondedor', def:'Equipamento que responde a interrogções de radar secundário, enviando código, altitude e identificação conforme o modo selecionado.' },
+  { cat:'comms', abbr:'MODE A', term:'Transponder modo A', def:'Modo que transmite o código de quatro dígitos (squawk) para identificação no radar secundário.' },
+  { cat:'comms', abbr:'MODE C', term:'Transponder modo C', def:'Modo que transmite a altitude pressão da aeronave junto com o código.' },
+  { cat:'comms', abbr:'MODE S', term:'Transponder modo S', def:'Modo com endereço único e troca de dados seletiva, incluindo altitude e identificação.' },
+  { cat:'comms', abbr:'7500', term:'Squawk 7500 - interferência ilícita', def:'Código de transponder reservado para interferência ilícita/sequestro. Uso de emergência.' },
+  { cat:'comms', abbr:'7600', term:'Squawk 7600 - falha de rádio', def:'Código de transponder reservado para falha de comunicação por rádio. Uso de emergência/urgência conforme procedimento.' },
+  { cat:'comms', abbr:'7700', term:'Squawk 7700 - emergência', def:'Código de transponder reservado para emergência. Indica condição grave que requer prioridade e assistência.' },
+  { cat:'comms', abbr:'1200 / 7000', term:'Squawk VFR comum', def:'Códigos VFR frequentemente usados: 1200 na América do Norte e 7000 na Europa/outras regiões. A atribuição real depende da região e autorização ATC.' },
+  { cat:'comms', abbr:'IDENT', term:'Ident (identificação no radar)', def:'Ação de acionar a identificação no transponder para que o controle destaque o alvo na tela radar.' },
+  { cat:'ops', abbr:'CALLOUTS', term:'Callouts / chamadas operacionais', def:'Chamadas padronizadas na cabine para coordenar fases críticas (decolagem, aproximação e pouso), como V1/VR/V2, altura positiva, mínimos, flare e touchdown.' },
+  { cat:'ops', abbr:'V1', term:'V1 - velocidade de decisão', def:'Velocidade na decolagem a partir da qual a decolagem deve ser continuada mesmo após falha crítica, conforme performance aprovada.' },
+  { cat:'ops', abbr:'VR', term:'VR - velocidade de rotação', def:'Velocidade de rotação na decolagem, quando o piloto inicia a rotação para levantar o nariz.' },
+  { cat:'ops', abbr:'V2', term:'V2 - velocidade de subida inicial', def:'Velocidade de subida inicial após a decolagem, usada como referência de segurança com falha de motor.' },
+  { cat:'comms', abbr:'POS RATE', term:'Positive rate / altura positiva', def:'Callout indicando que a aeronave está subindo (razão vertical positiva), seguido normalmente de Gear Up.' },
+  { cat:'comms', abbr:'MINIMUMS', term:'Minimums / mínimos', def:'Callout ao atingir DA/DH ou MDA/MDH durante a aproximação, indicando a decisão de continuar visual ou arremeter.' },
+  { cat:'comms', abbr:'GEAR UP', term:'Gear Up / trem de pouso recolhido', def:'Callout/comando para recolher o trem de pouso após decolagem com altura positiva estabelecida.' },
+  { cat:'comms', abbr:'TOUCHDOWN', term:'Touchdown / toque na pista', def:'Callout no momento do toque das rodas na pista durante o pouso.' },
+  { cat:'comms', abbr:'ALFABETO ICAO', term:'Alfabeto fonético ICAO', def:'A=ALFA, B=BRAVO, C=CHARLIE, D=DELTA, E=ECHO, F=FOXTROT, G=GOLF, H=HOTEL, I=INDIA, J=JULIETT, K=KILO, L=LIMA, M=MIKE, N=NOVEMBER, O=OSCAR, P=PAPA, Q=QUEBEC, R=ROMEO, S=SIERRA, T=TANGO, U=UNIFORM, V=VICTOR, W=WHISKEY, X=X-RAY, Y=YANKEE, Z=ZULU.' },
+  { cat:'comms', abbr:'NUMEROS ICAO', term:'Números na fonia ICAO', def:'0=ZEERO, 1=WUN, 2=TOO, 3=TREE, 4=FOWER, 5=FIFE, 6=SIX, 7=SEVEN, 8=AIT, 9=NINER.' },
+  { cat:'comms', abbr:'A', term:'ALFA (A)', def:'Alfabeto fonético ICAO: a letra A é pronunciada ALFA.' },
+  { cat:'comms', abbr:'B', term:'BRAVO (B)', def:'Alfabeto fonético ICAO: a letra B é pronunciada BRAVO.' },
+  { cat:'comms', abbr:'C', term:'CHARLIE (C)', def:'Alfabeto fonético ICAO: a letra C é pronunciada CHARLIE.' },
+  { cat:'comms', abbr:'D', term:'DELTA (D)', def:'Alfabeto fonético ICAO: a letra D é pronunciada DELTA.' },
+  { cat:'comms', abbr:'E', term:'ECHO (E)', def:'Alfabeto fonético ICAO: a letra E é pronunciada ECHO.' },
+  { cat:'comms', abbr:'F', term:'FOXTROT (F)', def:'Alfabeto fonético ICAO: a letra F é pronunciada FOXTROT.' },
+  { cat:'comms', abbr:'G', term:'GOLF (G)', def:'Alfabeto fonético ICAO: a letra G é pronunciada GOLF.' },
+  { cat:'comms', abbr:'H', term:'HOTEL (H)', def:'Alfabeto fonético ICAO: a letra H é pronunciada HOTEL.' },
+  { cat:'comms', abbr:'I', term:'INDIA (I)', def:'Alfabeto fonético ICAO: a letra I é pronunciada INDIA.' },
+  { cat:'comms', abbr:'J', term:'JULIETT (J)', def:'Alfabeto fonético ICAO: a letra J é pronunciada JULIETT.' },
+  { cat:'comms', abbr:'K', term:'KILO (K)', def:'Alfabeto fonético ICAO: a letra K é pronunciada KILO.' },
+  { cat:'comms', abbr:'L', term:'LIMA (L)', def:'Alfabeto fonético ICAO: a letra L é pronunciada LIMA.' },
+  { cat:'comms', abbr:'M', term:'MIKE (M)', def:'Alfabeto fonético ICAO: a letra M é pronunciada MIKE.' },
+  { cat:'comms', abbr:'N', term:'NOVEMBER (N)', def:'Alfabeto fonético ICAO: a letra N é pronunciada NOVEMBER.' },
+  { cat:'comms', abbr:'O', term:'OSCAR (O)', def:'Alfabeto fonético ICAO: a letra O é pronunciada OSCAR.' },
+  { cat:'comms', abbr:'P', term:'PAPA (P)', def:'Alfabeto fonético ICAO: a letra P é pronunciada PAPA.' },
+  { cat:'comms', abbr:'Q', term:'QUEBEC (Q)', def:'Alfabeto fonético ICAO: a letra Q é pronunciada QUEBEC.' },
+  { cat:'comms', abbr:'R', term:'ROMEO (R)', def:'Alfabeto fonético ICAO: a letra R é pronunciada ROMEO.' },
+  { cat:'comms', abbr:'S', term:'SIERRA (S)', def:'Alfabeto fonético ICAO: a letra S é pronunciada SIERRA.' },
+  { cat:'comms', abbr:'T', term:'TANGO (T)', def:'Alfabeto fonético ICAO: a letra T é pronunciada TANGO.' },
+  { cat:'comms', abbr:'U', term:'UNIFORM (U)', def:'Alfabeto fonético ICAO: a letra U é pronunciada UNIFORM.' },
+  { cat:'comms', abbr:'V', term:'VICTOR (V)', def:'Alfabeto fonético ICAO: a letra V é pronunciada VICTOR.' },
+  { cat:'comms', abbr:'W', term:'WHISKEY (W)', def:'Alfabeto fonético ICAO: a letra W é pronunciada WHISKEY.' },
+  { cat:'comms', abbr:'X', term:'X-RAY (X)', def:'Alfabeto fonético ICAO: a letra X é pronunciada X-RAY.' },
+  { cat:'comms', abbr:'Y', term:'YANKEE (Y)', def:'Alfabeto fonético ICAO: a letra Y é pronunciada YANKEE.' },
+  { cat:'comms', abbr:'Z', term:'ZULU (Z)', def:'Alfabeto fonético ICAO: a letra Z é pronunciada ZULU.' },
+  { cat:'ops', abbr:'LVL', term:'Level / nível (LVL)', def:'Nível de voo ou altitude autorizada em instruções ATC e em sistemas de bordo. Ex.: manter LVL 350.' },
+  { cat:'inst', abbr:'BANK', term:'Bank / banco (inclinação lateral)', def:'Inclinação da aeronave em torno do eixo longitudinal, resultante da rolagem (roll). Também chamado de ângulo de bank.' },
+  { cat:'inst', abbr:'YD', term:'Yaw damper (amortecedor de guinada)', def:'Sistema que amortece automaticamente a guinada (yaw) para melhorar a estabilidade direcional, especialmente em jatos.' },
+  { cat:'inst', abbr:'MACH', term:'Mach / número de Mach', def:'Razão entre a velocidade verdadeira da aeronave e a velocidade do som nas condições de voo. Ex.: Mach 0,80.' },
+  { cat:'inst', abbr:'FMS', term:'Flight Management System (FMS)', def:'Sistema que integra navegação, performance e guiagem: rota, procedimentos, combustível, previsões e comandos ao piloto automático.' },
+  { cat:'inst', abbr:'FMGS', term:'FMGS (Flight Management and Guidance System)', def:'Conjunto formado pelo FMS e pelo sistema de guiagem de voo (termo comum em Airbus), que calcula e executa a trajetória planejada.' },
+  { cat:'inst', abbr:'FMC', term:'Flight Management Computer (FMC)', def:'Computador que executa o FMS: guarda a base de navegação, calcula rota, performance, previsões e guia a aeronave.' },
+  { cat:'inst', abbr:'CABRAR', term:'Cabrear (pitch up)', def:'Aumentar a atitude de nariz para cima (arfagem positiva). Reduz a velocidade se a potência não for ajustada; use com atenção a estol.' },
+  { cat:'inst', abbr:'PICAR', term:'Picar (pitch down)', def:'Baixar o nariz da aeronave (arfagem negativa), ganhando velocidade e/ou iniciando descida.' },
+  { cat:'ops', abbr:'TOGA', term:'TOGA (Takeoff / Go Around)', def:'Modo/função de potência máxima para decolagem ou arremetida. Também aparece como TO/GA.' },
+  { cat:'inst', abbr:'AUTO THROTLE', term:'Autothrottle / Auto Thrust (A/T)', def:'Sistema que controla automaticamente a potência/empuxo. Grafias comuns: auto throttle, auto throtle e auto thrust.' },
+  { cat:'inst', abbr:'ARM', term:'Arm / armado (modo pré-selecionado)', def:'Condição em que um modo está pré-selecionado e aguarda o gatilho para ativar, como ILS armado, LNAV armado ou goto go-around armado.' },
+  { cat:'inst', abbr:'EFB', term:'Electronic Flight Bag (EFB)', def:'Dispositivo eletrônico usado pela tripulação para cartas, documentos, checklists e cálculos de performance, substituindo ou complementando papel.' },
+  { cat:'ops', abbr:'TUG', term:'Tug / rebocador (pushback tug)', def:'Veículo usado para rebocar a aeronave no solo, normalmente para pushback do gate ou manobras no pátio.' },
+  { cat:'ops', abbr:'DESPACHANTE', term:'Despachante de voo (flight dispatcher)', def:'Profissional que prepara e acompanha a operação: plano de voo, rota, altitude, combustível, alternados, tempo e restrições.' },
+  { cat:'ops', abbr:'PILOT', term:'Piloto (pilot)', def:'Tripulante responsável pela condução da aeronave. Em operação de dois pilotos, pode ser comandante ou co-piloto.' },
+  { cat:'ops', abbr:'CMTE', term:'Comandante (CMTE / captain)', def:'Piloto responsável pela aeronave e pela operação,.normalmente sentado no assento esquerdo. Também chamado de capitão.' },
+  { cat:'ops', abbr:'CO-PILOT', term:'Co-piloto (first officer)', def:'Segundo piloto da tripulação, que atua como auxiliar do comandante e pode substituí-lo na condução da aeronave.' },
+  { cat:'ops', abbr:'CREW', term:'Crew / tripulação', def:'Conjunto de profissionais a bordo da aeronave, como pilotos, engenheiro de voo e comissários.' },
+  { cat:'ops', abbr:'ENGENHEIRO', term:'Engenheiro de voo (flight engineer)', def:'Tripulante responsável por monitorar sistemas, motores e performance em aeronaves que ainda exigem esse cargo a bordo.' },
+  { cat:'ops', abbr:'ESCADAS', term:'Escadas / escada de embarque (passenger stairs)', def:'Equipamento de solo usado para embarque e desembarque de passageiros quando não há ponte de embarque (jet bridge).' },
+  { cat:'comms', abbr:'ROGER', term:'Roger / recebido', def:'Termo de rádio que significa recebi/entendido. Não substitui o readback de instruções críticas.' },
+  { cat:'comms', abbr:'CLEARANCE', term:'Clearance / autorização ATC', def:'Autorização dada pelo controle de tráfego aéreo para rota, nível, aproximação, taxiamento ou decolagem. Ex.: clearance para iniciar o taxi.' },
+  { cat:'ops', abbr:'TAILSTRIKE', term:'Tailstrike (toque de cauda)', def:'Contato da cauda da aeronave com a pista durante decolagem ou pouso, geralmente por atitude excessiva de nariz para cima.' },
+  { cat:'ops', abbr:'STALL', term:'Estol (stall)', def:'Perda de sustentação causada por ângulo de ataque excessivo. A asa deixa de gerar sustentação suficiente, exigindo redução do AoA e recuperação conforme procedimento.' },
+  { cat:'ops', abbr:'SPIN', term:'Parafuso (spin)', def:'Estol assimétrico com autorrotação: uma asa fica mais estolada que a outra e a aeronave desce em trajetória helicoidal.' },
+  { cat:'inst', abbr:'TH', term:'Proa verdadeira (True Heading - TH)', def:'Direção para onde o nariz da aeronave aponta, referenciada ao norte verdadeiro.' },
+  { cat:'inst', abbr:'MH', term:'Proa magnética (Magnetic Heading - MH)', def:'Direção do nariz da aeronave referenciada ao norte magnético. É a proa verdadeira corrigida pela declinação magnética.' },
+  { cat:'inst', abbr:'CH', term:'Proa bússola (Compass Heading - CH)', def:'Proa lida diretamente na bússola magnética, após correções de desvio da bússola (e considerando erros próprios do instrumento).' },
+  { cat:'plan', abbr:'TC', term:'Rumo verdadeiro (True Course - TC)', def:'Rumo/rota planejada sobre o solo referenciada ao norte verdadeiro.' },
+  { cat:'plan', abbr:'MC', term:'Rumo magnético (Magnetic Course - MC)', def:'Rumo/rota planejada sobre o solo referenciada ao norte magnético.' },
+  { cat:'inst', abbr:'DRIFT', term:'Deriva (drift angle)', def:'Ângulo entre a proa da aeronave e a trajetória real sobre o solo, causado pelo vento.' },
+  { cat:'ops', abbr:'AOC', term:'Ângulo de subida (Angle of Climb - AoC)', def:'Ângulo da trajetória de subida em relação ao horizonte. Diferente da razão de subida (ROC), que é medida em pés por minuto.' },
+  { cat:'meteo', abbr:'OAT', term:'Outside Air Temperature (OAT)', def:'Temperatura do ar externo, medida fora da aeronave. Importante para performance, gelo e cálculos de altitude densidade.' },
+  { cat:'ops', abbr:'SLIP', term:'Glissada (slip)', def:'Manobra em que a aeronave não está coordenada: o nariz não aponta exatamente na direção do movimento. Pode ser side slip ou forward slip (usada para perder altitude).' },
+  { cat:'ops', abbr:'XWIND LDG', term:'Aproximação/pouso com vento de través (crosswind landing)', def:'Pouso com componente de vento lateral à pista. Exige correção por caranguejo ou asa baixa (wing-low) e descaranguejamento no toque.' },
+  { cat:'ops', abbr:'CRAB', term:'Caranguejo / descaranguejar (crab/decrab)', def:'Técnica de correção de vento de través mantendo o nariz apontado para o vento em aproximação (caranguejo) e alinhando com a pista antes do toque (decrab).' },
+  { cat:'ops', abbr:'WING-LOW', term:'Wing-low (asa baixa no vento de través)', def:'Técnica de pouso crosswind: abaixa-se a asa contra o vento e usa-se leme oposto para manter alinhamento com a pista.' },
+  { cat:'ops', abbr:'LOW PASS', term:'Low pass (passagem baixa)', def:'Passagem baixa sobre a pista sem pousar, normalmente para inspeção, demonstração ou procedimento operacional.' },
+  { cat:'meteo', abbr:'ST. ELMO', term:"Fogo de Santelmo (St. Elmo's fire)", def:'Descarga luminosa causada por forte campo elétrico, visível em bordos e para-brisas. Indica ambiente eletricamente carregado, comum perto de tempestades.' },
+  { cat:'ops', abbr:'BIRD STRIKE', term:'Bird strike (colisão com ave)', def:'Impacto de ave contra a aeronave, podendo afetar motor, para-brisa, asas ou sensores. Deve ser reportado e inspecionado conforme procedimento.' },
+  { cat:'ops', abbr:'DOV', term:'Despachante Operacional de Voo (DOV)', def:'Profissional habilitado que planeja, analisa e acompanha a operação do voo junto ao comandante, considerando rota, meteorologia, combustível e requisitos.' },
+  { cat:'ops', abbr:'POSITIVE CLIMB', term:'Positive rate / positive climb (razão positiva)', def:'Confirmação de que a aeronave está subindo de fato (variômetro/altímetro). Normalmente antecede o comando "gear up".' },
+  { cat:'ops', abbr:'COLD AND DARK', term:'Cold and dark', def:'Estado da aeronave completamente desligada: motores, aviônicos, luzes e sistemas desenergizados, como no estacionamento antes da energização.' },
+  { cat:'inst', abbr:'ANTI-ICE', term:'Anti-ice (antigelo)', def:'Sistema que impede a formação de gelo em superfícies/sensores críticos (ex.: asas, motores, pitot), normalmente ativado antes ou ao entrar em condição de gelo.' },
+  { cat:'inst', abbr:'DE-ICE', term:'De-ice (degelo)', def:'Sistema ou procedimento que remove gelo já formado (ex.: botas pneumáticas) ou serviço de solo com fluido de degelo.' },
+  { cat:'ops', abbr:'FLIGHT ENVELOPE', term:'Envelope de voo (flight envelope)', def:'Limites operacionais seguros da aeronave (velocidade, carga G, altitude, peso, configuração etc.) dentro dos quais ela pode operar.' },
+  { cat:'inst', abbr:'CHORD', term:'Corda (chord line)', def:'Linha reta imaginária entre bordo de ataque e bordo de fuga de um aerofólio; referência para ângulo de ataque e projeto aerodinâmico.' },
+  { cat:'inst', abbr:'AOA', term:'Ângulo de ataque (Angle of Attack - AoA)', def:'Ângulo entre a corda da asa/aerofólio e o vento relativo. A sustentação aumenta com AoA até o limite de estol.' },
+  { cat:'inst', abbr:'TRAILING EDGE', term:'Borda de fuga (trailing edge)', def:'Parte traseira da asa/superfície aerodinâmica por onde o fluxo de ar deixa a superfície.' },
+  { cat:'inst', abbr:'SPOILERS', term:'Spoilers / speedbrakes / ground spoilers', def:'Superfícies que reduzem sustentação e aumentam arrasto. Podem auxiliar frenagem no solo, controle em voo e redução de velocidade.' },
+  { cat:'meteo', abbr:'ADIABATIC', term:'Processo adiabático / gradiente adiabático', def:'Variação de temperatura de uma parcela de ar por expansão/compressão sem troca de calor com o ambiente. Referências: DALR (seco) e SALR (úmido).' },
+  { cat:'inst', abbr:'ACARS', term:'Aircraft Communications Addressing and Reporting System (ACARS)', def:'Sistema digital de mensagens entre aeronave e solo (companhia/ATC), usado para OOOI, METAR, planos e relatórios.' },
+  { cat:'ops', abbr:'ACFT', term:'Aircraft (ACFT)', def:'Abreviação de aeronave (aircraft).' },
+  { cat:'inst', abbr:'ADIRS', term:'Air Data Inertial Reference System (ADIRS)', def:'Sistema que fornece dados de ar (velocidade, altitude) e referência inercial (atitude, posição), comum em Airbus.' },
+  { cat:'ops', abbr:'AIS', term:'Aeronautical Information Service (AIS)', def:'Serviço de informação aeronáutica responsável por publicar dados como AIP, NOTAM e cartas.' },
+  { cat:'inst', abbr:'APU', term:'Auxiliary Power Unit (APU)', def:'Unidade auxiliar de potência que fornece energia elétrica e ar de sangria no solo/em voo, conforme o modelo.' },
+  { cat:'ops', abbr:'ASA FIXA', term:'Asa fixa (fixed-wing)', def:'Categoria de aeronave cuja sustentação principal vem de asas fixas (aviões).' },
+  { cat:'ops', abbr:'ASA ROTATIVA', term:'Asa rotativa (rotary-wing)', def:'Categoria de aeronave cuja sustentação vem de rotor(es) em rotação (helicópteros, girocópteros).' },
+  { cat:'ops', abbr:'ASDA', term:'Accelerate-Stop Distance Available (ASDA)', def:'Distância disponível para acelerar e parar: TORA mais stopway, quando existente.' },
+  { cat:'inst', abbr:'AUTOBRAKE', term:'Autobrake', def:'Sistema que aplica frenagem automática na rejeição de decolagem ou no pouso, conforme seleção.' },
+  { cat:'inst', abbr:'AUTOLAND', term:'Autoland (pouso automático)', def:'Pouso realizado automaticamente por sistemas de guiagem/autopilot certificados, conforme limites e procedimentos.' },
+  { cat:'ops', abbr:'AUTOROTATION', term:'Autorrotação (autorotation)', def:'Manobra/procedimento de helicóptero em que o rotor continua girando pelo fluxo de ar ascendente, permitindo pouso controlado sem potência do motor.' },
+  { cat:'ops', abbr:'BIRUTA', term:'Biruta (windsock)', def:'Indicador visual de direção e intensidade aproximada do vento no aeródromo.' },
+  { cat:'inst', abbr:'BLEED', term:'Bleed air (ar de sangria)', def:'Ar comprimido retirado do motor/APU para sistemas como pressurização, ar-condicionado e anti-ice.' },
+  { cat:'ops', abbr:'BREVE', term:'Brevê (licença de piloto)', def:'Licença/certificado que habilita o piloto a exercer funções, conforme categoria e qualificações.' },
+  { cat:'comms', abbr:'CALLSIGN', term:'Callsign (indicativo de chamada)', def:'Identificação usada nas comunicações de rádio para uma aeronave, voo ou unidade ATC.' },
+  { cat:'inst', abbr:'CG', term:'Center of Gravity (CG)', def:'Centro de gravidade: ponto de equilíbrio da aeronave. Deve ficar dentro dos limites para estabilidade e controle.' },
+  { cat:'ops', abbr:'CHECKLIST', term:'Checklist', def:'Lista de verificação padronizada para confirmar ações e configurações em cada fase do voo.' },
+  { cat:'inst', abbr:'CHT', term:'Cylinder Head Temperature (CHT)', def:'Temperatura da cabeça do cilindro em motores a pistão; parâmetro importante para operação e mistura.' },
+  { cat:'comms', abbr:'COM1', term:'COM1 (rádio VHF 1)', def:'Primeiro rádio de comunicação VHF da aeronave.' },
+  { cat:'comms', abbr:'COM2', term:'COM2 (rádio VHF 2)', def:'Segundo rádio de comunicação VHF da aeronave.' },
+  { cat:'comms', abbr:'CPDLC', term:'Controller-Pilot Data Link Communications (CPDLC)', def:'Comunicação digital controlador-piloto por mensagens de texto/datalink, comum em espaço aéreo oceânico e remoto.' },
+  { cat:'inst', abbr:'CUTOFF', term:'Cutoff (corte de combustível)', def:'Posição/comando que corta o fornecimento de combustível ao motor.' },
+  { cat:'ops', abbr:'DECEA', term:'Departamento de Controle do Espaço Aéreo (DECEA)', def:'Órgão da Força Aérea Brasileira responsável pela gestão do controle do espaço aéreo brasileiro.' },
+  { cat:'ops', abbr:'EASA', term:'European Union Aviation Safety Agency (EASA)', def:'Agência Europeia para a Segurança da Aviação, responsável pela regulação e certificação no âmbito da União Europeia.' },
+  { cat:'ops', abbr:'EFEITO SOLO', term:'Efeito solo (ground effect)', def:'Aumento de eficiência aerodinâmica quando a aeronave voa muito perto do solo/pista, reduzindo arrasto induzido.' },
+  { cat:'inst', abbr:'EGT', term:'Exhaust Gas Temperature (EGT)', def:'Temperatura dos gases de escape; usada para ajuste de mistura/performance em motores a pistão e monitoramento em turbinas.' },
+  { cat:'inst', abbr:'ELT', term:'Emergency Locator Transmitter (ELT)', def:'Transmissor localizador de emergência que emite sinal para busca e salvamento após impacto/acionamento.' },
+  { cat:'ops', abbr:'ESTEIRA', term:'Esteira de turbulência (wake turbulence)', def:'Turbulência gerada principalmente pelos vórtices de ponta de asa de aeronaves, especialmente pesadas/lentas e limpas.' },
+  { cat:'ops', abbr:'EXCURSAO PISTA', term:'Excursão de pista (runway excursion)', def:'Saída da aeronave pela lateral ou extremidade da pista durante pouso, decolagem abortada ou taxiamento.' },
+  { cat:'ops', abbr:'FAA', term:'Federal Aviation Administration (FAA)', def:'Administração Federal de Aviação dos EUA, responsável pela regulamentação e segurança da aviação civil norte-americana.' },
+  { cat:'inst', abbr:'FLC', term:'Flight Level Change (FLC)', def:'Modo do autoflight que gerencia subida/descida por velocidade (ou Mach) controlando passo/empuxo conforme a lógica do sistema.' },
+  { cat:'inst', abbr:'FLCH', term:'Flight Level Change (sinônimo)', def:'Variação de nome para o modo Flight Level Change (mudança de nível de voo por velocidade).' },
+  { cat:'ops', abbr:'GA', term:'General Aviation (GA) / Go Around', def:'Sigla de contexto: aviação geral; também pode significar Go Around/arremetida dependendo do contexto.' },
+  { cat:'ops', abbr:'AVIACAO GERAL', term:'Aviação geral (General Aviation)', def:'Toda a aviação civil que não é transporte aéreo regular ou militar: instrução, táxi aéreo, privado, agrícola etc.' },
+  { cat:'inst', abbr:'GLIDESLOPE', term:'Glide slope / glideslope (GS ILS)', def:'Rampa vertical do ILS que guia a aeronave no ângulo de descida até a pista.' },
+  { cat:'inst', abbr:'GPU', term:'Ground Power Unit (GPU)', def:'Fonte externa de energia elétrica no solo para alimentar a aeronave com motores/APU desligados.' },
+  { cat:'inst', abbr:'GPWS', term:'Ground Proximity Warning System (GPWS)', def:'Sistema que alerta risco de colisão com o solo/terreno com base em rádio-altímetro e perfil de voo.' },
+  { cat:'ops', abbr:'GROUND SPEED', term:'Ground speed (velocidade no solo)', def:'Velocidade da aeronave em relação ao solo; pode diferir da TAS por causa do vento. No painel também aparece como GS.' },
+  { cat:'ops', abbr:'HARD LANDING', term:'Hard landing (pouso duro)', def:'Pouso com carga vertical acima do limite esperado, exigindo inspeção conforme manual/manutenção.' },
+  { cat:'ops', abbr:'ICAO 4/5/6', term:'Proficiência ICAO 4, 5 e 6 (inglês)', def:'Níveis de proficiência linguística ICAO para inglês aeronáutico: 4 operacional, 5 avançado e 6 especialista. O nível mínimo para operações internacionais é geralmente 4, com reavaliação periódica.' },
+  { cat:'inst', abbr:'IDLE', term:'Idle (marcha lenta)', def:'Regime mínimo de potência/empuxo do motor.' },
+  { cat:'ops', abbr:'INCIDENTE', term:'Incidente aeronáutico', def:'Ocorrência associada à operação da aeronave que afeta ou pode afetar a segurança, sem chegar a acidente.' },
+  { cat:'ops', abbr:'INCIDENTE GRAVE', term:'Incidente grave', def:'Incidente em que as circunstâncias indicam alta probabilidade de acidente.' },
+  { cat:'ops', abbr:'ACIDENTE', term:'Acidente aeronáutico', def:'Ocorrência com lesão grave/fatal, danos substanciais à aeronave ou desaparecimento/inacessibilidade, conforme definições oficiais.' },
+  { cat:'ops', abbr:'INVA', term:'Incursão em pista (INVA / runway incursion)', def:'Entrada incorreta de aeronave, veículo ou pessoa em pista protegida, criando risco de colisão.' },
+  { cat:'ops', abbr:'IVAO', term:'International Virtual Aviation Organisation (IVAO)', def:'Rede internacional de simulação de voo online.' },
+  { cat:'ops', abbr:'JUMBO', term:'Jumbo / Very Large Aircraft (VLA)', def:'Aeronave de grande porte/muito grande porte. Jumbo é termo popular; VLA é classificação por esteira/tamanho.' },
+  { cat:'ops', abbr:'JUMPSEAT', term:'Jumpseat', def:'Assento auxiliar na cabine (cockpit/cabine) usado por tripulante extra, inspetor ou autorizado.' },
+  { cat:'plan', abbr:'LDA', term:'Landing Distance Available (LDA)', def:'Distância de pista declarada disponível para pouso.' },
+  { cat:'ops', abbr:'LONG HAUL', term:'Long haul (longo curso)', def:'Operação de voo de longa distância/duração, normalmente internacional ou intercontinental.' },
+  { cat:'inst', abbr:'MAGNETO', term:'Magneto', def:'Fonte de ignição independente usada em motores a pistão para alimentar as velas.' },
+  { cat:'inst', abbr:'MANETE', term:'Manete (throttle/lever)', def:'Alavanca de controle de potência/empuxo, passo, condição ou outro sistema, conforme o painel.' },
+  { cat:'inst', abbr:'MCP', term:'Mode Control Panel (MCP)', def:'Painel de controle de modos do autoflight/autopilot (velocidade, heading, altitude, VS etc.).' },
+  { cat:'inst', abbr:'MFD', term:'Multi-Function Display (MFD)', def:'Tela multifunção que apresenta mapa, sistemas, clima radar, plano e outras páginas.' },
+  { cat:'ops', abbr:'MISSED APP', term:'Missed approach (aproximação perdida)', def:'Procedimento executado quando a aproximação não pode ser continuada para pouso com segurança.' },
+  { cat:'inst', abbr:'N1', term:'N1', def:'Rotação do eixo/fã de baixa pressão em motores turbina, geralmente em percentual.' },
+  { cat:'inst', abbr:'N2', term:'N2', def:'Rotação do eixo de alta pressão em motores turbina, geralmente em percentual.' },
+  { cat:'ops', abbr:'NARROWBODY', term:'Narrowbody (corredor único)', def:'Avião de fuselagem estreita, normalmente com um corredor (ex.: A320, B737).' },
+  { cat:'plan', abbr:'NTSB', term:'National Transportation Safety Board (NTSB)', def:'Órgão independente dos EUA responsável pela investigação de acidentes de transporte.' },
+  { cat:'ops', abbr:'OVERHAUL', term:'Overhaul (revisão geral)', def:'Revisão geral profunda de motor/componente, conforme programa de manutenção.' },
+  { cat:'inst', abbr:'OVERHEAD', term:'Overhead panel (painel superior)', def:'Painel superior da cabine onde ficam sistemas elétricos, combustível, hidráulico, ar-condicionado, anti-ice etc.' },
+  { cat:'ops', abbr:'PAIRAR', term:'Pairar (hover)', def:'Manter a aeronave (normalmente helicóptero) praticamente parada no ar, em altura e posição controladas.' },
+  { cat:'inst', abbr:'PAPI', term:'PAPI (Precision Approach Path Indicator)', def:'Luzes de rampa visual de aproximação que indicam se a aeronave está alta, na rampa ou baixa.' },
+  { cat:'ops', abbr:'PAYLOAD', term:'Payload (carga pagante)', def:'Carga útil que gera receita/propósito: passageiros, bagagem, carga e correio; não inclui combustível utilizável.' },
+  { cat:'ops', abbr:'PC', term:'Piloto Comercial (PC)', def:'Licença/habilitação de piloto comercial no Brasil, que permite exercer a atividade mediante requisitos e qualificações.' },
+  { cat:'inst', abbr:'PEDESTAL', term:'Pedestal (console central)', def:'Console central entre os pilotos onde ficam manetes, rádio, FMC, trim, flaps e outros controles.' },
+  { cat:'inst', abbr:'PFD', term:'Primary Flight Display (PFD)', def:'Tela principal de voo com atitude, velocidade, altitude, proa, modos e indicações essenciais.' },
+  { cat:'ops', abbr:'PM', term:'Pilot Monitoring (PM)', def:'Piloto que monitora a trajetória, sistemas, comunicações e apoia o Pilot Flying durante a operação.' },
+  { cat:'ops', abbr:'PLA', term:'Piloto de Linha Aérea (PLA) / Power Lever Angle', def:'No Brasil, PLA é a licença de piloto de linha aérea; em turbinas, PLA também designa o ângulo/posição da manete de potência (Power Lever Angle), conforme o contexto.' },
+  { cat:'ops', abbr:'PP', term:'Piloto Privado (PP)', def:'Licença/habilitação de piloto privado no Brasil, para voos não remunerados conforme as regras aplicáveis.' },
+  { cat:'ops', abbr:'PPH', term:'Pounds per hour (PPH)', def:'Libras por hora, unidade comum de fluxo de combustível em motores.' },
+  { cat:'inst', abbr:'PTU', term:'Power Transfer Unit (PTU)', def:'Unidade que transfere potência hidráulica entre sistemas sem transferir fluido, comum em Airbus.' },
+  { cat:'ops', abbr:'PULL UP', term:'Pull up', def:'Comando/alerta para cabrar imediatamente e ganhar altitude por risco de terreno/obstáculo.' },
+  { cat:'ops', abbr:'RJ', term:'Regional Jet (RJ)', def:'Jato regional, geralmente para rotas curtas/médias e menor capacidade que narrowbodies maiores.' },
+  { cat:'plan', abbr:'RELPREV', term:'Relprev (relatório prévio de voo)', def:'Relatório prévio de plano de voo usado no Brasil para informar/tratar dados do voo junto aos órgãos ATS, conforme regras locais.' },
+  { cat:'inst', abbr:'RETARD', term:'Retard', def:'Chamada/comando para reduzir manetes para idle no flare/pouso (comum em Airbus).' },
+  { cat:'inst', abbr:'RUDDER TRIM', term:'Rudder trim (compensador de leme)', def:'Ajuste do compensador do leme para aliviar força e manter voo coordenado.' },
+  { cat:'ops', abbr:'ALS', term:'Approach Lighting System (ALS)', def:'Sistema de luzes de aproximação que ajuda na transição visual para a pista em baixa visibilidade/noite.' },
+  { cat:'inst', abbr:'SPEED BRAKE', term:'Speed brake', def:'Dispositivo/função para aumentar arrasto e reduzir velocidade (ou auxiliar descida), dependendo da aeronave.' },
+  { cat:'inst', abbr:'TBO', term:'Time Between Overhauls (TBO)', def:'Tempo/intervalo recomendado entre revisões gerais de motor/componente.' },
+  { cat:'inst', abbr:'TCAS', term:'Traffic Collision Avoidance System (TCAS)', def:'Sistema que monitora tráfego transponder e fornece avisos TA/RA para evitar colisão.' },
+  { cat:'plan', abbr:'TODA', term:'Takeoff Distance Available (TODA)', def:'Distância de decolagem disponível: TORA mais clearway, quando existente.' },
+  { cat:'plan', abbr:'TORA', term:'Takeoff Run Available (TORA)', def:'Comprimento de pista declarado disponível para corrida de decolagem.' },
+  { cat:'ops', abbr:'TURBOPROP', term:'Turboélice (turboprop)', def:'Aeronave/motor turbina que aciona hélice para gerar tração.' },
+  { cat:'ops', abbr:'TURBOFAN', term:'Turbofan', def:'Motor a jato com grande ventilador (fan), comum em jatos comerciais e executivos.' },
+  { cat:'ops', abbr:'TURBOJET', term:'Turbojato (turbojet)', def:'Motor a jato de fluxo mais direto, sem fan de alta razão de desvio como nos turbofans modernos.' },
+  { cat:'ops', abbr:'VATSIM', term:'Virtual Air Traffic Simulation Network (VATSIM)', def:'Rede internacional de simulação de tráfego aéreo online.' },
+  { cat:'ops', abbr:'WIDEBODY', term:'Widebody (fuselagem larga)', def:'Avião de fuselagem larga, normalmente com dois corredores e maior capacidade.' },
+  { cat:'meteo', abbr:'WX', term:'Weather (WX)', def:'Abreviação de tempo meteorológico.' },
+  { cat:'ops', abbr:'ZFW', term:'Zero Fuel Weight (ZFW)', def:'Peso da aeronave sem combustível utilizável: estrutura + tripulação + carga/passageiros + óleo etc., conforme definição.' },
+  { cat:'ops', abbr:'CENIPA', term:'Centro de Investigação e Prevenção de Acidentes Aeronáuticos (CENIPA)', def:'Órgão da Força Aérea Brasileira responsável pela investigação e prevenção de acidentes aeronáuticos.' },
+  { cat:'ops', abbr:'ESPACO AEREO', term:'Classes do espaço aéreo (A-G)', def:'Classes ICAO: A (somente IFR, separação total), B (IFR/VFR, separação total), C (IFR/VFR, separação IFR de todos e de VFR), D (IFR/VFR, separação IFR), E (IFR/VFR, serviço/controle conforme regra), F (serviço consultivo), G (não controlado).' },
+  { cat:'ops', abbr:'CLASSE A', term:'Espaço aéreo classe A', def:'Classe A: geralmente somente IFR, com autorização ATC obrigatória e separação para todas as aeronaves.' },
+  { cat:'ops', abbr:'CLASSE B', term:'Espaço aéreo classe B', def:'Classe B: IFR e VFR permitidos; autorização ATC obrigatória e separação para todas as aeronaves.' },
+  { cat:'ops', abbr:'CLASSE C', term:'Espaço aéreo classe C', def:'Classe C: IFR e VFR permitidos; autorização ATC obrigatória; IFR separado de IFR/VFR e VFR recebe informação de tráfego.' },
+  { cat:'ops', abbr:'CLASSE D', term:'Espaço aéreo classe D', def:'Classe D: IFR e VFR permitidos; autorização ATC obrigatória; IFR separado de IFR e recebe informação sobre VFR.' },
+  { cat:'ops', abbr:'CLASSE E', term:'Espaço aéreo classe E', def:'Classe E: IFR e VFR permitidos; IFR com autorização/controle; VFR recebe informação de tráfego conforme disponibilidade.' },
+  { cat:'ops', abbr:'CLASSE F', term:'Espaço aéreo classe F', def:'Classe F: espaço aéreo de serviço consultivo (não controlado no sentido clássico), onde aplicável.' },
+  { cat:'ops', abbr:'CLASSE G', term:'Espaço aéreo classe G', def:'Classe G: espaço aéreo não controlado; serviços de informação de voo conforme disponibilidade.' },
+  { cat:'meteo', abbr:'CI', term:'Cirrus (CI)', def:'Nuvens altas, finas e fibrosas, compostas principalmente por cristais de gelo.' },
+  { cat:'meteo', abbr:'CS', term:'Cirrostratus (CS)', def:'Nuvem alta em véu, pode causar halo solar/lunar.' },
+  { cat:'meteo', abbr:'CC', term:'Cirrocumulus (CC)', def:'Nuvens altas em pequenos grânulos/ondulações, sem grande desenvolvimento vertical.' },
+  { cat:'meteo', abbr:'AS', term:'Altostratus (AS)', def:'Nuvem média em camada cinzenta/azulada, podendo encobrir o sol de forma difusa.' },
+  { cat:'meteo', abbr:'AC', term:'Altocumulus (AC)', def:'Nuvem média em blocos/lentilhas; pode indicar instabilidade em níveis médios.' },
+  { cat:'meteo', abbr:'NS', term:'Nimbostratus (NS)', def:'Nuvem espessa e escura de precipitação contínua.' },
+  { cat:'meteo', abbr:'SC', term:'Stratocumulus (SC)', def:'Nuvem baixa em bancos/rolo, geralmente com pouca precipitação.' },
+  { cat:'meteo', abbr:'ST', term:'Stratus (ST)', def:'Nuvem baixa em camada uniforme, tipo nevoeiro elevado; pode trazer garoa.' },
+  { cat:'meteo', abbr:'CU', term:'Cumulus (CU)', def:'Nuvem de desenvolvimento vertical com base plana e topo convectivo; pode evoluir para TCU/CB.' },
+  { cat:'ops', abbr:'CIV', term:'Caderneta Individual de Voo (CIV)', def:'Registro individual das horas e experiências de voo do piloto, usado para comprovar requisitos, qualificações e experiência.' },
+  { cat:'comms', abbr:'PAN-PAN', term:'Pan-Pan (urgência)', def:'Mensagem de urgência em radiotelefonia: condição séria que exige atenção, mas sem perigo imediato de perda da aeronave/vidas como no Mayday.' },
+  { cat:'ops', abbr:'WTC LIGHT', term:'Esteira de turbulência - Light (L)', def:'Categoria de esteira de turbulência para aeronaves leves (até 7.000 kg MTOW, critério ICAO).' },
+  { cat:'ops', abbr:'WTC MEDIUM', term:'Esteira de turbulência - Medium (M)', def:'Categoria de esteira de turbulência para aeronaves médias (entre 7.000 kg e 136.000 kg MTOW).' },
+  { cat:'ops', abbr:'WTC HEAVY', term:'Esteira de turbulência - Heavy (H)', def:'Categoria de esteira de turbulência para aeronaves pesadas (136.000 kg MTOW ou mais, exceto as classificadas como Super).' },
+  { cat:'ops', abbr:'WTC SUPER', term:'Esteira de turbulência - Super (J)', def:'Categoria de esteira de turbulência para o Airbus A380 (designador ICAO J/Super), com separações específicas.' },
+  { cat:'ops', abbr:'ICAO', term:'International Civil Aviation Organization (ICAO)', def:'Organização da aviação civil internacional responsável por padrões e recomendações (Anexos), códigos de aeródromo, designadores e procedimentos harmonizados.' },
+  { cat:'simnav', abbr:'BASE', term:'Base de navegação', def:'Fonte de dados AIRAC/navdata usada pelo SimNav. Pode vir do simulador/servidor local ou de pacote importado pelo usuário.' },
+];
+
+const glossaryState = { cat: 'all', q: '' };
+
+function glossaryNorm(s) {
+  return String(s || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function glossaryRender() {
+  const list = document.getElementById('glossary-list');
+  const count = document.getElementById('glossary-count');
+  if (!list) return;
+  const q = glossaryNorm(glossaryState.q).trim();
+  const cat = glossaryState.cat || 'all';
+  const items = GLOSSARY_ITEMS.filter((item) => {
+    if (cat !== 'all' && item.cat !== cat) return false;
+    if (!q) return true;
+    const hay = glossaryNorm((item.abbr || '') + ' ' + item.term + ' ' + item.def + ' ' + (GLOSSARY_CATS[item.cat] || ''));
+    return hay.indexOf(q) !== -1;
+  }).sort((a, b) => {
+    if (!q) return 0;
+    const score = (item) => {
+      const abbr = glossaryNorm(item.abbr || '');
+      const term = glossaryNorm(item.term || '');
+      if (abbr === q || term === q) return 0;
+      if (abbr.split(/[\s\/()]+/).some(p => p === q)) return 1;
+      if (abbr.startsWith(q) || term.startsWith(q)) return 2;
+      if (abbr.indexOf(q) !== -1) return 3;
+      if (term.indexOf(q) !== -1) return 4;
+      return 5;
+    };
+    return score(a) - score(b);
+  });
+  if (count) count.textContent = items.length + ' termo' + (items.length === 1 ? '' : 's');
+  if (!items.length) {
+    list.innerHTML = '<div class="glossary-empty">Nenhum termo encontrado para a busca.</div>';
+    return;
+  }
+  list.innerHTML = items.map((item) => (
+    '<article class="glossary-item">' +
+      '<div class="glossary-item__top">' +
+        '<h3 class="glossary-item__term">' +
+          (item.abbr ? '<span class="glossary-item__abbr">' + item.abbr + '</span>' : '') +
+          escHtml(item.term) +
+        '</h3>' +
+        '<span class="glossary-item__cat">' + escHtml(GLOSSARY_CATS[item.cat] || item.cat) + '</span>' +
+      '</div>' +
+      '<p class="glossary-item__def">' + escHtml(item.def) + '</p>' +
+    '</article>'
+  )).join('');
+}
+
+function initGlossary() {
+  const root = document.getElementById('view-glossario');
+  if (!root || root.dataset.glossaryInit === '1') return;
+  root.dataset.glossaryInit = '1';
+  const search = document.getElementById('glossary-search');
+  if (search) {
+    search.addEventListener('input', () => {
+      glossaryState.q = search.value || '';
+      glossaryRender();
+    });
+  }
+  document.querySelectorAll('[data-gcat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      glossaryState.cat = btn.getAttribute('data-gcat') || 'all';
+      document.querySelectorAll('[data-gcat]').forEach((b) => {
+        const active = b.getAttribute('data-gcat') === glossaryState.cat;
+        b.classList.toggle('is-active', active);
+      });
+      glossaryRender();
+    });
+  });
+  glossaryRender();
+}
+
+document.addEventListener('DOMContentLoaded', initConverter);
+document.addEventListener('DOMContentLoaded', initGlossary);
+
+
+
 document.addEventListener("DOMContentLoaded", bootstrap);
 document.addEventListener("DOMContentLoaded", () => { try { if (!window.__meteoInit) initMeteo(); } catch(e){ console.error(e); } });

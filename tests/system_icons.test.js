@@ -29,6 +29,7 @@ const LAUNCHER_ICONS = [
   ["Mapa", "mapa.svg"],
   ["Plano de Voo", "plano-de-voo.svg"],
   ["Painel de Voo", "painel-de-voo.svg"],
+  ["Miscelâneos", "ferramentas.png"],
   ["Configurações", "configuracoes.svg"],
 ];
 const RAIL_ICONS = [
@@ -36,10 +37,14 @@ const RAIL_ICONS = [
   ["Mapa", "mapa.svg"],
   ["Plano de Voo", "plano-de-voo.svg"],
   ["Painel de Voo", "painel-de-voo.svg"],
+  ["Miscelâneos", "ferramentas.png"],
   ["Início", "inicio.svg"],
   ["Configurações", "configuracoes.svg"],
 ];
 const ALL_ICONS = [...new Map([...LAUNCHER_ICONS, ...RAIL_ICONS].map((item) => [item[1], item])).values()];
+const ICON_VERSIONS = { "ferramentas.png": "icones5" };
+function iconVersion(file) { return ICON_VERSIONS[file] || "icones4"; }
+function iconSrc(file) { return `assets/icons/${file}?v=${iconVersion(file)}`; }
 
 async function step(channel, name, fn) {
   const started = Date.now();
@@ -63,7 +68,7 @@ function assertSourceGuards() {
 
   const launcherFiles = new Set(LAUNCHER_ICONS.map(([, file]) => file));
   for (const [label, file] of ALL_ICONS) {
-    const src = `assets/icons/${file}?v=icones4`;
+    const src = iconSrc(file);
     const expected = launcherFiles.has(file) ? 2 : 1;
     assert.strictEqual(html.split(src).length - 1, expected,
       `${label}: esperado ${expected} uso(s) de ${src}`);
@@ -103,7 +108,7 @@ function assertSourceGuards() {
     "dados_de_voo.png", "icone-clima.png", "icone-gravador.png", "config.png"]) {
     assert(!html.includes(old), `referência antiga ainda em uso: ${old}`);
   }
-  console.log("OK  Código-fonte: Início só na rail, demais SVG na rail/launcher, clima na Pesquisar, atalhos do Windy, introdução em vídeo e cache ficha14/icones4.");
+  console.log("OK  Código-fonte: Início só na rail, demais SVG na rail/launcher, clima na Pesquisar, atalhos do Windy, introdução em vídeo e cache ficha14/icones4 e icones5.");
 }
 
 async function runChannel(channel) {
@@ -133,18 +138,23 @@ async function runChannel(channel) {
         document.querySelector(".view.active"), null, { timeout: 20000 });
       const icons = await page.evaluate(() => {
         const nodes = [...document.querySelectorAll(".rail-nav .rail-btn img, #view-launcher .app-icon img")];
-        return nodes.map((img) => ({
-          src: img.getAttribute("src"),
-          loaded: img.complete && img.naturalWidth > 0,
-          fallback: img.parentElement.classList.contains("icon-fallback"),
-        }));
+        return nodes.map((img) => {
+          const src = img.getAttribute("src") || "";
+          const file = src.replace(/^.*\//, "").split("?")[0];
+          return {
+            src,
+            file,
+            loaded: img.complete && img.naturalWidth > 0,
+            fallback: img.parentElement.classList.contains("icon-fallback"),
+          };
+        });
       });
       assert.strictEqual(icons.length, RAIL_ICONS.length + LAUNCHER_ICONS.length,
         `esperados ${RAIL_ICONS.length + LAUNCHER_ICONS.length} ícones, encontrados ${icons.length}`);
       for (const icon of icons) {
         assert(icon.loaded, `SVG não carregou: ${icon.src}`);
         assert(!icon.fallback, `fallback textual apareceu: ${icon.src}`);
-        assert(icon.src.includes("?v=icones4"), `cache-bust ausente: ${icon.src}`);
+        assert(icon.src.includes("?v=" + iconVersion(icon.file)), `cache-bust ausente: ${icon.src}`);
       }
     });
 

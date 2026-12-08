@@ -56,6 +56,18 @@
         "Como abro o painel em tela cheia?",
       ],
     },
+    "#/miscelaneos": {
+      name: "Miscelâneos",
+      tips: [
+        "Como converter kg de combustível em litros?",
+        "Quanto é 1013 hPa em inHg?",
+        "Como converter nós em km/h?",
+      ],
+    },
+    "#/glossario": {
+      name: "Glossário",
+      tips: [],
+    },
     "#/pesquisar": {
       name: "Pesquisar cartas",
       tips: [
@@ -115,6 +127,8 @@
     "view-map": "#/mapa",
     "view-route": "#/plano-voo",
     "view-instr": "#/painel-voo",
+    "view-miscelaneos": "#/miscelaneos",
+    "view-glossario": "#/glossario",
     "view-charts": "#/pesquisar",
     "view-clima": "#/clima",
     "view-settings": "#/config",

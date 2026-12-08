@@ -248,4 +248,12 @@ ok(html.includes("<label>HDG MAG</label>") &&
   html.includes("H/M"),
   "rótulos/unidades do HUD não seguem o padrão de aviação");
 
+ok(html.includes('id="open-glossary"') && html.includes("navigate('#/glossario')") &&
+  html.includes('id="view-glossario"') &&
+  html.indexOf('id="view-glossario"') > html.indexOf('id="view-miscelaneos"') &&
+  !html.slice(html.indexOf('id="view-miscelaneos"'), html.indexOf('id="view-glossario"')).includes('id="glossary-list"') &&
+  app.includes('"#/glossario": "glossario"') &&
+  app.includes("document.getElementById('view-glossario')"),
+  "glossário precisa abrir em página isolada, fora de Miscelâneos");
+
 console.log(`${checks} checks OK`);

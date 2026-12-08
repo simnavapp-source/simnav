@@ -27,7 +27,7 @@
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;cfgfold1&amp;supporttile1&amp;savebtn1&amp;fdrgrid1&amp;fdrbig1&amp;supportbig1&amp;fdrplay1&amp;intro2&amp;updatecard1&amp;globe3&amp;linkchip1&amp;oceanic1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;proamag1&amp;cfgcompact5&amp;fab1">
+  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;cfgfold1&amp;supporttile1&amp;savebtn1&amp;fdrgrid1&amp;fdrbig1&amp;supportbig1&amp;fdrplay1&amp;intro2&amp;updatecard1&amp;globe3&amp;linkchip1&amp;oceanic1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;proamag1&amp;cfgcompact5&amp;fab1&amp;glossario2">
   <link rel="icon" href="data:,">
 <link rel="stylesheet" href="support.css?v=20261206a">
 <link rel="stylesheet" href="help.css?v=20261207a">
@@ -56,6 +56,10 @@
       <button class="rail-btn" data-route="#/painel-voo" data-view="instr" onclick="navigate('#/painel-voo')" aria-label="Painel de Voo">
         <img src="assets/icons/painel-de-voo.svg?v=icones4" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="P">
         <span class="rail-label">Painel de Voo</span>
+      </button>
+      <button class="rail-btn" data-route="#/miscelaneos" data-view="miscelaneos" onclick="navigate('#/miscelaneos')" aria-label="Miscelâneos">
+        <img src="assets/icons/ferramentas.png?v=icones5" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="F">
+        <span class="rail-label">Miscelâneos</span>
       </button>
       <button class="rail-btn active" data-route="#/" data-view="launcher" onclick="navigate('#/')" aria-label="Início" aria-current="page">
         <img src="assets/icons/inicio.svg?v=icones4" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="I">
@@ -97,6 +101,10 @@
           <button class="app-icon" data-route="#/painel-voo" onclick="navigate('#/painel-voo')" aria-label="Painel de Voo">
             <img src="assets/icons/painel-de-voo.svg?v=icones4" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="P">
             <span class="app-label">Painel de Voo</span>
+          </button>
+          <button class="app-icon" data-route="#/miscelaneos" onclick="navigate('#/miscelaneos')" aria-label="Miscelâneos">
+            <img src="assets/icons/ferramentas.png?v=icones5" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="F">
+            <span class="app-label">Miscelâneos</span>
           </button>
           <button class="app-icon" data-route="#/config" onclick="navigate('#/config')" aria-label="Configurações">
             <img src="assets/icons/configuracoes.svg?v=icones4" alt="" onerror="this.style.display='none'; this.parentElement.classList.add('icon-fallback');" data-initial="C">
@@ -403,6 +411,108 @@
           <textarea id="monitor-import-text" class="hidden" placeholder="Cole o JSON do perfil aqui"></textarea>
           <button class="msp-btn hidden" id="monitor-import-confirm">Confirmar importação</button>
         </div>
+      </div>
+    </section>
+
+    <section id="view-miscelaneos" class="view">
+      <button class="back-btn" data-route="#/" onclick="navigate('#/')"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg> Início</button>
+      <div class="tools-page">
+        <header class="tools-head">
+          <div>
+            <h1>Miscelâneos</h1>
+            <p>Conversões e utilidades rápidas para o planejamento e o voo.</p>
+          </div>
+          <button class="btn small" id="open-glossary" type="button" onclick="navigate('#/glossario')">Abrir glossário</button>
+        </header>
+
+        <section class="conv-card" aria-labelledby="conv-title">
+          <div class="conv-card__head">
+            <div>
+              <h2 id="conv-title" class="conv-card__title">Conversões de unidades</h2>
+              <p class="conv-card__sub">Digite um valor, escolha a unidade e veja todas as conversões da categoria.</p>
+            </div>
+          </div>
+
+          <div class="conv-cats" id="conv-cats" role="tablist" aria-label="Categoria de conversão">
+            <button type="button" class="conv-cat is-active" data-cat="fuel" role="tab" aria-selected="true">Combustível</button>
+            <button type="button" class="conv-cat" data-cat="pressure" role="tab" aria-selected="false">Pressão</button>
+            <button type="button" class="conv-cat" data-cat="distance" role="tab" aria-selected="false">Distância</button>
+            <button type="button" class="conv-cat" data-cat="speed" role="tab" aria-selected="false">Velocidade</button>
+            <button type="button" class="conv-cat" data-cat="vspeed" role="tab" aria-selected="false">Vel. vertical</button>
+            <button type="button" class="conv-cat" data-cat="volume" role="tab" aria-selected="false">Volume</button>
+            <button type="button" class="conv-cat" data-cat="mass" role="tab" aria-selected="false">Massa</button>
+            <button type="button" class="conv-cat" data-cat="temperature" role="tab" aria-selected="false">Temperatura</button>
+          </div>
+
+          <div class="conv-inputs">
+            <label class="conv-field conv-field--value">
+              <span>Valor</span>
+              <input id="conv-value" type="text" inputmode="decimal" autocomplete="off" value="10" placeholder="0">
+            </label>
+            <label class="conv-field conv-field--unit">
+              <span>Unidade</span>
+              <select id="conv-unit"></select>
+            </label>
+            <label class="conv-field conv-field--fuel" id="conv-fuel-wrap">
+              <span>Combustível</span>
+              <select id="conv-fuel-type">
+                <option value="jeta1" selected>Jet A-1 (0,80 kg/L)</option>
+                <option value="avgas">Avgas 100LL (0,72 kg/L)</option>
+                <option value="custom">Personalizado</option>
+              </select>
+            </label>
+            <label class="conv-field conv-field--density hidden" id="conv-density-wrap">
+              <span>Densidade (kg/L)</span>
+              <input id="conv-density" type="text" inputmode="decimal" autocomplete="off" value="0,80" placeholder="0,80">
+            </label>
+          </div>
+
+          <p class="conv-note" id="conv-note"></p>
+          <div class="conv-results" id="conv-results" aria-live="polite"></div>
+        </section>
+
+      </div>
+    </section>
+
+    <section id="view-glossario" class="view">
+      <button class="back-btn" data-route="#/miscelaneos" onclick="navigate('#/miscelaneos')"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg> Miscelâneos</button>
+      <div class="tools-page">
+        <header class="tools-head">
+          <div>
+            <h1>Glossário</h1>
+            <p>Termos e siglas usados no planejamento e no voo. Use a busca para filtrar.</p>
+          </div>
+        </header>
+
+        <section class="glossary-card" aria-labelledby="glossary-title">
+          <div class="glossary-card__head">
+            <div>
+              <h2 id="glossary-title" class="conv-card__title">Consulta rápida</h2>
+              <p class="conv-card__sub">Busque por termo, sigla ou código.</p>
+            </div>
+            <div class="glossary-count" id="glossary-count"></div>
+          </div>
+
+          <div class="glossary-controls">
+            <label class="glossary-search">
+              <span>Buscar termo ou sigla</span>
+              <input id="glossary-search" type="search" autocomplete="off" placeholder="Ex.: QNH, SID, METAR..." spellcheck="false">
+            </label>
+          </div>
+
+          <div class="glossary-cats" id="glossary-cats" aria-label="Categoria do glossário">
+            <button type="button" class="conv-cat is-active" data-gcat="all">Todos</button>
+            <button type="button" class="conv-cat" data-gcat="plan">Plano / Navegação</button>
+            <button type="button" class="conv-cat" data-gcat="meteo">Meteorologia</button>
+            <button type="button" class="conv-cat" data-gcat="metar">METAR / SPECI</button>
+            <button type="button" class="conv-cat" data-gcat="ops">Operação / Regras</button>
+            <button type="button" class="conv-cat" data-gcat="inst">Instrumentos / Unidades</button>
+            <button type="button" class="conv-cat" data-gcat="comms">Comunicação</button>
+            <button type="button" class="conv-cat" data-gcat="simnav">SimNav</button>
+          </div>
+
+          <div class="glossary-list" id="glossary-list" aria-live="polite"></div>
+        </section>
       </div>
     </section>
 
@@ -1604,8 +1714,8 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1&amp;gates1"></script>
   <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;redes1&amp;icones5&amp;simspeed10x&amp;saveinstant1&amp;support2&amp;fdrclean1&amp;fdrplay1&amp;intro2&amp;updates1&amp;antimerid1&amp;gates1&amp;altfit1&amp;followdate1&amp;chartcov1&amp;globe3&amp;etops1&amp;etops2&amp;etops3&amp;oceanic1&amp;sidchip1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;classgap1&amp;proamag1&amp;cfgcompact1&amp;jatos2&amp;painelpadrao2"></script>
+  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;redes1&amp;icones5&amp;simspeed10x&amp;saveinstant1&amp;support2&amp;fdrclean1&amp;fdrplay1&amp;intro2&amp;updates1&amp;antimerid1&amp;gates1&amp;altfit1&amp;followdate1&amp;chartcov1&amp;globe3&amp;etops1&amp;etops2&amp;etops3&amp;oceanic1&amp;sidchip1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;classgap1&amp;proamag1&amp;cfgcompact1&amp;jatos2&amp;painelpadrao2&amp;glossario2"></script>
 <script src="support.js?v=20261207a"></script>
-<script src="help.js?v=20261207b"></script>
+<script src="help.js?v=20261207c"></script>
 </body>
 </html>
