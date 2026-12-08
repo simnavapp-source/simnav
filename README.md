@@ -49,6 +49,58 @@ Abra o endereço do tablet no navegador do tablet (mesma rede Wi-Fi). Dica:
 adicione à tela de início para abrir em tela cheia. No Windows, autorize o
 Python no firewall quando ele perguntar.
 
+## Launcher desktop
+
+O SimNav também pode abrir em uma janela própria, sem navegador, como um
+aplicativo Windows (WebView2). Durante o desenvolvimento:
+
+```powershell
+python launcher.py             # janela própria
+python launcher.py --browser   # navegador padrão
+start-launcher.bat             # instala as dependências e abre a janela
+```
+
+O launcher separa o código dos dados do piloto. Quando o app é instalado, os
+dados ficam em `%LOCALAPPDATA%\SimNav` (configuração, navdata, cache, gravações
+e banco) e o código em `app\versions\<versão>`, permitindo atualizar sem
+sobrescrever nada do usuário. Rodando do repositório, a própria raiz é usada
+como pasta de dados, então o perfil do navegador é o mesmo.
+
+Detalhes da arquitetura de atualização: [`docs/ATUALIZACOES.md`](docs/ATUALIZACOES.md).
+
+## Atualizações
+
+Quando `updates.manifest_url` aponta para um `latest.json`, o cartão
+**Configurações → Atualizações** mostra a versão nova, as notas e o botão
+**Atualizar agora**. O app baixa o pacote, confere SHA-256 e assinatura, prepara
+a versão em `app/versions` e o launcher reinicia na versão nova. Se a versão
+nova não subir, ele volta automaticamente para a anterior.
+
+Para testar o fluxo sem publicar uma release, aponte `manifest_url` para um
+servidor local e use `updates.allow_http: true` apenas em ambiente de teste.
+
+## Build do aplicativo
+
+O build gera dois executáveis: o backend (`SimNavApp.exe`, one-folder) e o
+launcher (`SimNav.exe`, one-file).
+
+```powershell
+python -m pip install -r requirements-build.txt
+python tools\make_update_key.py --out build\keys   # primeira vez
+python build\build_app.py --private-key build\keys\private.b64
+python build\build_launcher.py
+python build\build_release.py --version 0.1.0 --base-url https://... --installer
+```
+
+Sem `--private-key`, o build sai sem chave pública e recusa atualizações
+assinadas. A chave privada nunca deve ser versionada; o workflow usa o secret
+`SIMNAV_UPDATE_PRIVATE_KEY`.
+
+A instalação portátil fica em `build\release\SimNav`; o instalador Inno Setup é
+gerado com `--installer` (requer `iscc.exe`). Releases são publicadas pelo
+workflow `.github/workflows/release.yml` a partir de uma tag `v*`. A tag precisa
+ser igual a `__version__` em `simnav/__init__.py`.
+
 ## AIRAC (dados de navegação)
 
 O SimNav detecta a instalação na abertura do app e preenche sozinho os caminhos

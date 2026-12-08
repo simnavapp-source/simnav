@@ -10,7 +10,21 @@ simnav.db
 simnav.db-journal
 simnav.db-wal
 simnav.db-shm
+simnav.lock
 recordings/
+# Instalação versionada criada pelo launcher/updater (não versionar).
+/app/
+/logs/
+/updates/
+# Artefatos de build/release.
+/build/out/
+/build/work/
+/build/release/
+/build/spec/
+/build/static-bundle/
+/build/SimNav.ico
+/build/keys/
+/dist/
 # Base de navegação importada pelo usuário (pasta da raiz): fica só no
 # dispositivo dele. O pacote Python simnav/navdata/ não é ignorado.
 /navdata/

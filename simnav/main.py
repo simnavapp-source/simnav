@@ -12,12 +12,15 @@ from .api.support_routes import build_support_router
 from .charts import ChartService
 from .navdata import NavDatabase
 from .navdata.source import load_effective
+from .paths import resource_path
 from .recorder import FlightRecorder
 from .storage import Database
 from .telemetry import TelemetryManager
 from .weather import WeatherClient
 
 STATIC_DIR = Path(__file__).parent / "static"
+if not STATIC_DIR.is_dir():
+    STATIC_DIR = resource_path("simnav", "static")
 
 
 def _load_navdata(navdb, config):
@@ -30,7 +33,7 @@ def _load_airports(airports):
     return airports.load()
 
 
-def create_app(config):
+def create_app(config, request_restart=None, control_token=None):
     navdb = NavDatabase(cache_dir=str(Path("cache")))
     telemetry = TelemetryManager(config)
     charts = ChartService(config)
@@ -48,6 +51,11 @@ def create_app(config):
         "weather": weather,
         "db": db,
         "recorder": recorder,
+        # O launcher injeta a função que encerra a janela/backend para aplicar
+        # uma atualização já baixada. Sem launcher fica None.
+        "request_restart": request_restart,
+        # Token usado pelo launcher para encerrar o backend de forma graciosa.
+        "control_token": control_token,
     }
 
     @asynccontextmanager

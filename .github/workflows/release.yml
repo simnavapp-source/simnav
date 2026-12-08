@@ -1,0 +1,111 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Dependências
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-build.txt
+
+      - name: Testes do updater e da base
+        run: |
+          python -m pytest -q `
+            tests/test_updater.py `
+            tests/test_updates.py `
+            tests/test_paths.py `
+            tests/test_launcher_layout.py `
+            tests/test_catalog.py `
+            tests/test_storage.py
+
+      - name: Versão
+        id: version
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ("${{ startsWith(github.ref, 'refs/tags/') }}" -eq "true") {
+            $version = $tag.TrimStart("v")
+          } else {
+            $version = python -c "import simnav; print(simnav.__version__)"
+          }
+          if (-not $version) { $version = "0.0.0" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Chave de assinatura
+        id: key
+        shell: pwsh
+        run: |
+          $key = "${{ secrets.SIMNAV_UPDATE_PRIVATE_KEY }}"
+          if (-not $key -and "${{ startsWith(github.ref, 'refs/tags/') }}" -eq "true") {
+            throw "Secret SIMNAV_UPDATE_PRIVATE_KEY ausente: releases precisam ser assinadas."
+          }
+          if ($key) {
+            $path = Join-Path $env:RUNNER_TEMP "simnav-update-key.b64"
+            [IO.File]::WriteAllText($path, $key)
+            "path=$path" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build da release
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $base = "https://github.com/${{ github.repository }}/releases/download/v$version"
+          $manifest = "https://github.com/${{ github.repository }}/releases/latest/download/latest.json"
+          $args = @(
+            "build/build_release.py",
+            "--version", $version,
+            "--base-url", $base,
+            "--manifest-url", $manifest,
+            "--notes", "SimNav v$version",
+            "--installer"
+          )
+          if ("${{ steps.key.outputs.path }}") {
+            $args += @("--private-key", "${{ steps.key.outputs.path }}", "--key-id", "simnav-2026")
+          }
+          python @args
+
+      - name: Publicar release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $assets = @(
+            "build/release/latest.json",
+            "build/release/SimNav-*-win64.zip",
+            "build/release/SimNav-*-portable.zip",
+            "build/release/SimNav-*-Setup.exe"
+          )
+          gh release create $tag $assets `
+            --title "SimNav $tag" `
+            --notes "Atualização publicada automaticamente." `
+            --verify-tag
+
+      - name: Artefatos
+        uses: actions/upload-artifact@v4
+        with:
+          name: simnav-release
+          path: build/release/*

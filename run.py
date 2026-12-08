@@ -2,6 +2,7 @@ import socket
 
 import uvicorn
 
+from simnav import paths
 from simnav.config import load_config
 from simnav.main import create_app
 
@@ -18,6 +19,7 @@ def local_ip():
 
 
 def main():
+    data_root = paths.prepare_runtime()
     config = load_config()
     app = create_app(config)
     host = config["server"]["host"]
@@ -27,6 +29,7 @@ def main():
     print("=" * 56)
     print(f"  No computador : http://127.0.0.1:{port}")
     print(f"  No tablet     : http://{local_ip()}:{port}")
+    print(f"  Dados         : {data_root}")
     if not config["navdata"].get("custom_data_path"):
         print("  [aviso] Pasta de navdata (Custom Data) nao encontrada.")
         print("          Edite o config.json ou a rota do X-Plane.")

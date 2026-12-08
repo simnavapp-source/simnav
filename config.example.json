@@ -6,7 +6,11 @@
   "updates": {
     "manifest_url": "",
     "channel": "stable",
-    "check_on_start": false
+    "check_on_start": true,
+    "public_key": "",
+    "key_id": "",
+    "verify_signature": null,
+    "allow_http": false
   },
   "telemetry": {
     "source": "auto",

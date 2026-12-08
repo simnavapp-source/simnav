@@ -1,0 +1,4 @@
+# Dependências do launcher desktop (Fase 1).
+# O backend continua usando requirements.txt.
+# pywebview usa o WebView2 já presente no Windows 10/11.
+pywebview>=5.0

@@ -6,12 +6,22 @@ import sys
 from copy import deepcopy
 from pathlib import Path
 
+from . import paths
+
 DEFAULT_CONFIG = {
     "server": {"host": "0.0.0.0", "port": 8000},
     "updates": {
         "manifest_url": "",
         "channel": "stable",
-        "check_on_start": False,
+        "check_on_start": True,
+        # Chave pública Ed25519 (base64) usada para validar o manifesto.
+        # Em produção fica embutida no launcher; aqui serve para testes.
+        "public_key": "",
+        "key_id": "",
+        # null = automático (obrigatório quando empacotado, opcional em dev).
+        "verify_signature": None,
+        # Só para servidores locais de teste (http://127.0.0.1).
+        "allow_http": False,
     },
     "telemetry": {"source": "auto", "mock": False, "debug": False},
     "xplane": {
@@ -1155,7 +1165,7 @@ def _drop_legacy_scenarios(config):
 
 
 def load_config(path=None):
-    path = path or os.environ.get("SIMNAV_CONFIG") or "config.json"
+    path = path or os.environ.get("SIMNAV_CONFIG") or str(paths.data_path("config.json"))
     config = deepcopy(DEFAULT_CONFIG)
     if os.path.exists(path):
         with open(path, "r", encoding="utf-8") as handle:
@@ -1165,6 +1175,8 @@ def load_config(path=None):
     return config
 
 
-def save_config(config, path="config.json"):
+def save_config(config, path=None):
+    path = path or os.environ.get("SIMNAV_CONFIG") or str(paths.data_path("config.json"))
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(_drop_legacy_scenarios(config), handle, indent=2, ensure_ascii=False)

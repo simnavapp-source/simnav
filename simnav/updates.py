@@ -1,32 +1,38 @@
-"""Verificação de atualizações do SimNav.
+"""Verificação e leitura do manifesto de atualizações do SimNav.
 
-O app não baixa nem instala nada sozinho: ele lê um manifesto JSON publicado
-em qualquer servidor estático (GitHub Releases, Cloudflare R2, Backblaze B2,
-S3...) e avisa o piloto quando há versão nova. O download é feito pelo link
-informado no manifesto, que pode ser um instalador Windows ou um APK Android.
-
-Formato do manifesto (``latest.json``)::
+O manifesto é um JSON publicado no GitHub Releases (ou em qualquer servidor
+estático). O formato novo (schema 2) é::
 
     {
+      "schema": 2,
       "version": "0.2.0",
-      "published_at": "2026-12-10T12:00:00Z",
+      "channel": "stable",
+      "published_at": "2026-12-20T12:00:00Z",
       "notes": "Correções e melhorias.",
+      "min_version": "0.1.0",
       "platforms": {
-        "windows": {
-          "url": "https://.../SimNav-Setup-0.2.0.exe",
-          "sha256": "...",
-          "size": 12345678
-        },
-        "android": {"url": "https://.../SimNav-0.2.0.apk", "sha256": "..."}
-      }
+        "windows-x64": {
+          "package": {
+            "url": "https://.../SimNav-0.2.0-win64.zip",
+            "sha256": "<hex>",
+            "size": 12345678,
+            "format": "zip",
+            "mode": "python",
+            "entry": "run.py"
+          }
+        }
+      },
+      "signature": {"alg": "ed25519", "key_id": "simnav-2026", "value": "<base64>"}
     }
 
-O manifesto também pode trazer ``url``/``sha256`` no nível principal para
-instalações de uma plataforma só.
+O formato antigo (``version`` + ``platforms.windows.url``) continua aceito para
+os testes e para um manifesto simples de uma plataforma só.
 """
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
 import re
@@ -38,8 +44,9 @@ from typing import Any, Dict, Optional
 from . import __version__
 
 MANIFEST_TIMEOUT_S = 10
+MANIFEST_MAX_BYTES = 512 * 1024
 CACHE_SECONDS = 300
-_UA = "SimNav-Updater/1.0"
+_UA = "SimNav-Updater/2.0"
 
 _cache: Dict[str, Any] = {"url": None, "at": 0.0, "payload": None}
 
@@ -53,6 +60,16 @@ def platform_key() -> str:
     if sys.platform.startswith("darwin"):
         return "macos"
     return sys.platform
+
+
+def platform_keys() -> list:
+    """Chaves aceitas no manifesto, da mais específica para a mais genérica."""
+    key = platform_key()
+    if key == "windows":
+        return ["windows-x64", "windows"] if sys.maxsize > 2**32 else ["windows-x86", "windows"]
+    if key == "linux":
+        return ["linux-x64", "linux"] if sys.maxsize > 2**32 else ["linux-arm64", "linux"]
+    return [key]
 
 
 def is_frozen() -> bool:
@@ -106,7 +123,7 @@ def _download_manifest(url: str) -> Dict[str, Any]:
         return _cache["payload"]
     request = urllib.request.Request(url, headers={"User-Agent": _UA})
     with urllib.request.urlopen(request, timeout=MANIFEST_TIMEOUT_S) as response:
-        raw = response.read(512 * 1024)
+        raw = response.read(MANIFEST_MAX_BYTES)
     payload = json.loads(raw.decode("utf-8"))
     if not isinstance(payload, dict):
         raise ValueError("manifesto inválido")
@@ -114,13 +131,101 @@ def _download_manifest(url: str) -> Dict[str, Any]:
     return payload
 
 
-def _platform_asset(payload: Dict[str, Any], key: str) -> Dict[str, Any]:
+def fetch_manifest(
+    config: Optional[Dict[str, Any]] = None,
+    *,
+    force: bool = False,
+) -> Dict[str, Any]:
+    """Baixa (com cache curto) o manifesto configurado.
+
+    Diferente de :func:`check_update`, levanta exceção em caso de erro, para o
+    updater poder abortar a instalação com uma mensagem clara.
+    """
+    url = _manifest_url(config)
+    if not url:
+        raise ValueError("servidor de atualizações não configurado")
+    if force:
+        _cache["at"] = 0.0
+    return _download_manifest(url)
+
+
+def _asset_for(payload: Dict[str, Any], key: str) -> Dict[str, Any]:
     platforms = payload.get("platforms")
-    if isinstance(platforms, dict):
-        asset = platforms.get(key)
-        if isinstance(asset, dict):
-            return asset
-    return {}
+    if not isinstance(platforms, dict):
+        return {}
+    asset = platforms.get(key)
+    return asset if isinstance(asset, dict) else {}
+
+
+def resolve_asset(
+    payload: Dict[str, Any],
+    platform: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Resolve o pacote da plataforma atual.
+
+    Aceita ``platforms.<chave>.package`` (schema 2) e os campos no nível da
+    plataforma (``url``/``sha256``/``size``), usados pelo formato antigo.
+    """
+    asset = {}
+    if platform:
+        asset = _asset_for(payload, platform)
+    if not asset:
+        for key in platform_keys():
+            asset = _asset_for(payload, key)
+            if asset:
+                break
+    package = asset.get("package") if isinstance(asset.get("package"), dict) else asset
+    if not package:
+        package = payload
+    default_mode = "frozen" if is_frozen() else "python"
+    default_entry = "SimNavApp.exe" if is_frozen() else "run.py"
+    return {
+        "url": package.get("url") or payload.get("url"),
+        "sha256": package.get("sha256") or payload.get("sha256"),
+        "size": package.get("size") or payload.get("size"),
+        "format": str(package.get("format") or "zip").lower(),
+        "mode": str(package.get("mode") or default_mode),
+        "entry": str(package.get("entry") or default_entry),
+    }
+
+
+def signature_payload(payload: Dict[str, Any]) -> bytes:
+    """JSON canônico assinado: sem o campo ``signature``, chaves ordenadas."""
+    body = {key: value for key, value in payload.items() if key != "signature"}
+    return json.dumps(
+        body, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+
+
+def verify_signature(payload: Dict[str, Any], public_key_b64: str) -> bool:
+    """Verifica a assinatura Ed25519 do manifesto.
+
+    Levanta ``ValueError`` quando o manifesto não tem assinatura ou quando a
+    chave/assinatura é inválida.
+    """
+    signature = payload.get("signature")
+    if not isinstance(signature, dict):
+        raise ValueError("manifesto sem assinatura")
+    alg = str(signature.get("alg") or "").lower()
+    if alg not in ("", "ed25519"):
+        raise ValueError(f"algoritmo de assinatura não suportado: {alg}")
+    value = str(signature.get("value") or "").strip()
+    if not value:
+        raise ValueError("assinatura vazia")
+    try:
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    except Exception as exc:  # pragma: no cover - dependência ausente
+        raise ValueError("cryptography não instalado; impossível validar a assinatura") from exc
+    try:
+        key = Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key_b64))
+        key.verify(base64.b64decode(value), signature_payload(payload))
+    except Exception as exc:  # noqa: BLE001 - qualquer falha invalida o pacote
+        raise ValueError("assinatura do manifesto inválida") from exc
+    return True
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
 
 
 def check_update(
@@ -146,37 +251,65 @@ def check_update(
         "download_url": None,
         "sha256": None,
         "size": None,
+        "mode": "frozen" if is_frozen() else "python",
+        "entry": "SimNavApp.exe" if is_frozen() else "run.py",
+        "format": "zip",
+        "schema": None,
+        "channel": None,
+        "min_version": None,
+        "signature_present": False,
         "error": None,
     }
     if not url:
         return result
-    if force:
-        _cache["at"] = 0.0
     try:
-        payload = _download_manifest(url)
+        payload = fetch_manifest(config, force=force)
+        current = __version__
     except Exception as exc:  # noqa: BLE001 - a tela mostra o aviso
         result["error"] = f"Não foi possível verificar agora ({exc})."
         return result
 
     latest = str(payload.get("version") or "").strip()
-    asset = _platform_asset(payload, result["platform"])
+    asset = resolve_asset(payload, result["platform"])
+    signature = payload.get("signature")
     result.update(
         {
             "latest": latest or None,
             "notes": str(payload.get("notes") or "").strip(),
             "published_at": payload.get("published_at"),
-            "download_url": asset.get("url") or payload.get("url"),
-            "sha256": asset.get("sha256") or payload.get("sha256"),
-            "size": asset.get("size") or payload.get("size"),
+            "download_url": asset.get("url"),
+            "sha256": asset.get("sha256"),
+            "size": asset.get("size"),
+            "mode": asset.get("mode"),
+            "entry": asset.get("entry"),
+            "format": asset.get("format"),
+            "schema": payload.get("schema"),
+            "channel": payload.get("channel"),
+            "min_version": payload.get("min_version"),
+            "signature_present": isinstance(signature, dict) and bool(signature.get("value")),
             "update_available": bool(latest) and is_newer(latest, current),
         }
     )
+    min_version = str(payload.get("min_version") or "").strip()
+    if result["update_available"] and min_version and is_newer(min_version, current):
+        result["update_available"] = False
+        result["error"] = (
+            f"A versão {latest} exige a versão {min_version} ou superior. "
+            "Instale esta atualização manualmente uma vez."
+        )
     return result
 
 
 __all__ = [
+    "MANIFEST_MAX_BYTES",
     "check_update",
+    "fetch_manifest",
     "is_newer",
     "platform_key",
+    "platform_keys",
+    "resolve_asset",
+    "sha256_bytes",
+    "signature_payload",
+    "verify_signature",
     "version_info",
 ]

@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import re
+import threading
 import time
 from copy import deepcopy
 from pathlib import Path
@@ -20,6 +21,7 @@ from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 from .. import airport_resources
+from .. import updater
 from .. import updates
 from ..charts import pdfutil
 from ..charts.base import DEFAULT_HEADERS
@@ -340,6 +342,10 @@ def build_router(state):
     plan_weather = PlanWeatherClient(
         timeout_s=float(config.get("weather", {}).get("timeout_s", 12))
     )
+    update_manager = updater.UpdateManager(
+        config, restart_cb=state.get("request_restart")
+    )
+    state["update_manager"] = update_manager
 
     @router.get("/api/status")
     def status(request: Request):
@@ -366,7 +372,37 @@ def build_router(state):
 
     @router.get("/api/app/update")
     def app_update(force: bool = False):
-        return updates.check_update(config, force=force)
+        return update_manager.check(force=force)
+
+    @router.get("/api/app/update/status")
+    def app_update_status():
+        return update_manager.status()
+
+    @router.post("/api/app/update/start")
+    def app_update_start(request: Request):
+        client = request.client.host if request.client else ""
+        if client not in ("127.0.0.1", "::1", "localhost") and not client.startswith("127."):
+            raise HTTPException(status_code=403, detail="atualização só pelo próprio computador")
+        try:
+            return update_manager.start()
+        except updater.UpdateError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.post("/api/app/update/cancel")
+    def app_update_cancel():
+        return update_manager.cancel()
+
+    @router.post("/api/app/shutdown")
+    def app_shutdown(request: Request):
+        """Encerramento gracioso solicitado pelo launcher."""
+        token = state.get("control_token")
+        if token and request.headers.get("X-SimNav-Control") != token:
+            raise HTTPException(status_code=403, detail="token de controle inválido")
+        callback = state.get("request_restart")
+        if not callback:
+            raise HTTPException(status_code=409, detail="encerramento não disponível")
+        threading.Timer(0.25, callback).start()
+        return {"ok": True}
 
     @router.get("/api/telemetry")
     def telemetry_state():
@@ -1491,14 +1527,14 @@ def build_router(state):
             "aircraft": config["aircraft"],
             "telemetry": config["telemetry"],
             "navdata": config["navdata"],
+            "updates": config.get("updates", {}),
             "charts": config["charts"],
             "airports": config["airports"],
             "terrain": config.get("terrain", {}),
             "weather": config.get("weather", {}),
             "simbrief": config.get("simbrief", {}),
             "runways": config.get("runways", {}),
-            "map": config.get("map", {}),
-            "perfis": config.get("perfis", []),
+            "map": config.get("map", {}),            "perfis": config.get("perfis", []),
             "perfisCfg": config.get("perfisCfg", {}),
             "airac": config.get("airac", {}),
         }

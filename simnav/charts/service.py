@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from .. import paths
 from .base import CHART_TYPE_ORDER, Chart, ChartProvider, DEFAULT_HEADERS, extract_runway
 from .catalog import DEFAULT_PATH, SourceCatalog
 from .providers import (
@@ -239,6 +240,14 @@ def _explode(chart: Chart) -> List[Chart]:
     return expanded
 
 
+def _catalog_path(config):
+    """Caminho do catálogo: configurado pelo usuário ou o que acompanha o app."""
+    configured = str((config.get("charts") or {}).get("catalog_path") or "").strip()
+    if configured:
+        return configured
+    return str(paths.resource_path(DEFAULT_PATH))
+
+
 class ChartService:
     def __init__(self, config):
         self.config = config
@@ -247,9 +256,7 @@ class ChartService:
         self._cache: dict = {}
         self.providers: List[ChartProvider] = []
         self._build_providers()
-        self.catalog = SourceCatalog(
-            config.get("charts", {}).get("catalog_path", DEFAULT_PATH)
-        )
+        self.catalog = SourceCatalog(_catalog_path(config))
 
     def _build_providers(self):
         charts_cfg = self.config.get("charts", {})
@@ -299,9 +306,7 @@ class ChartService:
     def refresh(self, config=None):
         if config is not None:
             self.config = config
-            self.catalog = SourceCatalog(
-                config.get("charts", {}).get("catalog_path", DEFAULT_PATH)
-            )
+            self.catalog = SourceCatalog(_catalog_path(config))
             self.cache_seconds = float(config.get("charts", {}).get("cache_seconds", 600))
         self._cache.clear()
         self._build_providers()
