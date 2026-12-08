@@ -4392,8 +4392,10 @@ button.ferry-chip:hover { background: rgba(45,212,191,.18); border-color: rgba(4
 .cfg-update-release.is-new { border-color: rgba(45, 212, 191, .5); }
 .cfg-update-release__head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; color: var(--text); }
 .cfg-update-release__notes { margin: 6px 0 0; font-size: 10.5px; line-height: 1.45; color: var(--muted); white-space: pre-line; }
-.cfg-update-release__actions { display: flex; gap: 8px; margin-top: 9px; }
+.cfg-update-release__actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 9px; }
 .cfg-update-release__actions a.btn { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; text-decoration: none; }
+.cfg-update-progress { margin-top: 10px; height: 6px; border-radius: 999px; background: rgba(148, 163, 184, .22); overflow: hidden; }
+.cfg-update-progress__bar { height: 100%; width: 0; border-radius: 999px; background: var(--accent); transition: width .25s ease; }
 .cfg-linkbtn { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 10px; cursor: pointer; }
 .cfg-foot { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 12px; padding: 9px 24px; border-top: 1px solid var(--border); background: var(--panel); }
 .cfg-save-state { flex: 1 1 auto; font-size: 11px; color: var(--muted); }

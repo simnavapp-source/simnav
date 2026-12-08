@@ -93,12 +93,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "${{ github.ref_name }}"
-          $assets = @(
-            "build/release/latest.json",
-            "build/release/SimNav-*-win64.zip",
-            "build/release/SimNav-*-portable.zip",
-            "build/release/SimNav-*-Setup.exe"
-          )
+          $assets = @("build/release/latest.json")
+          $assets += Get-ChildItem "build/release" -Filter "SimNav-*-win64.zip" | ForEach-Object FullName
+          $assets += Get-ChildItem "build/release" -Filter "SimNav-*-portable.zip" | ForEach-Object FullName
+          $assets += Get-ChildItem "build/release" -Filter "SimNav-*-Setup.exe" | ForEach-Object FullName
           gh release create $tag $assets `
             --title "SimNav $tag" `
             --notes "Atualização publicada automaticamente." `

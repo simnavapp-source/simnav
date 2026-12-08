@@ -16000,6 +16000,48 @@ function setUpdateStatus(text, kind) {
   if (kind) st.classList.add("is-" + kind);
 }
 
+function renderUpdateRelease(info) {
+  const box = $("cfg-update-release");
+  if (!box || !info) return;
+  box.classList.remove("hidden");
+  box.classList.add("is-new");
+  box.innerHTML = "";
+  const head = document.createElement("div");
+  head.className = "cfg-update-release__head";
+  head.textContent = "SimNav v" + info.latest;
+  box.appendChild(head);
+  if (info.notes) {
+    const notes = document.createElement("p");
+    notes.className = "cfg-update-release__notes";
+    notes.textContent = info.notes;
+    box.appendChild(notes);
+  }
+  if (info.download_url) {
+    const actions = document.createElement("div");
+    actions.className = "cfg-update-release__actions";
+    const apply = document.createElement("button");
+    apply.className = "btn small primary";
+    apply.id = "cfg-update-apply";
+    apply.type = "button";
+    apply.textContent = "Atualizar agora";
+    apply.onclick = startAppUpdate;
+    actions.appendChild(apply);
+    const link = document.createElement("a");
+    link.className = "btn small";
+    link.href = info.download_url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "Baixar manualmente";
+    actions.appendChild(link);
+    box.appendChild(actions);
+  }
+  const progress = document.createElement("div");
+  progress.id = "cfg-update-progress";
+  progress.className = "cfg-update-progress hidden";
+  progress.innerHTML = '<div class="cfg-update-progress__bar" id="cfg-update-progress-bar"></div>';
+  box.appendChild(progress);
+}
+
 async function checkAppUpdate() {
   const btn = $("cfg-update-check");
   const box = $("cfg-update-release");
@@ -16022,35 +16064,121 @@ async function checkAppUpdate() {
       return;
     }
     setUpdateStatus(`Nova versão disponível: v${info.latest} (atual ${current}).`, "new");
-    if (!box) return;
-    box.classList.remove("hidden");
-    box.classList.add("is-new");
-    const head = document.createElement("div");
-    head.className = "cfg-update-release__head";
-    head.textContent = "SimNav v" + info.latest;
-    box.appendChild(head);
-    if (info.notes) {
-      const notes = document.createElement("p");
-      notes.className = "cfg-update-release__notes";
-      notes.textContent = info.notes;
-      box.appendChild(notes);
-    }
-    if (info.download_url) {
-      const actions = document.createElement("div");
-      actions.className = "cfg-update-release__actions";
-      const link = document.createElement("a");
-      link.className = "btn small primary";
-      link.href = info.download_url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = info.platform === "android" ? "Baixar APK" : "Baixar instalador";
-      actions.appendChild(link);
-      box.appendChild(actions);
-    }
+    renderUpdateRelease(info);
   } catch (e) {
     setUpdateStatus("Não foi possível verificar agora. Tente novamente.", "error");
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "Verificar atualizações"; }
+  }
+}
+
+let appUpdatePoll = null;
+
+function stopUpdatePolling() {
+  if (appUpdatePoll) {
+    clearInterval(appUpdatePoll);
+    appUpdatePoll = null;
+  }
+}
+
+function setUpdateProgress(status) {
+  const box = $("cfg-update-progress");
+  const bar = $("cfg-update-progress-bar");
+  if (!box || !bar) return;
+  const phase = status && status.phase;
+  if (!phase || phase === "idle" || phase === "ready" || phase === "error" || phase === "cancelled") {
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+  const pct = Math.max(0, Math.min(100, Number(status.progress) || 0));
+  bar.style.width = pct + "%";
+}
+
+function applyUpdateStatus(status) {
+  if (!status) return;
+  const phase = status.phase || "";
+  setUpdateProgress(status);
+  if (phase === "error") {
+    setUpdateStatus(status.error || "Não foi possível atualizar.", "error");
+    const btn = $("cfg-update-apply");
+    if (btn) { btn.disabled = false; btn.textContent = "Tentar novamente"; }
+    return;
+  }
+  if (phase === "cancelled") {
+    setUpdateStatus("Atualização cancelada.", "error");
+    return;
+  }
+  if (phase === "ready") {
+    setUpdateStatus(status.message || "Atualização preparada. Abra o SimNav novamente para aplicar.", "new");
+    return;
+  }
+  if (phase === "restarting") {
+    setUpdateStatus("Reiniciando o SimNav para aplicar a atualização…", "new");
+    return;
+  }
+  if (phase === "downloading" || phase === "extracting" || phase === "checking") {
+    const pct = Number(status.progress) || 0;
+    const label = status.message || "Baixando atualização…";
+    setUpdateStatus(pct > 0 && phase === "downloading" ? `${label} (${pct}%)` : label, "new");
+    const btn = $("cfg-update-apply");
+    if (btn) { btn.disabled = true; btn.textContent = "Atualizando…"; }
+  }
+}
+
+async function startAppUpdate() {
+  const btn = $("cfg-update-apply");
+  if (btn) { btn.disabled = true; btn.textContent = "Iniciando…"; }
+  stopUpdatePolling();
+  try {
+    await api("/api/app/update/start", { method: "POST" });
+    await pollAppUpdate();
+  } catch (e) {
+    setUpdateStatus("Não foi possível iniciar a atualização: " + (e.message || e), "error");
+    if (btn) { btn.disabled = false; btn.textContent = "Atualizar agora"; }
+  }
+}
+
+async function pollAppUpdate() {
+  stopUpdatePolling();
+  const tick = async () => {
+    try {
+      const status = await api("/api/app/update/status");
+      applyUpdateStatus(status);
+      if (status && (status.phase === "error" || status.phase === "cancelled" || status.phase === "ready")) {
+        stopUpdatePolling();
+      }
+    } catch (e) {
+      // Durante o reinício o servidor fica indisponível por alguns segundos.
+      stopUpdatePolling();
+      setUpdateStatus("Reiniciando o SimNav…", "new");
+    }
+  };
+  await tick();
+  if (!appUpdatePoll) appUpdatePoll = setInterval(tick, 700);
+}
+
+let updateAutoChecked = false;
+
+async function autoCheckAppUpdate() {
+  if (updateAutoChecked) return;
+  updateAutoChecked = true;
+  try {
+    const cfg = await api("/api/config");
+    if (cfg && cfg.updates && cfg.updates.check_on_start === false) return;
+  } catch (e) {
+    // sem configuração legível, segue com a verificação
+  }
+  try {
+    const info = await api("/api/app/update");
+    if (info && info.configured && info.update_available) {
+      appUpdateInfo = info;
+      setUpdateStatus(`Nova versão disponível: v${info.latest}. Abra Configurações → Atualizações para instalar.`, "new");
+      renderUpdateRelease(info);
+      showActionToast(`SimNav v${info.latest} disponível`, null, { duration: 4000 });
+    }
+  } catch (e) {
+    // verificação automática é silenciosa
   }
 }
 
@@ -16066,6 +16194,7 @@ function initActions() {
   if ($("cfg-discard")) $("cfg-discard").onclick = discardConfig;
   if ($("cfg-update-check")) $("cfg-update-check").onclick = checkAppUpdate;
   loadAppVersion();
+  if (typeof autoCheckAppUpdate === "function") setTimeout(autoCheckAppUpdate, 1500);
   if ($("cfg-perfis-link")) $("cfg-perfis-link").onclick = renderPerfisSheet;
   if ($("cfg-simbrief-id-btn")) $("cfg-simbrief-id-btn").onclick = openSimbriefIdDialog;
   if ($("cfg-airac-check")) $("cfg-airac-check").onclick = () => checkAirac(true);
