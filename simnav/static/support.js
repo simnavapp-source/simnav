@@ -7,7 +7,7 @@
      conversa aqui sem precisar abrir o Telegram. */
   var CHAT_BASE =
     (typeof window !== "undefined" && window.SIMNAV_CHAT_BASE) ||
-    "https://simnav-bot.onrender.com";
+    "https://simnav-bot-1ik4.onrender.com";
   var CHAT_STORAGE_KEY = "simnav_chat_conversation";
   var CHAT_POLL_MS = 5000;
   var FILE_LIMIT = 20 * 1024 * 1024;

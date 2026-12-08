@@ -7,7 +7,7 @@
   var AI_BASE =
     typeof window !== "undefined" && window.SIMNAV_AI_BASE !== undefined
       ? window.SIMNAV_AI_BASE
-      : "https://simnav-bot.onrender.com";
+      : "https://simnav-bot-1ik4.onrender.com";
   var ASK_TIMEOUT_MS = 70000;
   var SLOW_NOTICE_MS = 9000;
   var HELP_ICON = "assets/icons/ajuda.png";

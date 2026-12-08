@@ -103,7 +103,7 @@ Configuração do banco (produção):
 4. Sem `DATABASE_URL`, o bot usa SQLite em `recordings/support/chat.db` — bom
    para teste local; no Render free o disco é efêmero.
 
-O navegador fala com o backend em `https://simnav-bot.onrender.com` (constante
+O navegador fala com o backend em `https://simnav-bot-1ik4.onrender.com` (constante
 `CHAT_BASE` em `simnav/static/support.js`; pode ser sobrescrita por
 `window.SIMNAV_CHAT_BASE`).
 
@@ -257,7 +257,7 @@ O suporte humano continua separado: a conversa em **Configurações → Fale
 Conosco** é atendida pelo **Alex** e pela equipe.
 
 O app chama `POST /api/support/ask` no backend do Render
-(`https://simnav-bot.onrender.com`), que guarda a chave do Gemini — nenhuma chave
+(`https://simnav-bot-1ik4.onrender.com`), que guarda a chave do Gemini — nenhuma chave
 fica no aplicativo. Se o Render estiver indisponível, o app tenta o endpoint
 local (`/api/support/ask`) e, se falhar, oferece o suporte humano.
 
