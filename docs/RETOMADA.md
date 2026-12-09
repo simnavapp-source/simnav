@@ -15,8 +15,8 @@ em uma nova sessão. Não contém segredos: apenas onde eles ficam.
 
 ## App
 
-- Versão atual publicada: **0.1.8** (`SimNav-0.1.8-Setup.exe`), release assinada
-  em `https://github.com/simnavapp-source/simnav/releases/tag/v0.1.8`.
+- Versão atual publicada: **0.1.9** (`SimNav-0.1.9-Setup.exe`), release assinada
+  em `https://github.com/simnavapp-source/simnav/releases/tag/v0.1.9`.
 - Manifesto de atualização: `releases/latest/download/latest.json`.
 - URLs do bot usadas pelo app:
   - `simnav/static/support.js` → `CHAT_BASE = https://simnav-bot-1ik4.onrender.com`
@@ -112,6 +112,19 @@ não estão no GitHub.
 - TOC e TOD continuam visíveis na fita depois de ultrapassados, esmaecidos e
   com o texto "passou", em vez de sumirem de repente. Os marcadores do mapa
   continuam sendo removidos ao passar pelo ponto, como antes.
+
+### Novidades da 0.1.9
+
+- Glossário: a IA só é consultada quando o piloto escolhe. Antes, abrir o card
+  já disparava a consulta e deixava o botão "Explicar com a IA" sem função;
+  agora o card mostra a definição, o foco vai para os dois botões e nada sai
+  na rede até a escolha ("Explicar com a IA" ou "Pesquisar na web").
+- Nova categoria "Gíria de hangar" com 17 termos: manicaca, TACA/taquinha,
+  manivela, pano preto, voar no pau/braço, vaca, perna-de-pau, galinhar, céu
+  de brigadeiro, voar no bagaço, cheque/recheque, quebrar a asa, bater o ferro,
+  sopa, colado na raiz do capim e catrapo.
+- TACA está definido como **Táxi Aéreo Clandestino** (Resolução ANAC 472/2018),
+  não como sigla de treinamento.
 
 ### Novidades da 0.1.8
 

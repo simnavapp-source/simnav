@@ -37060,6 +37060,7 @@ const GLOSSARY_CATS = {
   ops: 'Operação / Regras',
   inst: 'Instrumentos / Unidades',
   comms: 'Comunicação',
+  giria: 'Gíria de hangar',
   simnav: 'SimNav',
 };
 
@@ -37526,6 +37527,25 @@ const GLOSSARY_ITEMS = [
   { cat:'ops', abbr:'WTC SUPER', term:'Esteira de turbulência - Super (J)', def:'Categoria de esteira de turbulência para o Airbus A380 (designador ICAO J/Super), com separações específicas.' },
   { cat:'ops', abbr:'ICAO', term:'International Civil Aviation Organization (ICAO)', def:'Organização da aviação civil internacional responsável por padrões e recomendações (Anexos), códigos de aeródromo, designadores e procedimentos harmonizados.' },
   { cat:'simnav', abbr:'BASE', term:'Base de navegação', def:'Fonte de dados AIRAC/navdata usada pelo SimNav. Pode vir do simulador/servidor local ou de pacote importado pelo usuário.' },
+  // Gírias de hangar. Definições curtas e sem inventar: quando o uso varia de
+  // região para região, o texto diz isso em vez de fixar um sentido único.
+  { cat:'giria', abbr:'', term:'Manicaca', def:'Piloto novato, ainda em formação, que não domina os procedimentos — usado de forma pejorativa. Também aparece grafado "manincaca".' },
+  { cat:'giria', abbr:'TACA', term:'Táxi Aéreo Clandestino', def:'Transporte remunerado de passageiros sem certificação ou autorização da ANAC (Resolução 472/2018). "Fazer um TACA" é voar de táxi-aéreo por fora; "o TACA cair na conta" é o dinheiro desse voo entrando.' },
+  { cat:'giria', abbr:'', term:'Taquinha', def:'Diminutivo de TACA. "Fazer um taquinha" é fazer um voo remunerado por fora, em geral curto e sem registro — dito em tom de brincadeira, mas a prática é infração.' },
+  { cat:'giria', abbr:'', term:'Manivela', def:'Piloto que comanda aos trancos, de mão rígida, sem suavidade nos comandos. Em alguns hangares também designa o acionamento manual (trem de pouso "na manivela").' },
+  { cat:'giria', abbr:'', term:'Pano preto', def:'Céu fechado e carregado, com tempo severo à vista — a camada escura que "fecha" a visão.' },
+  { cat:'giria', abbr:'', term:'Voar no pau / no braço', def:'Pilotar na mão, sem piloto automático. "Fui no braço até o topo" = subida toda manual.' },
+  { cat:'giria', abbr:'', term:'Vaca / dar uma vaca', def:'Saída de pista: o pouso (ou a decolagem) que termina fora da pista. "Deu uma vaca" = a aeronave saiu da pista.' },
+  { cat:'giria', abbr:'', term:'Perna-de-pau', def:'Piloto com pouca coordenação nos pedais: voa descoordenado, derrapando ou escorregando na curva.' },
+  { cat:'giria', abbr:'', term:'Galinha / galinhar', def:'Hesitar ou se assustar na aproximação ou na manobra. "Galinhou" = desistiu/arremeteu por medo, sem motivo técnico.' },
+  { cat:'giria', abbr:'', term:'Céu de brigadeiro', def:'Céu limpo, azul, com condições meteorológicas ideais — sem nuvens significativas.' },
+  { cat:'giria', abbr:'', term:'Voar no bagaço', def:'Voar com teto baixo e/ou visibilidade restrita, raspando nuvens e obstáculos.' },
+  { cat:'giria', abbr:'', term:'Cheque / recheque', def:'Cheque é o voo de exame prático (banca). Recheque é a repetição do exame depois de uma reprovação.' },
+  { cat:'giria', abbr:'', term:'Quebrar a asa', def:'Inclinar demais a aeronave na curva (excesso de bank), chegando perto do limite de ângulo.' },
+  { cat:'giria', abbr:'', term:'Bater o ferro / pousar chapado', def:'Pouso duro, sem flare: a aeronave "cai" na pista em vez de tocar suave.' },
+  { cat:'giria', abbr:'', term:'Sopa', def:'Nevoeiro denso ou nuvem espessa com visibilidade quase nula. "Entrou na sopa" = entrou na camada sem referência.' },
+  { cat:'giria', abbr:'', term:'Colado na raiz do capim', def:'Voar muito baixo, rente ao solo — em geral por causa de teto baixo ou visibilidade reduzida.' },
+  { cat:'giria', abbr:'', term:'Catrapo', def:'Aterrissagem brusca, de impacto. O piloto mantém o controle da aeronave — diferente de uma queda.' },
 ];
 
 const glossaryState = { cat: 'all', q: '' };
@@ -37580,7 +37600,7 @@ function glossaryRender() {
           '<span class="glossary-item__cat">' + escHtml(GLOSSARY_CATS[item.cat] || item.cat) + '</span>' +
         '</div>' +
         '<p class="glossary-item__def">' + escHtml(item.def) + '</p>' +
-        '<span class="glossary-item__more">Aprofundar com IA ' +
+        '<span class="glossary-item__more">Aprofundar ' +
           '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
           'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
           '<path d="M7 17 17 7M9 7h8v8"/></svg>' +
@@ -37591,9 +37611,9 @@ function glossaryRender() {
 }
 
 // ---------- Pesquisa avançada do glossário ----------
-// Um clique no card abre a definição completa e consulta a IA (Marina) com
-// conhecimento geral de aviação. Se a IA estiver indisponível, o usuário pode
-// abrir a pesquisa na web sem sair da mesma janela.
+// Um clique no card abre a definição completa e duas opções: explicar com a IA
+// (Marina) ou pesquisar na web. Nada é consultado sozinho — quem escolhe o
+// caminho é o piloto.
 let glossaryModalEls = null;
 let glossaryRequestSeq = 0;
 let glossaryCurrentItem = null;
@@ -37681,9 +37701,10 @@ function glossaryOpen(item) {
   document.documentElement.classList.add('glossary-modal-open');
   window.requestAnimationFrame(() => {
     els.overlay.classList.add('is-open');
-    els.close.focus();
+    // A consulta não sai sozinha: o piloto escolhe entre a IA e a web. O foco
+    // vai para o botão da IA, que é a ação mais provável.
+    els.ai.focus();
   });
-  glossaryExplain(item);
 }
 
 function glossaryClose() {

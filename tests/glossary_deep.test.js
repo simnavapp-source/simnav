@@ -35,4 +35,37 @@ ok(css.includes(".glossary-modal") && css.includes(".glossary-item__more") &&
   "estilo da pesquisa avançada do glossário ausente");
 ok(html.includes("glossary-list"), "lista do glossário ausente");
 
+// ---------- a IA só responde quando o piloto escolhe ----------
+function slice(startMark, endMark) {
+  const start = app.indexOf(startMark);
+  const end = app.indexOf(endMark, start + 1);
+  assert.ok(start >= 0 && end > start, `trecho não encontrado: ${startMark}`);
+  return app.slice(start, end);
+}
+const openFn = slice("function glossaryOpen(item)", "function glossaryClose()");
+ok(!openFn.includes("glossaryExplain("),
+  "abrir o card não pode consultar a IA sozinho; o piloto escolhe o caminho");
+ok(openFn.includes("els.ai.focus()"), "o foco precisa ir para a escolha da consulta");
+ok(app.includes("els.ai.addEventListener('click'") &&
+  app.includes("els.web.addEventListener('click'"),
+  "as duas opções de consulta precisam continuar ligadas");
+
+// ---------- gírias de hangar ----------
+ok(app.includes("giria: 'Gíria de hangar'"), "categoria de gíria ausente");
+ok(html.includes('data-gcat="giria"'), "filtro de gíria ausente no HTML");
+const girias = (app.match(/cat:'giria'/g) || []).length;
+ok(girias >= 17, `esperava ao menos 17 gírias, achei ${girias}`);
+for (const term of ["Manicaca", "Taquinha", "Manivela", "Pano preto",
+  "Perna-de-pau", "Céu de brigadeiro", "Voar no bagaço", "Quebrar a asa",
+  "Colado na raiz do capim", "Catrapo", "Sopa"]) {
+  ok(app.includes(`term:'${term}'`), `gíria ausente: ${term}`);
+}
+ok(app.includes("abbr:'TACA'") && app.includes("term:'Táxi Aéreo Clandestino'") &&
+  app.includes("Resolução 472/2018"),
+  "TACA precisa ser Táxi Aéreo Clandestino, com a norma da ANAC");
+ok(app.includes("term:'Voar no pau / no braço'") && app.includes("term:'Vaca / dar uma vaca'") &&
+  app.includes("term:'Galinha / galinhar'") && app.includes("term:'Bater o ferro / pousar chapado'") &&
+  app.includes("term:'Cheque / recheque'"),
+  "expressões compostas das gírias ausentes");
+
 console.log(`glossary_deep: ok (${checks} verificações)`);
