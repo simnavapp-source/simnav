@@ -15,8 +15,8 @@ em uma nova sessão. Não contém segredos: apenas onde eles ficam.
 
 ## App
 
-- Versão atual publicada: **0.1.7** (`SimNav-0.1.7-Setup.exe`), release assinada
-  em `https://github.com/simnavapp-source/simnav/releases/tag/v0.1.7`.
+- Versão atual publicada: **0.1.8** (`SimNav-0.1.8-Setup.exe`), release assinada
+  em `https://github.com/simnavapp-source/simnav/releases/tag/v0.1.8`.
 - Manifesto de atualização: `releases/latest/download/latest.json`.
 - URLs do bot usadas pelo app:
   - `simnav/static/support.js` → `CHAT_BASE = https://simnav-bot-1ik4.onrender.com`
@@ -112,6 +112,20 @@ não estão no GitHub.
 - TOC e TOD continuam visíveis na fita depois de ultrapassados, esmaecidos e
   com o texto "passou", em vez de sumirem de repente. Os marcadores do mapa
   continuam sendo removidos ao passar pelo ponto, como antes.
+
+### Novidades da 0.1.8
+
+- Desenho da pista na Pesquisar agora usa textura de pavimento: asfalto,
+  concreto, pavimentado, cascalho, grama, terra, areia, água, neve/gelo e
+  material artificial. Pista de areia/neve usa número escuro para continuar
+  legível.
+- Os 571 códigos de superfície do OurAirports passam por um agrupamento
+  canônico, então `GRVL`, `GRAVEL` e `GVL` ficam iguais e o rótulo vira
+  "cascalho" em vez de aparecer cru. Código desconhecido (8% da base, em geral
+  vazio ou uma letra solta) mantém o preenchimento sólido de antes.
+- Texturas normalizadas em 512 px (710 KB no total) por
+  `build/import_surface_textures.py`; manifesto em
+  `simnav/static/assets/surfaces/surface-textures.json`.
 
 ### Novidades da 0.1.7
 

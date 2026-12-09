@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "size": 512,
+  "tile": 256,
+  "generated": "2026-12-09",
+  "source": "texturas 1024 px normalizadas por luminância",
+  "groups": {
+    "asphalt": {
+      "file": "surface-asphalt.webp",
+      "label": "asfalto",
+      "ink": "claro",
+      "target_lum": 85,
+      "lum": 85.0,
+      "bytes": 96652,
+      "sha256": "d4618890fa8e3f8a7e816c6e1a03aa59361542107e465d3426b6458dc7b75d4c"
+    },
+    "concrete": {
+      "file": "surface-concrete.webp",
+      "label": "cimento",
+      "ink": "claro",
+      "target_lum": 105,
+      "lum": 105.0,
+      "bytes": 36654,
+      "sha256": "ea646b0609f03b6a8b1b0cb8a40ee1db8c6a1fc138f3584070f0192d2c705fbd"
+    },
+    "dirt": {
+      "file": "surface-dirt.webp",
+      "label": "terra",
+      "ink": "claro",
+      "target_lum": 105,
+      "lum": 105.2,
+      "bytes": 61792,
+      "sha256": "9f76daabe86639576e6f8e8cc3b0e6413dff082f4f80b3b3f2616c8eaf2f6437"
+    },
+    "grass": {
+      "file": "surface-grass.webp",
+      "label": "grama",
+      "ink": "claro",
+      "target_lum": 90,
+      "lum": 90.0,
+      "bytes": 120990,
+      "sha256": "3aa30c536a159e6b594a389b3b6e3bc91bf4f2fb4795b6c1e3fdaf68317458f1"
+    },
+    "gravel": {
+      "file": "surface-gravel.webp",
+      "label": "cascalho",
+      "ink": "claro",
+      "target_lum": 110,
+      "lum": 110.0,
+      "bytes": 126042,
+      "sha256": "0f8d66e05c44d43c75059c29c0b792c12d02d95273e104e32f6ca0552f1c59c5"
+    },
+    "other": {
+      "file": "surface-other.webp",
+      "label": "outro",
+      "ink": "claro",
+      "target_lum": 100,
+      "lum": 100.0,
+      "bytes": 98984,
+      "sha256": "5686cec1384f659feb8a62de309f097c29f78ea0b0fe326aa6322c8c84f2057a"
+    },
+    "paved": {
+      "file": "surface-paved.webp",
+      "label": "pavimentada",
+      "ink": "claro",
+      "target_lum": 105,
+      "lum": 105.0,
+      "bytes": 98656,
+      "sha256": "bd4e62411c52546bef7036a7c16948a9941ec65841603f77fe4f25568ba0850e"
+    },
+    "sand": {
+      "file": "surface-sand.webp",
+      "label": "areia",
+      "ink": "escuro",
+      "target_lum": 125,
+      "lum": 125.0,
+      "bytes": 40194,
+      "sha256": "d6df1e38642363b99422a09ad08b28959a0e6f4cb6d86933e5510909ce27c942"
+    },
+    "snow": {
+      "file": "surface-snow.webp",
+      "label": "neve/gelo",
+      "ink": "escuro",
+      "target_lum": 165,
+      "lum": 165.0,
+      "bytes": 24574,
+      "sha256": "fdd292dd6d9856014181673049847cae950df0c779ea6d09af1e5af191a600fb"
+    },
+    "water": {
+      "file": "surface-water.webp",
+      "label": "água",
+      "ink": "claro",
+      "target_lum": 80,
+      "lum": 80.0,
+      "bytes": 22972,
+      "sha256": "a387bdb291dcf0a0550b9a7d25ac5e606c066c2e94af4f52d732d3a72b6b9bd5"
+    }
+  }
+}

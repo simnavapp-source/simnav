@@ -9720,10 +9720,57 @@ const RUNWAY_SURFACE_LABELS = {
   WATER: "água", OTHER: "outro",
 };
 
+// A base do OurAirports traz mais de 500 grafias para o mesmo material
+// ("ASPH-G", "GRVL", "TURF-G", "CONC"...). Antes de escolher a textura e o
+// rótulo, o código cru passa por um agrupamento canônico. Código que não casa
+// com nada continua sem textura, no preenchimento sólido de antes.
+const RUNWAY_SURFACE_GROUPS = {
+  asphalt: { label: "asfalto", ink: "claro" },
+  concrete: { label: "cimento", ink: "claro" },
+  paved: { label: "pavimentada", ink: "claro" },
+  gravel: { label: "cascalho", ink: "claro" },
+  grass: { label: "grama", ink: "claro" },
+  dirt: { label: "terra", ink: "claro" },
+  sand: { label: "areia", ink: "escuro" },
+  water: { label: "água", ink: "claro" },
+  snow: { label: "neve/gelo", ink: "escuro" },
+  other: { label: "outro", ink: "claro" },
+};
+
+// Ordem importa: piso duro vem primeiro ("ASPH-TURF" e "ASPH/ CONC" são
+// pistas pavimentadas). Depois o material solto, e "TURF-GRVL" fica grama.
+// Só caem em "outro" as superfícies artificiais conhecidas (placa metálica,
+// madeira, telhado); código ilegível fica sem textura.
+const RUNWAY_SURFACE_RULES = [
+  ["water", /WATER|WAT\b|LAKE|SEA\b|RIVER|AGUA/],
+  ["snow", /SNOW|SNO\b|ICE\b|GELO|NEVE|FROZEN/],
+  ["asphalt", /\bASPH|ASPHALT|ASFALT|\bASP\b|BITUM|\bBIT\b|TARMAC|MACADAM|\bMAC\b|CHIP|SEAL/],
+  ["concrete", /\bCONC|\bCON\b|CONCRETE|CIMENTO|CEMENT|\bCEM\b/],
+  ["paved", /\bPAVE|\bPAV\b|PAVEMENT|\bHARD\b/],
+  ["grass", /GRASS|GRS\b|TURF|SOD\b|GRAMA|LAWN|GRAS/],
+  ["gravel", /GRAVEL|GRVL|GVL|GRV\b|GRAV|GRE\b|LATERIT|CASCALHO|CRUSH|CALICHE|PIEDRA|CALC/],
+  ["sand", /SAND|SAN\b|AREIA/],
+  ["dirt", /DIRT|EARTH|SOIL|CLAY|CLA\b|MURRAM|SAIBRO|PICARRA|PIÇARRA|GROUND|GRD\b|TERRA|SILT|MUD/],
+];
+const RUNWAY_SURFACE_ARTIFICIAL = /MATS|PSP|METAL|MET\b|ALUM|WOOD|ROOF|STEEL|DECK|BRICK|CORAL/;
+const RUNWAY_SURFACE_UNKNOWN = /^(UNK|UNKNOWN|TBD|TER|UNP|UNPAVED|UNSEALED|PEM|PER|COP|PAD|COM|TRTD|NA)$/;
+
+function runwaySurfaceGroup(surface) {
+  const code = String(surface || "").trim().toUpperCase();
+  if (!code || code.length === 1 || RUNWAY_SURFACE_UNKNOWN.test(code)) return "";
+  for (const [group, pattern] of RUNWAY_SURFACE_RULES) {
+    if (pattern.test(code)) return group;
+  }
+  return RUNWAY_SURFACE_ARTIFICIAL.test(code) ? "other" : "";
+}
+
 function airportSurfaceLabel(surface) {
   const code = String(surface || "").trim().toUpperCase();
   if (!code) return "--";
-  return RUNWAY_SURFACE_LABELS[code] || code.toLowerCase();
+  if (RUNWAY_SURFACE_LABELS[code]) return RUNWAY_SURFACE_LABELS[code];
+  const group = runwaySurfaceGroup(code);
+  if (group) return RUNWAY_SURFACE_GROUPS[group].label;
+  return code.toLowerCase();
 }
 
 function airportTrueHeading(value) {
@@ -9769,32 +9816,44 @@ function airportRunwayDiagram(runways) {
     String(r.le_ident || "").toUpperCase() && String(r.he_ident || "").toUpperCase() && Number(r.length_ft) > 0);
   if (!usable.length) return "";
   const W = 420, Y1 = 10, Y2 = 58, H = Y2 + Y1, MID = (Y1 + Y2) / 2;
-  const items = usable.map((r) => {
+  const items = usable.map((r, index) => {
     const le = String(r.le_ident || "").toUpperCase();
     const he = String(r.he_ident || "").toUpperCase();
     const len = Math.round(Number(r.length_ft));
     const wid = r.width_ft != null && isFinite(Number(r.width_ft)) ? Math.round(Number(r.width_ft)) : null;
     const dims = `${fmt(len, 0)} x ${wid ? fmt(wid, 0) : "?"} ft`;
     const closed = airportRunwayClosed(r.closed);
-    const surfaceRaw = String(r.surface || "").toUpperCase();
-    const fill = /GRASS|GRV|TURF/.test(surfaceRaw) ? "#2f5d3a"
-      : /WATER/.test(surfaceRaw) ? "#1e4f73" : "#374151";
+    const group = runwaySurfaceGroup(r.surface);
+    // Código vazio ou ilegível mantém o preenchimento sólido de antes. A
+    // textura cobre a faixa e a tinta acompanha o brilho do material: areia e
+    // neve são claras e pedem número escuro para continuar legível.
+    const textureId = group ? `surface-${group}-${index}` : "";
+    const fill = textureId ? `url(#${textureId})` : "#374151";
+    const dark = group ? RUNWAY_SURFACE_GROUPS[group].ink === "escuro" : false;
+    const ink = dark
+      ? { main: "#0b1220", soft: "#1e293b", mag: "#065f46", stripe: "#0f172a", center: "#1f2937" }
+      : { main: "#f8fafc", soft: "#cbd5e1", mag: "#a7f3d0", stripe: "#f1f5f9", center: "#e5e7eb" };
+    const defs = textureId
+      ? `<defs><pattern id="${textureId}" patternUnits="userSpaceOnUse" width="256" height="256"` +
+        ` patternTransform="translate(${(index * 61) % 256} ${(index * 37) % 152})">` +
+        `<image href="assets/surfaces/surface-${group}.webp" width="256" height="256" preserveAspectRatio="xMidYMid slice"/></pattern></defs>`
+      : "";
     const stripes = [0, 1, 2, 3, 4, 5].map((i) => {
       const sy = Y1 + 5 + i * 7;
-      return `<rect x="10" y="${sy}" width="30" height="3" fill="#f1f5f9" opacity=".92"/>` +
-             `<rect x="${W - 40}" y="${sy}" width="30" height="3" fill="#f1f5f9" opacity=".92"/>`;
+      return `<rect x="10" y="${sy}" width="30" height="3" fill="${ink.stripe}" opacity=".92"/>` +
+             `<rect x="${W - 40}" y="${sy}" width="30" height="3" fill="${ink.stripe}" opacity=".92"/>`;
     }).join("");
-    const centerline = `<line x1="76" y1="${MID}" x2="${W - 76}" y2="${MID}" stroke="#e5e7eb" stroke-width="1.6" stroke-dasharray="9 8" opacity=".8"/>`;
+    const centerline = `<line x1="76" y1="${MID}" x2="${W - 76}" y2="${MID}" stroke="${ink.center}" stroke-width="1.6" stroke-dasharray="9 8" opacity=".8"/>`;
     const number = (ident, x) =>
-      `<text transform="translate(${x} ${MID}) rotate(-90)" text-anchor="middle" font-size="13" font-weight="800" fill="#f8fafc" font-family="system-ui, sans-serif">${escHtml(ident)}</text>`;
-    const dimText = `<text x="${W / 2}" y="${MID - 3}" text-anchor="middle" font-size="12" font-weight="700" fill="#f8fafc" font-family="system-ui, sans-serif">${escHtml(dims)}</text>`;
-    const surfText = `<text x="${W / 2}" y="${MID + 14}" text-anchor="middle" font-size="9" fill="#cbd5e1" font-family="system-ui, sans-serif">${escHtml(airportSurfaceLabel(r.surface))}${closed ? " · FECHADA" : ""}</text>`;
+      `<text transform="translate(${x} ${MID}) rotate(-90)" text-anchor="middle" font-size="13" font-weight="800" fill="${ink.main}" font-family="system-ui, sans-serif">${escHtml(ident)}</text>`;
+    const dimText = `<text x="${W / 2}" y="${MID - 3}" text-anchor="middle" font-size="12" font-weight="700" fill="${ink.main}" font-family="system-ui, sans-serif">${escHtml(dims)}</text>`;
+    const surfText = `<text x="${W / 2}" y="${MID + 14}" text-anchor="middle" font-size="9" fill="${ink.soft}" font-family="system-ui, sans-serif">${escHtml(airportSurfaceLabel(r.surface))}${closed ? " · FECHADA" : ""}</text>`;
     const magEnds = [airportMagHeading(r.le_heading_degM), airportMagHeading(r.he_heading_degM)].filter(Boolean);
     const magText = magEnds.length
-      ? `<text x="${W / 2}" y="${MID + 26}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#a7f3d0" font-family="system-ui, sans-serif">proa ${escHtml(magEnds.join(" / "))}</text>`
+      ? `<text x="${W / 2}" y="${MID + 26}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${ink.mag}" font-family="system-ui, sans-serif">proa ${escHtml(magEnds.join(" / "))}</text>`
       : "";
     const svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Pista ${escHtml(le)}/${escHtml(he)} · ${escHtml(dims)}${magEnds.length ? " · proa magnética " + escHtml(magEnds.join(" / ")) : ""}">` +
-      `<rect x="6" y="${Y1}" width="${W - 12}" height="${Y2 - Y1}" rx="6" fill="${fill}" stroke="#64748b" stroke-width="1.3"${closed ? ' stroke-dasharray="8 5" opacity=".55"' : ""}/>` +
+      `${defs}<rect x="6" y="${Y1}" width="${W - 12}" height="${Y2 - Y1}" rx="6" fill="${fill}" stroke="#64748b" stroke-width="1.3"${closed ? ' stroke-dasharray="8 5" opacity=".55"' : ""}/>` +
       centerline + stripes + number(le, 54) + number(he, W - 54) + dimText + surfText + magText + `</svg>`;
     return `<div class="ap-rw-item" data-le="${escHtml(le)}" data-he="${escHtml(he)}"${closed ? ' data-closed="1"' : ""}>${svg}</div>`;
   }).join("");
