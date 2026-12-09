@@ -1,0 +1,109 @@
+# Retomada do SimNav — estado em 2026-12-09
+
+Documento de passagem para continuar o trabalho depois de formatar o Windows ou
+em uma nova sessão. Não contém segredos: apenas onde eles ficam.
+
+## Contas
+
+- GitHub: `simnavapp-source`
+  - App (público): https://github.com/simnavapp-source/simnav
+  - Bot (privado): https://github.com/simnavapp-source/simnav-bot
+- Render: conta criada com o GitHub `simnavapp-source` (e-mail `simnav.app@gmail.com`)
+  - Bot: https://simnav-bot-1ik4.onrender.com
+- Conta antiga: GitHub `maiquelbruno` (repositórios apagados) e Render antigo
+  (serviço `simnav-bot.onrender.com` **suspenso**; `spectra-bank-bot` intacto).
+
+## App
+
+- Versão atual publicada: **0.1.1** (`SimNav-0.1.1-Setup.exe`).
+- Versão em preparação: **0.1.2** (ainda não publicada).
+- Manifesto de atualização: `releases/latest/download/latest.json`.
+- URLs do bot usadas pelo app:
+  - `simnav/static/support.js` → `CHAT_BASE = https://simnav-bot-1ik4.onrender.com`
+  - `simnav/static/help.js` → `AI_BASE = https://simnav-bot-1ik4.onrender.com`
+- Instalação no piloto: `%LOCALAPPDATA%\Programs\SimNav` (dados em `%LOCALAPPDATA%\SimNav`).
+- Rodar a partir do código:
+  ```
+  start.bat            # servidor + navegador (desenvolvimento)
+  start-launcher.bat   # janela desktop (pywebview/WebView2)
+  ```
+
+## Bot
+
+- Blueprint: `render.yaml` no repositório.
+- Variáveis no Render: `SIMNAV_TELEGRAM_BOT_TOKEN`, `SIMNAV_GEMINI_API_KEY`,
+  `DATABASE_URL` (Aiven), `OBJECT_STORAGE_*`, `SIMNAV_WEBHOOK_SECRET`,
+  `SIMNAV_SUPPORT_CHAT_ID`.
+- Telegram: bot `@simnav_bot`; grupo de suporte "SimNav Suporte".
+- Webhook: `https://simnav-bot-1ik4.onrender.com/telegram`.
+- Clone local usado antes: `E:\Projetos\simnav-bot`.
+
+## Arquivos que só existem nesta máquina (backup obrigatório)
+
+| Arquivo | Por quê |
+| --- | --- |
+| `E:\Projetos\simnav\build\keys\private.b64` | Assinatura Ed25519 das atualizações. **Sem ela não há release que o app instalado aceite.** |
+| `E:\Projetos\simnav\build\keys\public.b64` | Par público usado na validação. |
+| `E:\Projetos\simnav\config.local.json` | Chave local da REDEMET. |
+| `E:\Projetos\simnav\config.json` | Preferências locais do app. |
+| `C:\Users\maiqu\.local\share\opencode` | Banco/sessões do OpenCode (opcional; ver nota abaixo). |
+| `C:\Users\maiqu\.config\opencode` | Configuração do OpenCode. |
+
+`build/keys/` e `config.local.json` são ignorados pelo Git (`.gitignore`), então
+não estão no GitHub.
+
+## Alterações ainda não publicadas (em 2026-12-09)
+
+- Logo transparente (`logo-simnav.png`) vinda de `E:\Arquivos SimNav\Logo\logo_transparente.png`.
+- Logo otimizada para relatórios: `logo-simnav-sm.png`.
+- Avatares de Alex/Marina no cabeçalho das janelas: 60px → 88px.
+- Relatório do FDR com logo no cabeçalho, sem marca d'água (`ARTIFACTS_VERSION = 9`).
+- Planejamento de traslado e ficha de aeronave com logo.
+- Impressão de OFP/traslado/ficha movida para um iframe interno
+  (`simnavPrintHtml`), corrigindo o erro do Windows
+  "não há um app para abrir este link" causado por `window.open("")`.
+- Route Finder abre via página local `/api/routefinder/open`, que envia o
+  formulário preenchido ao ASALaS.
+- Testes ajustados: `tests/ofp_print.test.js`, `tests/ferry_ui.test.js`,
+  `tests/profile_simbrief.test.js`.
+
+### Novidades da 0.1.2
+
+- Botão "Copiar diagnóstico" removido do rodapé do plano de voo.
+- Vento do HUD e do indicador do mapa agora usam a mesma direção magnética;
+  o rótulo do indicador ficou centralizado com a seta.
+- Foto de Alex/Marina amplia ao clique (cabeçalho e bolhas), como no WhatsApp
+  (`simnav/static/avatar-zoom.js`).
+- Glossário com pesquisa avançada: o card abre a definição completa, consulta
+  a IA (Marina) e oferece "Pesquisar na web" como alternativa.
+- Seletor de mapa básico reduzido a OpenStreetMap e OpenTopoMap; temas escuros
+  e satélite não aparecem mais na lista (as cartas AISWEB/FAA/Europa continuam).
+
+## Próximos passos
+
+1. Publicar o bot com o endpoint `/api/glossary/explain` (push no
+   `simnavapp-source/simnav-bot`; o Render redeploya).
+2. Testar no app: glossário (IA e web), zoom dos avatares, impressão (OFP,
+   traslado, ficha) e Route Finder.
+3. Gerar e publicar a release assinada `0.1.2` (ver `docs/ATUALIZACOES.md`).
+4. Apagar o serviço suspenso antigo no Render.
+5. Se o erro de instalação do Windows voltar, tratar separadamente.
+
+## Como retomar depois de formatar
+
+1. Instalar Python 3.12 + Git + (para buildar) Inno Setup e `gh`.
+2. Clonar os dois repositórios.
+3. Restaurar `build/keys/private.b64`, `build/keys/public.b64` e `config.local.json`.
+4. No app: `python -m pip install -r requirements.txt` e
+   `python -m pip install -r requirements-launcher.txt`; rodar `start-launcher.bat`.
+5. `gh auth login` na conta `simnavapp-source` para publicar releases.
+6. Recriar/confirmar as variáveis no Render (os valores ficam no painel do Render,
+   não neste documento).
+
+### Sobre a sessão do OpenCode
+
+A conversa fica em `C:\Users\maiqu\.local\share\opencode` (`opencode.db` + WAL).
+Copiar essa pasta preserva o histórico, mas a restauração depende da mesma versão
+do OpenCode. O caminho mais seguro é manter este documento e os repositórios:
+o trabalho real (código, releases, bot e Render) está no GitHub/Render, não na
+conversa.

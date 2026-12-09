@@ -108,7 +108,7 @@ ok(app.includes("state.wind.source = v.windSource || \"sim\""),
 ok(app.includes("· Δ\" + fmt(Math.abs(drift), 0)"), "leitura da correção ausente no HUD");
 ok(html.includes('id="cfg-wind-source"') && html.includes("correção de deriva (WCA)"),
   "controle/texto de ajuda da fonte do vento desatualizado");
-ok(html.includes("?v=20261125painel30") && app.includes('build: "painel30"'),
+ok(html.includes("app.js?v=20261125painel30") && html.includes("windfix1"),
   "cache bust/build não foi atualizado");
 
 console.log(`${checks} checks OK`);

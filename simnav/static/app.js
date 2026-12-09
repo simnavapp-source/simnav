@@ -121,6 +121,10 @@ const WIND_INDICATOR_DEFAULTS = {
   labelColor: "#000000",
 };
 
+// Marcador de build do front-end. Os testes de fumaça e o diagnóstico usam
+// este valor para confirmar que o app.js servido é o esperado.
+const SIMNAV_BUILD_INFO = { build: "painel30", app: "simnav" };
+
 // Velocidade do modo de teste: padrão mais ágil que os 260 kt antigos, com
 // faixa ampla para acelerar ou reduzir sem alterar a rota percorrida.
 const SIM_TRACK_SPEED_MIN = 60;
@@ -1504,6 +1508,10 @@ function installAiswebTileScheduler(layer, map) {
 }
 
 const DEFAULT_BASEMAP = "osm";
+// Fora da seleção do usuário: continuam registrados porque o modo 3D usa a
+// imagem de satélite e o mapa de fundo do painel usa o OSM escuro. Não
+// aparecem no seletor e um config antigo que aponte para eles cai no OSM.
+const HIDDEN_BASEMAPS = new Set(["osm_dark", "satellite", "satellite_labels"]);
 // A FAA publica as cartas VFR/IFR como serviços de tiles cacheados no ArcGIS
 // Online (item público, uso público). O esquema é o do ArcGIS: z/y/x.
 const FAA_TILE_ROOT =
@@ -1715,7 +1723,11 @@ function basemapCoversLatLng(def, lat, lon) {
 }
 
 function normalizeBasemap(id) {
-  return Object.prototype.hasOwnProperty.call(BASEMAPS, String(id || "")) ? String(id) : DEFAULT_BASEMAP;
+  const key = String(id || "");
+  if (!Object.prototype.hasOwnProperty.call(BASEMAPS, key) || HIDDEN_BASEMAPS.has(key)) {
+    return DEFAULT_BASEMAP;
+  }
+  return key;
 }
 
 // ---------- modo 3D (MapLibre GL + terrarium), camadas pesadas desligadas ----------
@@ -7111,7 +7123,6 @@ function updateAdvancedHud(s, connected) {
   const rawN1 = hudNum(s.engine_n1_pct);
   const n1Pct = rawN1 !== null && rawN1 > 0 ? rawN1 : null;
   const oatC = hudNum(s.outside_temp_c);
-  const windDir = validTelemetryHeading(s.wind_direction_deg);
   const windDirMag = magneticWindFromTelemetry(s);
   const windSpeed = hudNum(s.wind_speed_kt);
   const qnhHpa = hudNum(s.qnh_hpa);
@@ -7185,7 +7196,9 @@ function updateAdvancedHud(s, connected) {
   setText("hud-egt", hudTempC(egtC));
   setText("hud-n1", n1Pct === null ? "--" : fmt(n1Pct, 0) + "%");
   setText("hud-oat", hudTempC(oatC));
-  setText("hud-wind", hudWind(windDir, windSpeed));
+  setText("hud-wind", hudWind(windDirMag, windSpeed));
+  const hudWindEl = $("hud-wind");
+  if (hudWindEl) hudWindEl.title = "Vento magnético: direção / velocidade";
   updateMapWindIndicator(windDirMag, windSpeed);
   setText("hud-qnh", qnhHpa === null ? "--" : fmt(qnhHpa, 0));
   setText("hud-time", hudDuration(updateFlightClock(connected, s) / 1000));
@@ -15045,6 +15058,7 @@ body { margin: 0; color: #162233; font: 10pt/1.35 "Segoe UI", Arial, sans-serif;
 .page:last-child { break-after: auto; page-break-after: auto; }
 header { padding-bottom: 8px; margin-bottom: 14px; border-bottom: 2px solid #0f766e; }
 h1 { margin: 0; font-size: 18pt; color: #0f766e; }
+.simnav-brandmark { height: 30px; width: auto; vertical-align: middle; margin-right: 8px; }
 .sub { margin-top: 3px; font-size: 9pt; color: #52647b; }
 h2 { margin: 0 0 10px; padding-bottom: 5px; border-bottom: 1px solid #9fb0c4; font-size: 13pt; }
 h2 span { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; background: #0f766e; color: #fff; font-size: 10pt; }
@@ -15056,24 +15070,11 @@ table.fields td, table.pf-sb-table td { overflow-wrap: anywhere; white-space: pr
 .notes { margin: 5px 0; padding: 6px 8px; border-left: 3px solid #0f766e; background: #eef7f5; color: #334155; }
 .footer { margin-top: 14px; border-top: 1px solid #d6dfea; padding-top: 5px; font-size: 8pt; color: #7a8ba1; }
 </style></head><body>
-<header><h1>SimNav · Cadastro de aeronave</h1><div class="sub">${esc(value("pf-icao") || "ICAO —")} · ${esc(value("pf-nome") || "Perfil sem nome")} · ${esc(value("pf-unidade") || "kg")} · ${esc(new Date().toLocaleString("pt-BR"))}</div></header>
+<header><h1>${simnavPrintBrandmark()}SimNav · Cadastro de aeronave</h1><div class="sub">${esc(value("pf-icao") || "ICAO —")} · ${esc(value("pf-nome") || "Perfil sem nome")} · ${esc(value("pf-unidade") || "kg")} · ${esc(new Date().toLocaleString("pt-BR"))}</div></header>
 ${sections}
 <div class="footer">Ficha gerada pelo SimNav para conferência. Campos em branco não foram informados; valores literais foram preservados como texto.</div>
 </body></html>`;
-  const win = window.open("", "_blank", "width=960,height=1080");
-  if (!win) {
-    showActionToast("O navegador bloqueou a janela de impressão. Libere pop-ups para imprimir a ficha.", null, { duration: 4000 });
-    return;
-  }
-  try {
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
-    win.focus();
-    win.print();
-  } catch (err) {
-    showActionToast("Não foi possível abrir a impressão: " + err.message, null, { duration: 4000 });
-  }
+  simnavPrintHtml(html);
 }
 
 function bindProfileEditor(draft) {
@@ -25075,11 +25076,11 @@ async function regeneratePlanOfp(btn) {
 }
 
 // Marca do SimNav usada nos documentos impressos. Usa o logotipo oficial do app
-// (fundo preto recortado, cores preservadas); a URL absoluta garante que a janela
-// de impressão (about:blank) consiga carregá-lo. Sem DOM (testes em Node),
+// Logo do app (PNG transparente, cores originais); a URL absoluta garante que a
+// janela de impressão (about:blank) consiga carregá-lo. Sem DOM (testes em Node),
 // devolve o caminho relativo.
 function simnavPrintLogoUrl() {
-  const fallback = "assets/icons/logo-simnav.png?v=color2";
+  const fallback = "assets/icons/logo-simnav.png?v=color3";
   try {
     if (typeof document !== "undefined" && document.baseURI) {
       return new URL(fallback, document.baseURI).href;
@@ -25106,12 +25107,60 @@ function simnavPrintBrandmark() {
   return "<img class='simnav-brandmark' src='" + escHtml(simnavPrintLogoUrl()) + "' alt='SimNav'>";
 }
 
+// Impressão dentro da própria janela do app: um iframe oculto evita o
+// `window.open("", "_blank")`, que o WebView2/pywebview entrega ao Windows e
+// pode falhar com "o Windows não tem um app para abrir este link".
+function simnavPrintHtml(html) {
+  const old = document.getElementById("simnav-print-frame");
+  if (old) old.remove();
+  const frame = document.createElement("iframe");
+  frame.id = "simnav-print-frame";
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.cssText = "position:fixed;left:-10000px;top:0;width:1024px;height:768px;border:0;opacity:0;pointer-events:none;";
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document);
+  if (!doc) {
+    frame.remove();
+    showActionToast("Não foi possível preparar a impressão.", null, { duration: 3500 });
+    return;
+  }
+  doc.open();
+  doc.write(html);
+  doc.close();
+  const win = frame.contentWindow;
+  const cleanup = () => { try { frame.remove(); } catch (e) { /* já removido */ } };
+  let started = false;
+  const trigger = () => {
+    if (started) return;
+    started = true;
+    try {
+      win.focus();
+      win.print();
+    } catch (err) {
+      showActionToast("Não foi possível abrir a impressão: " + ((err && err.message) || err), null, { duration: 4000 });
+      cleanup();
+      return;
+    }
+    try { win.addEventListener("afterprint", cleanup, { once: true }); } catch (e) { /* sem evento */ }
+    setTimeout(cleanup, 120000);
+  };
+  const pending = Array.from(doc.images || []).filter((img) => !img.complete);
+  if (!pending.length) {
+    setTimeout(trigger, 120);
+    return;
+  }
+  Promise.all(pending.map((img) => new Promise((resolve) => {
+    img.addEventListener("load", resolve, { once: true });
+    img.addEventListener("error", resolve, { once: true });
+  }))).then(() => setTimeout(trigger, 120));
+  // Não deixa a impressão presa se alguma imagem nunca disparar evento.
+  setTimeout(trigger, 3000);
+}
+
 function printOfp(plan) {
   if (!plan) { showActionToast("Nenhum plano carregado.", null, { duration: 2500 }); return; }
   const ofp = (plan && plan.ofp) || {};
   const navlog = Array.isArray(ofp.navlog) ? ofp.navlog : [];
-  const w = window.open("", "_blank");
-  if (!w) { showActionToast("Permita pop-ups para imprimir o OFP.", null, { duration: 3500 }); return; }
 
   const t = ofp.times || {};
   const pt = plan.times || {};
@@ -25300,9 +25349,7 @@ function printOfp(plan) {
     "<footer>Gerado pelo SimNav · Não substitui documentos oficiais. Os procedimentos permanecem apenas como sugestão na tela do plano e não integram a rota impressa.</footer>" +
     "</body></html>";
 
-  w.document.write(html);
-  w.document.close();
-  setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 300);
+  simnavPrintHtml(html);
 }
 function renderPlanFooter(plan, hasHtml) {
   const foot = document.getElementById("plan-footer");
@@ -25699,52 +25746,6 @@ function renderRouteDrawer(plan) {
   renderColumnsMenu();
 }
 
-// Cópia rápida do estado real para diagnóstico sem alterar o plano.
-async function copySimnavDiagnostic() {
-  const p = planStore.get() || {};
-  const segs = procedureSegments(p);
-  const payload = {
-    build: "painel30", app: location.href,
-    dep: p.dep, arr: p.arr, route: p.route,
-    pista: p.chegada && p.chegada.pista,
-    star: p.chegada && p.chegada.starIdent,
-    starTrans: p.chegada && p.chegada.transicao,
-    appIdent: p.chegada && p.chegada.aproximacaoIdent,
-    origin: [p.origin_lat, p.origin_lon], destination: [p.destination_lat, p.destination_lon],
-    waypoints: p.waypoints,
-    navlog: p.ofp && p.ofp.navlog,
-    points: routePointsFromPlan(p).map((x) => ({ ident: x.ident, lat: x.lat, lon: x.lon,
-      proc: !!x.procApprox, procedure: x.procedure || "" })),
-    segments: segs.map((s) => ({ kind: s.kind, role: s.role, fix: s.fix, linked: s.linked,
-      proc: s.proc && s.proc.ident, transition: s.proc && s.proc.transition,
-      lastCoord: s.lastCoord, linkCoord: s.linkCoord,
-      rows: s.rows.map((r) => ({ ident: r.ident, lat: r.lat, lon: r.lon,
-        detail: r.detail, duplicate: !!r.duplicate, warn: !!r.procWarn })) })),
-  };
-  const text = JSON.stringify(payload, null, 2);
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(text);
-    } else {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      ta.remove();
-    }
-    console.info("[SimNav] diagnóstico", payload);
-    showActionToast("Diagnóstico copiado — cole aqui no chat");
-    return payload;
-  } catch (e) {
-    console.error(e);
-    showActionToast("Não foi possível copiar; veja o diagnóstico no console");
-    return payload;
-  }
-}
-
 function updateRouteDrawerFoot(plan) {
   const foot = document.getElementById("route-drawer-foot");
   if (!foot) return;
@@ -25761,14 +25762,6 @@ function updateRouteDrawerFoot(plan) {
   const time = t.est_time_enroute || plan.block_time || "--";
   const fuel = fmtNumber(f.plan_ramp || (plan.fuel || {}).block_kg) || "--";
   foot.textContent = `Total ${dist} NM${withProc} · ${time} · Combustível de bloco ${fuel} ${planUnit(plan)} · build starorder34`;
-  const diagBtn = document.createElement("button");
-  diagBtn.type = "button";
-  diagBtn.className = "route-diag-btn";
-  diagBtn.textContent = "Copiar diagnóstico";
-  diagBtn.title = "Copia o plano, os pontos da rota e as pernas de procedimento para a área de transferência";
-  diagBtn.addEventListener("click", () => { copySimnavDiagnostic(); });
-  foot.appendChild(document.createTextNode("  "));
-  foot.appendChild(diagBtn);
 }
 
 function renderColumnsMenu() {
@@ -29204,60 +29197,22 @@ async function runAlternateAutoroute() {
 }
 
 // Abre o Route Finder (ASALaS) em nova aba, já com origem/destino preenchidos.
-// O token do formulário vem do nosso backend porque o site é cross-origin.
+// Usa uma página local que envia o formulário ao site: no app desktop, abrir uma
+// URL http evita o erro do Windows para janelas `about:blank`.
 async function openRouteFinder() {
-  // A aba é aberta dentro do gesto do clique; o restante pode ser assíncrono.
-  const win = window.open("", "_blank");
-  if (!win) {
-    showActionToast("Permita pop-ups para abrir o Route Finder.", null, { duration: 3500 });
-    return;
-  }
-  try {
-    win.document.write("<!doctype html><meta charset='utf-8'><title>Route Finder</title><p>Abrindo Route Finder...</p>");
-    win.document.close();
-  } catch (e) { /* aba ainda pode ser navegada */ }
   await resolveManualAirportFields();
   const orig = airportFieldState.orig;
   const dest = airportFieldState.dest;
   if (!orig || !dest) {
-    try { win.close(); } catch (e) {}
     showActionToast("Informe origem e destino para abrir o Route Finder.", null, { duration: 3000 });
-    return;
-  }
-  let info = null;
-  try { info = await api("/api/routefinder/token"); } catch (e) { /* abre sem preenchimento */ }
-  if (!info || !info.action || !info.token) {
-    try { win.location.href = "https://rfinder.asalink.net/free/"; } catch (e) {}
     return;
   }
   const levelEl = document.getElementById("route-level");
   const rawFl = levelEl && levelEl.value ? Number(levelEl.value) : 330;
-  const fl = "FL" + String(Math.max(10, Math.round(isFinite(rawFl) ? rawFl : 330))).padStart(3, "0");
-  const fields = {
-    id1: orig.ident, id2: dest.ident,
-    minalt: fl, maxalt: fl, lvl: "B", dbid: info.dbid || "",
-    usesid: "Y", usestar: "Y", easet: "Y", rnav: "Y", tacan: "Y", nats: "R",
-    k: info.token,
-  };
-  try {
-    const form = win.document.createElement("form");
-    form.method = "POST";
-    form.action = info.action;
-    form.target = "_self";
-    Object.keys(fields).forEach((name) => {
-      const value = fields[name];
-      if (value === "" || value == null) return;
-      const input = win.document.createElement("input");
-      input.type = "hidden";
-      input.name = name;
-      input.value = value;
-      form.appendChild(input);
-    });
-    win.document.body.appendChild(form);
-    form.submit();
-  } catch (e) {
-    try { win.location.href = "https://rfinder.asalink.net/free/"; } catch (e2) {}
-  }
+  const fl = Math.max(10, Math.round(isFinite(rawFl) ? rawFl : 330));
+  const url = "/api/routefinder/open?dep=" + encodeURIComponent(orig.ident) +
+    "&arr=" + encodeURIComponent(dest.ident) + "&fl=" + fl;
+  window.open(url, "_blank", "noopener");
 }
 
 // ---------- Gerador de traslado (ferry flight) ----------
@@ -30032,8 +29987,6 @@ function printFerryPlan(result) {
     showActionToast("Gere as escalas antes de imprimir.", null, { duration: 2500 });
     return;
   }
-  const w = window.open("", "_blank");
-  if (!w) { showActionToast("Permita pop-ups para imprimir o planejamento.", null, { duration: 3500 }); return; }
   const profile = ferrySelectedProfile();
   const filters = ferryProfileFilters(profile);
   const payload = ferryState.payload || ferryPayloadForPlan(profile, readFerryPayloadInput());
@@ -30072,6 +30025,7 @@ function printFerryPlan(result) {
     "header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #111;padding-bottom:5px;margin-bottom:8px;break-after:avoid}" +
     "h1{font-size:14px;margin:0;letter-spacing:.4px}h2{font-size:9px;margin:9px 0 3px;border-bottom:1px solid #777;padding-bottom:2px;text-transform:uppercase;break-after:avoid}" +
     ".sub{color:#555;font-size:8px}.route{font-size:13px;font-weight:700;text-align:right}.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:3px 8px}" +
+    ".simnav-brandmark{height:26px;width:auto;vertical-align:middle;margin-right:7px}" +
     ".k{font-size:7px;color:#555;text-transform:uppercase}.v{font-size:9px;font-weight:600}.ferry-map{display:block;width:100%;height:auto;border:1px solid #999;break-inside:avoid}" +
     "table{width:100%;border-collapse:collapse;font-size:8px}th,td{border:1px solid #888;padding:2px 3px;text-align:left;vertical-align:top}" +
     "th{background:#eee;font-size:7px;text-transform:uppercase}.num{text-align:right;white-space:nowrap}tr{break-inside:avoid}" +
@@ -30079,7 +30033,7 @@ function printFerryPlan(result) {
     "footer{margin-top:9px;border-top:1px solid #999;padding-top:3px;font-size:8px;color:#555}";
   const html = "<!doctype html><html><head><meta charset='utf-8'><title>Traslado " + escHtml(result.dep) + " - " + escHtml(result.arr) +
     "</title><style>" + css + "</style></head><body>" +
-    "<header><div><h1>SIMNAV · PLANEJAMENTO DE TRASLADO</h1><div class='sub'>Emitido em " +
+    "<header><div><h1>" + simnavPrintBrandmark() + "SIMNAV · PLANEJAMENTO DE TRASLADO</h1><div class='sub'>Emitido em " +
     escHtml(new Date().toLocaleString("pt-BR")) + "</div></div><div class='route'>" + escHtml(result.dep) + " → " + escHtml(result.arr) +
     "<div class='sub'>" + result.legs.length + " pernas · " + escHtml(fmtNumber(result.total_distance_nm)) + " NM</div></div></header>" +
     "<h2>Resumo</h2><div class='grid'>" +
@@ -30110,9 +30064,7 @@ function printFerryPlan(result) {
     (warnings ? "<h2>Avisos</h2>" + warnings : "") +
     "<footer>Gerado pelo SimNav · Os pontos são escalas publicadas na base de aeroportos; o traçado é DCT e não substitui cartas, NOTAM ou autorização. Nada aqui é documento oficial.</footer>" +
     "</body></html>";
-  w.document.write(html);
-  w.document.close();
-  setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 300);
+  simnavPrintHtml(html);
 }
 
 const FERRY_SAVE_KEY = "simnav.ferry.saved.v1";
@@ -34593,6 +34545,7 @@ function renderBasemapItems(pop) {
   if (!list) return;
   const groups = new Map();
   Object.keys(BASEMAPS).forEach((key) => {
+    if (HIDDEN_BASEMAPS.has(key)) return;
     const group = BASEMAPS[key].group || "Outros";
     if (!groups.has(group)) groups.set(group, []);
     groups.get(group).push(key);
@@ -37510,18 +37463,175 @@ function glossaryRender() {
     list.innerHTML = '<div class="glossary-empty">Nenhum termo encontrado para a busca.</div>';
     return;
   }
-  list.innerHTML = items.map((item) => (
-    '<article class="glossary-item">' +
-      '<div class="glossary-item__top">' +
-        '<h3 class="glossary-item__term">' +
-          (item.abbr ? '<span class="glossary-item__abbr">' + item.abbr + '</span>' : '') +
-          escHtml(item.term) +
-        '</h3>' +
-        '<span class="glossary-item__cat">' + escHtml(GLOSSARY_CATS[item.cat] || item.cat) + '</span>' +
+  list.innerHTML = items.map((item) => {
+    const index = GLOSSARY_ITEMS.indexOf(item);
+    const label = (item.abbr ? item.abbr + ' — ' : '') + item.term;
+    return (
+      '<article class="glossary-item" role="button" tabindex="0" ' +
+        'data-glossary-index="' + index + '" aria-label="Aprofundar: ' + escHtml(label) + '">' +
+        '<div class="glossary-item__top">' +
+          '<h3 class="glossary-item__term">' +
+            (item.abbr ? '<span class="glossary-item__abbr">' + item.abbr + '</span>' : '') +
+            escHtml(item.term) +
+          '</h3>' +
+          '<span class="glossary-item__cat">' + escHtml(GLOSSARY_CATS[item.cat] || item.cat) + '</span>' +
+        '</div>' +
+        '<p class="glossary-item__def">' + escHtml(item.def) + '</p>' +
+        '<span class="glossary-item__more">Aprofundar com IA ' +
+          '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+          'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<path d="M7 17 17 7M9 7h8v8"/></svg>' +
+        '</span>' +
+      '</article>'
+    );
+  }).join('');
+}
+
+// ---------- Pesquisa avançada do glossário ----------
+// Um clique no card abre a definição completa e consulta a IA (Marina) com
+// conhecimento geral de aviação. Se a IA estiver indisponível, o usuário pode
+// abrir a pesquisa na web sem sair da mesma janela.
+let glossaryModalEls = null;
+let glossaryRequestSeq = 0;
+let glossaryCurrentItem = null;
+
+function glossaryAiBase() {
+  const configured = typeof window !== 'undefined' ? window.SIMNAV_AI_BASE : '';
+  return (configured || 'https://simnav-bot-1ik4.onrender.com').replace(/\/+$/, '');
+}
+
+function glossaryWebUrl(item) {
+  const query = [item.abbr, item.term, 'aviação'].filter(Boolean).join(' ');
+  return 'https://www.google.com/search?q=' + encodeURIComponent(query);
+}
+
+function glossaryModal() {
+  if (glossaryModalEls) return glossaryModalEls;
+  const overlay = document.createElement('div');
+  overlay.id = 'glossary-modal';
+  overlay.className = 'glossary-modal';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-labelledby', 'glossary-modal-term');
+  overlay.hidden = true;
+  overlay.innerHTML =
+    '<div class="glossary-modal__panel" role="document">' +
+      '<button type="button" class="glossary-modal__close" aria-label="Fechar">\u00d7</button>' +
+      '<div class="glossary-modal__head">' +
+        '<span class="glossary-modal__abbr" id="glossary-modal-abbr"></span>' +
+        '<span class="glossary-modal__cat" id="glossary-modal-cat"></span>' +
       '</div>' +
-      '<p class="glossary-item__def">' + escHtml(item.def) + '</p>' +
-    '</article>'
-  )).join('');
+      '<h2 class="glossary-modal__term" id="glossary-modal-term"></h2>' +
+      '<p class="glossary-modal__def" id="glossary-modal-def"></p>' +
+      '<div class="glossary-modal__actions">' +
+        '<button type="button" class="btn small glossary-modal__ai" id="glossary-modal-ai">Explicar com a IA</button>' +
+        '<button type="button" class="glossary-modal__web" id="glossary-modal-web">Pesquisar na web</button>' +
+      '</div>' +
+      '<div class="glossary-modal__status" id="glossary-modal-status" role="status" aria-live="polite"></div>' +
+      '<div class="glossary-modal__answer" id="glossary-modal-answer"></div>' +
+    '</div>';
+  document.body.appendChild(overlay);
+  const els = {
+    overlay,
+    panel: overlay.querySelector('.glossary-modal__panel'),
+    close: overlay.querySelector('.glossary-modal__close'),
+    abbr: overlay.querySelector('#glossary-modal-abbr'),
+    cat: overlay.querySelector('#glossary-modal-cat'),
+    term: overlay.querySelector('#glossary-modal-term'),
+    def: overlay.querySelector('#glossary-modal-def'),
+    ai: overlay.querySelector('#glossary-modal-ai'),
+    web: overlay.querySelector('#glossary-modal-web'),
+    status: overlay.querySelector('#glossary-modal-status'),
+    answer: overlay.querySelector('#glossary-modal-answer'),
+  };
+  els.close.addEventListener('click', glossaryClose);
+  els.ai.addEventListener('click', () => {
+    if (glossaryCurrentItem) glossaryExplain(glossaryCurrentItem);
+  });
+  els.web.addEventListener('click', () => {
+    if (glossaryCurrentItem) window.open(glossaryWebUrl(glossaryCurrentItem), '_blank', 'noopener');
+  });
+  overlay.addEventListener('click', (ev) => {
+    if (ev.target === overlay) glossaryClose();
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && !overlay.hidden) glossaryClose();
+  });
+  glossaryModalEls = els;
+  return els;
+}
+
+function glossaryOpen(item) {
+  if (!item) return;
+  const els = glossaryModal();
+  glossaryCurrentItem = item;
+  glossaryRequestSeq += 1;
+  els.abbr.textContent = item.abbr || '';
+  els.abbr.hidden = !item.abbr;
+  els.cat.textContent = GLOSSARY_CATS[item.cat] || item.cat || '';
+  els.term.textContent = item.term;
+  els.def.textContent = item.def;
+  els.status.textContent = '';
+  els.status.dataset.state = '';
+  els.answer.innerHTML = '';
+  els.overlay.hidden = false;
+  document.documentElement.classList.add('glossary-modal-open');
+  window.requestAnimationFrame(() => {
+    els.overlay.classList.add('is-open');
+    els.close.focus();
+  });
+  glossaryExplain(item);
+}
+
+function glossaryClose() {
+  if (!glossaryModalEls) return;
+  glossaryRequestSeq += 1;
+  glossaryModalEls.overlay.classList.remove('is-open');
+  document.documentElement.classList.remove('glossary-modal-open');
+  window.setTimeout(() => { glossaryModalEls.overlay.hidden = true; }, 160);
+}
+
+async function glossaryExplain(item) {
+  const els = glossaryModal();
+  const seq = ++glossaryRequestSeq;
+  els.answer.innerHTML = '';
+  els.status.textContent = 'Consultando a IA…';
+  els.status.dataset.state = 'loading';
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 75000);
+  try {
+    const response = await fetch(glossaryAiBase() + '/api/glossary/explain', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        term: item.term,
+        abbr: item.abbr || '',
+        definition: item.def,
+        category: GLOSSARY_CATS[item.cat] || item.cat || '',
+      }),
+    });
+    if (seq !== glossaryRequestSeq) return;
+    if (response.status === 404) throw new Error('unavailable');
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const data = await response.json();
+    if (seq !== glossaryRequestSeq) return;
+    const text = String((data && data.answer) || '').trim();
+    if (!text) throw new Error('empty');
+    els.status.textContent = '';
+    els.status.dataset.state = '';
+    els.answer.innerHTML = text.split(/\n{2,}/).map((paragraph) =>
+      '<p>' + escHtml(paragraph).replace(/\n/g, '<br>') + '</p>'
+    ).join('');
+  } catch (err) {
+    if (seq !== glossaryRequestSeq) return;
+    els.status.textContent = err && err.name === 'AbortError'
+      ? 'A IA demorou para responder. Tente de novo ou pesquise na web.'
+      : 'Pesquisa com IA indisponível agora. Use “Pesquisar na web”.';
+    els.status.dataset.state = 'error';
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
 
 function initGlossary() {
@@ -37545,6 +37655,25 @@ function initGlossary() {
       glossaryRender();
     });
   });
+  const list = document.getElementById('glossary-list');
+  if (list) {
+    const openFromCard = (card) => {
+      const index = Number(card.getAttribute('data-glossary-index'));
+      if (!Number.isFinite(index)) return;
+      glossaryOpen(GLOSSARY_ITEMS[index]);
+    };
+    list.addEventListener('click', (ev) => {
+      const card = ev.target.closest('[data-glossary-index]');
+      if (card) openFromCard(card);
+    });
+    list.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      const card = ev.target.closest('[data-glossary-index]');
+      if (!card) return;
+      ev.preventDefault();
+      openFromCard(card);
+    });
+  }
   glossaryRender();
 }
 

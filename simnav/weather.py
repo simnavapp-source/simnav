@@ -19,6 +19,8 @@ from typing import List, Optional
 
 import httpx
 
+from . import paths
+
 METAR_URL = "https://aviationweather.gov/api/data/metar"
 TAF_URL = "https://aviationweather.gov/api/data/taf"
 # NOAA's station file is updated as soon as the observation is received and is
@@ -49,7 +51,10 @@ def _local_secrets() -> dict:
     override = os.environ.get("SIMNAV_LOCAL_CONFIG")
     candidates = (
         [Path(override)] if override else
-        [Path(REDEMET_LOCAL_CONFIG), Path(__file__).resolve().parents[1] / REDEMET_LOCAL_CONFIG]
+        [
+            paths.data_path(REDEMET_LOCAL_CONFIG),
+            paths.code_path(REDEMET_LOCAL_CONFIG),
+        ]
     )
     for path in candidates:
         try:

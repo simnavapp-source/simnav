@@ -92,12 +92,29 @@ const plan = {
 
 const ctx = {
   plan,
-  window: {
-    open: () => ({
-      document: { write: (h) => { captured = h; }, close: () => {} },
-      focus: () => {},
-      print: () => {},
-    }),
+  window: {},
+  document: {
+    getElementById: () => null,
+    createElement: () => {
+      const frame = {
+        style: {},
+        setAttribute: () => {},
+        remove: () => {},
+        contentDocument: {
+          open: () => {},
+          write: (h) => { captured = h; },
+          close: () => {},
+          images: [],
+        },
+      };
+      frame.contentWindow = {
+        focus: () => {},
+        print: () => {},
+        addEventListener: () => {},
+      };
+      return frame;
+    },
+    body: { appendChild: () => {} },
   },
   showActionToast: () => {},
   escHtml: (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),

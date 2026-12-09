@@ -64,7 +64,14 @@ expected.forEach((id) => {
 ok(["", null, undefined, "inexistente", "esri", "carto", "aisweb_corredor"]
   .every((v) => normalizeBasemap(v) === "osm"),
   "id desconhecido (inclusive o legado do config.json) deve cair no padrão");
-ok(expected.every((id) => normalizeBasemap(id) === id), "id válido não pode ser alterado");
+// Temas escuros e satélite saíram da seleção: só OSM e OpenTopoMap entre os
+// mapas básicos. As cartas aeronáuticas continuam disponíveis.
+const hidden = ["osm_dark", "satellite", "satellite_labels"];
+const visible = expected.filter((id) => hidden.indexOf(id) === -1);
+ok(visible.every((id) => normalizeBasemap(id) === id), "id válido não pode ser alterado");
+ok(hidden.every((id) => normalizeBasemap(id) === "osm"),
+  "mapa fora da seleção não pode ser restaurado pelo config antigo");
+ok(app.includes("HIDDEN_BASEMAPS.has(key)"), "o seletor precisa esconder os mapas fora da seleção");
 
 // Cartas AISWEB: WMS oficial, sem PDF convertido e sem credenciais.
 const aiswebIds = ["chart_wac", "chart_arc", "chart_enrc_l", "chart_enrc_h", "chart_corredores"];

@@ -77,6 +77,8 @@
 }
 .help-head__icon { width: 60px; height: 60px; flex: none; object-fit: contain; border-radius: 9px; }
 .help-head__avatar {
+  width: 88px;
+  height: 88px;
   border-radius: 50%;
   object-fit: cover;
   border: 1px solid rgba(45, 212, 191, .45);

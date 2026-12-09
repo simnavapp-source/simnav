@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import html
 import re
 import threading
 import time
@@ -994,6 +995,64 @@ def build_router(state):
             "dbid": cycle_match.group(1) if cycle_match else "",
             "action": url + "autoroute_rtx.php",
         }
+
+    @router.get("/api/routefinder/open", response_class=HTMLResponse)
+    async def routefinder_open(dep: str = "", arr: str = "", fl: int = 330):
+        """Página local que envia o formulário preenchido ao ASALaS.
+
+        O app abre esta URL (http local) no navegador padrão, evitando o
+        ``window.open("")`` que o Windows não consegue resolver. A página faz o
+        POST com o token do ciclo, então o Route Finder abre já preenchido.
+        """
+        base = "https://rfinder.asalink.net/free/"
+        try:
+            info = await routefinder_token()
+        except Exception:  # noqa: BLE001 - site/fora do ar: abre o formulário vazio
+            info = {}
+        token = str(info.get("token") or "")
+        if not token:
+            return HTMLResponse(
+                "<!doctype html><meta charset='utf-8'>"
+                "<meta http-equiv='refresh' content='0;url=" + base + "'>"
+                "<title>Route Finder</title><p>Abrindo o Route Finder…</p>"
+            )
+        dep = re.sub(r"[^A-Za-z0-9]", "", dep).upper()[:6]
+        arr = re.sub(r"[^A-Za-z0-9]", "", arr).upper()[:6]
+        level = max(10, min(450, int(fl or 330)))
+        altitude = f"FL{level:03d}"
+        fields = {
+            "id1": dep,
+            "id2": arr,
+            "minalt": altitude,
+            "maxalt": altitude,
+            "lvl": "B",
+            "dbid": str(info.get("dbid") or ""),
+            "usesid": "Y",
+            "usestar": "Y",
+            "easet": "Y",
+            "rnav": "Y",
+            "tacan": "Y",
+            "nats": "R",
+            "k": token,
+        }
+        inputs = "".join(
+            '<input type="hidden" name="' + html.escape(name, quote=True) +
+            '" value="' + html.escape(str(value), quote=True) + '">'
+            for name, value in fields.items() if value not in ("", None)
+        )
+        action = html.escape(
+            str(info.get("action") or (base + "autoroute_rtx.php")), quote=True
+        )
+        page = (
+            "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
+            "<title>Abrindo Route Finder…</title></head>"
+            "<body style='font-family:sans-serif;text-align:center;padding:40px'>"
+            "<p>Abrindo o Route Finder com origem e destino preenchidos…</p>"
+            "<form id='rf' method='post' action='" + action + "'>" + inputs + "</form>"
+            "<script>document.getElementById('rf').submit();</script>"
+            "</body></html>"
+        )
+        return HTMLResponse(page)
 
     @router.get("/api/charts/catalog")
     def charts_catalog():

@@ -47,8 +47,8 @@ ok(!block.includes("background") && !block.includes("border") && !block.includes
   "indicador não pode ter cartão, borda ou fundo");
 ok(css.includes("background: var(--wind-label-bg)") && css.includes("color: var(--wind-label-color)"),
   "label não usa as cores ajustáveis");
-ok(css.includes("left: 51px") && css.includes("top: 35px"),
-  "label não está à direita da seta");
+ok(css.includes("left: 51px") && css.includes("top: 28px"),
+  "label não está alinhado ao centro da seta");
 ok([".map-wind[data-position=\"top-center\"]", ".map-wind[data-position=\"top-line\"]",
   ".map-wind[data-position=\"top-left\"]", ".map-wind[data-position=\"top-right\"]",
   ".map-wind[data-position=\"bottom-left\"]", ".map-wind[data-position=\"bottom-right\"]"]
@@ -117,6 +117,8 @@ ok(app.includes("updateMapWindIndicator(windDirMag, windSpeed)"),
 ok(app.includes("function magneticWindFromTelemetry(s)") &&
   app.includes("const windDirMag = magneticWindFromTelemetry(s)"),
   "direção do indicador não é convertida para magnética");
+ok(app.includes('setText("hud-wind", hudWind(windDirMag, windSpeed))'),
+  "HUD e mapa precisam usar a mesma direção magnética");
 ok(!html.includes("map-wind-btn") && !app.includes("toggleMapWind"),
   "indicador não pode ter botão de ativar/desativar");
 

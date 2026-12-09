@@ -541,23 +541,18 @@ async function runChannel(channel) {
 
     await step(channel, "A impressora gera uma ficha paginada por seções", async () => {
       await page.evaluate(() => {
-        window.__printOriginal = window.open;
+        window.__printOriginal = window.simnavPrintHtml;
         window.__printHtml = "";
         window.__printCalled = false;
-        window.open = () => ({
-          document: {
-            open() {},
-            write(html) { window.__printHtml = html; },
-            close() {},
-          },
-          focus() {},
-          print() { window.__printCalled = true; },
-        });
+        window.simnavPrintHtml = (html) => {
+          window.__printHtml = html;
+          window.__printCalled = true;
+        };
       });
       await page.click("#pf-print");
       const out = await page.evaluate(() => {
         const html = window.__printHtml;
-        window.open = window.__printOriginal;
+        window.simnavPrintHtml = window.__printOriginal;
         return {
           called: window.__printCalled,
           sections: (html.match(/<section class="page">/g) || []).length,

@@ -71,8 +71,8 @@
 }
 .support-modal__icon { width: 34px; height: 34px; flex: none; object-fit: contain; border-radius: 9px; }
 .support-modal__avatar {
-  width: 60px;
-  height: 60px;
+  width: 88px;
+  height: 88px;
   border-radius: 50%;
   object-fit: cover;
   border: 1px solid rgba(45, 212, 191, .45);

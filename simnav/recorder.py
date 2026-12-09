@@ -7,6 +7,7 @@ artefatos gerados no encerramento (KML para Google Earth, CSV e relatório HTML)
 
 from __future__ import annotations
 
+import base64
 import csv
 import html
 import io
@@ -16,6 +17,7 @@ import re
 import threading
 import time
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 
 from .flight.geo import haversine_nm
@@ -32,7 +34,7 @@ LANDING_STOP_S = 20.0
 RESUME_WINDOW_S = 1800.0
 # Versão dos artefatos gerados. Relatórios antigos são regenerados sob demanda
 # para ganhar origem/destino, aeronave e horários sem perder a gravação.
-ARTIFACTS_VERSION = 8
+ARTIFACTS_VERSION = 9
 
 # Faixas de altitude usadas no KML e no mapa do relatório. A cor de cada faixa
 # ajuda a enxergar a dimensão vertical do voo, como em um replay 3D: verde perto
@@ -234,6 +236,24 @@ def _utc_short(ts):
     if not ts:
         return "--"
     return datetime.fromtimestamp(float(ts), timezone.utc).strftime("%d/%m/%Y %H:%M:%SZ")
+
+
+_LOGO_FILES = (
+    Path(__file__).resolve().parent / "static" / "assets" / "icons" / "logo-simnav-sm.png",
+    Path(__file__).resolve().parent / "static" / "assets" / "icons" / "logo-simnav.png",
+)
+
+
+@lru_cache(maxsize=1)
+def _logo_data_uri():
+    """Logo do SimNav embutida como data URI para o relatório ser autossuficiente."""
+    for path in _LOGO_FILES:
+        try:
+            data = path.read_bytes()
+        except OSError:
+            continue
+        return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
+    return ""
 
 
 def _clean_metadata(raw):
@@ -1277,6 +1297,10 @@ def build_report_html(meta, samples):
             "Gravação interrompida: o combustível usado e o resumo cobrem "
             "somente o trecho gravado. " + note
         )
+    logo_uri = _logo_data_uri()
+    logo_img = (
+        f'<img class="brand-logo" src="{logo_uri}" alt="SimNav">' if logo_uri else ""
+    )
     return f"""<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -1292,8 +1316,9 @@ def build_report_html(meta, samples):
             border-radius: 14px; padding: 28px 32px; box-shadow: 0 16px 40px rgba(24, 40, 64, .08); }}
   header {{ display: flex; justify-content: space-between; gap: 20px; align-items: flex-start;
             border-bottom: 2px solid #0f7b6c; padding-bottom: 16px; }}
-  .brand {{ font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase;
-            color: #0f7b6c; }}
+  .brand {{ display: flex; align-items: center; gap: 9px; font-size: 12px; font-weight: 800;
+            letter-spacing: .16em; text-transform: uppercase; color: #0f7b6c; }}
+  .brand-logo {{ display: block; height: 34px; width: auto; flex: none; }}
   h1 {{ margin: 4px 0 2px; font-size: 30px; letter-spacing: -.03em; }}
   .sub {{ color: #5b6b7f; font-size: 13px; }}
   .badge {{ padding: 6px 10px; border-radius: 999px; background: #e7f5f1; color: #0b5e53;
@@ -1415,7 +1440,7 @@ def build_report_html(meta, samples):
 <div class="sheet">
   <header>
     <div class="header-main">
-      <div class="brand">SimNav · Flight Data Recorder (FDR)</div>
+      <div class="brand">{logo_img}<span>SimNav · Flight Data Recorder (FDR)</span></div>
       <h1>{html.escape(title)}</h1>
       <div class="header-meta">{header_meta_html}</div>
     </div>

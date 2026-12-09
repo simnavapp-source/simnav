@@ -167,8 +167,8 @@ ok(app.includes("Regra IFR de combustível</h2>") &&
    app.includes("cell(\"Origem da escolha\"") && app.includes("cell(\"Reserva final\""),
   "o PDF do traslado precisa registrar a regra oficial e sua origem");
 ok(app.includes(".ferry-map{display:block;width:100%;height:auto") &&
-   app.includes("setTimeout(() => { try { w.focus(); w.print(); }"),
-  "o traçado impresso precisa caber na página e abrir a janela de impressão");
+   app.includes("simnavPrintHtml(html)") && app.includes("simnav-print-frame"),
+  "o traçado impresso precisa caber na página e imprimir na própria janela");
 
 ok(app.includes('if (key === "dep" && /^[A-Z0-9]{4}$/.test(q))') &&
    app.includes('document.getElementById("ferry-arr")') &&
