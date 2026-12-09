@@ -135,10 +135,14 @@ não estão no GitHub.
 
 ## Próximos passos
 
-1. Testar no app instalado: glossário (IA e web), zoom dos avatares, impressão
+1. Texturas de pista: piloto aprovou a 0.1.8 no card do PAFA e vai conferir mais
+   aeroportos. Se precisar ajustar, os botões são `TARGET_LUM` (brilho),
+   `TILE` 256→192 (grão mais fino) e o recorte em `airportRunwayDiagram`; as
+   texturas originais não precisam ser geradas de novo.
+2. Testar no app instalado: glossário (IA e web), zoom dos avatares, impressão
    (OFP, traslado, ficha), Route Finder e a toolbar fixa com a fita métrica.
-2. Apagar o serviço suspenso antigo no Render.
-3. Se o erro de instalação do Windows voltar, tratar separadamente.
+3. Apagar o serviço suspenso antigo no Render.
+4. Se o erro de instalação do Windows voltar, tratar separadamente.
 
 ## Como retomar depois de formatar
 
