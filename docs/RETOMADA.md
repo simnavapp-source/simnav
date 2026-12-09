@@ -15,8 +15,8 @@ em uma nova sessão. Não contém segredos: apenas onde eles ficam.
 
 ## App
 
-- Versão atual publicada: **0.1.1** (`SimNav-0.1.1-Setup.exe`).
-- Versão em preparação: **0.1.2** (ainda não publicada).
+- Versão atual publicada: **0.1.2** (`SimNav-0.1.2-Setup.exe`), release assinada
+  em `https://github.com/simnavapp-source/simnav/releases/tag/v0.1.2`.
 - Manifesto de atualização: `releases/latest/download/latest.json`.
 - URLs do bot usadas pelo app:
   - `simnav/static/support.js` → `CHAT_BASE = https://simnav-bot-1ik4.onrender.com`
@@ -87,13 +87,10 @@ não estão no GitHub.
 
 ## Próximos passos
 
-1. Publicar o bot com o endpoint `/api/glossary/explain` (push no
-   `simnavapp-source/simnav-bot`; o Render redeploya).
-2. Testar no app: glossário (IA e web), zoom dos avatares, impressão (OFP,
-   traslado, ficha) e Route Finder.
-3. Gerar e publicar a release assinada `0.1.2` (ver `docs/ATUALIZACOES.md`).
-4. Apagar o serviço suspenso antigo no Render.
-5. Se o erro de instalação do Windows voltar, tratar separadamente.
+1. Testar no app instalado: glossário (IA e web), zoom dos avatares, impressão
+   (OFP, traslado, ficha), Route Finder e a toolbar fixa com a fita métrica.
+2. Apagar o serviço suspenso antigo no Render.
+3. Se o erro de instalação do Windows voltar, tratar separadamente.
 
 ## Como retomar depois de formatar
 
