@@ -4115,10 +4115,25 @@ function setupMapToolbarDock(host, placement) {
     host._maptoolPinned = true;
     setMapToolbarOpen(host, true);
   });
+  // Arrastar o mapa termina em um click fora da barra. Sem esta guarda o
+  // clique sintetizado soltava o pino e recolhia a toolbar no meio da medição.
+  let pressStart = null;
+  document.addEventListener("pointerdown", (ev) => {
+    pressStart = host.contains(ev.target)
+      ? null
+      : { x: ev.clientX, y: ev.clientY };
+  }, true);
   document.addEventListener("click", (ev) => {
     if (host.classList.contains("is-collapsed")) return;
     if (host.contains(ev.target)) return;
     if (ev.target.closest(".airport-filter-pop, .awy-legend-pop, .leaflet-popup, .plan-context-menu")) return;
+    // Interagir com o mapa (arrastar, medir, dar zoom) não solta a barra: o
+    // pino só sai pelo próprio botão, pelo Esc ou por um clique fora do mapa.
+    if (ev.target.closest(".leaflet-container")) return;
+    const dragged = pressStart && ev.detail !== 0 &&
+      Math.hypot(ev.clientX - pressStart.x, ev.clientY - pressStart.y) > 8;
+    pressStart = null;
+    if (dragged) return;
     host._maptoolPinned = false;
     setMapToolbarOpen(host, false);
   });

@@ -78,6 +78,8 @@ não estão no GitHub.
   ajuda/suporte.
 - Boas-vindas do Alex explicam que ele faz o pré-atendimento, pede o máximo de
   detalhes e avisa que um desenvolvedor da equipe continuará a conversa.
+- Toolbar de camadas fixada não recolhe mais ao arrastar ou clicar no mapa;
+  isso mantém a fita métrica utilizável sem reabrir a barra a cada ajuste.
 - Glossário com pesquisa avançada: o card abre a definição completa, consulta
   a IA (Marina) e oferece "Pesquisar na web" como alternativa.
 - Seletor de mapa básico reduzido a OpenStreetMap e OpenTopoMap; temas escuros

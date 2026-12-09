@@ -61,6 +61,11 @@ ok(css.includes("--maptool-idle") && css.includes(".maptool-dock.is-collapsed .m
 ok(app.includes('setupMapToolbarDock($("map-layers"), "map")') &&
   app.includes('setupMapToolbarDock(host, "plan")'),
   "toolbar flutuante não inicializada nos dois mapas");
+// Arrastar o mapa não pode soltar o pino da toolbar (a fita métrica depende
+// disso para continuar a medição sem reabrir a barra a cada ajuste de mapa).
+ok(app.includes("const dragged = pressStart && ev.detail !== 0") &&
+  app.includes("if (dragged) return;"),
+  "arrastar o mapa não pode desbloquear/recolher a toolbar fixada");
 
 const airways = PLAN_LAYER_DEFS.find((d) => d.id === "airways");
 ok(airways.filter === "airways" && airways.minZoom === 6, "filtro/gate de aerovias ausente");
