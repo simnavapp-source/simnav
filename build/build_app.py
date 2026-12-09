@@ -143,6 +143,13 @@ def main(argv=None) -> int:
         "tkinter",
         "--exclude-module",
         "PyInstaller",
+        # numpy só é usado pelo script de importação das texturas, que roda no
+        # build e não no app. Se estiver instalado no Python do build, o
+        # PyInstaller o arrasta para o pacote (~26 MB) sem necessidade.
+        "--exclude-module",
+        "numpy",
+        "--exclude-module",
+        "numpy.linalg",
     ]
     if icon.is_file():
         command += ["--icon", str(icon)]
