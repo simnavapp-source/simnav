@@ -22,6 +22,10 @@ em uma nova sessão. Não contém segredos: apenas onde eles ficam.
   - `simnav/static/support.js` → `CHAT_BASE = https://simnav-bot-1ik4.onrender.com`
   - `simnav/static/help.js` → `AI_BASE = https://simnav-bot-1ik4.onrender.com`
 - Instalação no piloto: `%LOCALAPPDATA%\Programs\SimNav` (dados em `%LOCALAPPDATA%\SimNav`).
+- Atualizações pausadas durante a validação: `updates.check_on_start = false` no
+  `config.json` do piloto. A verificação manual em Configurações → Atualizações
+  continua funcionando. Ao liberar para os colegas, voltar para `true` (ou
+  publicar a release e pedir a verificação manual).
 - Rodar a partir do código:
   ```
   start.bat            # servidor + navegador (desenvolvimento)
