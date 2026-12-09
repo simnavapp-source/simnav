@@ -22,10 +22,9 @@ em uma nova sessão. Não contém segredos: apenas onde eles ficam.
   - `simnav/static/support.js` → `CHAT_BASE = https://simnav-bot-1ik4.onrender.com`
   - `simnav/static/help.js` → `AI_BASE = https://simnav-bot-1ik4.onrender.com`
 - Instalação no piloto: `%LOCALAPPDATA%\Programs\SimNav` (dados em `%LOCALAPPDATA%\SimNav`).
-- Atualizações pausadas durante a validação: `updates.check_on_start = false` no
-  `config.json` do piloto. A verificação manual em Configurações → Atualizações
-  continua funcionando. Ao liberar para os colegas, voltar para `true` (ou
-  publicar a release e pedir a verificação manual).
+- Atualizações pelo GitHub ficam ligadas (`updates.check_on_start = true`): o app
+  avisa ao abrir e instala pelo card de Configurações → Atualizações. Releases
+  públicos não usam cota do Git LFS; o limite é 2 GiB por arquivo.
 - Rodar a partir do código:
   ```
   start.bat            # servidor + navegador (desenvolvimento)
@@ -78,7 +77,8 @@ não estão no GitHub.
   o rótulo do indicador ficou centralizado com a seta.
 - Foto de Alex/Marina amplia ao clique (cabeçalho e bolhas), como no WhatsApp
   (`simnav/static/avatar-zoom.js`). A miniatura usa `avatar-*-sm.png` e o zoom
-  carrega a original em 1024 px; a foto ampliada fica acima das janelas de
+  carrega a original em 1024 px; se faltar `data-fullsrc`, o zoom deriva a
+  original do nome da miniatura. A foto ampliada fica acima das janelas de
   ajuda/suporte.
 - Boas-vindas do Alex explicam que ele faz o pré-atendimento, pede o máximo de
   detalhes e avisa que um desenvolvedor da equipe continuará a conversa.

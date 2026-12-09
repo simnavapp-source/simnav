@@ -238,7 +238,12 @@
   function botRow(bubble) {
     return el("div", { class: "help-row help-row--bot" }, [
       // Avatar da Marina (IA), distinto do headset do suporte humano do Alex.
-      el("img", { class: "help-avatar", src: HELP_AVATAR, alt: "" }),
+      el("img", {
+        class: "help-avatar",
+        src: HELP_AVATAR,
+        "data-fullsrc": HELP_AVATAR_FULL,
+        alt: "",
+      }),
       bubble,
     ]);
   }

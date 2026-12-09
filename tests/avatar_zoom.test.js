@@ -35,11 +35,31 @@ ok(css.includes("width: min(70vw, 70vh, 520px)"), "foto ampliada sem tamanho má
 // A foto ampliada precisa ficar acima da ajuda (9200) e do suporte (9000).
 ok(css.includes("z-index: 9500"), "foto ampliada pode ficar atrás das janelas");
 ok(zoom.includes("data-fullsrc"), "zoom não usa a foto original");
-ok(help.includes("avatar-marina-sm.png") && help.includes("avatar-marina.png") &&
-  help.includes("data-fullsrc"),
-  "ajuda deve usar miniatura leve e a foto original ao ampliar");
+ok(zoom.includes("fullSource") && zoom.includes("(-sm)(\\.png)"),
+  "zoom não deriva a foto original quando falta data-fullsrc");
+ok(help.includes('class: "help-avatar"') &&
+  help.includes('"data-fullsrc": HELP_AVATAR_FULL'),
+  "avatar das bolhas da ajuda abriria a miniatura leve");
 ok(support.includes("avatar-alex-sm.png") && support.includes("avatar-alex.png") &&
   support.includes("data-fullsrc"),
   "suporte deve usar miniatura leve e a foto original ao ampliar");
+
+// As fotos originais precisam estar em alta resolução; a miniatura é só para a
+// interface. Lê o IHDR do PNG para conferir a largura/altura.
+function pngSize(file) {
+  const buf = fs.readFileSync(file);
+  if (buf.slice(0, 8).toString("hex") !== "89504e470d0a1a0a") return null;
+  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+}
+["avatar-alex.png", "avatar-marina.png"].forEach((name) => {
+  const size = pngSize(path.join(root, "simnav", "static", "assets", "icons", name));
+  ok(size && size.width >= 900 && size.height >= 900,
+    `${name} deveria estar em alta resolução (1024 px)`);
+});
+["avatar-alex-sm.png", "avatar-marina-sm.png"].forEach((name) => {
+  const size = pngSize(path.join(root, "simnav", "static", "assets", "icons", name));
+  ok(size && size.width <= 256 && size.height <= 256,
+    `${name} deveria continuar sendo miniatura leve`);
+});
 
 console.log(`avatar_zoom: ok (${checks} verificações)`);

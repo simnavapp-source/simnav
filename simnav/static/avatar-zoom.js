@@ -45,11 +45,21 @@
     document.body.appendChild(overlay);
   }
 
+  function fullSource(img) {
+    // Preferência explícita do módulo; se faltar, deriva a original a partir da
+    // miniatura (`avatar-alex-sm.png` -> `avatar-alex.png`) para o zoom nunca
+    // abrir a versão leve.
+    var explicit = img.getAttribute("data-fullsrc");
+    if (explicit) return explicit;
+    var src = img.currentSrc || img.getAttribute("src") || img.src || "";
+    return src.replace(/(-sm)(\.png)([?#].*)?$/i, "$2$3") || src;
+  }
+
   function openZoom(img) {
     if (!overlay) build();
     lastFocus = document.activeElement;
     // O thumbnail pode ser uma versão leve; ao ampliar, usa a foto original.
-    imgEl.src = img.getAttribute("data-fullsrc") || img.currentSrc || img.src;
+    imgEl.src = fullSource(img);
     imgEl.alt = img.alt || "";
     overlay.hidden = false;
     document.documentElement.classList.add("avatar-zoom-open");
