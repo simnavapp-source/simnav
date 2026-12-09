@@ -89,7 +89,6 @@ for (const [abbr, term] of [
   ["RASANTE", "Rasante (voo rasante)"],
   ["DGPS", "Differential GPS (DGPS)"],
   ["CALDA", "Calda (mistura de aplicação)"],
-  ["JUMP SEAT", "Jump seat (assento de tripulação)"],
   ["TROLLEY", "Trolley (carrinho de bordo)"],
   ["FINGER", "Finger (passarela de embarque)"],
   ["DEADHEAD", "Deadhead (voar de extra)"],
@@ -98,6 +97,10 @@ for (const [abbr, term] of [
   ok(app.includes(`abbr:'${abbr}'`) && app.includes(`term:'${term}'`),
     `termo da segunda leva ausente: ${abbr}`);
 }
+ok(app.includes("abbr:'JUMPSEAT'") &&
+  app.includes("term:'Jump seat (assento de tripulação)'") &&
+  !app.includes("abbr:'JUMP SEAT'"),
+  "jump seat precisa ser um verbete único, buscável com e sem espaço");
 ok(app.includes("term:'Balão'") && app.includes("faixa de aplicação") &&
   app.includes("flutuar no flare"),
   "balão precisa trazer o sentido agrícola e a ressalva do flare");
