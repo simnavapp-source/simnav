@@ -15,8 +15,8 @@ em uma nova sessão. Não contém segredos: apenas onde eles ficam.
 
 ## App
 
-- Versão atual publicada: **0.1.4** (`SimNav-0.1.4-Setup.exe`), release assinada
-  em `https://github.com/simnavapp-source/simnav/releases/tag/v0.1.4`.
+- Versão atual publicada: **0.1.5** (`SimNav-0.1.5-Setup.exe`), release assinada
+  em `https://github.com/simnavapp-source/simnav/releases/tag/v0.1.5`.
 - Manifesto de atualização: `releases/latest/download/latest.json`.
 - URLs do bot usadas pelo app:
   - `simnav/static/support.js` → `CHAT_BASE = https://simnav-bot-1ik4.onrender.com`
@@ -103,6 +103,15 @@ não estão no GitHub.
   o launcher espera a instância anterior liberar a trava (até 15 s) e inicia
   normalmente.
 - Atualizações automáticas pelo GitHub religadas.
+
+### Novidades da 0.1.6
+
+- HUD e indicador do mapa mostram a direção do vento na mesma referência do
+  simulador (MSFS: verdadeira; X-Plane: magnética). O tooltip mostra também o
+  equivalente magnético, para conferência.
+- TOC e TOD continuam visíveis na fita depois de ultrapassados, esmaecidos e
+  com o texto "passou", em vez de sumirem de repente. Os marcadores do mapa
+  continuam sendo removidos ao passar pelo ponto, como antes.
 
 ## Próximos passos
 

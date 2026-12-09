@@ -5798,9 +5798,16 @@ function trueWindFromTelemetry(s) {
   return { dir, spd };
 }
 
-// O label do mapamostra o vento em graus magnéticos. O X-Plane já entrega
-// magnético; o MSFS entrega verdadeiro, então usamos a declinação deduzida da
-// telemetria (verdadeiro - magnético) para converter sem depender de rede.
+// Referência da direção do vento exibida: é a mesma que o próprio simulador
+// mostra. O MSFS entrega AMBIENT WIND DIRECTION em graus verdadeiros; o
+// X-Plane entrega em magnéticos. Não converter na exibição: o piloto compara
+// o HUD com o painel do simulador e precisa ver o mesmo número.
+function windReferenceLabel(s) {
+  return (typeof s.source === "string" && s.source.startsWith("xplane")) ? "M" : "T";
+}
+
+// Conversão apenas informativa (tooltip e cálculos de deriva). Usa a
+// declinação deduzida da telemetria (verdadeiro - magnético), sem rede.
 function magneticWindFromTelemetry(s) {
   let dir = validTelemetryHeading(s.wind_direction_deg);
   if (dir === null || (typeof s.source === "string" && s.source.startsWith("xplane"))) {
@@ -6412,6 +6419,15 @@ function setHudCardShown(id, shown) {
   scheduleHudFit();
 }
 
+// Mantém o cartão do TOC/TOD visível depois de ultrapassado (esmaecido), em
+// vez de sumir de repente: o piloto continua vendo que o ponto já passou.
+function setHudCardPassed(id, passed) {
+  const el = $(id);
+  const card = el && el.closest ? el.closest(".hud-card") : null;
+  if (!card) return;
+  card.classList.toggle("is-passed", !!passed);
+}
+
 // O filtro da fita é uma seleção múltipla: NAV + MOTOR + COMBUSTÍVEL +
 // AMBIENTE. "TODAS" marca ou desmarca o conjunto inteiro; as demais chips
 // alternam uma categoria por vez. O valor persistido é "all", "none" ou a
@@ -6719,7 +6735,7 @@ function hudTempC(value) {
 // O SVG original da seta tem a ponta geométrica em ~316°, mas em tamanho
 // pequeno o desenho é lido ao contrário (a parte larga parece a frente). Por
 // isso a seta visível leva +180°: assim a frente que o piloto enxerga segue a
-// direção de ORIGEM do vento (a mesma do rótulo "° M"), e não o fluxo.
+// direção de ORIGEM do vento (a mesma do rótulo "° T"/"° M"), e não o fluxo.
 const MAP_WIND_ARROW_BASE_DEG = 316;
 const MAP_WIND_ARROW_VISUAL_FLIP_DEG = 180;
 
@@ -6728,12 +6744,13 @@ function hudWind(dir, speed) {
   return `${fmt(dir, 0)}/${fmt(speed, 0)}`;
 }
 
-function updateMapWindIndicator(dir, speed) {
+function updateMapWindIndicator(dir, speed, ref) {
   const box = $("map-wind");
   if (!box) return;
   const hasData = dir !== null && speed !== null;
+  const unit = ref ? ` ${ref}` : "";
   const dirEl = $("map-wind-dir");
-  if (dirEl) dirEl.textContent = hasData ? `${fmt(dir, 0)}° M` : "--° M";
+  if (dirEl) dirEl.textContent = hasData ? `${fmt(dir, 0)}°${unit}` : `--°${unit}`;
   const speedEl = $("map-wind-speed");
   if (speedEl) speedEl.textContent = hasData ? `${fmt(speed, 0)} kts` : "-- kts";
   const arrow = $("map-wind-arrow");
@@ -6745,7 +6762,7 @@ function updateMapWindIndicator(dir, speed) {
     arrow.style.transform = `rotate(${Math.round(rotation)}deg)`;
   }
   box.title = hasData
-    ? `Vento: ${fmt(dir, 0)}° M / ${fmt(speed, 0)} kts`
+    ? `Vento: ${fmt(dir, 0)}°${unit} / ${fmt(speed, 0)} kts`
     : "Vento";
 }
 
@@ -7138,6 +7155,8 @@ function updateAdvancedHud(s, connected) {
   const rawN1 = hudNum(s.engine_n1_pct);
   const n1Pct = rawN1 !== null && rawN1 > 0 ? rawN1 : null;
   const oatC = hudNum(s.outside_temp_c);
+  const windDir = validTelemetryHeading(s.wind_direction_deg);
+  const windRef = windReferenceLabel(s);
   const windDirMag = magneticWindFromTelemetry(s);
   const windSpeed = hudNum(s.wind_speed_kt);
   const qnhHpa = hudNum(s.qnh_hpa);
@@ -7191,13 +7210,18 @@ function updateAdvancedHud(s, connected) {
   setText("hud-dist", distNm === null ? "--"
     : fmt(distNm, distNm < 100 ? 1 : 0));
   setText("hud-desc", descentFt === null ? "--" : fmt(descentFt, 0));
-  setText("hud-toc", tocNm === null ? "--" : fmt(tocNm, tocNm < 100 ? 1 : 0));
-  setText("hud-toc-ete", tocEteMin === null ? "--" : hudDurationFromMinutes(tocEteMin));
-  setText("hud-tod", todNm === null ? "--" : fmt(todNm, todNm < 100 ? 1 : 0));
-  setText("hud-tod-ete", todEteMin === null ? "--" : hudDurationFromMinutes(todEteMin));
-  // Pontos já ultrapassados não precisam mais ocupar espaço na fita.
-  setHudCardShown("hud-toc", !!tocInfo && !tocInfo.passed);
-  setHudCardShown("hud-tod", !!todInfo && !todInfo.passed);
+  const tocPassed = !!(tocInfo && tocInfo.passed);
+  const todPassed = !!(todInfo && todInfo.passed);
+  setText("hud-toc", tocPassed || tocNm === null ? "--" : fmt(tocNm, tocNm < 100 ? 1 : 0));
+  setText("hud-toc-ete", tocPassed ? "passou" : (tocEteMin === null ? "--" : hudDurationFromMinutes(tocEteMin)));
+  setText("hud-tod", todPassed || todNm === null ? "--" : fmt(todNm, todNm < 100 ? 1 : 0));
+  setText("hud-tod-ete", todPassed ? "passou" : (todEteMin === null ? "--" : hudDurationFromMinutes(todEteMin)));
+  // O cartão continua na fita depois de ultrapassado, só que esmaecido, para
+  // a informação do TOC/TOD não "desaparecer" sem explicação.
+  setHudCardShown("hud-toc", !!tocInfo);
+  setHudCardShown("hud-tod", !!todInfo);
+  setHudCardPassed("hud-toc", tocPassed);
+  setHudCardPassed("hud-tod", todPassed);
   setText("hud-ete", hudDuration(eteS));
   setText("hud-eta", hudClockUTC(etaS));
   setText("hud-ff", ff === null ? "--" : fmt(ff, 0));
@@ -7211,10 +7235,10 @@ function updateAdvancedHud(s, connected) {
   setText("hud-egt", hudTempC(egtC));
   setText("hud-n1", n1Pct === null ? "--" : fmt(n1Pct, 0) + "%");
   setText("hud-oat", hudTempC(oatC));
-  setText("hud-wind", hudWind(windDirMag, windSpeed));
+  setText("hud-wind", hudWind(windDir, windSpeed));
   const hudWindEl = $("hud-wind");
-  if (hudWindEl) hudWindEl.title = "Vento magnético: direção / velocidade";
-  updateMapWindIndicator(windDirMag, windSpeed);
+  if (hudWindEl) hudWindEl.title = "Vento: direção / velocidade";
+  updateMapWindIndicator(windDir, windSpeed, windRef);
   setText("hud-qnh", qnhHpa === null ? "--" : fmt(qnhHpa, 0));
   setText("hud-time", hudDuration(updateFlightClock(connected, s) / 1000));
 
@@ -7297,9 +7321,14 @@ function updateAdvancedHud(s, connected) {
   if (oatEl) oatEl.title = "Temperatura externa (OAT, °C)";
   const windEl = $("hud-wind");
   if (windEl) {
-    windEl.title = windDirMag !== null && windSpeed !== null
-      ? `Vento: ${fmt(windDirMag, 0)}° / ${fmt(windSpeed, 0)} kt`
-      : "Vento";
+    if (windDir !== null && windSpeed !== null) {
+      const mag = windDirMag;
+      const alt = mag !== null && Math.abs(shortestArcDeg(mag, windDir)) >= 0.5
+        ? ` (${fmt(mag, 0)}° M)` : "";
+      windEl.title = `Vento: ${fmt(windDir, 0)}° ${windRef} / ${fmt(windSpeed, 0)} kt${alt}`;
+    } else {
+      windEl.title = "Vento";
+    }
   }
   const qnhEl = $("hud-qnh");
   if (qnhEl) qnhEl.title = "Ajuste do altímetro (QNH, hPa)";

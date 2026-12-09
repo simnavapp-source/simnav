@@ -98,8 +98,8 @@ const ctx = {
 vm.createContext(ctx);
 vm.runInContext(fn, ctx);
 
-ctx.updateMapWindIndicator(323, 9);
-ok(els["map-wind-dir"].textContent === "323° M", "direção deve usar °M");
+ctx.updateMapWindIndicator(323, 9, "M");
+ok(els["map-wind-dir"].textContent === "323° M", "direção deve mostrar a referência do simulador");
 ok(els["map-wind-speed"].textContent === "9 kts", "velocidade deve usar kts");
 // A ponta visível da seta segue a origem do vento (rótulo "° M"): com o SVG
 // em ~316° e o desenho lido ao contrário, a rotação efetiva leva +180°.
@@ -107,29 +107,39 @@ ok(els["map-wind-arrow"].style.transform === "rotate(-173deg)",
   `seta não aponta para a origem 323°: ${els["map-wind-arrow"].style.transform}`);
 ok(els["map-wind"].title === "Vento: 323° M / 9 kts", "tooltip do vento incorreto");
 
+// MSFS: o valor exibido é o mesmo que o simulador informa (verdadeiro).
+ctx.updateMapWindIndicator(206, 6, "T");
+ok(els["map-wind-dir"].textContent === "206° T", "MSFS deve manter a direção do simulador (T)");
+ok(els["map-wind"].title === "Vento: 206° T / 6 kts", "tooltip do MSFS deve indicar T");
+
 ctx.updateMapWindIndicator(null, null);
-ok(els["map-wind-dir"].textContent === "--° M", "sem telemetria a direção deve ser --° M");
+ok(els["map-wind-dir"].textContent === "--°", "sem telemetria a direção deve ser --°");
 ok(els["map-wind-speed"].textContent === "-- kts", "sem telemetria a velocidade deve ser -- kts");
 ok(els["map-wind-arrow"].style.transform === "rotate(0deg)",
   "sem telemetria a seta deve voltar à orientação neutra");
-ok(app.includes("updateMapWindIndicator(windDirMag, windSpeed)"),
-  "indicador não é atualizado junto com o HUD");
+ok(app.includes("updateMapWindIndicator(windDir, windSpeed, windRef)"),
+  "indicador não é atualizado com a direção do simulador");
+ok(app.includes("function windReferenceLabel(s)") &&
+  app.includes("const windRef = windReferenceLabel(s)"),
+  "referência T/M do vento ausente");
 ok(app.includes("function magneticWindFromTelemetry(s)") &&
   app.includes("const windDirMag = magneticWindFromTelemetry(s)"),
-  "direção do indicador não é convertida para magnética");
-ok(app.includes('setText("hud-wind", hudWind(windDirMag, windSpeed))'),
-  "HUD e mapa precisam usar a mesma direção magnética");
-// Regressão: `updateAdvancedHud` usa `windDirMag`; um `windDir` solto ali
-// lançava ReferenceError a cada pacote e travava mapa/avião (o HUD atualizava
-// porque roda antes do erro).
+  "equivalente magnético deve continuar disponível no tooltip");
+ok(app.includes('setText("hud-wind", hudWind(windDir, windSpeed))'),
+  "HUD deve mostrar a mesma direção do simulador");
+// Regressão: `updateAdvancedHud` precisa definir `windDir` antes de usar.
+// Um `windDir` solto ali lançava ReferenceError a cada pacote e travava
+// mapa/avião (o HUD atualizava porque roda antes do erro).
 const advanced = app.slice(
   app.indexOf("function updateAdvancedHud("),
   app.indexOf("function applyHudAdvanced(")
 );
-ok(advanced.length > 0 && !/\bwindDir\b/.test(advanced),
-  "updateAdvancedHud não pode referenciar windDir (use windDirMag)");
-ok(advanced.includes("windEl.title = windDirMag !== null && windSpeed !== null"),
-  "tooltip do vento deve usar windDirMag");
+ok(advanced.includes("const windDir = validTelemetryHeading(s.wind_direction_deg)"),
+  "updateAdvancedHud deve definir windDir a partir da telemetria");
+ok(advanced.includes("windEl.title = `Vento: ${fmt(windDir, 0)}° ${windRef}"),
+  "tooltip do vento deve usar a direção do simulador");
+ok(advanced.includes("° M)`") || advanced.includes("° M)"),
+  "tooltip deve mostrar o equivalente magnético");
 ok(!html.includes("map-wind-btn") && !app.includes("toggleMapWind"),
   "indicador não pode ter botão de ativar/desativar");
 

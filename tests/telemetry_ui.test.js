@@ -148,6 +148,9 @@ ok(app.includes("function updateAdvancedHud(") &&
   app.includes("function todRouteContext(") && app.includes("function todRemainingInfo(") &&
   app.includes("function refreshTocTodMapLabels(") &&
   app.includes("function setHudCardShown(") &&
+  app.includes("function setHudCardPassed(") &&
+  app.includes('tocPassed ? "passou"') &&
+  app.includes('todPassed ? "passou"') &&
   app.includes("state._tocTodPassed") &&
   app.includes("data-toc-tod-time") &&
   app.includes("greatCircleInterpolate(pts[i - 1], pts[i], t)") &&
