@@ -15,8 +15,8 @@ em uma nova sessão. Não contém segredos: apenas onde eles ficam.
 
 ## App
 
-- Versão atual publicada: **0.1.10** (`SimNav-0.1.10-Setup.exe`), release assinada
-  em `https://github.com/simnavapp-source/simnav/releases/tag/v0.1.10`.
+- Versão atual publicada: **0.1.11** (`SimNav-0.1.11-Setup.exe`), release assinada
+  em `https://github.com/simnavapp-source/simnav/releases/tag/v0.1.11`.
 - Manifesto de atualização: `releases/latest/download/latest.json`.
 - URLs do bot usadas pelo app:
   - `simnav/static/support.js` → `CHAT_BASE = https://simnav-bot-1ik4.onrender.com`
@@ -112,6 +112,15 @@ não estão no GitHub.
 - TOC e TOD continuam visíveis na fita depois de ultrapassados, esmaecidos e
   com o texto "passou", em vez de sumirem de repente. Os marcadores do mapa
   continuam sendo removidos ao passar pelo ponto, como antes.
+
+### Novidades da 0.1.11
+
+- Glossário ganhou 14 termos da segunda leva: **pouso de barriga**, **pane
+  seca**, **pirata** (sinônimo de TACA), **rasante**, **balão** (curva de
+  retorno agrícola), **bandeirinha**, **DGPS**, **calda**, **BIC** (horas na
+  caneta), **jump seat**, **trolley**, **finger**, **deadhead** e **pernoite**.
+- "Balão" registra o sentido agrícola e a ressalva de que, em outras
+  operações, também pode significar flutuar no flare.
 
 ### Novidades da 0.1.10
 

@@ -54,10 +54,11 @@ ok(app.includes("els.ai.addEventListener('click'") &&
 ok(app.includes("giria: 'Gíria de hangar'"), "categoria de gíria ausente");
 ok(html.includes('data-gcat="giria"'), "filtro de gíria ausente no HTML");
 const girias = (app.match(/cat:'giria'/g) || []).length;
-ok(girias >= 19, `esperava ao menos 19 gírias, achei ${girias}`);
+ok(girias >= 22, `esperava ao menos 22 gírias, achei ${girias}`);
 for (const term of ["Manicaca", "Taquinha", "Manivela", "Pano preto",
   "Perna-de-pau", "Céu de brigadeiro", "Voar no bagaço", "Quebrar a asa",
-  "Colado na raiz do capim", "Catrapo", "Sopa", "Sarcófago", "Badeco"]) {
+  "Colado na raiz do capim", "Catrapo", "Sopa", "Sarcófago", "Badeco",
+  "Balão", "Bandeirinha", "BIC (horas na caneta)"]) {
   ok(app.includes(`term:'${term}'`), `gíria ausente: ${term}`);
 }
 ok(app.includes("abbr:'TACA'") && app.includes("term:'Táxi Aéreo Clandestino'") &&
@@ -79,5 +80,30 @@ for (const [abbr, term] of [["GPS", "Global Positioning System"],
 }
 ok(app.includes("term:'Bird strike (colisão com ave)'"),
   "bird strike precisa continuar no glossário (já existia)");
+
+// ---------- segunda leva: operação, agrícola, formação e cabine ----------
+for (const [abbr, term] of [
+  ["BELLY", "Pouso de barriga (belly landing)"],
+  ["PANE SECA", "Pane seca (fuel exhaustion)"],
+  ["PIRATA", "Táxi aéreo pirata"],
+  ["RASANTE", "Rasante (voo rasante)"],
+  ["DGPS", "Differential GPS (DGPS)"],
+  ["CALDA", "Calda (mistura de aplicação)"],
+  ["JUMP SEAT", "Jump seat (assento de tripulação)"],
+  ["TROLLEY", "Trolley (carrinho de bordo)"],
+  ["FINGER", "Finger (passarela de embarque)"],
+  ["DEADHEAD", "Deadhead (voar de extra)"],
+  ["PERNOITE", "Pernoite (layover)"],
+]) {
+  ok(app.includes(`abbr:'${abbr}'`) && app.includes(`term:'${term}'`),
+    `termo da segunda leva ausente: ${abbr}`);
+}
+ok(app.includes("term:'Balão'") && app.includes("faixa de aplicação") &&
+  app.includes("flutuar no flare"),
+  "balão precisa trazer o sentido agrícola e a ressalva do flare");
+ok(app.includes("term:'Bandeirinha'") && app.includes("DGPS"),
+  "bandeirinha precisa citar o DGPS");
+ok(app.includes("term:'Táxi aéreo pirata'") && app.includes("Mesmo sentido de TACA"),
+  "pirata precisa apontar para o TACA");
 
 console.log(`glossary_deep: ok (${checks} verificações)`);

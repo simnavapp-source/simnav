@@ -37554,6 +37554,21 @@ const GLOSSARY_ITEMS = [
   { cat:'giria', abbr:'', term:'Catrapo', def:'Aterrissagem brusca, de impacto. O piloto mantém o controle da aeronave — diferente de uma queda.' },
   { cat:'giria', abbr:'', term:'Sarcófago', def:'Apelido do compartimento de descanso da tripulação em voos longos: espaço fechado, em geral atrás ou acima da cabine, onde só dá para deitar. O nome oficial é crew rest compartment.' },
   { cat:'giria', abbr:'', term:'Badeco', def:'Ajudante de solo da aviação agrícola: prepara a calda, abastece a aeronave e apoia a aplicação. Também chamado de "secreta", "tuco" ou "técnico", conforme a região.' },
+  // Segunda leva de sugestões: operação, agrícola, formação e cabine.
+  { cat:'ops', abbr:'BELLY', term:'Pouso de barriga (belly landing)', def:'Pouso com o trem de pouso recolhido: a parte inferior da fuselagem toca a pista. Costuma danificar a aeronave, mas mantém o controle — diferente de uma queda.' },
+  { cat:'ops', abbr:'PANE SECA', term:'Pane seca (fuel exhaustion)', def:'Parada do motor por falta de combustível, não por falha mecânica. É considerada evitável e grave; o planejamento precisa prever combustível de reserva.' },
+  { cat:'ops', abbr:'PIRATA', term:'Táxi aéreo pirata', def:'Táxi aéreo clandestino: transporte remunerado sem autorização da ANAC. Mesmo sentido de TACA; é infração ao Código Brasileiro de Aeronáutica e pode configurar crime.' },
+  { cat:'ops', abbr:'RASANTE', term:'Rasante (voo rasante)', def:'Passagem a baixa altura, rente ao solo. Na aviação agrícola faz parte da operação; fora dela, exige autorização e cuidado com obstáculos e pessoas no solo. Equivale ao low pass.' },
+  { cat:'giria', abbr:'', term:'Balão', def:'Na aviação agrícola, a curva de retorno apertada no fim da faixa de aplicação. Em outras operações, "balão" também pode significar flutuar no flare — o contexto é que decide.' },
+  { cat:'giria', abbr:'', term:'Bandeirinha', def:'Auxiliar de solo da aviação agrícola que marcava as faixas de aplicação com bandeiras, antes do DGPS. Também designa a própria bandeira usada na marcação.' },
+  { cat:'plan', abbr:'DGPS', term:'Differential GPS (DGPS)', def:'GPS diferencial: usa uma estação de referência em terra para corrigir o erro e chegar a precisão de metros ou menos. Na aviação agrícola, guia as faixas de aplicação e substituiu as bandeirinhas.' },
+  { cat:'ops', abbr:'CALDA', term:'Calda (mistura de aplicação)', def:'Mistura de água com o produto (e adjuvantes) preparada no tanque da aeronave agrícola. A ordem de mistura e a dosagem definem a qualidade da aplicação.' },
+  { cat:'giria', abbr:'BIC', term:'BIC (horas na caneta)', def:'Lançar na CIV horas de voo que não foram voadas — a "caneta". É falsidade e pode invalidar a caderneta e a habilitação do piloto. Expressão pejorativa.' },
+  { cat:'ops', abbr:'JUMP SEAT', term:'Jump seat (assento de tripulação)', def:'Assento retrátil usado pela tripulação em pouso e decolagem, geralmente perto das saídas e da galley. Na cabine de comando, é o assento extra para observação ou autorização.' },
+  { cat:'ops', abbr:'TROLLEY', term:'Trolley (carrinho de bordo)', def:'Carrinho com rodas onde a tripulação acomoda e serve refeições e bebidas na cabine.' },
+  { cat:'ops', abbr:'FINGER', term:'Finger (passarela de embarque)', def:'Passarela mecânica que liga o portão de embarque à porta da aeronave. No Brasil também é chamada de "ponte de embarque".' },
+  { cat:'ops', abbr:'DEADHEAD', term:'Deadhead (voar de extra)', def:'Tripulante que viaja como passageiro para se reposicionar até outra base ou aeronave. Conta como jornada, mesmo sem trabalhar a bordo.' },
+  { cat:'ops', abbr:'PERNOITE', term:'Pernoite (layover)', def:'Cidade onde a tripulação dorme entre etapas, ou o próprio descanso no hotel. Não é folga: faz parte da escala.' },
 ];
 
 const glossaryState = { cat: 'all', q: '' };
