@@ -277,6 +277,27 @@ def wait_for_server(url: str, timeout: float = 30.0) -> bool:
     return False
 
 
+def wait_for_previous_instance(
+    lock: "InstanceLock", url: str, timeout: float = 15.0
+) -> Optional[str]:
+    """Espera a instância anterior soltar a trava ou subir o servidor.
+
+    Fechar a janela inicia o encerramento do backend; quem reabre em seguida
+    ainda encontra a trava tomada e via um aviso de "já está aberto". Aqui a
+    nova instância espera alguns segundos: ``"server"`` quando o servidor
+    responde (anexa), ``"lock"`` quando assume a trava (inicia o backend) e
+    ``None`` se nada mudar no prazo.
+    """
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if app_version(url) is not None:
+            return "server"
+        if lock.acquire():
+            return "lock"
+        time.sleep(0.25)
+    return None
+
+
 class Backend:
     """Roda o backend empacotado (subprocesso) ou importado (thread)."""
 
@@ -728,6 +749,15 @@ def main(argv: Optional[list] = None) -> int:
         running = app_version(url) is not None
 
         if not owns_lock or running:
+            if not running:
+                # Reabrir logo depois de fechar não pode falhar: a instância
+                # anterior pode estar terminando de encerrar o backend.
+                waited = wait_for_previous_instance(lock, url)
+                if waited == "lock":
+                    lock.release()
+                    continue
+                if waited == "server":
+                    running = True
             logging.info("SimNav já está em execução em %s", url)
             if not running and not wait_for_server(url, timeout=5.0):
                 _message(

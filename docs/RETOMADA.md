@@ -89,6 +89,15 @@ não estão no GitHub.
 - Seletor de mapa básico reduzido a OpenStreetMap e OpenTopoMap; temas escuros
   e satélite não aparecem mais na lista (as cartas AISWEB/FAA/Europa continuam).
 
+### Novidades da 0.1.3 e 0.1.4
+
+- O zoom dos avatares abre sempre a foto original em 1024 px, inclusive nos
+  balões da Ajuda; se faltar `data-fullsrc`, o zoom deriva a original.
+- Reabrir o app logo depois de fechar não mostra mais "O SimNav já está aberto":
+  o launcher espera a instância anterior liberar a trava (até 15 s) e inicia
+  normalmente.
+- Atualizações automáticas pelo GitHub religadas.
+
 ## Próximos passos
 
 1. Testar no app instalado: glossário (IA e web), zoom dos avatares, impressão
