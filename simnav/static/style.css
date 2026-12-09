@@ -5468,7 +5468,7 @@ html:not(.intro-running) .intro-overlay,
 .avatar-zoom.is-open { opacity: 1; }
 .avatar-zoom__frame {
   position: relative;
-  width: min(70vw, 70vh, 520px);
+  width: min(88vw, 88vh, 860px);
   aspect-ratio: 1 / 1;
 }
 .avatar-zoom__img {
@@ -5476,7 +5476,7 @@ html:not(.intro-running) .intro-overlay,
   width: 100%;
   height: 100%;
   border: 2px solid rgba(45, 212, 191, .35);
-  border-radius: 50%;
+  border-radius: 18px;
   object-fit: cover;
   box-shadow: 0 24px 80px rgba(0, 0, 0, .65);
   transform: scale(.9);

@@ -93,6 +93,9 @@ não estão no GitHub.
 
 - O build congelado passou a incluir `SimConnect.dll`; a telemetria do MSFS
   voltou a conectar no app instalado (antes dava "Failed to load dynlib/dll").
+- Corrigido o `ReferenceError` do vento no HUD avançado que interrompia a
+  telemetria: o HUD atualizava, mas o avião não aparecia no mapa.
+- O zoom dos avatares abre em ~860 px (quase 1:1 com a foto original de 1024 px).
 
 - O zoom dos avatares abre sempre a foto original em 1024 px, inclusive nos
   balões da Ajuda; se faltar `data-fullsrc`, o zoom deriva a original.

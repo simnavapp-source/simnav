@@ -31,7 +31,7 @@ ok(css.includes(".avatar-zoom") && css.includes(".avatar-zoom__img") &&
   "estilo da foto ampliada ausente");
 ok(css.includes("cursor: zoom-in"), "avatar não indica que é clicável");
 ok(zoom.includes("width: min(70vw") === false, "tamanho deve ficar no CSS");
-ok(css.includes("width: min(70vw, 70vh, 520px)"), "foto ampliada sem tamanho máximo");
+ok(css.includes("width: min(88vw, 88vh, 860px)"), "foto ampliada sem tamanho máximo");
 // A foto ampliada precisa ficar acima da ajuda (9200) e do suporte (9000).
 ok(css.includes("z-index: 9500"), "foto ampliada pode ficar atrás das janelas");
 ok(zoom.includes("data-fullsrc"), "zoom não usa a foto original");

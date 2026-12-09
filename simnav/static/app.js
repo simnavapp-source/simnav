@@ -7297,8 +7297,8 @@ function updateAdvancedHud(s, connected) {
   if (oatEl) oatEl.title = "Temperatura externa (OAT, °C)";
   const windEl = $("hud-wind");
   if (windEl) {
-    windEl.title = windDir !== null && windSpeed !== null
-      ? `Vento: ${fmt(windDir, 0)}° / ${fmt(windSpeed, 0)} kt`
+    windEl.title = windDirMag !== null && windSpeed !== null
+      ? `Vento: ${fmt(windDirMag, 0)}° / ${fmt(windSpeed, 0)} kt`
       : "Vento";
   }
   const qnhEl = $("hud-qnh");

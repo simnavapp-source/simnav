@@ -119,6 +119,17 @@ ok(app.includes("function magneticWindFromTelemetry(s)") &&
   "direção do indicador não é convertida para magnética");
 ok(app.includes('setText("hud-wind", hudWind(windDirMag, windSpeed))'),
   "HUD e mapa precisam usar a mesma direção magnética");
+// Regressão: `updateAdvancedHud` usa `windDirMag`; um `windDir` solto ali
+// lançava ReferenceError a cada pacote e travava mapa/avião (o HUD atualizava
+// porque roda antes do erro).
+const advanced = app.slice(
+  app.indexOf("function updateAdvancedHud("),
+  app.indexOf("function applyHudAdvanced(")
+);
+ok(advanced.length > 0 && !/\bwindDir\b/.test(advanced),
+  "updateAdvancedHud não pode referenciar windDir (use windDirMag)");
+ok(advanced.includes("windEl.title = windDirMag !== null && windSpeed !== null"),
+  "tooltip do vento deve usar windDirMag");
 ok(!html.includes("map-wind-btn") && !app.includes("toggleMapWind"),
   "indicador não pode ter botão de ativar/desativar");
 
