@@ -15,8 +15,8 @@ em uma nova sessão. Não contém segredos: apenas onde eles ficam.
 
 ## App
 
-- Versão atual publicada: **0.1.3** (`SimNav-0.1.3-Setup.exe`), release assinada
-  em `https://github.com/simnavapp-source/simnav/releases/tag/v0.1.3`.
+- Versão atual publicada: **0.1.4** (`SimNav-0.1.4-Setup.exe`), release assinada
+  em `https://github.com/simnavapp-source/simnav/releases/tag/v0.1.4`.
 - Manifesto de atualização: `releases/latest/download/latest.json`.
 - URLs do bot usadas pelo app:
   - `simnav/static/support.js` → `CHAT_BASE = https://simnav-bot-1ik4.onrender.com`
