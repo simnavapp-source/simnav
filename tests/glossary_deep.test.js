@@ -54,10 +54,10 @@ ok(app.includes("els.ai.addEventListener('click'") &&
 ok(app.includes("giria: 'Gíria de hangar'"), "categoria de gíria ausente");
 ok(html.includes('data-gcat="giria"'), "filtro de gíria ausente no HTML");
 const girias = (app.match(/cat:'giria'/g) || []).length;
-ok(girias >= 17, `esperava ao menos 17 gírias, achei ${girias}`);
+ok(girias >= 19, `esperava ao menos 19 gírias, achei ${girias}`);
 for (const term of ["Manicaca", "Taquinha", "Manivela", "Pano preto",
   "Perna-de-pau", "Céu de brigadeiro", "Voar no bagaço", "Quebrar a asa",
-  "Colado na raiz do capim", "Catrapo", "Sopa"]) {
+  "Colado na raiz do capim", "Catrapo", "Sopa", "Sarcófago", "Badeco"]) {
   ok(app.includes(`term:'${term}'`), `gíria ausente: ${term}`);
 }
 ok(app.includes("abbr:'TACA'") && app.includes("term:'Táxi Aéreo Clandestino'") &&
@@ -67,5 +67,17 @@ ok(app.includes("term:'Voar no pau / no braço'") && app.includes("term:'Vaca / 
   app.includes("term:'Galinha / galinhar'") && app.includes("term:'Bater o ferro / pousar chapado'") &&
   app.includes("term:'Cheque / recheque'"),
   "expressões compostas das gírias ausentes");
+
+// ---------- termos técnicos pedidos depois ----------
+for (const [abbr, term] of [["GPS", "Global Positioning System"],
+  ["TWY", "Taxiway (pista de táxi)"], ["GALLEY", "Galley (cozinha de bordo)"],
+  ["CAVAG", "Curso de Aviação Agrícola (CAVAG)"],
+  ["PAGA", "Piloto Agrícola Avião (PAGA)"],
+  ["PAGH", "Piloto Agrícola Helicóptero (PAGH)"]]) {
+  ok(app.includes(`abbr:'${abbr}'`) && app.includes(`term:'${term}'`),
+    `termo técnico ausente: ${abbr}`);
+}
+ok(app.includes("term:'Bird strike (colisão com ave)'"),
+  "bird strike precisa continuar no glossário (já existia)");
 
 console.log(`glossary_deep: ok (${checks} verificações)`);

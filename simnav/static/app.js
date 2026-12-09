@@ -37091,6 +37091,7 @@ const GLOSSARY_ITEMS = [
   { cat:'plan', abbr:'ILS', term:'Instrument Landing System', def:'Sistema de aproximação por instrumentos com localizador (LOC) e rampa (GS) para guiagem lateral/vertical.' },
   { cat:'plan', abbr:'RNAV', term:'Area Navigation', def:'Navegação de área: permite voar trajetórias diretas entre pontos definidos, sem depender só de radiais de navaids.' },
   { cat:'plan', abbr:'GNSS', term:'Global Navigation Satellite System', def:'Navegação por satélite (GPS, Galileo etc.). Fonte comum de posição em RNAV.' },
+  { cat:'plan', abbr:'GPS', term:'Global Positioning System', def:'Sistema americano de posicionamento por satélite, base do GNSS civil. No avião alimenta o RNAV, o mapa móvel e a navegação direta entre pontos.' },
   { cat:'plan', abbr:'ETA', term:'Estimated Time of Arrival', def:'Hora estimada de chegada a um ponto/destino.' },
   { cat:'plan', abbr:'ETE', term:'Estimated Time En Route', def:'Tempo estimado em rota até um ponto/destino.' },
   { cat:'plan', abbr:'TOD', term:'Top of Descent', def:'Ponto de início da descida, calculado para chegar à altitude desejada com a razão de descida planejada.' },
@@ -37273,6 +37274,7 @@ const GLOSSARY_ITEMS = [
   { cat:'ops', abbr:'PARK', term:'Parking / Estacionamento', def:'Posição/área de estacionamento de aeronave no pátio (gate/stand/posição). Também usado em comunicações de solo.' },
   { cat:'ops', abbr:'APRON', term:'Apron / Pátio', def:'Área destinada a estacionamento, embarque/desembarque, abastecimento e serviços de aeronaves.' },
   { cat:'ops', abbr:'TAXI', term:'Táxi / Taxiamento', def:'Movimentação da aeronave no solo entre pátio, pistas de táxi e pista de pouso/decolagem.' },
+  { cat:'ops', abbr:'TWY', term:'Taxiway (pista de táxi)', def:'Pista de táxi: caminho que liga o pátio à pista de pouso/decolagem e às posições de estacionamento. Nas cartas e no rádio aparece como TWY (ex.: "TWY B").' },
 
   { cat:'ops', abbr:'TAKEOFF', term:'Takeoff (decolagem)', def:'Fase de decolagem: aceleração, rotação e saída inicial da aeronave.' },
   { cat:'ops', abbr:'LDG', term:'Landing (pouso)', def:'Pouso/aterrissagem da aeronave.' },
@@ -37401,6 +37403,9 @@ const GLOSSARY_ITEMS = [
   { cat:'meteo', abbr:'ST. ELMO', term:"Fogo de Santelmo (St. Elmo's fire)", def:'Descarga luminosa causada por forte campo elétrico, visível em bordos e para-brisas. Indica ambiente eletricamente carregado, comum perto de tempestades.' },
   { cat:'ops', abbr:'BIRD STRIKE', term:'Bird strike (colisão com ave)', def:'Impacto de ave contra a aeronave, podendo afetar motor, para-brisa, asas ou sensores. Deve ser reportado e inspecionado conforme procedimento.' },
   { cat:'ops', abbr:'DOV', term:'Despachante Operacional de Voo (DOV)', def:'Profissional habilitado que planeja, analisa e acompanha a operação do voo junto ao comandante, considerando rota, meteorologia, combustível e requisitos.' },
+  { cat:'ops', abbr:'CAVAG', term:'Curso de Aviação Agrícola (CAVAG)', def:'Curso de formação do piloto agrícola, criado em 1965 e hoje ministrado por centros credenciados. É pré-requisito para a habilitação PAGA/PAGH.' },
+  { cat:'ops', abbr:'PAGA', term:'Piloto Agrícola Avião (PAGA)', def:'Habilitação de piloto agrícola para avião, averbada na licença após o CAVAG e o cheque. Validade de 24 meses, conforme o RBAC 61.' },
+  { cat:'ops', abbr:'PAGH', term:'Piloto Agrícola Helicóptero (PAGH)', def:'Habilitação de piloto agrícola para helicóptero. Mesma lógica do PAGA, mas para operação aeroagrícola com asa rotativa.' },
   { cat:'ops', abbr:'POSITIVE CLIMB', term:'Positive rate / positive climb (razão positiva)', def:'Confirmação de que a aeronave está subindo de fato (variômetro/altímetro). Normalmente antecede o comando "gear up".' },
   { cat:'ops', abbr:'COLD AND DARK', term:'Cold and dark', def:'Estado da aeronave completamente desligada: motores, aviônicos, luzes e sistemas desenergizados, como no estacionamento antes da energização.' },
   { cat:'inst', abbr:'ANTI-ICE', term:'Anti-ice (antigelo)', def:'Sistema que impede a formação de gelo em superfícies/sensores críticos (ex.: asas, motores, pitot), normalmente ativado antes ou ao entrar em condição de gelo.' },
@@ -37416,6 +37421,7 @@ const GLOSSARY_ITEMS = [
   { cat:'inst', abbr:'ADIRS', term:'Air Data Inertial Reference System (ADIRS)', def:'Sistema que fornece dados de ar (velocidade, altitude) e referência inercial (atitude, posição), comum em Airbus.' },
   { cat:'ops', abbr:'AIS', term:'Aeronautical Information Service (AIS)', def:'Serviço de informação aeronáutica responsável por publicar dados como AIP, NOTAM e cartas.' },
   { cat:'inst', abbr:'APU', term:'Auxiliary Power Unit (APU)', def:'Unidade auxiliar de potência que fornece energia elétrica e ar de sangria no solo/em voo, conforme o modelo.' },
+  { cat:'ops', abbr:'GALLEY', term:'Galley (cozinha de bordo)', def:'Área da cabine onde a tripulação prepara e serve refeições e bebidas. Fica separada dos assentos e, em aviões grandes, costuma haver mais de uma.' },
   { cat:'ops', abbr:'ASA FIXA', term:'Asa fixa (fixed-wing)', def:'Categoria de aeronave cuja sustentação principal vem de asas fixas (aviões).' },
   { cat:'ops', abbr:'ASA ROTATIVA', term:'Asa rotativa (rotary-wing)', def:'Categoria de aeronave cuja sustentação vem de rotor(es) em rotação (helicópteros, girocópteros).' },
   { cat:'ops', abbr:'ASDA', term:'Accelerate-Stop Distance Available (ASDA)', def:'Distância disponível para acelerar e parar: TORA mais stopway, quando existente.' },
@@ -37546,6 +37552,8 @@ const GLOSSARY_ITEMS = [
   { cat:'giria', abbr:'', term:'Sopa', def:'Nevoeiro denso ou nuvem espessa com visibilidade quase nula. "Entrou na sopa" = entrou na camada sem referência.' },
   { cat:'giria', abbr:'', term:'Colado na raiz do capim', def:'Voar muito baixo, rente ao solo — em geral por causa de teto baixo ou visibilidade reduzida.' },
   { cat:'giria', abbr:'', term:'Catrapo', def:'Aterrissagem brusca, de impacto. O piloto mantém o controle da aeronave — diferente de uma queda.' },
+  { cat:'giria', abbr:'', term:'Sarcófago', def:'Apelido do compartimento de descanso da tripulação em voos longos: espaço fechado, em geral atrás ou acima da cabine, onde só dá para deitar. O nome oficial é crew rest compartment.' },
+  { cat:'giria', abbr:'', term:'Badeco', def:'Ajudante de solo da aviação agrícola: prepara a calda, abastece a aeronave e apoia a aplicação. Também chamado de "secreta", "tuco" ou "técnico", conforme a região.' },
 ];
 
 const glossaryState = { cat: 'all', q: '' };
