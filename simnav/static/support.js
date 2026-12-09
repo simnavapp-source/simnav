@@ -12,7 +12,8 @@
   var CHAT_POLL_MS = 5000;
   var FILE_LIMIT = 20 * 1024 * 1024;
   var BOT_NAME = "Alex";
-  var BOT_AVATAR = "assets/icons/avatar-alex.png";
+  var BOT_AVATAR = "assets/icons/avatar-alex-sm.png";
+  var BOT_AVATAR_FULL = "assets/icons/avatar-alex.png";
 
   var overlay = null;
   var els = {};
@@ -68,7 +69,7 @@
 
     var modal = el("div", { class: "support-modal", role: "dialog", "aria-modal": "true", "aria-label": "Suporte SimNav" }, [
       el("header", { class: "support-modal__head" }, [
-        el("img", { class: "support-modal__icon support-modal__avatar", src: BOT_AVATAR, alt: "" }),
+        el("img", { class: "support-modal__icon support-modal__avatar", src: BOT_AVATAR, "data-fullsrc": BOT_AVATAR_FULL, alt: "" }),
         el("div", { class: "support-modal__titles" }, [
           el("h2", { class: "support-modal__title", text: "Suporte SimNav" }),
           el("p", { class: "support-modal__sub", text: "Fale com Alex e a equipe de suporte" }),
@@ -172,6 +173,7 @@
     wrap.appendChild(el("img", {
       class: "support-avatar__img",
       src: BOT_AVATAR,
+      "data-fullsrc": BOT_AVATAR_FULL,
       alt: "",
     }));
     return wrap;
@@ -308,11 +310,14 @@
     (data.messages || []).forEach(chatAppend);
     if (!data.messages || !data.messages.length) {
       chatBubble(
-        "Olá, tudo bem? Meu nome é " + BOT_NAME + ", assistente de suporte do SimNav." +
-          "\n\nPara ajudar a equipe a resolver mais rápido, descreva o máximo de " +
+        "Olá, tudo bem? Meu nome é " + BOT_NAME + ", assistente de suporte do SimNav. " +
+          "Estou fazendo o pré-atendimento do seu chamado." +
+          "\n\nPara ajudar a equipe a continuar mais rápido, descreva o máximo de " +
           "detalhes: o que aconteceu, o que você esperava que acontecesse, quando " +
           "ocorreu e em qual tela. Se puder, anexe prints, vídeos, logs ou o " +
-          "arquivo relacionado. Quanto mais contexto, melhor!",
+          "arquivo relacionado." +
+          "\n\nAssim que possível, um desenvolvedor da nossa equipe vai assumir " +
+          "esta conversa por aqui e continuar o atendimento.",
         "bot"
       );
     }

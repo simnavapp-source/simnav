@@ -5454,7 +5454,7 @@ html:not(.intro-running) .intro-overlay,
 .avatar-zoom {
   position: fixed;
   inset: 0;
-  z-index: 9000;
+  z-index: 9500;
   display: grid;
   place-items: center;
   padding: 24px;

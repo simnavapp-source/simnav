@@ -48,7 +48,8 @@
   function openZoom(img) {
     if (!overlay) build();
     lastFocus = document.activeElement;
-    imgEl.src = img.currentSrc || img.src;
+    // O thumbnail pode ser uma versão leve; ao ampliar, usa a foto original.
+    imgEl.src = img.getAttribute("data-fullsrc") || img.currentSrc || img.src;
     imgEl.alt = img.alt || "";
     overlay.hidden = false;
     document.documentElement.classList.add("avatar-zoom-open");

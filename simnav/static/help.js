@@ -11,7 +11,8 @@
   var ASK_TIMEOUT_MS = 70000;
   var SLOW_NOTICE_MS = 9000;
   var HELP_ICON = "assets/icons/ajuda.png";
-  var HELP_AVATAR = "assets/icons/avatar-marina.png";
+  var HELP_AVATAR = "assets/icons/avatar-marina-sm.png";
+  var HELP_AVATAR_FULL = "assets/icons/avatar-marina.png";
   // O suporte humano se chama Alex; a assistente virtual tem nome próprio
   // (Marina) para o piloto saber com quem está falando em cada janela.
   var BOT_NAME = "Marina";
@@ -195,7 +196,7 @@
       "aria-label": "Ajuda com IA",
     }, [
       el("header", { class: "help-head" }, [
-        el("img", { class: "help-head__icon help-head__avatar", src: HELP_AVATAR, alt: "" }),
+        el("img", { class: "help-head__icon help-head__avatar", src: HELP_AVATAR, "data-fullsrc": HELP_AVATAR_FULL, alt: "" }),
         el("div", { class: "help-head__titles" }, [
           el("h2", { class: "help-head__title", text: "Ajuda com IA" }),
           el("p", { class: "help-head__sub", text: BOT_NAME + " responde sobre esta tela" }),

@@ -73,7 +73,11 @@ não estão no GitHub.
 - Vento do HUD e do indicador do mapa agora usam a mesma direção magnética;
   o rótulo do indicador ficou centralizado com a seta.
 - Foto de Alex/Marina amplia ao clique (cabeçalho e bolhas), como no WhatsApp
-  (`simnav/static/avatar-zoom.js`).
+  (`simnav/static/avatar-zoom.js`). A miniatura usa `avatar-*-sm.png` e o zoom
+  carrega a original em 1024 px; a foto ampliada fica acima das janelas de
+  ajuda/suporte.
+- Boas-vindas do Alex explicam que ele faz o pré-atendimento, pede o máximo de
+  detalhes e avisa que um desenvolvedor da equipe continuará a conversa.
 - Glossário com pesquisa avançada: o card abre a definição completa, consulta
   a IA (Marina) e oferece "Pesquisar na web" como alternativa.
 - Seletor de mapa básico reduzido a OpenStreetMap e OpenTopoMap; temas escuros
