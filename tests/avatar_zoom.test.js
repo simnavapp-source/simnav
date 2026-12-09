@@ -43,6 +43,12 @@ ok(help.includes('class: "help-avatar"') &&
 ok(support.includes("avatar-alex-sm.png") && support.includes("avatar-alex.png") &&
   support.includes("data-fullsrc"),
   "suporte deve usar miniatura leve e a foto original ao ampliar");
+// O WebView2 guarda a imagem por URL. Sem um token de versão o zoom continuava
+// abrindo uma cópia antiga de 256 px mesmo com a foto de 1024 px em disco.
+ok(/avatar-alex\.png\?v=/.test(support) && /avatar-alex-sm\.png\?v=/.test(support),
+  "fotos do Alex precisam de token de cache na URL");
+ok(/avatar-marina\.png\?v=/.test(help) && /avatar-marina-sm\.png\?v=/.test(help),
+  "fotos da Marina precisam de token de cache na URL");
 
 // As fotos originais precisam estar em alta resolução; a miniatura é só para a
 // interface. Lê o IHDR do PNG para conferir a largura/altura.

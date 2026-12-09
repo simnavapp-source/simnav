@@ -113,6 +113,12 @@ não estão no GitHub.
   com o texto "passou", em vez de sumirem de repente. Os marcadores do mapa
   continuam sendo removidos ao passar pelo ponto, como antes.
 
+### Novidades da 0.1.7
+
+- Avatares de Alex/Marina com URL versionada: o WebView2 mantinha no cache uma
+  cópia antiga de 256 px e o zoom abria borrado, mesmo com a foto original de
+  1024 px em disco. Agora o zoom carrega a versão correta (1024 px).
+
 ## Próximos passos
 
 1. Testar no app instalado: glossário (IA e web), zoom dos avatares, impressão

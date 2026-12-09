@@ -12,8 +12,8 @@
   var CHAT_POLL_MS = 5000;
   var FILE_LIMIT = 20 * 1024 * 1024;
   var BOT_NAME = "Alex";
-  var BOT_AVATAR = "assets/icons/avatar-alex-sm.png";
-  var BOT_AVATAR_FULL = "assets/icons/avatar-alex.png";
+  var BOT_AVATAR = "assets/icons/avatar-alex-sm.png?v=20261209d";
+  var BOT_AVATAR_FULL = "assets/icons/avatar-alex.png?v=20261209d";
 
   var overlay = null;
   var els = {};

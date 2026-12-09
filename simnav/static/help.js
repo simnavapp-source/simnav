@@ -11,8 +11,8 @@
   var ASK_TIMEOUT_MS = 70000;
   var SLOW_NOTICE_MS = 9000;
   var HELP_ICON = "assets/icons/ajuda.png";
-  var HELP_AVATAR = "assets/icons/avatar-marina-sm.png";
-  var HELP_AVATAR_FULL = "assets/icons/avatar-marina.png";
+  var HELP_AVATAR = "assets/icons/avatar-marina-sm.png?v=20261209d";
+  var HELP_AVATAR_FULL = "assets/icons/avatar-marina.png?v=20261209d";
   // O suporte humano se chama Alex; a assistente virtual tem nome próprio
   // (Marina) para o piloto saber com quem está falando em cada janela.
   var BOT_NAME = "Marina";
