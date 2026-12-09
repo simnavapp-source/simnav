@@ -89,7 +89,10 @@ não estão no GitHub.
 - Seletor de mapa básico reduzido a OpenStreetMap e OpenTopoMap; temas escuros
   e satélite não aparecem mais na lista (as cartas AISWEB/FAA/Europa continuam).
 
-### Novidades da 0.1.3 e 0.1.4
+### Novidades da 0.1.3 a 0.1.5
+
+- O build congelado passou a incluir `SimConnect.dll`; a telemetria do MSFS
+  voltou a conectar no app instalado (antes dava "Failed to load dynlib/dll").
 
 - O zoom dos avatares abre sempre a foto original em 1024 px, inclusive nos
   balões da Ajuda; se faltar `data-fullsrc`, o zoom deriva a original.

@@ -122,6 +122,11 @@ def main(argv=None) -> int:
         f"{ROOT / 'catalog'}{data_sep}catalog",
         "--add-data",
         f"{ROOT / 'config.example.json'}{data_sep}.",
+        # O pacote SimConnect carrega SimConnect.dll ao lado do módulo; sem
+        # --collect-all o PyInstaller leva só o Python e o MSFS fica sem
+        # telemetria no app congelado.
+        "--collect-all",
+        "SimConnect",
         "--collect-submodules",
         "uvicorn",
         "--hidden-import",
@@ -149,6 +154,12 @@ def main(argv=None) -> int:
     finally:
         if original is not None:
             UPDATE_KEYS.write_text(original, encoding="utf-8")
+    dll = OUT / "SimNavApp" / "_internal" / "SimConnect" / "SimConnect.dll"
+    if not dll.is_file():
+        raise SystemExit(
+            "SimConnect.dll ausente no build; o MSFS ficaria sem telemetria "
+            f"({dll})"
+        )
     print(f"Backend: {OUT / 'SimNavApp' / 'SimNavApp.exe'}")
     return 0
 
