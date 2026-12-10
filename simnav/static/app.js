@@ -37745,30 +37745,86 @@ async function glossaryExplain(item) {
   els.status.dataset.state = 'loading';
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 75000);
-  try {
-    const response = await fetch(glossaryAiBase() + '/api/glossary/explain', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        term: item.term,
-        abbr: item.abbr || '',
-        definition: item.def,
-        category: GLOSSARY_CATS[item.cat] || item.cat || '',
-      }),
-    });
-    if (seq !== glossaryRequestSeq) return;
-    if (response.status === 404) throw new Error('unavailable');
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    const data = await response.json();
-    if (seq !== glossaryRequestSeq) return;
-    const text = String((data && data.answer) || '').trim();
-    if (!text) throw new Error('empty');
-    els.status.textContent = '';
-    els.status.dataset.state = '';
+  const payload = {
+    term: item.term,
+    abbr: item.abbr || '',
+    definition: item.def,
+    category: GLOSSARY_CATS[item.cat] || item.cat || '',
+  };
+  const paint = (text) => {
     els.answer.innerHTML = text.split(/\n{2,}/).map((paragraph) =>
       '<p>' + escHtml(paragraph).replace(/\n/g, '<br>') + '</p>'
     ).join('');
+  };
+  let streamed = '';
+  try {
+    let data = null;
+    try {
+      const response = await fetch(glossaryAiBase() + '/api/glossary/explain/stream', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+        },
+        signal: controller.signal,
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok || !response.body || !response.body.getReader) {
+        throw new Error('stream indisponível');
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+      while (!data) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffer = (buffer + decoder.decode(chunk.value, { stream: true }))
+          .replace(/\r\n/g, '\n');
+        let idx;
+        while (!data && (idx = buffer.indexOf('\n\n')) >= 0) {
+          const block = buffer.slice(0, idx);
+          buffer = buffer.slice(idx + 2);
+          for (const line of block.split('\n')) {
+            if (!line.startsWith('data:')) continue;
+            let event;
+            try {
+              event = JSON.parse(line.slice(5).trim());
+            } catch (e) {
+              continue;
+            }
+            if (event.type === 'delta' && event.text) {
+              streamed += event.text;
+              if (seq === glossaryRequestSeq) paint(streamed);
+            } else if (event.type === 'done') {
+              data = event;
+            }
+          }
+        }
+      }
+      if (!data) throw new Error('stream vazio');
+    } catch (streamErr) {
+      if (streamed) {
+        // Conexão caiu no meio: mostra o que já chegou.
+        data = { available: true, answer: streamed };
+      } else {
+        const response = await fetch(glossaryAiBase() + '/api/glossary/explain', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify(payload),
+        });
+        if (seq !== glossaryRequestSeq) return;
+        if (response.status === 404) throw new Error('unavailable');
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        data = await response.json();
+      }
+    }
+    if (seq !== glossaryRequestSeq) return;
+    const text = String((data && data.answer) || streamed || '').trim();
+    if (!text) throw new Error('empty');
+    els.status.textContent = '';
+    els.status.dataset.state = '';
+    paint(text);
   } catch (err) {
     if (seq !== glossaryRequestSeq) return;
     els.status.textContent = err && err.name === 'AbortError'

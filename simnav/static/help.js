@@ -356,6 +356,77 @@
     throw lastError || new Error("Não foi possível consultar a ajuda.");
   }
 
+  async function requestAnswerStream(payload, onDelta) {
+    var bases = AI_BASE ? [AI_BASE, ""] : [""];
+    var lastError = null;
+    for (var i = 0; i < bases.length; i++) {
+      var controller =
+        typeof AbortController !== "undefined" ? new AbortController() : null;
+      activeController = controller;
+      var timer = controller
+        ? setTimeout(function () { controller.abort(); }, ASK_TIMEOUT_MS)
+        : null;
+      var emitted = false;
+      try {
+        var response = await fetch(bases[i] + "/api/support/ask/stream", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "text/event-stream",
+          },
+          body: JSON.stringify(payload),
+          signal: controller ? controller.signal : undefined,
+        });
+        if (!response.ok || !response.body || !response.body.getReader) {
+          throw new Error("stream indisponível");
+        }
+        var reader = response.body.getReader();
+        var decoder = new TextDecoder("utf-8");
+        var buffer = "";
+        var done = null;
+        while (!done) {
+          var chunk = await reader.read();
+          if (chunk.done) break;
+          buffer = (buffer + decoder.decode(chunk.value, { stream: true }))
+            .replace(/\r\n/g, "\n");
+          var idx;
+          while ((idx = buffer.indexOf("\n\n")) >= 0) {
+            var block = buffer.slice(0, idx);
+            buffer = buffer.slice(idx + 2);
+            var lines = block.split("\n");
+            for (var j = 0; j < lines.length; j++) {
+              var line = lines[j];
+              if (line.indexOf("data:") !== 0) continue;
+              var raw = line.slice(5).trim();
+              if (!raw) continue;
+              var ev;
+              try { ev = JSON.parse(raw); } catch (e) { continue; }
+              if (ev.type === "delta" && ev.text) {
+                emitted = true;
+                onDelta(ev.text);
+              } else if (ev.type === "done") {
+                done = ev;
+              }
+            }
+            if (done) break;
+          }
+        }
+        if (done) return done;
+        throw new Error("stream sem resposta");
+      } catch (err) {
+        lastError = err;
+        // Se já mostramos texto, repetir no outro backend duplicaria a resposta.
+        if (emitted) break;
+        if (err && err.name === "AbortError") break;
+        if (err && err.message && err.message !== "Failed to fetch") break;
+      } finally {
+        if (timer) clearTimeout(timer);
+        activeController = null;
+      }
+    }
+    throw lastError || new Error("Não foi possível consultar a ajuda.");
+  }
+
   async function ask(rawQuestion) {
     var question = (rawQuestion || "").trim();
     if (!question || sending) return;
@@ -369,25 +440,71 @@
     var pending = addBot("Consultando a documentação…", "pending");
     setStatus("Consultando…", "warn");
     var slowTimer = setTimeout(function () {
-      if (sending) {
+      if (sending && !streamed) {
         setStatus(
           "O assistente pode estar acordando (até 1 minuto no primeiro acesso)…",
           "warn"
         );
       }
     }, SLOW_NOTICE_MS);
+    var payload = {
+      question: question,
+      history: history.slice(-6),
+      context: { screen: info.name, route: routeKey() },
+    };
+    var streamed = "";
+    var bubble = null;
+
+    function paintDelta(text) {
+      streamed += text;
+      if (!bubble) {
+        pending.remove();
+        bubble = addBot(streamed, "bot");
+      } else {
+        var liveMsg = bubble.querySelector(".help-msg");
+        if (liveMsg) liveMsg.textContent = streamed;
+        els.chat.scrollTop = els.chat.scrollHeight;
+      }
+      setStatus("", "");
+    }
 
     try {
-      var data = await requestAnswer({
-        question: question,
-        history: history.slice(-6),
-        context: { screen: info.name, route: routeKey() },
-      });
-      pending.remove();
-      var kind = data.available === false ? "err" : "bot";
-      addBot(data.answer || "Sem resposta.", kind, data.sources);
+      var data;
+      try {
+        data = await requestAnswerStream(payload, paintDelta);
+      } catch (streamErr) {
+        if (streamed) {
+          // A conexão caiu no meio do texto: mantém o que já apareceu.
+          data = { available: true, answer: streamed, partial: true };
+        } else {
+          data = await requestAnswer(payload);
+        }
+      }
+
+      if (!streamed) {
+        pending.remove();
+        var kind = data.available === false ? "err" : "bot";
+        addBot(data.answer || "Sem resposta.", kind, data.sources);
+      } else {
+        var finalMsg = bubble ? bubble.querySelector(".help-msg") : null;
+        if (finalMsg) {
+          finalMsg.textContent = data.answer || streamed;
+          if (data.sources && data.sources.length) {
+            finalMsg.appendChild(el("p", {
+              class: "help-sources",
+              text: "Fontes: " + data.sources.map(function (s) {
+                return s.title;
+              }).join(" · "),
+            }));
+          }
+          els.chat.scrollTop = els.chat.scrollHeight;
+        } else {
+          addBot(data.answer || streamed, "bot", data.sources);
+        }
+      }
+
       history.push({ role: "user", content: question });
-      history.push({ role: "assistant", content: data.answer || "" });
+      history.push({ role: "assistant", content: data.answer || streamed || "" });
       if (data.available === false) {
         setStatus("IA não configurada — use o suporte.", "warn");
       } else if (data.fallback) {

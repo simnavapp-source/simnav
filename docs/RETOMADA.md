@@ -15,8 +15,8 @@ em uma nova sessão. Não contém segredos: apenas onde eles ficam.
 
 ## App
 
-- Versão atual publicada: **0.1.11** (`SimNav-0.1.11-Setup.exe`), release assinada
-  em `https://github.com/simnavapp-source/simnav/releases/tag/v0.1.11`.
+- Versão atual publicada: **0.1.12** (`SimNav-0.1.12-Setup.exe`), release assinada
+  em `https://github.com/simnavapp-source/simnav/releases/tag/v0.1.12`.
 - Manifesto de atualização: `releases/latest/download/latest.json`.
 - URLs do bot usadas pelo app:
   - `simnav/static/support.js` → `CHAT_BASE = https://simnav-bot-1ik4.onrender.com`
@@ -39,6 +39,11 @@ em uma nova sessão. Não contém segredos: apenas onde eles ficam.
   `SIMNAV_SUPPORT_CHAT_ID`.
 - Telegram: bot `@simnav_bot`; grupo de suporte "SimNav Suporte".
 - Webhook: `https://simnav-bot-1ik4.onrender.com/telegram`.
+- IA em streaming: `/api/support/ask/stream` e `/api/glossary/explain/stream`
+  (SSE). O app mostra o texto enquanto chega; os endpoints antigos continuam
+  como fallback. Um `httpx.AsyncClient` é reutilizado entre as chamadas.
+- Monitor UptimeRobot (`simnav.app@gmail.com`): `SimNav bot` chama `/health`
+  a cada 5 min, mantendo o Render acordado sem consumir a cota do Gemini.
 - Clone local usado antes: `E:\Projetos\simnav-bot`.
 
 ## Arquivos que só existem nesta máquina (backup obrigatório)
@@ -112,6 +117,16 @@ não estão no GitHub.
 - TOC e TOD continuam visíveis na fita depois de ultrapassados, esmaecidos e
   com o texto "passou", em vez de sumirem de repente. Os marcadores do mapa
   continuam sendo removidos ao passar pelo ponto, como antes.
+
+### Novidades da 0.1.12
+
+- Ajuda com IA e "Explicar com a IA" do glossário agora respondem em
+  **streaming**: o texto aparece em ~1–1,5 s, em vez de esperar a resposta
+  inteira (~2–4 s). Se o streaming falhar, o app usa o endpoint antigo.
+- O bot reaproveita a conexão HTTP com Gemini/Groq, economizando o handshake
+  TLS a cada pergunta.
+- Endpoints novos: `/api/support/ask/stream` e `/api/glossary/explain/stream`
+  (Server-Sent Events). Os endpoints antigos continuam funcionando.
 
 ### Novidades da 0.1.11
 

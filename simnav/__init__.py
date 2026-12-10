@@ -1,3 +1,3 @@
 """SimNav - a free, simulator-oriented flight planning & moving-map app."""
 
-__version__ = "0.1.11"
+__version__ = "0.1.12"
