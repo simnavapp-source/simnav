@@ -26,6 +26,7 @@ import os
 import shutil
 import subprocess
 import sys
+import urllib.request
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -59,6 +60,35 @@ def _zip_directory(source: Path, output: Path) -> None:
         for file in sorted(source.rglob("*")):
             if file.is_file():
                 archive.write(file, file.relative_to(source).as_posix())
+
+
+WEBVIEW2_BOOTSTRAPPER_URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+WEBVIEW2_BOOTSTRAPPER = BUILD / "redist" / "MicrosoftEdgeWebview2Setup.exe"
+
+
+def ensure_webview2_bootstrapper() -> Path:
+    """Baixa o instalador oficial do WebView2 para embutir no Setup.
+
+    O arquivo não é versionado (``build/redist`` está no .gitignore); ele é
+    baixado uma vez e reaproveitado. O SHA-256 é impresso para conferência.
+    """
+    if WEBVIEW2_BOOTSTRAPPER.is_file() and WEBVIEW2_BOOTSTRAPPER.stat().st_size > 500_000:
+        return WEBVIEW2_BOOTSTRAPPER
+    WEBVIEW2_BOOTSTRAPPER.parent.mkdir(parents=True, exist_ok=True)
+    print("[webview2] baixando o bootstrapper Evergreen...")
+    with urllib.request.urlopen(WEBVIEW2_BOOTSTRAPPER_URL, timeout=90) as response:
+        data = response.read()
+    if len(data) < 500_000:
+        raise SystemExit(
+            f"download do WebView2 suspeito: {len(data)} bytes. "
+            "Verifique a conexão e tente novamente."
+        )
+    WEBVIEW2_BOOTSTRAPPER.write_bytes(data)
+    print(
+        f"[webview2] {len(data)} bytes | "
+        f"sha256={hashlib.sha256(data).hexdigest()}"
+    )
+    return WEBVIEW2_BOOTSTRAPPER
 
 
 def find_iscc() -> str:
@@ -229,6 +259,7 @@ def main(argv=None) -> int:
         if not iscc:
             print("[aviso] iscc.exe não encontrado; instale o Inno Setup 6")
         else:
+            ensure_webview2_bootstrapper()
             _run(
                 [
                     iscc,

@@ -22,6 +22,7 @@ recordings/
 /build/release/
 /build/spec/
 /build/static-bundle/
+/build/redist/
 /build/SimNav.ico
 /build/keys/
 /dist/

@@ -767,10 +767,12 @@ def main(argv: Optional[list] = None) -> int:
                 lock.release()
                 return 1
             try:
-                if args.browser or _start_window(
+                if args.browser:
+                    _start_browser(url)
+                elif _start_window(
                     url, debug=args.debug, restart_event=None
                 ) == "unavailable":
-                    _start_browser(url)
+                    _window_error()
             finally:
                 lock.release()
             return 0
@@ -813,7 +815,8 @@ def main(argv: Optional[list] = None) -> int:
                     url, debug=args.debug, restart_event=backend.restart_event
                 )
                 if reason == "unavailable":
-                    reason = _start_browser(url, backend.restart_event)
+                    _window_error()
+                    reason = "closed"
         finally:
             backend.stop()
             lock.release()
@@ -841,6 +844,17 @@ def main(argv: Optional[list] = None) -> int:
             f"Consulte o log em:\n{log_path}"
         )
         return 1
+
+
+def _window_error() -> None:
+    _message(
+        "O SimNav não conseguiu abrir a janela.\n\n"
+        "Isso normalmente acontece quando o Microsoft Edge WebView2 não está "
+        "instalado ou está corrompido.\n\n"
+        "Execute o instalador do SimNav novamente: ele instala o WebView2 "
+        "automaticamente.\n\n"
+        "Se o problema continuar, fale com o suporte."
+    )
 
 
 def _message(text: str) -> None:

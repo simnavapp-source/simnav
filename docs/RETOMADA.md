@@ -15,8 +15,8 @@ em uma nova sessão. Não contém segredos: apenas onde eles ficam.
 
 ## App
 
-- Versão atual publicada: **0.1.12** (`SimNav-0.1.12-Setup.exe`), release assinada
-  em `https://github.com/simnavapp-source/simnav/releases/tag/v0.1.12`.
+- Versão atual publicada: **0.1.13** (`SimNav-0.1.13-Setup.exe`), release assinada
+  em `https://github.com/simnavapp-source/simnav/releases/tag/v0.1.13`.
 - Manifesto de atualização: `releases/latest/download/latest.json`.
 - URLs do bot usadas pelo app:
   - `simnav/static/support.js` → `CHAT_BASE = https://simnav-bot-1ik4.onrender.com`
@@ -117,6 +117,19 @@ não estão no GitHub.
 - TOC e TOD continuam visíveis na fita depois de ultrapassados, esmaecidos e
   com o texto "passou", em vez de sumirem de repente. Os marcadores do mapa
   continuam sendo removidos ao passar pelo ponto, como antes.
+
+### Novidades da 0.1.13
+
+- Instalação limpa: o Setup agora verifica o **Microsoft Edge WebView2** e,
+  se faltar, instala o runtime oficial em silêncio (pede UAC só nesse caso).
+- Instalador em **português do Brasil**, com ícone do SimNav, metadados e
+  `SetupLogging` para diagnóstico.
+- Se o WebView2 falhar, o app mostra uma mensagem clara; não abre mais o
+  navegador padrão em produção (o `--browser` continua para desenvolvimento).
+- Requisito mínimo declarado: Windows 10 1809 x64.
+- Ainda **sem assinatura Authenticode**: nesta fase alfa o Windows pode exibir
+  SmartScreen; orientar o grupo a clicar em "Mais informações" → "Executar
+  assim mesmo".
 
 ### Novidades da 0.1.12
 
