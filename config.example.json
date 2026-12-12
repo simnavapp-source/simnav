@@ -16,6 +16,21 @@
     "source": "auto",
     "mock": false
   },
+  "notams": {
+    "provider": "auto",
+    "cache_minutes": 20,
+    "window_hours": 6,
+    "aisweb": {
+      "api_key": "",
+      "api_pass": "",
+      "dist": "I",
+      "minutes": 10080
+    },
+    "faa": {
+      "client_id": "",
+      "client_secret": ""
+    }
+  },
   "xplane": {
     "enabled": true,
     "host": "127.0.0.1",
@@ -865,5 +880,8 @@
       "fixes": false,
       "airways": false
     }
+  },
+  "support": {
+    "bot_url": "https://simnav-bot-1ik4.onrender.com"
   }
 }

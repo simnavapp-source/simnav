@@ -327,17 +327,24 @@ class ChartService:
         return None
 
     async def _safe(self, provider, client, icao):
+        # Nenhum provedor pode segurar /api/charts indefinidamente: alguns
+        # portais oficiais baixam bundles grandes ou ficam inacessíveis. O
+        # tempo limite por provedor mantém a lista de cartas previsível;
+        # o plano do usuário nunca depende dessa chamada.
         try:
-            return await provider.fetch(client, icao)
+            result = await asyncio.wait_for(
+                provider.fetch(client, icao), timeout=self.timeout
+            )
+            return result, True
         except Exception:
-            return []
+            return [], False
 
     async def get(self, icao: str) -> List[Chart]:
         icao = (icao or "").strip().upper()
         if len(icao) < 3:
             return []
         cached = self._cache.get(icao)
-        if cached and (time.time() - cached[0]) < self.cache_seconds:
+        if cached and (time.time() - cached[0]) < cached[2]:
             return list(cached[1])
         active = [p for p in self.providers if p.available()]
         if not active:
@@ -351,12 +358,13 @@ class ChartService:
             verify=False,
         ) as client:
             gathered = await asyncio.gather(
-                *(self._safe(p, client, icao) for p in active), return_exceptions=True
+                *(self._safe(p, client, icao) for p in active)
             )
+        timed_out = any(not ok for _, ok in gathered)
         charts: List[Chart] = []
         seen = set()
-        for result in gathered:
-            if isinstance(result, Exception) or not result:
+        for result, ok in gathered:
+            if not ok or not result:
                 continue
             for chart in result:
                 for expanded in _explode(chart):
@@ -379,7 +387,11 @@ class ChartService:
                 c.page,
             )
         )
-        self._cache[icao] = (time.time(), charts)
+        # Se algum provedor estourou o tempo, guarda a lista parcial por apenas
+        # 60 s: o piloto recebe o que já existe e a próxima abertura tenta de
+        # novo, em vez de congelar a lista por 10 minutos.
+        ttl = min(self.cache_seconds, 60.0) if timed_out else self.cache_seconds
+        self._cache[icao] = (time.time(), charts, ttl)
         return charts
 
     def url_allowed(self, url: str) -> bool:

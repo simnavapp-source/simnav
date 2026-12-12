@@ -48,6 +48,12 @@ APP_NAME = "SimNav"
 DEFAULT_PORT = 8000
 LOG_NAME = "simnav.log"
 VERSION_RE = re.compile(r"^\d+(?:\.\d+)*$")
+_BOOT_T0 = time.perf_counter()
+
+
+def _boot_mark(label: str) -> None:
+    """Registra quanto tempo o launcher levou até cada etapa da abertura."""
+    logging.info("Boot: %s em %.2fs", label, time.perf_counter() - _BOOT_T0)
 
 
 # ---------------------------------------------------------------------------
@@ -373,10 +379,12 @@ class Backend:
     def _start_inprocess(self) -> None:
         sys.path.insert(0, str(self.code_dir))
         from simnav import paths
+        from simnav import win_accept
         from simnav.config import load_config
         from simnav.main import create_app
         import uvicorn
 
+        win_accept.install()
         paths.prepare_runtime()
         config = load_config()
         config["server"]["host"] = "127.0.0.1"
@@ -623,23 +631,150 @@ def _rollback() -> Optional[str]:
 # ---------------------------------------------------------------------------
 
 
+INTRO_MAX_WAIT_MS = 12000
+
+# Vinheta de abertura: a janela já nasce tocando o vídeo, enquanto o backend
+# carrega a base. Nada de splash com a marca antes do vídeo.
+INTRO_HTML = """<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>SimNav</title>
+<style>
+  html,body{height:100%;margin:0;background:#000;overflow:hidden}
+  #intro-video{position:absolute;inset:0;width:100%;height:100%;
+    object-fit:contain;background:#000}
+</style></head>
+<body>
+<video id="intro-video" src="__VIDEO__" preload="auto" playsinline></video>
+<script>
+(function () {
+  var video = document.getElementById("intro-video");
+  var done = false;
+  function finish() {
+    if (done) return;
+    done = true;
+    window.__simnavIntroDone = true;
+  }
+  function fallback() {
+    var seconds = (isFinite(video.duration) && video.duration > 0) ? video.duration : 4;
+    setTimeout(finish, Math.round(seconds * 1000) + 400);
+  }
+  function playMuted() {
+    try { video.muted = true; } catch (e) {}
+    var attempt = null;
+    try { attempt = video.play(); } catch (e) {}
+    if (attempt && typeof attempt.catch === "function") attempt.catch(finish);
+    else if (!attempt) finish();
+  }
+  function play() {
+    try { video.muted = false; video.volume = 1; } catch (e) {}
+    var attempt = null;
+    try { attempt = video.play(); } catch (e) {}
+    if (attempt && typeof attempt.catch === "function") attempt.catch(playMuted);
+    else if (!attempt) playMuted();
+  }
+  video.addEventListener("ended", finish, { once: true });
+  video.addEventListener("error", finish, { once: true });
+  if (video.readyState >= 2) play();
+  else video.addEventListener("canplay", play, { once: true });
+  setTimeout(finish, 20000);
+})();
+</script></body></html>"""
+
+BLANK_HTML = (
+    '<!doctype html><html><head><meta charset="utf-8"><title>SimNav</title>'
+    '<style>html,body{height:100%;margin:0;background:#000}</style></head>'
+    '<body><script>window.__simnavIntroDone=true;</script></body></html>'
+)
+
+
+def _intro_video_path(code_dir: Path) -> Optional[Path]:
+    roots = [code_dir, install_dir()]
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        roots.append(Path(meipass))
+    relative = (
+        Path("_internal") / "simnav" / "static" / "assets" / "intro" / "intro.mp4",
+        Path("simnav") / "static" / "assets" / "intro" / "intro.mp4",
+    )
+    for root in roots:
+        for rel in relative:
+            candidate = root / rel
+            if candidate.is_file():
+                return candidate
+    return None
+
+
+def _intro_page(data_dir: Path, code_dir: Path) -> Optional[str]:
+    video = _intro_video_path(code_dir)
+    page = data_dir / "launch-intro.html"
+    try:
+        if video is None:
+            page.write_text(BLANK_HTML, encoding="utf-8")
+        else:
+            page.write_text(
+                INTRO_HTML.replace("__VIDEO__", video.as_uri()), encoding="utf-8"
+            )
+        return page.as_uri()
+    except OSError:
+        logging.exception("Não foi possível preparar a vinheta de abertura")
+        return None
+
+
+def _configure_webview_environment() -> None:
+    """Permite que a vinheta toque som sozinha dentro da janela do app.
+
+    O Chromium bloqueia áudio sem gesto do usuário. No WebView2 dá para liberar
+    por linha de comando; o navegador comum (modo desenvolvimento) continua
+    sujeito à política padrão.
+    """
+    if os.name != "nt":
+        return
+    args = os.environ.get("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "").strip()
+    flag = "--autoplay-policy=no-user-gesture-required"
+    if flag not in args:
+        os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (
+            (args + " " + flag).strip() if args else flag
+        )
+
+
 def _start_window(
-    url: str, *, debug: bool, restart_event: Optional[threading.Event] = None
+    url: str,
+    *,
+    debug: bool,
+    restart_event: Optional[threading.Event] = None,
+    boot: Optional[object] = None,
+    intro_url: Optional[str] = None,
 ) -> str:
     try:
         import webview
     except Exception:  # noqa: BLE001 - segue no navegador
         logging.warning("pywebview indisponível; abrindo no navegador padrão")
         return "unavailable"
+    _boot_mark("webview importado")
     try:
-        window = webview.create_window(
-            APP_NAME,
-            url,
-            width=1440,
-            height=900,
-            min_size=(1024, 600),
-        )
+        _configure_webview_environment()
+        if boot is None:
+            window = webview.create_window(
+                APP_NAME,
+                url,
+                width=1440,
+                height=900,
+                min_size=(1024, 600),
+                maximized=True,
+            )
+        else:
+            # Abertura: a base de navegação pode levar alguns segundos. A
+            # janela já nasce tocando a vinheta e só então troca para o app;
+            # o vídeo cobre o carregamento sem uma tela com a marca.
+            window = webview.create_window(
+                APP_NAME,
+                intro_url or "about:blank",
+                width=1440,
+                height=900,
+                min_size=(1024, 600),
+                maximized=True,
+            )
         stop_watch = threading.Event()
+        _boot_mark("janela criada")
 
         def watch_restart():
             if restart_event is None:
@@ -655,9 +790,49 @@ def _start_window(
         threading.Thread(
             target=watch_restart, name="simnav-restart-watch", daemon=True
         ).start()
+
+        def run_boot():
+            _boot_mark("loop da interface iniciado")
+            ok = False
+            started = time.monotonic()
+            try:
+                ok = bool(boot())
+            except Exception:  # noqa: BLE001 - falha vai para o log
+                logging.exception("Falha ao preparar o SimNav")
+            if ok and intro_url:
+                # Espera a vinheta terminar (ou o limite de segurança). Assim o
+                # vídeo não é cortado no meio e o usuário nunca vê a marca
+                # estática antes dele.
+                deadline = started + INTRO_MAX_WAIT_MS / 1000.0
+                bridge_errors = 0
+                while time.monotonic() < deadline:
+                    try:
+                        if window.evaluate_js("window.__simnavIntroDone === true"):
+                            break
+                        bridge_errors = 0
+                    except Exception:  # noqa: BLE001 - janela ainda carregando
+                        bridge_errors += 1
+                        if bridge_errors >= 12:
+                            # Sem ponte JS na página: usa a duração conhecida da
+                            # vinheta e segue, em vez de prender a abertura.
+                            video_end = started + 4.6
+                            while time.monotonic() < video_end:
+                                time.sleep(0.1)
+                            break
+                    time.sleep(0.12)
+            try:
+                if ok:
+                    target = url + ("&" if "?" in url else "?") + "intro=played"
+                    window.load_url(target)
+                else:
+                    window.destroy()
+            except Exception:  # noqa: BLE001 - janela já fechada
+                logging.exception("Falha ao trocar a tela do SimNav")
+
         try:
             # private_mode=False preserva localStorage/preferências entre execuções.
-            webview.start(debug=debug, private_mode=False)
+            webview.start(run_boot if boot is not None else None,
+                          debug=debug, private_mode=False)
         finally:
             stop_watch.set()
     except Exception:  # noqa: BLE001 - WebView2 ausente, driver etc.
@@ -697,6 +872,7 @@ def _prepare_runtime():
         data_dir,
         log_path,
     )
+    _boot_mark("runtime preparado")
     return layout, code_dir, data_dir, log_path
 
 
@@ -746,7 +922,9 @@ def main(argv: Optional[list] = None) -> int:
         owns_lock = lock.acquire()
         port = read_port(data_dir)
         url = server_url(port)
-        running = app_version(url) is not None
+        # Instância viva responde em milissegundos; não vale esperar 1,5 s
+        # quando a porta está livre no início do launcher.
+        running = app_version(url, timeout=0.3) is not None
 
         if not owns_lock or running:
             if not running:
@@ -797,29 +975,66 @@ def main(argv: Optional[list] = None) -> int:
             return _fail_with_rollback(
                 f"Não foi possível iniciar o SimNav:\n\n{exc}", log_path, raw_argv
             )
-        if not backend.wait():
-            detail = str(backend.error) if backend.error else "sem resposta"
-            backend.stop()
-            lock.release()
-            return _fail_with_rollback(
-                f"O SimNav não iniciou ({detail}).", log_path, raw_argv
-            )
+        _boot_mark("backend iniciado")
 
-        _cleanup_versions(layout_install_root())
-
+        boot_state: Dict[str, Any] = {"ok": None}
+        start_error: Optional[str] = None
         try:
             if args.browser:
-                reason = _start_browser(url, backend.restart_event)
+                if not backend.wait():
+                    start_error = str(backend.error) if backend.error else "sem resposta"
+                    reason = "closed"
+                else:
+                    reason = _start_browser(url, backend.restart_event)
             else:
+                # Caso normal: o backend já respondeu e a janela abre direto.
+                # Na primeira execução a base ainda está carregando; abre a
+                # vinheta imediatamente em vez de esperar o servidor.
+                # Uma única sonda rápida: se o backend já estiver pronto, abre
+                # direto; senão a vinheta cobre o carregamento. Não usar o
+                # laço de espera aqui, que sempre gastaria ~0,5 s.
+                ready = app_version(url, timeout=0.15) is not None
+                _boot_mark("sonda do backend")
+                boot = None
+                intro_url = None
+                if not ready:
+                    intro_url = _intro_page(data_dir, code_dir)
+
+                    def boot() -> bool:
+                        # Primeira execução com a base fria pode baixar dados;
+                        # 180 s cobrem máquinas lentas sem travar para sempre.
+                        ok = backend.wait(timeout=180.0)
+                        boot_state["ok"] = ok
+                        if not ok:
+                            boot_state["error"] = (
+                                str(backend.error) if backend.error else "sem resposta"
+                            )
+                        return ok
+
+                _boot_mark("abrindo janela")
                 reason = _start_window(
-                    url, debug=args.debug, restart_event=backend.restart_event
+                    url,
+                    debug=args.debug,
+                    restart_event=backend.restart_event,
+                    boot=boot,
+                    intro_url=intro_url,
                 )
                 if reason == "unavailable":
                     _window_error()
                     reason = "closed"
+                if boot is not None and boot_state.get("ok") is False:
+                    start_error = str(boot_state.get("error") or "sem resposta")
         finally:
             backend.stop()
+            # A limpeza de versões antigas pode remover gigabytes. Deixá-la para
+            # o fechamento evita disputar disco com a abertura da vinheta.
+            _cleanup_versions(layout_install_root())
             lock.release()
+
+        if start_error:
+            return _fail_with_rollback(
+                f"O SimNav não iniciou ({start_error}).", log_path, raw_argv
+            )
 
         if reason != "restart":
             return 0

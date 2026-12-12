@@ -44,7 +44,7 @@ ok(app.includes("function detectIfrFuelRuleForEndpoints(") &&
    app.includes('if (iso === "GB" || /^EG/.test(code))') &&
    app.includes('if (iso === "CH" || /^LS/.test(code))'),
   "detecção por região ou aviso de aproximação ausente");
-ok(app.includes("Regra aproximada") && app.includes("Troque manualmente") &&
+ok(app.includes("regra aproximada") && app.includes("Troque manualmente") &&
    app.includes("Região sem mapeamento exato:"),
   "a aproximação de região precisa avisar e permitir troca manual");
 ok(app.includes("notice: dep.notice || arr.notice") &&
@@ -285,5 +285,80 @@ ok(app.includes("function refreshMigratedPlanFuel(") &&
    app.includes("cfgState.profileFuelMigrated") &&
    app.includes("refreshMigratedPlanFuel();"),
   "o plano já salvo precisa ser recalculado quando o fluxo do perfil é corrigido");
+
+// Pesos: OEW do perfil, payload pelos componentes e ZFW = OEW + payload.
+// Não pode somar carga/bagagem duas vezes (antes o ZFW fazia OEW+payload+cargo+bag).
+const weightSandbox = {
+  console,
+  activeProfileForPlan: () => ({
+    unidade: "kg",
+    pesos: { oew: 900, paxWgt: 84, bagWgt: 20, maxCargo: 300 },
+  }),
+};
+vm.createContext(weightSandbox);
+vm.runInContext([
+  extractFunction(app, "profileKg"),
+  extractFunction(app, "profilePaxWeightKg"),
+  extractFunction(app, "planPayloadComponents"),
+  extractFunction(app, "applyPlanWeights"),
+].join("\n"), weightSandbox);
+const emptyWeights = weightSandbox.applyPlanWeights({ pax_count: null }, { init: true });
+ok(emptyWeights.oew_kg === 900 && emptyWeights.payload_kg === 0 && emptyWeights.zfw_kg === 900,
+  "plano novo precisa iniciar com OEW do perfil, payload zero e ZFW = OEW");
+const loadedWeights = weightSandbox.applyPlanWeights({
+  pax_count: 2, bag_kg: 20, cargo_kg: 15,
+  fuel_ramp_kg: 120, fuel_taxi_kg: 5, fuel_alternate_kg: 10,
+  fuel_reserve_kg: 20, fuel_extra_kg: 5,
+}, { init: true, recomputePayload: true });
+ok(loadedWeights.payload_kg === 203 && loadedWeights.zfw_kg === 1103,
+  "payload = 2×84 + 20 + 15 = 203 kg e ZFW = 900 + 203 = 1103 kg");
+ok(loadedWeights.tow_kg === 1218 && loadedWeights.ldw_kg === 1138,
+  "TOW = ZFW + rampa - táxi e LDW = ZFW + alternativa + reserva + extra");
+const cargoOnly = weightSandbox.applyPlanWeights({ cargo_kg: 15 }, { init: true, recomputePayload: true });
+ok(cargoOnly.payload_kg === 15 && cargoOnly.zfw_kg === 915,
+  "carga de 15 kg sem PAX precisa virar payload de 15 kg (ZFW = 915 kg)");
+const pilotPayload = weightSandbox.applyPlanWeights({
+  payload_kg: 250, pax_count: 2, bag_kg: 20, cargo_kg: 15,
+  fuelManualKeys: { payload_kg: true },
+}, { init: true, recomputePayload: true });
+ok(pilotPayload.payload_kg === 250 && pilotPayload.zfw_kg === 1150,
+  "payload digitado pelo piloto não pode ser recalculado pelos componentes");
+const typedZfw = weightSandbox.applyPlanWeights({
+  zfw_kg: 1100, fuelManualKeys: { zfw_kg: true },
+}, { derivePayloadFromZfw: true });
+ok(typedZfw.zfw_kg === 1100 && typedZfw.payload_kg === 200,
+  "ZFW digitado pelo piloto precisa deduzir o payload do OEW");
+ok(app.includes("applyPlanWeights(plan, {") &&
+   app.includes("init: true, recomputePayload: true") &&
+   app.includes("recomputePayload: !!weightKeys[key]") &&
+   app.includes("derivePayloadFromZfw: key === \"zfw_kg\" && !autoAgain") &&
+   app.includes('set("ofp-oew", plan.oew_kg)') &&
+   app.includes('set("ofp-payload", plan.payload_kg)'),
+  "montagem do plano e edição de PAX/bagagem/carga/ZFW precisam recalcular os pesos");
+ok(!app.includes("+ (isFinite(cargo) ? cargo : 0) + (isFinite(bag) ? bag : 0)"),
+  "ZFW não pode somar carga/bagagem de novo depois do payload");
+
+// Alternativa: sem rota publicada, a distância direta destino→alternativa precisa
+// alimentar o combustível ANAC/FAA (antes ficava zero).
+const altSandbox = { console };
+vm.createContext(altSandbox);
+vm.runInContext([
+  extractFunction(app, "_haversineNm"),
+  extractFunction(app, "isFiniteCoord"),
+  extractFunction(app, "calcAlternateDistanceNm"),
+  extractFunction(app, "alternateDistanceIsDirect"),
+].join("\n"), altSandbox);
+const directAlt = altSandbox.calcAlternateDistanceNm({
+  destination_lat: 0, destination_lon: 0, alternate_lat: 0, alternate_lon: 1,
+});
+ok(Math.abs(directAlt - 60) < 1.5,
+  "alternativa sem rota publicada precisa usar a distância direta (1° ≈ 60 NM)");
+ok(altSandbox.alternateDistanceIsDirect({}) === true &&
+   altSandbox.alternateDistanceIsDirect({ alternate_route: { fixes: [
+     { lat: 0, lon: 0 }, { lat: 0, lon: 1 }] } }) === false,
+  "a nota de linha reta só pode aparecer quando não há rota publicada");
+ok(app.includes("Alternativa calculada em linha reta destino→alternativa") &&
+   app.includes("altDirect: alternateDistanceIsDirect(plan)"),
+  "o OFP precisa informar quando a alternativa foi calculada em linha reta");
 
 console.log(`${checks} checks OK`);

@@ -113,6 +113,9 @@ const WIND_INDICATOR_DEFAULTS = {
   position: "top-center",
   offsetX: 0,
   offsetY: 0,
+  // A simbologia (ícone de vento) é opcional. Por padrão fica desligada e o
+  // mapa mostra só a seta de origem + rótulo com direção e velocidade.
+  showSymbol: false,
   symbolSize: WIND_INDICATOR_SYMBOL_DEFAULT,
   arrowSize: WIND_INDICATOR_FINE_DEFAULT,
   labelSize: WIND_INDICATOR_FINE_DEFAULT,
@@ -123,7 +126,7 @@ const WIND_INDICATOR_DEFAULTS = {
 
 // Marcador de build do front-end. Os testes de fumaça e o diagnóstico usam
 // este valor para confirmar que o app.js servido é o esperado.
-const SIMNAV_BUILD_INFO = { build: "painel30", app: "simnav" };
+const SIMNAV_BUILD_INFO = { build: "cartas1", app: "simnav" };
 
 // Velocidade do modo de teste: padrão mais ágil que os 260 kt antigos, com
 // faixa ampla para acelerar ou reduzir sem alterar a rota percorrida.
@@ -152,7 +155,7 @@ const AISWEB_WMS = "https://geoaisweb.decea.mil.br/geoserver/ows";
 // navegador já consegue carregar, sem trocar o provedor nem usar credenciais.
 function registerAiswebWmsCache() {
   if (!("serviceWorker" in navigator)) return;
-  navigator.serviceWorker.register("./sw-wms.js?v=20261125painel30", { scope: "./" }).catch(() => {});
+  navigator.serviceWorker.register("./sw-wms.js?v=20261212cartas1", { scope: "./" }).catch(() => {});
 }
 const AISWEB_ATTRIBUTION =
   "Cartas: DECEA/AISWEB — GeoAISWEB WMS (consulte a AIP para uso operacional)";
@@ -781,10 +784,10 @@ function applyCorridorLevelSuggestion() {
 }
 // Sugestão de nível: regra semicircular ICAO (rumo magnético 000–179 → FL ímpar,
 // 180–359 → FL par; VFR usa o mesmo par com +500 ft), piso dado pelo relevo e,
-// como referência, a altitude típica wirklich informada no perfil/ficha. Nada
-// é escrito no campo: o piloto aplica com o botão se quiser.
-const LEVEL_RULE_NOTE = "Regra semicircular ICAO: rumo 000–179° ímpar, 180–359° par. O rumo aqui é verdadeiro; confirme a variação magnética e a autorização ATC.";
+// como referência, a altitude típica realmente informada no perfil/ficha. O
+// cálculo é silencioso: nada de cartão na tela, o campo é preenchido sozinho.
 let levelCorridorHint = null;
+let lastLevelRules = "IFR";
 
 function routeTrueBearing(plan) {
   if (!plan) return null;
@@ -843,8 +846,8 @@ function suggestedCruiseLevel(plan, opts) {
   const terrainFt = terrain && terrain.available && Number(terrain.suggested_fl) > 0
     ? Math.round(Number(terrain.suggested_fl) * 100) : null;
   const minFl = terrainFt != null ? Math.ceil(terrainFt / 100) : null;
-  // A referência vem do perfil/ficha, nunca do nível já aplicado: assim clicar
-  // em "Aplicar sugestão" não faz o valor subir a cada clique.
+  // A referência vem do perfil/ficha, nunca do nível já aplicado: assim o
+  // refinamento em segundo plano não faz o valor subir a cada análise.
   const refFt = referenceCruiseFt(plan);
   const ceilingFt = profileCeilingFt(plan);
   // O relevo manda; sem relevo, o cruzeiro típico do perfil manda. O mínimo de
@@ -891,6 +894,9 @@ function autoFillCruiseLevelFromAirports() {
     perfilId: profileEl && profileEl.value ? profileEl.value : null,
   }, { terrain: false });
   if (!sug) return null;
+  // Sem referência real no perfil, não inventa um nível: o plano usa o cruzeiro
+  // típico da aeronave e o campo fica em branco.
+  if (sug.refFt == null) return null;
   const value = rules === "VFR" ? sug.altitudeFt : sug.fl;
   level.value = String(value);
   level.dataset.auto = "1";
@@ -902,9 +908,13 @@ function autoFillCruiseLevelFromAirports() {
 // o campo deixa de ser "auto" e nada é sobrescrito.
 function refineAutoLevelFromTerrain(plan) {
   const input = document.getElementById("route-level");
-  if (!plan || plan.origem !== "manual" || !input || input.dataset.auto !== "1") return false;
+  if (!plan || plan.origem !== "manual" || !input) return false;
+  // Só mexe no nível que o próprio app preencheu (ou que está vazio). Um nível
+  // digitado pelo piloto nunca é sobrescrito.
+  if (input.dataset.auto !== "1" && String(input.value || "").trim()) return false;
   const sug = suggestedCruiseLevel(plan);
   if (!sug) return false;
+  if (sug.refFt == null && sug.minFl == null) return false;
   const nextAlt = sug.isVfr ? sug.altitudeFt : sug.fl * 100;
   if (Number(manualAltitudeFt(plan)) === Number(nextAlt)) return false;
   plan.cruise_alt = nextAlt;
@@ -918,67 +928,21 @@ function refineAutoLevelFromTerrain(plan) {
   return true;
 }
 
+// A sugestão de nível não é mais exibida: o nível é preenchido/ajustado em
+// segundo plano (perfil + relevo) e o piloto só vê o campo. O único aviso que
+// permanece é a faixa oficial do corredor VFR, que é uma restrição de carta.
 function renderLevelSuggestion(plan) {
   const hint = document.getElementById("route-level-hint");
   if (!hint) return;
-  if (!plan || plan.origem !== "manual") {
-    hint.innerHTML = "";
-    hint.className = "route-level-hint";
+  if (plan && plan.rules === "VFR" && levelCorridorHint) {
+    const corridor = levelCorridorHint;
+    hint.textContent = "Faixa do corredor: " + corridor.faixa +
+      (corridor.fl != null ? " · nível sugerido: FL" + pad3(corridor.fl) : "") + ".";
+    hint.className = "route-level-hint " + (corridor.outside ? "warn" : "ok");
     return;
   }
-  const sug = suggestedCruiseLevel(plan);
-  if (!sug) {
-    hint.innerHTML = "";
-    hint.className = "route-level-hint";
-    return;
-  }
-  const value = sug.isVfr ? sug.altitudeFt : sug.fl * 100;
-  const mainValue = sug.isVfr
-    ? fmtNumber(Math.round(sug.altitudeFt)) + " ft"
-    : "FL" + pad3(sug.fl);
-  const subValue = sug.isVfr
-    ? "(" + "FL" + pad3(sug.fl) + "+500)"
-    : "(" + fmtNumber(Math.round(sug.fl * 100)) + " ft)";
-  const chips = [
-    `<span>Rumo ${pad3(sug.bearing)}°T</span>`,
-    `<span>FL ${sug.parityLabel}</span>`,
-  ];
-  if (sug.minFl != null) chips.push(`<span>Relevo mín. FL${pad3(sug.minFl)}</span>`);
-  if (sug.refFt != null) chips.push(`<span>Ref. ${fmtNumber(Math.round(sug.refFt))} ft</span>`);
-  if (sug.ceilingFt != null) {
-    chips.push(`<span class="${sug.capped ? "warn" : ""}">Teto ${fmtNumber(Math.round(sug.ceilingFt))} ft</span>`);
-  }
-  if (sug.capped && !sug.terrainConflict) chips.push(`<span>Limitado pelo teto</span>`);
-  if (sug.terrainConflict) chips.push(`<span class="warn">Relevo acima do teto</span>`);
-  // A faixa do corredor VFR usa o mesmo cartão, sem repetir a dica antiga.
-  const corridor = plan.rules === "VFR" ? levelCorridorHint : null;
-  if (corridor) {
-    const corridorText = "Corredor " + escHtml(corridor.faixa) +
-      (corridor.fl != null ? " · FL" + pad3(corridor.fl) : "");
-    chips.push(`<span class="${corridor.outside ? "warn" : ""}">${corridorText}</span>`);
-  }
-  const note = "Rumo, relevo e teto do perfil · confirme variação magnética e autorização ATC.";
-  hint.className = "route-level-hint" + ((corridor && corridor.outside) || sug.terrainConflict ? " warn" : "");
-  hint.innerHTML = `<div class="level-suggestion">` +
-    `<div class="level-suggestion__top">` +
-      `<span class="level-suggestion__tag">Sugestão</span>` +
-      `<strong class="level-suggestion__value">${escHtml(mainValue)}</strong>` +
-      `<span class="level-suggestion__sub">${escHtml(subValue)}</span>` +
-      `<button type="button" class="level-suggestion__apply" data-level-apply="${value}">Aplicar sugestão</button>` +
-    `</div>` +
-    `<div class="level-suggestion__meta">${chips.join("")}</div>` +
-    `<div class="level-suggestion__note" title="${escHtml(LEVEL_RULE_NOTE)}">${escHtml(note)}</div>` +
-  `</div>`;
-  const btn = hint.querySelector("[data-level-apply]");
-  if (btn) btn.onclick = () => {
-    const input = document.getElementById("route-level");
-    if (input) {
-      input.dataset.auto = "1";
-      input.value = sug.isVfr ? String(sug.altitudeFt) : String(sug.fl);
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-      input.dataset.auto = "1";
-    }
-  };
+  hint.innerHTML = "";
+  hint.className = "route-level-hint";
 }
 
 // Rótulo legível do corredor. O ident VETOR_... segue existindo só por dentro:
@@ -1331,14 +1295,20 @@ const AISWEB_PREVIEW_PANE = "simnavAiswebPreview";
 const AISWEB_LOCAL_ROOT = "./chart_tiles/";
 // Query exclusiva dos PNGs locais: sem ela o navegador reaproveita os tiles
 // transparentes da versão anterior mesmo depois da regeneração no servidor.
-const AISWEB_TILE_VERSION = "20261125tiles17";
+const AISWEB_TILE_VERSION = "20261212webp2";
 // A ARC foi regenerada com borda transparente (sem retângulos pretos/brancos);
-// versão própria para não reaproveitar os PNGs antigos no cache do navegador.
-const AISWEB_ARC_TILE_VERSION = "20261127arc1";
+// versão própria para não reaproveitar os tiles antigos no cache do navegador.
+const AISWEB_ARC_TILE_VERSION = "20261212webp2";
 const AISWEB_BLANK_TILE_URL = `${AISWEB_LOCAL_ROOT}blank.png?v=${AISWEB_TILE_VERSION}`;
 function aiswebLocalTileUrl(group, key) {
-  const version = group === "arc" ? AISWEB_ARC_TILE_VERSION : AISWEB_TILE_VERSION;
-  return `${AISWEB_LOCAL_ROOT}${group}/${key}.png?v=${version}`;
+  // O pacote do instalador usa WebP; o diretório de desenvolvimento continua em
+  // PNG. O manifesto diz qual extensão está disponível e traz o token do pacote
+  // (muda quando os tiles são regerados, invalidando o cache imutável).
+  const manifest = aiswebTileManifest();
+  const ext = manifest && manifest.format === "webp" ? "webp" : "png";
+  const version = (manifest && manifest.version) ||
+    (group === "arc" ? AISWEB_ARC_TILE_VERSION : AISWEB_TILE_VERSION);
+  return `${AISWEB_LOCAL_ROOT}${group}/${key}.${ext}?v=${version}`;
 }
 function aiswebTileManifest() {
   return typeof window !== "undefined" && window.SIMNAV_CHART_TILES ? window.SIMNAV_CHART_TILES : null;
@@ -1473,15 +1443,38 @@ function installAiswebTileScheduler(layer, map) {
       if (!job.tile.isConnected) continue;
       active.add(job);
       const release = () => { active.delete(job); pump(); };
+      const local = job.url.indexOf("chart_tiles/") !== -1;
+      const retry = () => {
+        if (!job.tile.isConnected) return;
+        job.attempts = (job.attempts || 0) + 1;
+        queue.push(job);
+        queue.sort((a, b) => a.order - b.order);
+        setTimeout(pump, 220 * job.attempts);
+      };
+      const onError = (ev) => {
+        job.tile.removeEventListener("error", onError);
+        // O listener local pode ser recriado por um instante (WinError 64 do
+        // AcceptEx no Windows). Duas novas tentativas evitam tile em branco.
+        if (local && (job.attempts || 0) < 2) {
+          active.delete(job);
+          retry();
+          return;
+        }
+        release();
+        layer._tileOnError(job.done, job.tile, ev);
+      };
       job.tile.addEventListener("load", release, { once: true });
-      job.tile.addEventListener("error", release, { once: true });
-      job.tile.src = job.url;
+      job.tile.addEventListener("error", onError);
+      job.tile.src = job.attempts
+        ? `${job.url}${job.url.indexOf("?") === -1 ? "?" : "&"}retry=${job.attempts}`
+        : job.url;
     }
   };
   layer.createTile = function (coords, done) {
     const tile = document.createElement("img");
     L.DomEvent.on(tile, "load", this._tileOnLoad.bind(this, done, tile));
-    L.DomEvent.on(tile, "error", this._tileOnError.bind(this, done, tile));
+    // Erros passam pelo agendador: ele tenta de novo os tiles locais antes de
+    // avisar o Leaflet, para um reset passageiro não virar buraco na carta.
     if (this.options.crossOrigin !== false && this.options.crossOrigin !== undefined) {
       tile.crossOrigin = this.options.crossOrigin === true ? "" : this.options.crossOrigin;
     }
@@ -1494,7 +1487,7 @@ function installAiswebTileScheduler(layer, map) {
     const nw = corners[0], se = corners[1];
     const center = map.latLngToContainerPoint(L.latLng((nw.lat + se.lat) / 2, (nw.lng + se.lng) / 2));
     const viewCenter = map.getSize().divideBy(2);
-    queue.push({ tile, url: urlFor(coords), order: center.distanceTo(viewCenter) });
+    queue.push({ tile, url: urlFor(coords), order: center.distanceTo(viewCenter), done });
     queue.sort((a, b) => a.order - b.order);
     Promise.resolve().then(pump);
     return tile;
@@ -2170,6 +2163,7 @@ function windPrefsFromConfig(cfg) {
     offsetX: normalizeWindOffset(wi.offset_x),
     offsetY: normalizeWindOffset(wi.offset_y),
     symbolSize: normalizeWindFineSize(wi.symbol_size, WIND_INDICATOR_SYMBOL_DEFAULT),
+    showSymbol: wi.show_symbol === true,
     arrowSize: normalizeWindFineSize(wi.arrow_size),
     labelSize: normalizeWindFineSize(wi.label_size),
     arrowColor: normalizeWindColor(wi.arrow_color, WIND_INDICATOR_DEFAULTS.arrowColor),
@@ -3803,39 +3797,54 @@ function bindMapCandidatePickers(root, onPick) {
     };
   });
 }
+let mapChooserSeq = 0;
 function openMapPointChooser(latlng, opts) {
   const lat = Number(latlng && (latlng.lat != null ? latlng.lat : latlng[0]));
   const lon = normalizeLon180(Number(latlng && (latlng.lng != null ? latlng.lng : latlng[1])));
   if (!isFiniteCoord(lat, lon)) return Promise.resolve(null);
+  const seq = ++mapChooserSeq;
   const options = opts || {};
-  return collectMapCandidates(state.map || routeMap || null, lat, lon).then((cands) => {
-    if (!cands.length) return null;
-    let chosen = cands[0];
-    const html = `<div class="map-candidates">` +
-      `<p class="ap-note">${escHtml(options.note ||
-        "Escolha um ponto para a rota. A coordenada clicada nunca é aproximada automaticamente.")}</p>` +
-      `<div class="map-candidates__list">` +
-      cands.map(mapCandidateRowHtml).join("") + `</div>` +
-      `<div class="simnav-info-note">Arraste esta janela pelo título; o mapa continua livre para consulta. ` +
-      `Fontes: clique no mapa, vetores DECEA publicados, AIRAC local e OurAirports. ` +
-      `Referências visuais impressas apenas em PDF não são usadas.</div></div>`;
-    // No Android não existe botão direito: a pressão longa oferece também o
-    // formulário de ponto de usuário, com a coordenada do clique já preenchida.
-    const actions = [{ id: "insert", label: "Inserir na rota" }];
-    if (options.allowSaveUserPoint) {
-      actions.push({ id: "save-point", label: "Salvar ponto de usuário" });
-    }
-    actions.push({ id: "cancel", label: "Cancelar" });
-    return openAppDialog({
-      root: document.getElementById("candidate-dialog") || null,
-      title: options.title || "Escolher ponto da rota",
-      html,
-      // Flutuante e arrastável: não bloqueia o mapa e não apaga a posição da
-      // janela do corredor (cada janela guarda o próprio deslocamento).
-      draggable: true,
-      actions,
-      onShown: (dlg) => {
-        const list = dlg.querySelector(".map-candidates__list");
+  // A coordenada do clique existe sempre: a janela abre na hora e as opções
+  // de navdata/aeroporto vizinhos entram assim que a consulta local termina.
+  // Antes a janela só aparecia depois do AIRAC + OurAirports, o que fazia o
+  // botão direito parecer quebrado em consultas frias.
+  const exact = {
+    ident: "", label: "Coordenadas", detail: fmtCoord(lat, lon),
+    lat, lon, d: 0, rank: 0, kind: "Coordenadas", source: "clique no mapa",
+    exact: true, type: "USER",
+  };
+  let cands = [exact];
+  let chosen = exact;
+  const html = `<div class="map-candidates">` +
+    `<p class="ap-note">${escHtml(options.note ||
+      "Escolha um ponto para a rota. A coordenada clicada nunca é aproximada automaticamente.")}</p>` +
+    `<div class="map-candidates__list">${mapCandidateRowHtml(exact, 0)}</div>` +
+    `<p class="ap-note map-candidates__loading">Procurando aeroportos e fixos próximos…</p>` +
+    `<div class="simnav-info-note">Arraste esta janela pelo título; o mapa continua livre para consulta. ` +
+    `Fontes: clique no mapa, vetores DECEA publicados, AIRAC local e OurAirports. ` +
+    `Referências visuais impressas apenas em PDF não são usadas.</div></div>`;
+  // No Android não existe botão direito: a pressão longa oferece também o
+  // formulário de ponto de usuário, com a coordenada do clique já preenchida.
+  const actions = [{ id: "insert", label: "Inserir na rota" }];
+  if (options.allowSaveUserPoint) {
+    actions.push({ id: "save-point", label: "Salvar ponto de usuário" });
+  }
+  actions.push({ id: "cancel", label: "Cancelar" });
+  return openAppDialog({
+    root: document.getElementById("candidate-dialog") || null,
+    title: options.title || "Escolher ponto da rota",
+    html,
+    // Flutuante e arrastável: não bloqueia o mapa e não apaga a posição da
+    // janela do corredor (cada janela guarda o próprio deslocamento).
+    draggable: true,
+    actions,
+    onShown: (dlg) => {
+      dlg.dataset.chooserSeq = String(seq);
+      const list = dlg.querySelector(".map-candidates__list");
+      const loading = dlg.querySelector(".map-candidates__loading");
+      const render = (rows) => {
+        cands = rows && rows.length ? rows : [exact];
+        if (list) list.innerHTML = cands.map(mapCandidateRowHtml).join("");
         bindMapCandidatePickers(list, (index) => {
           const c = cands[index];
           if (!c) return;
@@ -3843,21 +3852,51 @@ function openMapPointChooser(latlng, opts) {
           if (list) list.querySelectorAll("button[data-map-candidate]").forEach((b) =>
             b.classList.toggle("is-selected", Number(b.dataset.mapCandidate) === index));
         });
-      },
-      collect: (action) => {
-        if (action === "cancel") return null;
-        if (action === "save-point") {
-          return { __saveUserPoint: true, lat, lon, candidate: chosen };
+      };
+      render(cands);
+      collectMapCandidates(state.map || routeMap || null, lat, lon).then((rows) => {
+        if (!dlg || dlg.classList.contains("hidden")) return;
+        // Outra janela do seletor foi aberta nesse meio-tempo: não sobrescreve
+        // as opções da nova consulta.
+        if (String(dlg.dataset.chooserSeq || "") !== String(seq)) return;
+        if (loading) loading.remove();
+        if (!rows || !rows.length) return;
+        const previous = chosen && !chosen.exact ? chosen : null;
+        render(rows);
+        if (previous) {
+          const found = cands.findIndex((c) =>
+            (previous.ident && String(c.ident || "").toUpperCase() === String(previous.ident).toUpperCase()) ||
+            (isFiniteCoord(c.lat, c.lon) &&
+              Math.abs(Number(c.lat) - Number(previous.lat)) < 1e-6 &&
+              Math.abs(Number(c.lon) - Number(previous.lon)) < 1e-6));
+          if (found >= 0) {
+            chosen = cands[found];
+            list.querySelectorAll("button[data-map-candidate]").forEach((b) =>
+              b.classList.toggle("is-selected", Number(b.dataset.mapCandidate) === found));
+          }
         }
-        return chosen;
-      },
-    });
+      }).catch(() => {
+        if (loading) loading.remove();
+      });
+    },
+    collect: (action) => {
+      if (action === "cancel") return null;
+      if (action === "save-point") {
+        return { __saveUserPoint: true, lat, lon, candidate: chosen };
+      }
+      return chosen;
+    },
   });
 }
 
 function insertMapCandidate(candidate, index) {
   const c = candidate;
   if (!c) return false;
+  // Formulário "Criar Plano de Voo" aberto: a rota ainda não virou FlightPlan,
+  // então o ponto entra no texto da rota (e nasce junto quando o plano é gerado).
+  if (routeFormAcceptsInsertions() && isFiniteCoord(c.lat, c.lon)) {
+    return appendUserPointToRoute(Number(c.lat), Number(c.lon));
+  }
   if (c.exact) {
     const token = coordRouteToken(c.lat, c.lon);
     if ((planStore.value && planStore.value.waypoints || []).some(
@@ -3869,7 +3908,8 @@ function insertMapCandidate(candidate, index) {
     return true;
   }
   const plan = planStore.value;
-  if (!plan || plan.origem !== "manual") {
+  if (!plan) {
+    if (isFiniteCoord(c.lat, c.lon)) return appendUserPointToRoute(Number(c.lat), Number(c.lon));
     setGlobalStatus("Abra um plano manual para inserir pontos.");
     return false;
   }
@@ -4371,7 +4411,7 @@ const airspaceBR = {
           className: "airspace-popup",
           autoPan: true,
         });
-        // Destaque discreto no hover para identificar qual pol?gono est? sob o cursor.
+        // Destaque discreto no hover para identificar qual pol?gono está sob o cursor.
         layer.on("mouseover", () => {
           try {
             const d = airspaceTypeDef(props.p);
@@ -6801,6 +6841,7 @@ function applyWindIndicatorPrefs() {
     box.style.setProperty("--wind-offset-y", `${normalizeWindOffset(prefs.offsetY)}px`);
     box.style.setProperty("--wind-label-bg", normalizeWindColor(prefs.labelBg, WIND_INDICATOR_DEFAULTS.labelBg));
     box.style.setProperty("--wind-label-color", normalizeWindColor(prefs.labelColor, WIND_INDICATOR_DEFAULTS.labelColor));
+    box.dataset.symbol = prefs.showSymbol ? "on" : "off";
     if (!box.classList.contains("map-wind--preview")) box.dataset.position = normalizeWindPosition(prefs.position);
   });
   document.querySelectorAll("[data-wind-arrow]").forEach((arrow) =>
@@ -6817,6 +6858,7 @@ function setWindPref(partial, markDirty = true) {
   if (partial.symbolSize !== undefined && partial.symbolSize !== null) {
     prefs.symbolSize = normalizeWindFineSize(partial.symbolSize, WIND_INDICATOR_SYMBOL_DEFAULT);
   }
+  if (partial.showSymbol !== undefined) prefs.showSymbol = !!partial.showSymbol;
   if (partial.arrowSize !== undefined && partial.arrowSize !== null) prefs.arrowSize = normalizeWindFineSize(partial.arrowSize);
   if (partial.labelSize !== undefined && partial.labelSize !== null) prefs.labelSize = normalizeWindFineSize(partial.labelSize);
   if (partial.arrowColor) prefs.arrowColor = normalizeWindColor(partial.arrowColor, WIND_INDICATOR_DEFAULTS.arrowColor);
@@ -7580,10 +7622,22 @@ async function api(path, options) {
   const response = await fetch(API + path, options);
   if (!response.ok) {
     let message = `${response.status}`;
+    let body = null;
     try {
-      const body = await response.json();
+      body = await response.json();
       if (body && (body.detail || body.error)) message = body.detail || body.error;
     } catch (e) { /* mantem o status */ }
+    const isLicense = response.status === 403 && (
+      (body && body.code === "LICENSE_REQUIRED") || /licen[cç]a|expirou|ativ/i.test(String(message))
+    );
+    if (isLicense) {
+      try { showActionToast(String(message), null, { duration: 6000 }); } catch (_e) {}
+      try { if (typeof loadLicenseStatus === "function") loadLicenseStatus(); } catch (_e) {}
+      try {
+        const modal = $("config-modal");
+        if (modal && modal.classList.contains("hidden") && typeof openConfig === "function") openConfig();
+      } catch (_e) {}
+    }
     throw new Error(message);
   }
   return response.json();
@@ -7930,8 +7984,13 @@ function waypointIndexForLeg(plan, legIndex) {
 
 function insertWaypointFromSearch(ident, lat, lon, source, label, index) {
   const plan = planStore.value;
-  if (!plan || plan.origem !== "manual") {
-    setGlobalStatus("Abra um plano manual para inserir pontos.");
+  // Sem plano ativo, o ponto vai para o texto do formulário "Criar Plano de
+  // Voo". Com qualquer plano carregado (manual, SimBrief ou rota importada) o
+  // ponto entra no próprio plano, como no editor.
+  if (!plan) {
+    const latN = Number(lat), lonN = Number(lon);
+    if (isFiniteCoord(latN, lonN) && appendUserPointToRoute(latN, lonN)) return true;
+    setGlobalStatus("Abra um plano para inserir pontos.");
     return false;
   }
   const upper = String(ident || "").toUpperCase();
@@ -8001,6 +8060,108 @@ function addUserPointToRoute(id, index) {
   return !!insertWaypointFromSearch(point.ident, point.lat, point.lon, "user", null, index);
 }
 
+// Seletor da tela "Criar Plano de Voo": permite montar a rota VFR com os
+// pontos salvos antes de gerar o plano, sem abrir o editor de um plano já feito.
+function populateRouteUserPointSelect() {
+  const sel = document.getElementById("route-user-point-select");
+  const btn = document.getElementById("route-user-point-add");
+  if (!sel) return;
+  const points = loadUserPoints();
+  const current = sel.value;
+  if (!points.length) {
+    sel.innerHTML = '<option value="">Nenhum ponto salvo</option>';
+    sel.disabled = true;
+    if (btn) btn.disabled = true;
+    return;
+  }
+  sel.disabled = false;
+  if (btn) btn.disabled = false;
+  sel.innerHTML = '<option value="">Escolha um ponto…</option>' + points.map((p) =>
+    `<option value="${escHtml(p.id)}">${escHtml(p.ident)} — ${escHtml(p.name || "")}</option>`).join("");
+  if (current && points.some((p) => p.id === current)) sel.value = current;
+}
+
+function bindRouteUserPoints() {
+  const btn = document.getElementById("route-user-point-add");
+  const sel = document.getElementById("route-user-point-select");
+  if (!btn || btn.dataset.bound) return;
+  btn.dataset.bound = "1";
+  const insert = () => {
+    const id = sel && sel.value;
+    if (!id) {
+      setGlobalStatus("Escolha um ponto salvo para inserir na rota.");
+      return;
+    }
+    addUserPointToRoute(id);
+    if (sel) sel.value = "";
+  };
+  btn.addEventListener("click", insert);
+  if (sel) {
+    sel.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") { ev.preventDefault(); insert(); }
+    });
+  }
+}
+
+// Antes de gerar o plano ainda não existe um FlightPlan no store, mas a rota já
+// pode ser montada. Nesse caso o ponto salvo entra no texto da rota (como o
+// piloto faria digitando) e o plano completo nasce depois, já com o waypoint.
+function activeRouteTextElement() {
+  const form = document.getElementById("route-state-b");
+  const input = document.getElementById("route-input");
+  if (form && !form.classList.contains("hidden") && input && input.offsetParent !== null) {
+    return input;
+  }
+  const editorText = document.getElementById("pe-route-text");
+  if (editorText && editorText.offsetParent !== null) return editorText;
+  return input && input.offsetParent !== null ? input : null;
+}
+
+// Antes de gerar o plano, a rota ainda está no formulário "Criar Plano de Voo".
+// Inserções (ponto salvo, régua, clique direito) precisam ir para esse campo em
+// vez de exigir um plano já gerado.
+function routeFormAcceptsInsertions() {
+  const el = activeRouteTextElement();
+  return !!(el && el.id === "route-input");
+}
+
+function appendUserPointToRoute(lat, lon) {
+  const el = activeRouteTextElement();
+  if (!el || !isFiniteCoord(lat, lon)) return false;
+  const token = coordRouteToken(Number(lat), Number(lon));
+  if (!token) return false;
+  const tokens = String(el.value || "").trim()
+    ? String(el.value).trim().split(/\s+/) : [];
+  const upper = tokens.map((t) => t.toUpperCase());
+  if (upper.includes(token.toUpperCase())) {
+    setGlobalStatus("Ponto já está na rota.");
+    return false;
+  }
+  const dep = normIcaoCode((document.getElementById("route-orig") || {}).value);
+  const dest = normIcaoCode((document.getElementById("route-dest") || {}).value);
+  if (!tokens.length) {
+    el.value = [dep, "DCT", token, dest].filter(Boolean).join(" ");
+  } else {
+    let at = dest ? upper.lastIndexOf(dest) : -1;
+    if (at < 0) at = tokens.length;
+    // O marcador STAR pertence ao destino: inserir antes dele mantém a
+    // procedimento ligado ao aeroporto, não ao ponto novo.
+    if (at > 0 && upper[at - 1] === "STAR") at -= 1;
+    // Não duplica o DCT quando a rota já termina em "DCT destino".
+    if (at > 0 && upper[at - 1] === "DCT") tokens.splice(at, 0, token);
+    else tokens.splice(at, 0, "DCT", token);
+    el.value = tokens.join(" ");
+  }
+  const input = document.getElementById("route-input");
+  if (input && input !== el) input.value = el.value;
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  if (input && input !== el) input.dispatchEvent(new Event("input", { bubbles: true }));
+  scheduleAutoRouteUpdate();
+  setGlobalStatus("Ponto inserido na rota. Gere o plano quando terminar.");
+  showActionToast("Ponto inserido na rota", null, { duration: 1800 });
+  return true;
+}
+
 function removeUserPoint(id) {
   saveUserPoints(loadUserPoints().filter((p) => p.id !== id));
   renderUserPoints();
@@ -8011,9 +8172,10 @@ function removeUserPoint(id) {
 function renderUserPoints() {
   const list = $("user-points-list");
   const count = $("user-points-count");
-  if (!list) return;
   const points = loadUserPoints();
   if (count) count.textContent = String(points.length);
+  populateRouteUserPointSelect();
+  if (!list) return;
   if (!points.length) {
     list.innerHTML = '<p class="up-empty">Você ainda não tem pontos salvos.</p>';
     return;
@@ -8073,13 +8235,15 @@ function openUserPointDialog(point, latlng, hint, index) {
   const addCheck = $("up-add-route");
   if (addRow) addRow.classList.toggle("hidden", !!point);
   if (addCheck) {
-    const manual = !!planStore.value && planStore.value.origem === "manual";
-    addCheck.checked = manual;
-    addCheck.disabled = !manual;
+    // Um plano carregado (manual, SimBrief etc.) OU o formulário de criação já
+    // aceitam o ponto: a rota recebe o waypoint sem obrigar a gerar nada antes.
+    const insertable = !!planStore.value || routeFormAcceptsInsertions();
+    addCheck.checked = insertable;
+    addCheck.disabled = !insertable;
     const addHint = $("up-add-route-hint");
-    if (addHint) addHint.textContent = manual
+    if (addHint) addHint.textContent = insertable
       ? "O ponto entra na rota agora e continua salvo no catálogo."
-      : "Abra um plano manual para inserir o ponto na rota.";
+      : "Abra um plano ou a criação de plano para inserir o ponto na rota.";
   }
   dialog.classList.remove("hidden");
   $("up-ident").focus();
@@ -10537,6 +10701,7 @@ function cfgFieldValues() {
     windOffsetX: normalizeWindOffset((state.windIndicator || WIND_INDICATOR_DEFAULTS).offsetX),
     windOffsetY: normalizeWindOffset((state.windIndicator || WIND_INDICATOR_DEFAULTS).offsetY),
     windSymbolSize: normalizeWindFineSize((state.windIndicator || WIND_INDICATOR_DEFAULTS).symbolSize, WIND_INDICATOR_SYMBOL_DEFAULT),
+    windShowSymbol: !!(state.windIndicator || WIND_INDICATOR_DEFAULTS).showSymbol,
     windArrowSize: normalizeWindFineSize((state.windIndicator || WIND_INDICATOR_DEFAULTS).arrowSize),
     windLabelSize: normalizeWindFineSize((state.windIndicator || WIND_INDICATOR_DEFAULTS).labelSize),
     windArrowColor: normalizeWindColor((state.windIndicator || WIND_INDICATOR_DEFAULTS).arrowColor, WIND_INDICATOR_DEFAULTS.arrowColor),
@@ -10742,6 +10907,8 @@ function initWindPicker() {
   });
   const size = $("wind-size");
   if (size) size.oninput = (e) => setWindPref({ size: Number(e.target.value) });
+  const showSymbol = $("wind-show-symbol");
+  if (showSymbol) showSymbol.onchange = (e) => setWindPref({ showSymbol: !!e.target.checked });
   const offsetX = $("wind-offset-x");
   if (offsetX) offsetX.oninput = (e) => setWindPref({ offsetX: Number(e.target.value) });
   const offsetY = $("wind-offset-y");
@@ -10786,6 +10953,12 @@ function renderWindPicker() {
   if ($("wind-offset-x-value")) $("wind-offset-x-value").textContent = `${normalizeWindOffset(prefs.offsetX)} px`;
   if ($("wind-offset-y")) $("wind-offset-y").value = normalizeWindOffset(prefs.offsetY);
   if ($("wind-offset-y-value")) $("wind-offset-y-value").textContent = `${normalizeWindOffset(prefs.offsetY)} px`;
+  const showSymbol = $("wind-show-symbol");
+  if (showSymbol) showSymbol.checked = !!prefs.showSymbol;
+  const symbolRow = $("wind-symbol-size-row");
+  if (symbolRow) symbolRow.classList.toggle("is-disabled", !prefs.showSymbol);
+  const symbolInput = $("wind-symbol-size");
+  if (symbolInput) symbolInput.disabled = !prefs.showSymbol;
   [["wind-symbol-size", "wind-symbol-size-value", prefs.symbolSize, WIND_INDICATOR_SYMBOL_DEFAULT],
     ["wind-arrow-size", "wind-arrow-size-value", prefs.arrowSize, WIND_INDICATOR_FINE_DEFAULT],
     ["wind-label-size", "wind-label-size-value", prefs.labelSize, WIND_INDICATOR_FINE_DEFAULT]]
@@ -11814,7 +11987,7 @@ async function saveConfig() {
         size: v.windSize, position: v.windPosition,
         offset_x: v.windOffsetX, offset_y: v.windOffsetY,
         symbol_size: v.windSymbolSize, arrow_size: v.windArrowSize,
-        label_size: v.windLabelSize,
+        label_size: v.windLabelSize, show_symbol: !!v.windShowSymbol,
         arrow_color: v.windArrowColor, label_bg: v.windLabelBg,
         label_color: v.windLabelColor,
       },
@@ -11875,6 +12048,7 @@ async function saveConfig() {
       offsetX: normalizeWindOffset(v.windOffsetX),
       offsetY: normalizeWindOffset(v.windOffsetY),
       symbolSize: normalizeWindFineSize(v.windSymbolSize, WIND_INDICATOR_SYMBOL_DEFAULT),
+      showSymbol: !!v.windShowSymbol,
       arrowSize: normalizeWindFineSize(v.windArrowSize),
       labelSize: normalizeWindFineSize(v.windLabelSize),
       arrowColor: normalizeWindColor(v.windArrowColor, WIND_INDICATOR_DEFAULTS.arrowColor),
@@ -15988,11 +16162,23 @@ async function importSimBrief() {
   try {
     const cfg = await getSimbriefConfig();
     const sb = cfg.simbrief || {};
-    const res = await api(`/api/simbrief/import?userid=${encodeURIComponent(sb.userid || "")}`);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    let res;
+    try {
+      res = await api(`/api/simbrief/import?userid=${encodeURIComponent(sb.userid || "")}`,
+        { signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
     await applyPlan(res.plan || {});
+    if (st) st.textContent = "";
   } catch (e) {
+    const msg = e && e.name === "AbortError"
+      ? "O SimBrief demorou para responder. Tente novamente."
+      : (e && e.message) || "Falha ao importar o plano.";
     if (st) st.innerHTML =
-      `<span style="color:var(--warn)">${e.message}. Verifique o ID e se há um OFP gerado.</span>`;
+      `<span style="color:var(--warn)">${escHtml(msg)}. Verifique o ID e se há um OFP gerado.</span>`;
   }
 }
 
@@ -16028,7 +16214,33 @@ async function applyPlan(plan) {
   if (saveBtn) saveBtn.classList.remove("hidden");
   state.mapFitted = false;
   const previous = planStore.get();
-  await preparePlanFlightInfo(plan);
+  // Normaliza os papéis agora para o plano poder aparecer sem rede. O resto
+  // (procedimentos, cartas, METAR) vai em segundo plano: um portal externo
+  // lento não pode segurar a importação em "Consultando o SimBrief...".
+  plan.saida = normalizePlanRole(plan, "saida");
+  plan.chegada = normalizePlanRole(plan, "chegada");
+  plan.cartasVoo = Array.isArray(plan.cartasVoo) ? plan.cartasVoo : [];
+  plan.cartasRemovidas = Array.isArray(plan.cartasRemovidas) ? plan.cartasRemovidas : [];
+  planStore.set(plan);
+  showRouteState("c");
+  restorePlanRaw();
+  if (state.map) setTimeout(() => state.map.invalidateSize(), 150);
+  (async () => {
+    await ensurePlanFlightData(plan);
+    if (planStore.value !== plan) return;
+    revalidatePlanProcedures(plan);
+    suggestFlightCharts(plan);
+    const removedByOfp = mergePreviousPlanProcedures(plan, previous);
+    persistPlan(plan);
+    renderPlanState(plan);
+    renderPlanFooter(plan, !!(plan.ofp && plan.ofp.plan_html));
+    if (removedByOfp) showActionToast("Procedimento removido: o OFP mudou", null);
+  })().catch(() => {});
+}
+
+// Preserva pistas/cartas já escolhidas quando o OFP importado é da mesma rota.
+// Retorna true quando um procedimento inserido foi removido pelo OFP novo.
+function mergePreviousPlanProcedures(plan, previous) {
   let removedByOfp = false;
   if (previous && previous.dep === plan.dep && previous.arr === plan.arr) {
     const sameFix = normIdent(departureFix(previous)) === normIdent(departureFix(plan));
@@ -16057,11 +16269,7 @@ async function applyPlan(plan) {
       });
     }
   }
-  planStore.set(plan);
-  showRouteState("c");
-  restorePlanRaw();
-  if (removedByOfp) showActionToast("Procedimento removido: o OFP mudou", null);
-  if (state.map) setTimeout(() => state.map.invalidateSize(), 150);
+  return removedByOfp;
 }
 
 async function saveCurrentPlan() {
@@ -16084,6 +16292,104 @@ async function saveCurrentPlan() {
 }
 
 let appUpdateInfo = null;
+
+async function loadLicenseStatus() {
+  const badge = $("cfg-license-badge");
+  const msg = $("cfg-license-message");
+  const plan = $("cfg-license-plan");
+  const expires = $("cfg-license-expires");
+  const days = $("cfg-license-days");
+  const machine = $("cfg-license-machine");
+  const feedback = $("cfg-license-feedback");
+  const entry = $("cfg-license-entry");
+  const activateBtn = $("cfg-license-activate");
+  const replaceBtn = $("cfg-license-replace");
+  const keyEl = $("cfg-license-key");
+  if (!badge) return null;
+  try {
+    const st = await api("/api/license/status");
+    const active = !!st.can_use;
+    badge.textContent = active ? "Ativa" : (st.state === "expired" ? "Expirada" : "Não ativada");
+    badge.className = "cfg-license-badge " + (active ? "is-active" : (st.state === "expired" ? "is-expired" : "is-locked"));
+    if (msg) msg.textContent = st.message || "";
+    if (plan) plan.textContent = st.plan ? String(st.plan).toUpperCase() : "?";
+    if (expires) {
+      if (st.expires_at) {
+        try {
+          const d = new Date(st.expires_at);
+          expires.textContent = d.toLocaleString("pt-BR");
+        } catch (_) { expires.textContent = st.expires_at; }
+      } else {
+        expires.textContent = "?";
+      }
+    }
+    if (days) days.textContent = (st.days_left == null ? "?" : String(st.days_left));
+    if (machine && st.machine_code) machine.value = st.machine_code + "  (" + (st.machine_id || "").slice(0, 12) + "...)";
+    if (machine && st.machine_id) machine.dataset.full = st.machine_id;
+    // Depois de ativada, a chave não fica exposta: esconde o campo (e limpa
+    // qualquer valor digitado). O usuário guarda a chave por conta própria.
+    if (entry) entry.classList.toggle("hidden", active);
+    if (activateBtn) activateBtn.classList.toggle("hidden", active);
+    if (replaceBtn) replaceBtn.classList.toggle("hidden", !active);
+    if (active && keyEl) keyEl.value = "";
+    if (feedback && active) {
+      feedback.textContent = "Licença ativa neste computador. Guarde a chave recebida em local seguro: por segurança ela não é exibida novamente.";
+    }
+    return st;
+  } catch (e) {
+    if (msg) msg.textContent = "Não foi possível carregar o status da licença.";
+    return null;
+  }
+}
+
+async function copyLicenseMachineId() {
+  const machine = $("cfg-license-machine");
+  const feedback = $("cfg-license-feedback");
+  let text = "";
+  try {
+    const st = await api("/api/license/status");
+    text = st.machine_id || "";
+    if (machine) { machine.value = (st.machine_code || "") + "  (" + text.slice(0, 12) + "...)"; machine.dataset.full = text; }
+  } catch (_) {
+    text = (machine && machine.dataset.full) || machine?.value || "";
+  }
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (feedback) feedback.textContent = "ID copiado. Envie este código para receber sua chave.";
+  } catch (_) {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); if (feedback) feedback.textContent = "ID copiado. Envie este código para receber sua chave."; } catch (e) {}
+    ta.remove();
+  }
+}
+
+async function activateLicense() {
+  const keyEl = $("cfg-license-key");
+  const feedback = $("cfg-license-feedback");
+  const btn = $("cfg-license-activate");
+  const key = (keyEl?.value || "").trim();
+  if (!key) { if (feedback) feedback.textContent = "Cole a chave de licença recebida."; return; }
+  if (btn) { btn.disabled = true; btn.textContent = "Ativando..."; }
+  if (feedback) feedback.textContent = "Validando licença...";
+  try {
+    const result = await api("/api/license/activate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ license_key: key }),
+    });
+    // A chave não deve continuar visível depois de ativada.
+    if (keyEl) keyEl.value = "";
+    if (feedback) feedback.textContent = (result.status && result.status.message) || "Licença ativada.";
+    await loadLicenseStatus();
+  } catch (e) {
+    if (feedback) feedback.textContent = e.message || "Não foi possível ativar a licença.";
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Ativar licença"; }
+  }
+}
+
 
 async function loadAppVersion() {
   const el = $("cfg-app-version");
@@ -16298,6 +16604,19 @@ function initActions() {
   if ($("cfg-discard")) $("cfg-discard").onclick = discardConfig;
   if ($("cfg-update-check")) $("cfg-update-check").onclick = checkAppUpdate;
   loadAppVersion();
+  loadLicenseStatus();
+  const licCopy = $("cfg-license-copy"); if (licCopy) licCopy.onclick = copyLicenseMachineId;
+  const licAct = $("cfg-license-activate"); if (licAct) licAct.onclick = activateLicense;
+  const licRef = $("cfg-license-refresh"); if (licRef) licRef.onclick = loadLicenseStatus;
+  const licReplace = $("cfg-license-replace"); if (licReplace) licReplace.onclick = () => {
+    const entry = $("cfg-license-entry"); if (entry) entry.classList.remove("hidden");
+    const act = $("cfg-license-activate"); if (act) act.classList.remove("hidden");
+    licReplace.classList.add("hidden");
+    const keyEl = $("cfg-license-key"); if (keyEl) { keyEl.value = ""; keyEl.focus(); }
+    const feedback = $("cfg-license-feedback");
+    if (feedback) feedback.textContent = "Cole a nova chave para substituir a licença atual.";
+  };
+  const termsBtn = $("terms-accept"); if (termsBtn) termsBtn.onclick = acceptTerms;
   if (typeof autoCheckAppUpdate === "function") setTimeout(autoCheckAppUpdate, 1500);
   if ($("cfg-perfis-link")) $("cfg-perfis-link").onclick = renderPerfisSheet;
   if ($("cfg-simbrief-id-btn")) $("cfg-simbrief-id-btn").onclick = openSimbriefIdDialog;
@@ -18393,7 +18712,7 @@ function monitorValidateProfile(p) {
       // Eles passam a ser o único widget "Cartas", que lê só as cartas pinadas.
       sl.paginas = monitorNormalizeSlotPages(sl.paginas);
       // Quadros vazios são o estado inicial do Painel de Voo.
-      // filter unknown widgets? keep as placeholder
+      // filter unknown widgetsó keep as placeholder
     });
   }
   if (Object.keys(p.perfis).length === 0) return null;
@@ -19255,7 +19574,7 @@ function markPilotOfpField(key) {
     if (el) el.dataset.pilotOfp = "1";
   }
   const plan = typeof planStore !== "undefined" ? planStore.value : null;
-  if (plan && k.indexOf("fuel_") === 0) {
+  if (plan) {
     plan.fuelManualKeys = Object.assign({}, plan.fuelManualKeys || {}, { [k]: true });
   }
 }
@@ -19282,9 +19601,7 @@ function unmarkPilotOfpField(key) {
 
 function pilotOfpManualKeys() {
   const out = {};
-  pilotOfpKeys.forEach((key) => {
-    if (String(key).indexOf("fuel_") === 0) out[key] = true;
-  });
+  pilotOfpKeys.forEach((key) => { out[key] = true; });
   return out;
 }
 
@@ -19310,9 +19627,9 @@ function initManualOfpTracking() {
     ["input", "change"].forEach((evt) => {
       el.addEventListener(evt, () => {
         activatePilotOfpForPlan(typeof planStore !== "undefined" ? planStore.value : null);
-        // Esvaziar o campo significa "usar o automático" (o placeholder é
-        // "auto"); digitar qualquer valor mantém a prioridade do piloto.
-        if (String(key).indexOf("fuel_") === 0 && String(el.value || "").trim() === "") {
+        // Esvaziar um campo numérico significa "usar o automático" (o
+        // placeholder é "auto"); digitar qualquer valor mantém a prioridade.
+        if (PLAN_OFP_NUMERIC.has(key) && String(el.value || "").trim() === "") {
           unmarkPilotOfpField(key);
         } else {
           markPilotOfpField(key);
@@ -19513,8 +19830,12 @@ function resetPlanFuelToAuto(plan) {
     const el = document.getElementById(formId);
     if (el && el.dataset) delete el.dataset.pilotOfp;
   });
-  pilotOfpKeysByPlan.set(String(plan.id || "__form__"), new Set());
-  plan.fuelManualKeys = {};
+  // Só o combustível volta ao automático; pesos digitados pelo piloto
+  // (PAX/bagagem/carga/payload/ZFW) continuam valendo.
+  const kept = {};
+  pilotOfpKeys.forEach((key) => { kept[key] = true; });
+  plan.fuelManualKeys = kept;
+  pilotOfpKeysByPlan.set(String(plan.id || "__form__"), new Set(pilotOfpKeys));
   applyProfileFuelToPlan(plan, { total_distance_nm: plan.total_distance_nm });
   planStore.set(plan);
   showActionToast("Combustível recalculado pelo perfil e pela rota.", null, { duration: 2600 });
@@ -19555,7 +19876,14 @@ function updatePlanOfpField(plan, el) {
   plan[key] = value;
   const formEl = document.getElementById(String(el.dataset.formId || ""));
   if (formEl && !autoAgain) formEl.value = value == null ? "" : String(value);
-  applyProfileFuelToPlan(plan, { total_distance_nm: plan.total_distance_nm });
+  const weightKeys = { pax_count: 1, bag_kg: 1, cargo_kg: 1 };
+  applyProfileFuelToPlan(plan, {
+    total_distance_nm: plan.total_distance_nm,
+    // Mexer em PAX/bagagem/carga recalcula o payload; digitar o ZFW direto
+    // deduz o payload do OEW. Sem isso o painel ficava com valores antigos.
+    recomputePayload: !!weightKeys[key],
+    derivePayloadFromZfw: key === "zfw_kg" && !autoAgain,
+  });
   // Edição explícita do piloto tem prioridade sobre o valor do perfil; quando o
   // campo foi esvaziado, o valor automático recém-calculado é mantido.
   if (!autoAgain) plan[key] = value;
@@ -25141,7 +25469,9 @@ async function generatePlanOfp(plan) {
     if (!generated) throw new Error("Não foi possível montar o navlog.");
     p.total_distance_nm = Number(result.total_distance_nm) || p.total_distance_nm;
     if (result.ete_hours) p.block_time = Math.round(result.ete_hours * 60) + " min";
-    applyProfileFuelToPlan(p, result);
+    applyProfileFuelToPlan(p, Object.assign({}, result, {
+      init: p.origem === "manual",
+    }));
     const previous = p.ofp || {};
     p.ofp = Object.assign({}, previous, generated, {
       source: "manual",
@@ -26121,6 +26451,63 @@ function closePlanClearDialog() {
   return true;
 }
 
+function localIsoDate(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate());
+}
+
+// A data do voo é o dia local do piloto; ele altera se estiver planejando outro
+// dia. Só preenche quando o campo está vazio, para não sobrescrever um plano.
+function applyDefaultFlightDate() {
+  const el = document.getElementById("ofp-flight-date");
+  if (el && !el.value) el.value = localIsoDate();
+}
+
+function planFormFields() {
+  const root = document.getElementById("route-state-b");
+  if (!root) return [];
+  return Array.from(root.querySelectorAll("input, select, textarea")).filter((el) =>
+    !el.disabled && el.type !== "hidden" && el.tabIndex !== -1 &&
+    el.offsetParent !== null && !el.closest(".hidden"));
+}
+
+function focusNextPlanField(el, backward = false) {
+  const fields = planFormFields();
+  const at = fields.indexOf(el);
+  if (at < 0) return;
+  const next = fields[at + (backward ? -1 : 1)];
+  if (!next) { try { el.blur(); } catch (e) {} return; }
+  try { next.focus(); } catch (e) {}
+  if (next.tagName === "INPUT" && !["date", "time", "number"].includes(next.type)) {
+    try { next.select(); } catch (e) {}
+  }
+}
+
+function bindPlanFormNavigation() {
+  const root = document.getElementById("route-state-b");
+  if (!root || root.dataset.navBound === "1") return;
+  root.dataset.navBound = "1";
+  root.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" || ev.shiftKey || ev.ctrlKey || ev.altKey) return;
+    if (ev.defaultPrevented) return;
+    const el = ev.target;
+    if (!el || (el.tagName !== "INPUT" && el.tagName !== "SELECT")) return;
+    // Aeroporto tem Enter próprio (escolhe da lista/confirma o código) e só
+    // avança quando o código foi aceito; pular aqui duplicaria o salto.
+    if (Object.values(AIRPORT_FIELDS).some((f) => f.input === el.id)) return;
+    if (el.tagName === "SELECT") return;
+    ev.preventDefault();
+    focusNextPlanField(el);
+  });
+  root.addEventListener("change", (ev) => {
+    const el = ev.target;
+    if (!el || !el.value) return;
+    if (el.id === "route-etd" || el.id === "ofp-flight-date") {
+      focusNextPlanField(el);
+    }
+  });
+}
+
 function showRouteState(name) {
   routeState = name;
   ["a", "b", "c", "f"].forEach((s) => {
@@ -26145,6 +26532,8 @@ function showRouteState(name) {
     } else {
       updateLevelUnit((document.getElementById("route-rules") || {}).value || "IFR");
     }
+    applyDefaultFlightDate();
+    populateRouteUserPointSelect();
   }
   renderPlanHead(planStore.value);
   renderPlanFooter(planStore.value, !!(planStore.value && planStore.value.ofp && planStore.value.ofp.plan_html));
@@ -26217,8 +26606,19 @@ async function openSimbriefIdDialog() {
 async function refreshFromSimbrief() {
   const id = await getSimbriefId();
   if (!id) { updateSimbriefHint(); return; }
-  const res = await api("/api/simbrief/import");
-  await applyPlan(res.plan || {});
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const res = await api("/api/simbrief/import", { signal: controller.signal });
+    await applyPlan(res.plan || {});
+  } catch (e) {
+    const msg = e && e.name === "AbortError"
+      ? "O SimBrief demorou para responder."
+      : (e && e.message) || "Falha ao importar do SimBrief.";
+    showActionToast(msg, null, { duration: 5000 });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function importFromRouteChoice() {
@@ -26591,7 +26991,10 @@ async function snapToNavFeature(latlng) {
 
 async function insertPointAt(latlng, index, forceFree = false) {
   const plan = planStore.value;
-  if (!plan || plan.origem !== "manual") {
+  if (!plan) {
+    const lat = Number(latlng && (latlng.lat != null ? latlng.lat : latlng[0]));
+    const lon = Number(latlng && (latlng.lng != null ? latlng.lng : latlng[1]));
+    if (appendUserPointToRoute(lat, lon)) return;
     setGlobalStatus("Abra um plano manual para inserir pontos.");
     return;
   }
@@ -26619,7 +27022,7 @@ async function insertPointAt(latlng, index, forceFree = false) {
 
 function movePoint(index, latlng) {
   const plan = planStore.value;
-  if (!plan || plan.origem !== "manual" || index < 0) return;
+  if (!plan || index < 0) return;
   const wps = Array.isArray(plan.waypoints) ? plan.waypoints : [];
   const wp = wps[index];
   if (!wp) return;
@@ -26632,7 +27035,7 @@ function movePoint(index, latlng) {
 
 function removePoint(index) {
   const plan = planStore.value;
-  if (!plan || plan.origem !== "manual") return;
+  if (!plan) return;
   const wps = (plan.waypoints || []).slice();
   if (index < 0 || index >= wps.length) return;
   const before = editorSnapshot(plan);
@@ -26643,7 +27046,7 @@ function removePoint(index) {
 
 function reorderPoint(from, to) {
   const plan = planStore.value;
-  if (!plan || plan.origem !== "manual") return;
+  if (!plan) return;
   const wps = (plan.waypoints || []).slice();
   if (from < 0 || from >= wps.length || to < 0 || to >= wps.length || from === to) return;
   const before = editorSnapshot(plan);
@@ -26785,7 +27188,7 @@ function pointSegmentNm(lat, lon, lat1, lon1, lat2, lon2) {
 
 function findNearbyLeg(latlng) {
   const plan = planStore.value;
-  if (!plan || plan.origem !== "manual") return null;
+  if (!plan) return null;
   const pts = routePointsBasicFromPlan(plan);
   if (pts.length < 2) return null;
   const lat = Number(latlng[0]), lon = Number(latlng[1]);
@@ -26914,7 +27317,7 @@ function hidePlanContextMenu() {
 // mundo (linha de data).
 function nearestWaypointForMenu(ev, target) {
   const plan = planStore.value;
-  if (!plan || plan.origem !== "manual") return null;
+  if (!plan) return null;
   const wps = Array.isArray(plan.waypoints) ? plan.waypoints : [];
   if (!wps.length) return null;
   const map = (target && target.map) || (editorOpen ? routeMap : state.map) || routeMap;
@@ -26946,7 +27349,7 @@ function nearestWaypointForMenu(ev, target) {
 // Salomão/São Lourenço, em que o marcador do aeroporto cobre o do ponto.
 function waypointAtAirportIndex(target) {
   const plan = planStore.value;
-  if (!plan || plan.origem !== "manual" || !target) return null;
+  if (!plan || !target) return null;
   const lat = Number(target.lat), lon = normalizeLon180(Number(target.lon));
   if (!isFiniteCoord(lat, lon)) return null;
   const wps = Array.isArray(plan.waypoints) ? plan.waypoints : [];
@@ -27146,7 +27549,7 @@ function bindEditorControls() {
     add.dataset.bound = "1";
     add.addEventListener("click", () => {
       const plan = planStore.value;
-      if (!plan || plan.origem !== "manual") return;
+      if (!plan) return;
       const pts = routePointsBasicFromPlan(plan);
       const last = pts.length > 1 ? pts[pts.length - 2] : null;
       const ll = last ? [last.lat + 0.2, last.lon + 0.2] : EUROPA_CENTER;
@@ -27276,6 +27679,7 @@ function updateLevelUnit(rules) {
   const label = document.getElementById("route-level-label");
   const input = document.getElementById("route-level");
   if (!input) return;
+  lastLevelRules = rules === "VFR" ? "VFR" : "IFR";
   if (rules === "VFR") {
     if (label) label.textContent = "Altitude de cruzeiro (ft, opcional)";
     input.min = "0"; input.max = "60000"; input.step = "500"; input.placeholder = "ex.: 5500";
@@ -27743,7 +28147,11 @@ async function buildManualPlanFromForm() {
     plan.block_time = ofpResult.ete_hours ? `${Math.round(ofpResult.ete_hours * 60)} min` : "";
   }
   plan.ofp = buildManualOfp(plan, ofpResult);
-  applyProfileFuelToPlan(plan, ofpResult);
+  // OEW vem do perfil e o payload dos componentes (PAX × peso/pax + bagagem +
+  // carga) quando o piloto não digitou o total. ZFW = OEW + payload.
+  applyProfileFuelToPlan(plan, Object.assign({}, ofpResult, {
+    init: true, recomputePayload: true,
+  }));
   pilotOfpKeysByPlan.set(String(plan.id), new Set(pilotOfpKeys));
   pilotOfpPlanId = String(plan.id);
   return normalizeFlightPlanShape(plan);
@@ -28042,6 +28450,9 @@ async function searchAirportField(key) {
 
 function applyAirportSelection(key, ap) {
   if (!ap || !AIRPORT_FIELDS[key]) return;
+  const fieldEls = airportEls(key);
+  const fromField = !!(fieldEls && (document.activeElement === fieldEls.input ||
+    (fieldEls.list && fieldEls.list.contains(document.activeElement))));
   const codes = airportDisplayCodes(ap);
   const typed = String(ap.pickedCode || "").trim().toUpperCase();
   // O plano e a navegação usam o código que o simulador conhece (ident do
@@ -28077,6 +28488,11 @@ function applyAirportSelection(key, ap) {
   hideAirportList(key);
   if (airportPickTarget === key) exitAirportPickMode();
   if (key === "alt" || key === "dest") clearAlternateRoute();
+  // Digitar/aceitar um código no campo leva o foco adiante, como um formulário
+  // de despacho. Seleção feita no mapa (foco fora do campo) não pula o cursor.
+  if (fromField && fieldEls && fieldEls.input) {
+    setTimeout(() => focusNextPlanField(fieldEls.input), 40);
+  }
   scheduleAutoRouteUpdate();
 }
 
@@ -28151,7 +28567,52 @@ function initAirportAutocomplete() {
   });
 }
 
+// Pré-busca da rota do Route Finder em segundo plano: quando origem e destino
+// já estão confirmados, o pedido é disparado antes do clique em "Gerar rota".
+// O backend guarda a resposta por 10 min, então o botão responde quase na hora.
+let autoroutePrefetchTimer = null;
+const autoroutePrefetchDone = new Set();
+
+function prefetchRouteFinderNow() {
+  const rulesEl = document.getElementById("route-rules");
+  if (!rulesEl || rulesEl.value === "VFR") return;
+  const orig = typeof airportFieldState !== "undefined" ? airportFieldState.orig : null;
+  const dest = typeof airportFieldState !== "undefined" ? airportFieldState.dest : null;
+  if (!orig || !dest || !isFiniteCoord(orig.lat, orig.lon) || !isFiniteCoord(dest.lat, dest.lon)) return;
+  const profileEl = document.getElementById("route-profile");
+  const common = manualPlanCommonFields();
+  let fl = common.cruise_fl;
+  if (fl == null) {
+    const sug = suggestedCruiseLevel({
+      origem: "manual", rules: "IFR",
+      origin_lat: Number(orig.lat), origin_lon: Number(orig.lon),
+      destination_lat: Number(dest.lat), destination_lon: Number(dest.lon),
+      perfilId: profileEl && profileEl.value ? profileEl.value : null,
+    }, { terrain: false });
+    fl = sug ? sug.fl : null;
+  }
+  if (fl == null || !isFinite(Number(fl))) return;
+  const key = orig.ident + ">" + dest.ident + ":" + Math.round(Number(fl));
+  if (autoroutePrefetchDone.has(key)) return;
+  autoroutePrefetchDone.add(key);
+  const alt = typeof airportFieldState !== "undefined" ? airportFieldState.alt : null;
+  api("/api/route/autoroute", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      dep: orig.ident, arr: dest.ident, alt: alt ? alt.ident : "",
+      rules: "IFR", cruise_fl: Number(fl), provider: "routefinder",
+    }),
+  }).catch(() => { autoroutePrefetchDone.delete(key); });
+}
+
+function scheduleAutoroutePrefetch() {
+  clearTimeout(autoroutePrefetchTimer);
+  autoroutePrefetchTimer = setTimeout(prefetchRouteFinderNow, 900);
+}
+
 function scheduleAutoRouteUpdate() {
+  scheduleAutoroutePrefetch();
   clearTimeout(autoRouteTimer);
   autoRouteTimer = setTimeout(() => {
     buildAutoPlanFromAirports().catch((e) => {
@@ -28204,15 +28665,34 @@ function manualFlightDataFields() {
 function calcAlternateDistanceNm(plan) {
   const fixes = plan && plan.alternate_route && Array.isArray(plan.alternate_route.fixes)
     ? plan.alternate_route.fixes : [];
-  if (fixes.length < 2) return null;
-  let total = 0;
-  for (let i = 1; i < fixes.length; i++) {
-    const a = fixes[i - 1], b = fixes[i];
-    if (isFiniteCoord(a.lat, a.lon) && isFiniteCoord(b.lat, b.lon)) {
-      total += _haversineNm(Number(a.lat), Number(a.lon), Number(b.lat), Number(b.lon));
+  if (fixes.length >= 2) {
+    let total = 0;
+    for (let i = 1; i < fixes.length; i++) {
+      const a = fixes[i - 1], b = fixes[i];
+      if (isFiniteCoord(a.lat, a.lon) && isFiniteCoord(b.lat, b.lon)) {
+        total += _haversineNm(Number(a.lat), Number(a.lon), Number(b.lat), Number(b.lon));
+      }
     }
+    if (total > 0) return total;
   }
-  return total > 0 ? total : null;
+  // Sem rota publicada destino→alternativa, usa a distância direta entre as
+  // coordenadas confirmadas. Sem isso, informar só o aeródromo alternativo
+  // deixava o combustível de alternativa zerado no cálculo ANAC/FAA.
+  const dLat = Number(plan && plan.destination_lat);
+  const dLon = Number(plan && plan.destination_lon);
+  const aLat = Number(plan && plan.alternate_lat);
+  const aLon = Number(plan && plan.alternate_lon);
+  if (isFiniteCoord(dLat, dLon) && isFiniteCoord(aLat, aLon)) {
+    const direct = _haversineNm(dLat, dLon, aLat, aLon);
+    if (direct > 0) return direct;
+  }
+  return null;
+}
+
+function alternateDistanceIsDirect(plan) {
+  const fixes = plan && plan.alternate_route && Array.isArray(plan.alternate_route.fixes)
+    ? plan.alternate_route.fixes : [];
+  return fixes.filter((f) => f && isFiniteCoord(f.lat, f.lon)).length < 2;
 }
 
 // @ifr-fuel-rules-start
@@ -28403,9 +28883,14 @@ function computeIfrFuelBreakdown(plan, ctx) {
   if (alternate == null) {
     if (altDist != null && altDist > 0 && flow != null && num(c.tasKt) > 0) {
       alternate = altDist / Number(c.tasKt) * flow;
+      if (c.altDirect) {
+        alternateNote = "Alternativa calculada em linha reta destino→alternativa (sem rota publicada).";
+      }
     } else if (!isVfr && (!altDist || altDist <= 0) && rule.id === "easa" && flow != null) {
       alternate = flow * 15 / 60;
       alternateNote = "Sem alternativa: EASA CAT.OP.MPA.181(c)(4)(ii) exige no mínimo 15 min em espera a 1.500 ft, além da reserva final.";
+    } else if (!isVfr && (!altDist || altDist <= 0) && !(plan && plan.alt)) {
+      alternateNote = "Sem aeródromo alternativo informado: o combustível de alternativa não foi somado.";
     }
   }
   const profileReserve = num(c.profileReserveKg);
@@ -28554,11 +29039,9 @@ function renderIfrRuleHint(plan) {
   if (!plan || plan.rules === "VFR") {
     const vfrInfo = plan && plan.ifrFuel ? plan.ifrFuel : {};
     const minutes = vfrInfo.reserveMinutes != null ? vfrInfo.reserveMinutes : null;
-    const vfrNote = vfrInfo.reserveNote
-      || "VFR: reserva final mínima de 30 min de dia / 45 min de noite (ANAC RBAC 91 §91.151).";
-    el.innerHTML = (vfrNote ? escHtml(vfrNote) + " " : "") +
-      (minutes != null ? "Reserva considerada: " + escHtml(String(minutes)) + " min. " : "") +
-      "A regra IFR de combustível não é aplicada." + fuelCapacityHint(plan, true);
+    el.innerHTML = "VFR · reserva final " +
+      (minutes != null ? escHtml(String(minutes)) + " min" : "30 min de dia / 45 min de noite (ANAC §91.151)") +
+      " · a regra IFR não é aplicada." + fuelCapacityHint(plan, true);
     const abcElVfr = document.getElementById("ofp-fuel-rule-hint");
     if (abcElVfr && plan && plan.fuelAbc) {
       abcElVfr.textContent = "A = táxi + trip (" + Math.round(plan.fuelAbc.aKg || 0) + " kg) · B = contingência (" +
@@ -28571,22 +29054,21 @@ function renderIfrRuleHint(plan) {
   }
   const rule = resolveIfrFuelRuleForPlan(plan);
   const info = plan.ifrFuel || {};
-  const dn = ifrDayNightInfo(plan);
-  const bits = ["<b>" + escHtml(rule.label) + "</b> · " + escHtml(rule.detected || "automática")];
-  bits.push("Região: " + escHtml(rule.region || "não informada"));
-  if (!rule.exact) bits.push("<span style='color:var(--warn)'>Regra aproximada</span>");
-  bits.push("Reserva final: " + escHtml(String(info.reserveMinutes != null ? info.reserveMinutes : ifrReserveMinutesFor(rule, false, info.engineKind))) +
-    " min" + (info.engineKind === "pistao" ? " (pistão)" : info.engineKind === "turbina" ? " (turbina)" : ""));
-  bits.push("A = táxi+trip · B = contingência · C = alternativa+reserva final");
-  bits.push("<a href='" + escHtml(rule.sourceUrl) + "' target='_blank' rel='noopener'>" + escHtml(rule.source) + "</a> · " + escHtml(rule.sourceDate));
-  if (rule.notice) bits.push("<span style='color:var(--warn)'>" + escHtml(rule.notice) + "</span>");
-  if (info.reserveNote) bits.push(escHtml(info.reserveNote));
+  const minutes = info.reserveMinutes != null
+    ? info.reserveMinutes : ifrReserveMinutesFor(rule, false, info.engineKind);
+  const engine = info.engineKind === "pistao" ? " · pistão"
+    : info.engineKind === "turbina" ? " · turbina" : "";
+  // Formulário enxuto: regra, reserva e avisos que mudam a decisão. As notas
+  // comparativas entre ANAC/FAA/EASA e a data da fonte ficam fora daqui para
+  // não poluir a criação do plano.
+  const bits = ["<b>" + escHtml(rule.label) + "</b>"];
+  if (rule.region) bits.push(escHtml(rule.region));
+  bits.push("Reserva final " + escHtml(String(minutes)) + " min" + engine);
+  if (!rule.exact) bits.push("<span style='color:var(--warn)'>regra aproximada</span>");
   if (info.alternateNote) bits.push("<span style='color:var(--warn)'>" + escHtml(info.alternateNote) + "</span>");
   const capHint = fuelCapacityHint(plan, true);
   if (capHint) bits.push(capHint);
-  bits.push(escHtml(rule.dayNightNote));
-  bits.push(escHtml(dn.text));
-  el.innerHTML = bits.join("<br>");
+  el.innerHTML = bits.join(" · ");
   const abcEl = document.getElementById("ofp-fuel-rule-hint");
   if (abcEl && plan.fuelAbc) {
     abcEl.textContent = "A = táxi + trip (" + Math.round(plan.fuelAbc.aKg || 0) + " kg) · B = contingência (" +
@@ -28641,6 +29123,7 @@ function applyProfileFuelToPlan(plan, result) {
     dayNight: dn.departure,
     taxiKg: taxiBase, tripKg: tripBase != null ? tripBase : Number(plan.fuel_trip_kg),
     flowKgH: flow, tasKt: tas, altDistanceNm: calcAlternateDistanceNm(plan),
+    altDirect: alternateDistanceIsDirect(plan),
     contingencyPct: pctBase, profileReserveKg, extraKg: extraBase,
     manual: {
       taxi: manual("fuel_taxi_kg"), trip: manual("fuel_trip_kg"), pct: manual("fuel_contingency_pct"),
@@ -28683,23 +29166,13 @@ function applyProfileFuelToPlan(plan, result) {
     rampKg: Number(plan.fuel_ramp_kg) || 0,
   };
 
-  const oew = Number(plan.oew_kg);
-  const payload = Number(plan.payload_kg);
-  const cargo = Number(plan.cargo_kg);
-  const bag = Number(plan.bag_kg);
-  const zfwManual = plan.zfw_kg;
-  const zfw = (zfwManual != null && isFinite(Number(zfwManual))) ? Number(zfwManual)
-    : (isFinite(oew) ? oew + (isFinite(payload) ? payload : 0) + (isFinite(cargo) ? cargo : 0) + (isFinite(bag) ? bag : 0) : null);
-  if (isFinite(zfw)) plan.zfw_kg = Math.round(zfw);
-  const takeoffFuel = isFinite(plan.fuel_ramp_kg) ? (plan.fuel_ramp_kg - (plan.fuel_taxi_kg || 0)) : null;
-  const towManual = plan.tow_kg;
-  const tow = (towManual != null && isFinite(Number(towManual))) ? Number(towManual)
-    : (isFinite(zfw) && isFinite(takeoffFuel) ? zfw + takeoffFuel : null);
-  if (isFinite(tow)) plan.tow_kg = Math.round(tow);
-  const ldwManual = plan.ldw_kg;
-  const ldw = (ldwManual != null && isFinite(Number(ldwManual))) ? Number(ldwManual)
-    : (isFinite(zfw) ? zfw + (plan.fuel_alternate_kg || 0) + (plan.fuel_reserve_kg || 0) + (plan.fuel_extra_kg || 0) : null);
-  if (isFinite(ldw)) plan.ldw_kg = Math.round(ldw);
+  // OEW do perfil, payload pelos componentes e ZFW/TOW/LDW derivados. A
+  // edição do piloto (fuelManualKeys) continua soberana.
+  applyPlanWeights(plan, {
+    init: !!(result && result.init === true),
+    recomputePayload: !!(result && result.recomputePayload === true),
+    derivePayloadFromZfw: !!(result && result.derivePayloadFromZfw === true),
+  });
 
   const set = (id, value) => {
     const el = document.getElementById(id);
@@ -28718,6 +29191,8 @@ function applyProfileFuelToPlan(plan, result) {
   set("ofp-fuel-reserve", plan.fuel_reserve_kg);
   set("ofp-fuel-extra", plan.fuel_extra_kg);
   set("ofp-fuel-ramp", plan.fuel_ramp_kg);
+  set("ofp-oew", plan.oew_kg);
+  set("ofp-payload", plan.payload_kg);
   set("ofp-zfw", plan.zfw_kg);
   set("ofp-tow", plan.tow_kg);
   set("ofp-ldw", plan.ldw_kg);
@@ -28770,7 +29245,7 @@ function refreshPlanPerformanceAndFuel(plan) {
       plan.ofp.navlog.forEach((row) => { if (row) row.altitude_feet = altitudeFt; });
     }
   }
-  applyProfileFuelToPlan(plan, { total_distance_nm: dist });
+  applyProfileFuelToPlan(plan, { total_distance_nm: dist, init: true });
   if (typeof renderLevelSuggestion === "function") renderLevelSuggestion(plan);
   planStore.set(plan, { persist: false });
   return plan;
@@ -28856,6 +29331,87 @@ function profileKg(perfil, value) {
   const num = Number(value);
   if (!isFinite(num)) return null;
   return String((perfil && perfil.unidade) || "").toLowerCase() === "lb" ? num * 0.45359237 : num;
+}
+
+// Pesos do plano: OEW do perfil, payload = PAX × peso/pax + bagagem + carga,
+// ZFW = OEW + payload. TOW e LDW derivam do combustível. Campos digitados pelo
+// piloto continuam com prioridade (marcados em plan.fuelManualKeys).
+function profilePaxWeightKg(prof) {
+  const w = profileKg(prof || {}, prof && prof.pesos && prof.pesos.paxWgt);
+  return w > 0 ? w : null;
+}
+
+function planPayloadComponents(plan, prof) {
+  const pax = Math.max(0, Math.floor(Number(plan && plan.pax_count) || 0));
+  const bag = Math.max(0, Number(plan && plan.bag_kg) || 0);
+  const cargo = Math.max(0, Number(plan && plan.cargo_kg) || 0);
+  const paxWgt = profilePaxWeightKg(prof);
+  const paxKg = pax > 0 && paxWgt ? pax * paxWgt : 0;
+  return {
+    pax, bag, cargo, paxWgt, paxKg,
+    missingPaxWeight: pax > 0 && !paxWgt,
+    total: paxKg + bag + cargo,
+  };
+}
+
+function applyPlanWeights(plan, opts) {
+  if (!plan) return plan;
+  const options = opts || {};
+  const prof = activeProfileForPlan(plan);
+  const keys = plan.fuelManualKeys || (plan.fuelManualKeys = {});
+  const num = (v) => (v != null && v !== "" && isFinite(Number(v)) ? Number(v) : null);
+  const comp = planPayloadComponents(plan, prof);
+  const hasComponents = comp.pax > 0 || comp.bag > 0 || comp.cargo > 0;
+
+  // OEW: perfil quando o campo ainda não tem valor (ou na montagem do plano).
+  let oew = num(plan.oew_kg);
+  const profOew = profileKg(prof || {}, prof && prof.pesos && prof.pesos.oew);
+  if (!keys.oew_kg && (!(oew > 0) || options.init === true) && profOew > 0) {
+    oew = Math.round(profOew);
+    plan.oew_kg = oew;
+  }
+
+  // Payload: digitado pelo piloto é o total. Caso contrário, calcula pelos
+  // componentes sempre que o piloto mexer em PAX/bagagem/carga.
+  let payload = num(plan.payload_kg);
+  if (!keys.payload_kg) {
+    if (options.recomputePayload === true) {
+      if (!comp.missingPaxWeight) {
+        plan.payload_kg = Math.round(comp.total);
+        payload = plan.payload_kg;
+      }
+    } else if (payload == null && !comp.missingPaxWeight && hasComponents) {
+      plan.payload_kg = Math.round(comp.total);
+      payload = plan.payload_kg;
+    } else if (options.init === true && payload == null && !comp.missingPaxWeight) {
+      plan.payload_kg = 0;
+      payload = 0;
+    }
+  }
+
+  // ZFW digitado manda. Se o piloto digitou ZFW, o payload é deduzido do OEW.
+  if (options.derivePayloadFromZfw === true && !keys.payload_kg) {
+    const typedZfw = num(plan.zfw_kg);
+    if (typedZfw > 0 && oew > 0) {
+      plan.payload_kg = Math.max(0, Math.round(typedZfw - oew));
+      payload = plan.payload_kg;
+    }
+  }
+  if (!keys.zfw_kg && oew > 0 && payload != null && payload >= 0) {
+    plan.zfw_kg = Math.round(oew + payload);
+  }
+
+  const zfw = num(plan.zfw_kg);
+  const takeoffFuel = num(plan.fuel_ramp_kg) != null
+    ? Number(plan.fuel_ramp_kg) - Number(plan.fuel_taxi_kg || 0) : null;
+  if (!keys.tow_kg && zfw > 0 && takeoffFuel != null && takeoffFuel >= 0) {
+    plan.tow_kg = Math.round(zfw + takeoffFuel);
+  }
+  if (!keys.ldw_kg && zfw > 0) {
+    plan.ldw_kg = Math.round(zfw + Number(plan.fuel_alternate_kg || 0) +
+      Number(plan.fuel_reserve_kg || 0) + Number(plan.fuel_extra_kg || 0));
+  }
+  return plan;
 }
 
 // Converte o perfil de aeronave para o payload de performance do backend.
@@ -29071,15 +29627,32 @@ async function submitManualPlanFromForm() {
     editorUndoStack = [];
     editorRedoStack = [];
     editorParseBaseline = null;
-    // Igual ao SimBrief: carregar procedimentos/cartas ANTES do primeiro
-    // render, para o painel já mostrar SID/STAR/approach sugeridos.
-    await preparePlanFlightInfo(plan);
+    // O plano e a rota aparecem já; procedimentos, cartas e METAR entram em
+    // segundo plano. Depender de portais externos aqui travava o botão em
+    // "Gerando..." e escondia a rota quando o provedor demorava.
     planStore.set(plan);
     persistPlan(plan);
     renderMyPlans();
     flashAutosave();
     showRouteState("c");
     openEditorPanel();
+    // Garante o primeiro render completo mesmo que o enriquecimento externo
+    // (procedimentos/cartas/METAR) demore ou não responda.
+    renderPlanState(plan);
+    renderPlanFooter(plan, !!(plan.ofp && plan.ofp.plan_html));
+    const refreshAfterFlightInfo = () => {
+      if (planStore.value !== plan) return;
+      if (plan.ofp) {
+        plan.ofp.plan_html = buildLocalOfpHtml(plan);
+        plan.ofp.source = "manual";
+        plan.ofp.generator = "simnav-local";
+        plan.ofp.generated_at = new Date().toISOString();
+      }
+      persistPlan(plan);
+      renderPlanState(plan);
+      renderPlanFooter(plan, !!(plan.ofp && plan.ofp.plan_html));
+    };
+    preparePlanFlightInfo(plan).then(refreshAfterFlightInfo).catch(() => {});
     const shortage = fuelCapacityStatus(plan);
     if (shortage && shortage.over) {
       showActionToast("Combustível insuficiente: faltam " + Math.round(shortage.deficitKg) +
@@ -29180,6 +29753,9 @@ async function runAutoroute() {
     showActionToast("Informe origem e destino antes de gerar a rota.", null, { duration: 3000 });
     return;
   }
+  // Preenche o nível em segundo plano antes do pedido: assim o Route Finder é
+  // consultado com o mesmo FL da pré-busca e a resposta vem do cache.
+  autoFillCruiseLevelFromAirports();
   const status = document.getElementById("route-summary");
   if (status) status.textContent = "Gerando rota IFR com o AIRAC atual...";
   try {
@@ -29957,7 +30533,7 @@ function renderFerryResult(result) {
     "<div style='overflow:auto;'><table style='width:100%;border-collapse:collapse;font-size:12px;'>" +
     "<thead><tr><th>#</th><th>De</th><th>Para</th><th>Aeroporto</th><th>NM</th><th>ETE</th><th>Pista</th><th>Alternativa</th><th></th></tr></thead>" +
     "<tbody>" + rows + "</tbody></table></div>" + payloadNote +
-    "<p class='ap-note'>Regra IFR: " + escHtml(ruleInfo.rule.label) + " · " +
+    "<p class='ap-note'>Regra de combustível: " + escHtml(ruleInfo.rule.label) + " · " +
     escHtml(ruleInfo.rule.detected || "automática") +
     (ruleInfo.rule.notice ? " · " + escHtml(ruleInfo.rule.notice) : "") + ".</p>" + warnings;
   renderFerryMap(true);
@@ -30153,7 +30729,7 @@ function printFerryPlan(result) {
     cell("Filtro", surfaces) +
     "</div>" +
     "<h2>Rota desenhada</h2>" + (svg || "<p class='note'>Sem coordenadas suficientes para desenhar o traçado.</p>") +
-    "<h2>Regra IFR de combustível</h2><div class='grid'>" +
+    "<h2>Regra de combustível</h2><div class='grid'>" +
     cell("Regra", escHtml(info.rule.label)) + cell("Origem da escolha", escHtml(info.rule.detected || "automática")) +
     cell("Região", escHtml(info.rule.region)) + cell("Reserva final", escHtml(info.reserveMinutes) + " min" + (info.engine ? " (" + escHtml(info.engine) + ")" : "")) +
     "<div class='k' style='grid-column:1/-1'>" + escHtml(info.rule.contingencyNote) + "<br>" +
@@ -30568,6 +31144,9 @@ async function generateFerryPlan() {
 
 function initRouteView() {
   initManualOfpTracking();
+  bindPlanFormNavigation();
+  bindRouteUserPoints();
+  populateRouteUserPointSelect();
   const choiceSb = document.getElementById("choice-simbrief");
   const choiceManual = document.getElementById("choice-manual");
   const choiceFerry = document.getElementById("choice-ferry");
@@ -30771,6 +31350,26 @@ function initRouteView() {
     if (!el || el.dataset.autoBound) return;
     el.dataset.autoBound = "1";
     el.addEventListener("change", () => {
+      // Trocar IFR/VFR muda a unidade do campo (FL x ft). Converte o valor em
+      // vez de deixar "1500" num campo que agora significa FL.
+      if (id === "route-rules") {
+        const next = el.value === "VFR" ? "VFR" : "IFR";
+        const prev = lastLevelRules || "IFR";
+        const level = document.getElementById("route-level");
+        if (level && prev !== next) {
+          if (level.dataset.auto === "1") {
+            level.value = "";
+            level.dataset.auto = "";
+            autoFillCruiseLevelFromAirports();
+          } else if (String(level.value || "").trim()) {
+            const n = Number(level.value);
+            if (isFinite(n)) {
+              level.value = String(next === "VFR" ? Math.round(n * 100) : Math.round(n / 100));
+            }
+          }
+        }
+        updateLevelUnit(next);
+      }
       const plan = planStore.value;
       if (plan && plan.origem === "manual") Object.assign(plan, manualPlanCommonFields());
       const hintPlan = Object.assign({}, plan || {}, manualPlanCommonFields(), {
@@ -34463,7 +35062,9 @@ function applyBasemap(map, id) {
       crossOrigin: false,
       keepBuffer: 4,
       updateWhenZooming: false,
-      updateWhenIdle: true,
+      // Tiles locais são baratos e ficam em cache imutável: carregar durante o
+      // movimento/zoom da troca de carta evita a espera até o mapa "parar".
+      updateWhenIdle: false,
     }));
     layer.getTileUrl = function (coords) {
       const key = `${coords.z}/${coords.x}/${coords.y}`;
@@ -34512,7 +35113,9 @@ function applyBasemap(map, id) {
     localGroup, preview: null, previewTimer: null };
   map._simnavBasemap = entry;
   if (def.wms) {
-    if (localGroup === "arc" && layer) layer._simnavTileLimit = 16;
+    // Os 4 do agendador existem para o GetMap ao vivo; os tiles locais saem de
+    // disco/pacote e podem usar a capacidade do navegador (6 conexões/host).
+    if (localGroup && layer) layer._simnavTileLimit = 8;
     installAiswebTileScheduler(layer, map);
     // Prévia de baixo custo: uma imagem da viewport inteira aparece primeiro;
     // os tiles em alta resolução a substituem quando terminam (evento "load").
@@ -36578,6 +37181,49 @@ function introFinish() {
   document.documentElement.classList.remove("intro-running");
   if (overlay) setTimeout(() => { try { overlay.remove(); } catch (e) {} }, 700);
   try { window.dispatchEvent(new Event("simnav:intro-done")); } catch (e) {}
+  setTimeout(() => { try { maybeShowTerms(); } catch (e) {} }, 400);
+}
+
+// ---------- Termos e condições de uso ----------
+// Mostrados uma vez, logo depois da vinheta. O aceite fica registrado tanto no
+// computador (arquivo de dados) quanto no navegador, para não reaparecer.
+const TERMS_VERSION = "1.0";
+let termsChecked = false;
+
+async function maybeShowTerms() {
+  if (termsChecked) return;
+  termsChecked = true;
+  const overlay = document.getElementById("terms-overlay");
+  if (!overlay) return;
+  try {
+    if (localStorage.getItem("simnav:terms-accepted") === TERMS_VERSION) return;
+  } catch (e) {}
+  try {
+    const st = await api("/api/terms");
+    if (st && (st.accepted || st.version === TERMS_VERSION && st.accepted)) return;
+  } catch (e) { /* se o backend falhar, ainda assim apresenta os termos */ }
+  overlay.classList.remove("hidden");
+  const body = overlay.querySelector(".terms-body");
+  if (body) { try { body.focus(); } catch (e) {} }
+}
+
+async function acceptTerms() {
+  const overlay = document.getElementById("terms-overlay");
+  const btn = document.getElementById("terms-accept");
+  if (btn) { btn.disabled = true; btn.textContent = "Registrando…"; }
+  try {
+    await api("/api/terms/accept", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ version: TERMS_VERSION }),
+    });
+  } catch (e) {
+    console.warn("terms accept:", e);
+  }
+  try { localStorage.setItem("simnav:terms-accepted", TERMS_VERSION); } catch (e) {}
+  if (overlay) overlay.classList.add("hidden");
+  if (btn) { btn.disabled = false; btn.textContent = "Li e aceito os termos"; }
+  try { showActionToast("Termos aceitos. Bom voo!", null, { duration: 2200 }); } catch (e) {}
 }
 
 function introMaybeFinish() {
@@ -36604,12 +37250,15 @@ function initIntro() {
   const video = document.getElementById("intro-video");
   introState.overlay = overlay;
   introState.video = video;
-  const soundBtn = document.getElementById("intro-sound");
   // Testes automatizados não ficam presos no vídeo. ?no-intro=1 desliga a
   // introdução; ?force-intro=1 força o vídeo mesmo em navegador automatizado.
   const forceIntro = /(?:[?&])force-intro=1(?:&|$)/.test(location.search);
+  // `intro=played` veio do launcher: ele já tocou a vinheta na janela inicial
+  // enquanto o backend subia. Não repetir o vídeo, mas manter os termos.
+  const introPlayed = /(?:[?&])intro=played(?:&|$)/.test(location.search);
   const bypass = !forceIntro &&
-    (navigator.webdriver === true || /(?:[?&])no-intro=1(?:&|$)/.test(location.search));
+    (introPlayed || navigator.webdriver === true ||
+      /(?:[?&])no-intro=1(?:&|$)/.test(location.search));
   if (bypass || !overlay || !video) {
     introState.videoEnded = true;
     introState.appReady = true;
@@ -36621,52 +37270,22 @@ function initIntro() {
   const endOnce = () => introMarkVideoEnded();
   video.addEventListener("ended", endOnce, { once: true });
   video.addEventListener("error", endOnce, { once: true });
-  if (soundBtn) soundBtn.addEventListener("click", (event) => {
-    event.stopPropagation();
-    enableIntroSound();
-  });
-  // A vinheta tem som (o avião passando). Navegadores bloqueiam autoplay com
-  // áudio até haver um gesto; qualquer clique/tecla durante a abertura libera
-  // o som. Clicar na área do vídeo também funciona.
-  if (overlay) overlay.addEventListener("click", (event) => {
-    if (event.target === overlay || event.target === video) enableIntroSound();
-  });
-  const unlockIntroSound = () => {
-    if (!introState.finished) enableIntroSound();
-  };
-  document.addEventListener("pointerdown", unlockIntroSound, { capture: true, once: true });
-  document.addEventListener("keydown", unlockIntroSound, { capture: true, once: true });
-  // Se o autoplay for bloqueado, a duração do vídeo ainda conta como introdução.
+  // A vinheta toca com som automaticamente. No aplicativo Windows o launcher
+  // libera a política de autoplay do WebView2; se ainda assim o navegador
+  // bloquear, o vídeo segue mudo e a introdução não trava.
   const fallbackEnd = () => {
     if (introState.videoEnded) return;
     const seconds = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 3.5;
     setTimeout(endOnce, Math.round(seconds * 1000) + 150);
   };
-  function hideIntroSound() {
-    if (soundBtn) soundBtn.hidden = true;
-  }
-  function enableIntroSound() {
-    if (introState.finished) return;
-    try {
-      video.muted = false;
-      video.volume = 1;
-      localStorage.setItem("simnav:intro-sound", "on");
-    } catch (e) {}
-    hideIntroSound();
-    if (video.paused && typeof video.play === "function") {
-      const p = video.play();
-      if (p && typeof p.catch === "function") p.catch(() => {});
-    }
-  }
-  const playIntroMuted = () => {
+  const playMuted = () => {
     try { video.muted = true; } catch (e) {}
     let p = null;
     try { p = video.play(); } catch (e) { p = null; }
     if (p && typeof p.catch === "function") p.catch(fallbackEnd);
     else if (!p) fallbackEnd();
-    return p;
   };
-  const startIntroPlayback = () => {
+  const playIntro = () => {
     if (typeof video.play !== "function") { fallbackEnd(); return; }
     let attempt = null;
     try {
@@ -36675,19 +37294,16 @@ function initIntro() {
       attempt = video.play();
     } catch (e) { attempt = null; }
     if (!attempt || typeof attempt.then !== "function") {
-      if (!attempt) playIntroMuted();
+      if (!attempt) playMuted();
       return;
     }
-    attempt.then(() => {
-      hideIntroSound();
-    }).catch(() => {
-      // Som bloqueado: o vídeo começa mudo e o botão "Ativar som" aparece.
-      if (soundBtn && !introState.finished) soundBtn.hidden = false;
-      playIntroMuted();
+    attempt.catch(() => {
+      // Autoplay com som bloqueado: começa mudo, sem botão extra na tela.
+      playMuted();
     });
   };
-  if (video.readyState >= 2) startIntroPlayback();
-  else video.addEventListener("canplay", startIntroPlayback, { once: true });
+  if (video.readyState >= 2) playIntro();
+  else video.addEventListener("canplay", playIntro, { once: true });
   // Arquivo/codec ausente ou erro de rede não podem prender a tela para sempre.
   introState.safetyTimer = setTimeout(introFinish, INTRO_MAX_WAIT_MS);
 }
@@ -37118,6 +37734,7 @@ const GLOSSARY_ITEMS = [
   { cat:'ops', abbr:'VMC', term:'Visual Meteorological Conditions', def:'Condições meteorológicas visuais (visibilidade/teto/nuvens) que permitem voo VFR, conforme classe de espaço aéreo.' },
   { cat:'ops', abbr:'IMC', term:'Instrument Meteorological Conditions', def:'Condições meteorológicas por instrumentos, abaixo dos mínimos visuais; requer operação IFR.' },
   { cat:'ops', abbr:'FL', term:'Flight Level (nível de voo)', def:'Nível baseado na pressão padrão 1013,25 hPa. Ex.: FL350 corresponde a 35.000 ft na pressão padrão.' },
+  { cat:'ops', abbr:'RVSM', term:'Reduced Vertical Separation Minimum', def:'Separação vertical reduzida de 1.000 ft entre aeronaves de FL290 a FL410, em vez dos 2.000 ft convencionais. Exige equipamento e aprovação RVSM e só vale no espaço aéreo designado; o piloto confirma na carta/ATS.' },
   { cat:'ops', abbr:'TL/TA', term:'Nível/altitude de transição', def:'Referências onde se muda o ajuste: QNH abaixo e QNE (1013,25) acima. Valores variam por local/procedimento.' },
   { cat:'ops', abbr:'HDG', term:'Proa (heading)', def:'Direção para onde o nariz da aeronave aponta. Pode ser magnética ou verdadeira, conforme referência.' },
   { cat:'ops', abbr:'TRK', term:'Rota/Trajetória (track)', def:'Caminho efetivo da aeronave sobre o solo, que pode diferir da proa por causa do vento (deriva).' },

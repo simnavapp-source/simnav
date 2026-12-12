@@ -61,7 +61,7 @@ async function run(channel) {
   );
 
   const limit = await page.evaluate(() => state.map._simnavBasemap.layer._simnavTileLimit);
-  assert.strictEqual(limit, 16, "a fila da ARC precisa ser mais larga que a do WMS ao vivo");
+  assert.strictEqual(limit, 8, "os tiles locais precisam de fila mais larga que o WMS ao vivo");
 
   // Borda leste de ARC_MANAUS: era onde o BORDER_REPLICATE criava o maior
   // retângulo preto (tile 10/344/523).
@@ -83,7 +83,7 @@ async function run(channel) {
   assert.ok(loaded > 0, "nenhum tile ARC carregou após a sequência de zoom");
   assert.strictEqual(failed.length, 0, `requisições ARC falharam: ${failed.join(" | ")}`);
   assert.ok(arcUrls.size > 0, "nenhuma requisição de tile ARC foi observada");
-  const stale = [...arcUrls].filter((u) => !u.includes("v=20261127arc1"));
+  const stale = [...arcUrls].filter((u) => !u.includes("v=20261212webp2"));
   assert.strictEqual(stale.length, 0, `tile ARC com cache antigo: ${stale.join(" | ")}`);
 
   await browser.close();

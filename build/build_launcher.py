@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""Compila o launcher (``SimNav.exe``) com PyInstaller one-file.
+"""Compila o launcher (``SimNav.exe``) com PyInstaller.
 
-Saída: ``build/out/SimNav.exe``.
+Saída: ``build/out/SimNav/SimNav.exe`` (one-folder).
+
+O modo one-file extraía webview/pythonnet para uma pasta temporária a cada
+abertura, atrasando a vinheta em vários segundos. Em one-folder o executável
+abre quase imediatamente; o instalador já copia a pasta inteira.
 """
 
 from __future__ import annotations
@@ -35,7 +39,7 @@ def main() -> int:
         "PyInstaller",
         "--noconfirm",
         "--clean",
-        "--onefile",
+        "--onedir",
         "--noconsole",
         "--name",
         "SimNav",
@@ -68,7 +72,7 @@ def main() -> int:
         command += ["--icon", str(icon)]
     command.append(str(ROOT / "launcher.py"))
     _run(command)
-    print(f"Launcher: {OUT / 'SimNav.exe'}")
+    print(f"Launcher: {OUT / 'SimNav' / 'SimNav.exe'}")
     return 0
 
 

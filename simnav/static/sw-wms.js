@@ -5,7 +5,7 @@
 // normalmente. Este service worker intercepta essas imagens na origem do SimNav
 // e guarda as respostas (inclusive as opacas de no-cors) no Cache Storage.
 // É o mesmo serviço oficial; aqui só evitamos pedir duas vezes a mesma imagem.
-const CACHE = "simnav-wms-painel30";
+const CACHE = "simnav-wms-cartas1";
 const MAX_ENTRIES = 600;
 const WMS_HOST = "geoaisweb.decea.mil.br";
 

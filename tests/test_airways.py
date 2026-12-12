@@ -134,6 +134,13 @@ class ManualRouteAirwayTest(unittest.TestCase):
         self.assertAlmostEqual(_parse_icao_coord("4807N01132E")[1], 11 + 32 / 60, places=5)
         self.assertAlmostEqual(_parse_icao_coord("3412S05634W")[0], -(34 + 12 / 60), places=5)
         self.assertAlmostEqual(_parse_icao_coord("3412S05634W")[1], -(56 + 34 / 60), places=5)
+        # Forma DDMMSS usada pelos pontos salvos do usuário (VFR).
+        lat, lon = _parse_icao_coord("155527S0484831W")
+        self.assertAlmostEqual(lat, -(15 + 55 / 60 + 27 / 3600), places=6)
+        self.assertAlmostEqual(lon, -(48 + 48 / 60 + 31 / 3600), places=6)
+        lat, lon = _parse_icao_coord("161200S0483000W")
+        self.assertAlmostEqual(lat, -(16 + 12 / 60), places=6)
+        self.assertAlmostEqual(lon, -(48 + 30 / 60), places=6)
         self.assertIsNone(_parse_icao_coord("ABCD"))
 
     def test_dct_and_icao_coordinate_in_route(self):
@@ -150,6 +157,22 @@ class ManualRouteAirwayTest(unittest.TestCase):
         )
         self.assertEqual(data["points"][1]["via"], "DCT")
         self.assertEqual(data["airways"], [])
+
+    def test_compact_seconds_coordinate_in_route(self):
+        res = self.client.post(
+            "/api/route/plan",
+            json={"points": ["155527S0484831W", "DCT", "161200S0483000W"], "perf": {}},
+        )
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(data["missing"], [])
+        self.assertEqual(
+            [p["ident"] for p in data["points"]],
+            ["155527S0484831W", "161200S0483000W"],
+        )
+        lat, lon = data["points"][0]["lat"], data["points"][0]["lon"]
+        self.assertAlmostEqual(lat, -15.9241667, places=5)
+        self.assertAlmostEqual(lon, -48.8086111, places=5)
 
     def test_procedure_markers_are_annotated(self):
         res = self.client.post(

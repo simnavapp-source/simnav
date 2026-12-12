@@ -13,6 +13,9 @@
 #define AppName "SimNav"
 #define AppExe "SimNav.exe"
 #define AppSource "release\SimNav"
+; O pacote de cartas é um único arquivo já comprimido (WebP). Compressão lzma2
+; sobre ele só gastaria tempo sem reduzir o download; ele entra sem compressão.
+#define ChartPackRel "app\versions\" + Version + "\_internal\simnav\static\chart_tiles\tiles.pack"
 
 [Setup]
 AppId={{3C6B2A73-6D6B-4A53-9C7B-6E2D7B7D7F61}
@@ -25,7 +28,10 @@ AppUpdatesURL=https://github.com/simnavapp-source/simnav/releases
 DefaultDirName={localappdata}\Programs\SimNav
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
+DisableDirPage=no
+UsePreviousAppDir=yes
 PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
 ; Windows 10 1809+ (x64). O WebView2 e o .NET 4.7.2 já são suportados.
 MinVersion=10.0.17763
 OutputDir=release
@@ -45,7 +51,8 @@ UninstallDisplayIcon={app}\{#AppExe}
 Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [Files]
-Source: "{#AppSource}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "{#AppSource}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion; Excludes: "{#ChartPackRel}"
+Source: "{#AppSource}\{#ChartPackRel}"; DestDir: "{app}\app\versions\{#Version}\_internal\simnav\static\chart_tiles"; Flags: ignoreversion nocompression
 ; Extraído só na hora de instalar, se o WebView2 estiver faltando.
 Source: "redist\MicrosoftEdgeWebview2Setup.exe"; Flags: dontcopy
 
@@ -57,7 +64,7 @@ Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 Name: "desktopicon"; Description: "Criar atalho na área de trabalho"; GroupDescription: "Atalhos:"
 
 [Run]
-Filename: "{app}\{#AppExe}"; Description: "Abrir o {#AppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Description: "Abrir o {#AppName}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}"

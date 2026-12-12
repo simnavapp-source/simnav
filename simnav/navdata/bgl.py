@@ -100,12 +100,24 @@ def _fmt(value, digits=6):
     return f"{value:.{digits}f}".rstrip("0").rstrip(".") or "0"
 
 
+def _safe_dir(path):
+    """``is_dir`` tolerante a reparse points não confiáveis (WinError 448)."""
+    try:
+        return Path(path).is_dir()
+    except OSError:
+        return False
+
+
 def _cycle_from_paths(paths):
     for base in paths:
         base = Path(base)
-        if not base.is_dir():
+        if not _safe_dir(base):
             continue
-        for info in sorted(base.rglob("cycle_info.txt")):
+        try:
+            infos = sorted(base.rglob("cycle_info.txt"))
+        except OSError:
+            infos = []
+        for info in infos:
             try:
                 text = info.read_text(encoding="utf-8", errors="replace")
             except OSError:
@@ -113,7 +125,11 @@ def _cycle_from_paths(paths):
             match = re.search(r"AIRAC\s+cycle\s*:\s*(\d{4})", text, re.IGNORECASE)
             if match:
                 return match.group(1)
-        for info in sorted(base.rglob("cycle.json")):
+        try:
+            infos = sorted(base.rglob("cycle.json"))
+        except OSError:
+            infos = []
+        for info in infos:
             try:
                 data = json.loads(info.read_text(encoding="utf-8", errors="replace"))
             except (OSError, ValueError):
@@ -129,10 +145,17 @@ def _bgl_files(paths):
     out = []
     for raw in paths or []:
         base = Path(raw)
-        if not base.is_dir():
+        if not _safe_dir(base):
             continue
-        for file in base.rglob("*"):
-            if not file.is_file() or file.suffix.lower() != ".bgl":
+        try:
+            files = sorted(base.rglob("*"))
+        except OSError:
+            continue
+        for file in files:
+            try:
+                if not file.is_file() or file.suffix.lower() != ".bgl":
+                    continue
+            except OSError:
                 continue
             try:
                 resolved = file.resolve()

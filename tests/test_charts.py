@@ -1,5 +1,6 @@
 import asyncio
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -753,6 +754,61 @@ class CaCacTest(unittest.TestCase):
     def test_bundle_regex_prefers_current_issue(self):
         href = BUNDLE_RE.search(self.INDEX_HTML).group(1)
         self.assertEqual(href, "/en/cac20261029.pdf")
+
+    def test_bundle_parse_runs_outside_event_loop(self):
+        seen = {}
+
+        def fake_parse(content):
+            seen["thread"] = threading.current_thread()
+            seen["content"] = content
+            return {}
+
+        class Response:
+            status_code = 200
+            content = b"%PDF-1.4 fake"
+
+        class Client:
+            async def get(self, *args, **kwargs):
+                return Response()
+
+        provider = CaCacProvider({})
+        with patch("simnav.charts.providers.ca_cac.parse_bundle", fake_parse):
+            asyncio.run(
+                provider._pages_cached(Client(), "https://example.test/bundle.pdf")
+            )
+
+        self.assertEqual(seen.get("content"), b"%PDF-1.4 fake")
+        self.assertIsNot(seen.get("thread"), threading.main_thread())
+
+    def test_concurrent_bundle_download_is_shared(self):
+        calls = {"count": 0}
+
+        class Response:
+            status_code = 200
+            content = b"%PDF-1.4 fake"
+
+        class Client:
+            async def get(self, *args, **kwargs):
+                calls["count"] += 1
+                await asyncio.sleep(0.05)
+                return Response()
+
+        provider = CaCacProvider({})
+        fake_pages = {"CYYZ": [(1, "ADC", "x")]}
+        with patch(
+            "simnav.charts.providers.ca_cac.parse_bundle",
+            lambda content: fake_pages,
+        ):
+            async def scenario():
+                return await asyncio.gather(
+                    provider._pages_cached(Client(), "https://example.test/b.pdf"),
+                    provider._pages_cached(Client(), "https://example.test/b.pdf"),
+                )
+
+            pages = asyncio.run(scenario())
+
+        self.assertEqual(calls["count"], 1)
+        self.assertIn("CYYZ", pages[0])
 
     def test_parse_bundle_classifies_and_skips_legend(self):
         with patch("pypdf.PdfReader", self.StubReader):

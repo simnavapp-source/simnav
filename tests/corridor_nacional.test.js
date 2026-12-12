@@ -176,7 +176,7 @@ ok(charts.filter((c) => c.features.filter((f) => f.b && f.br == null && f.rb == 
   c.features.filter((f) => f.b).length).map((c) => c.key).join(",") === "RIO_DE_JANEIRO_REH",
   "nenhuma outra folha pode ficar sem rumo publicado em todos os trechos");
 
-ok(html.includes("corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1&amp;gates1"),
+ok(html.includes("corridor_vectors.js?v=20261212cartas1&amp;reh1&amp;nacional1&amp;gates1"),
   "cache-bust do arquivo vetorial deve subir com a cobertura nacional");
 ok(vectors.includes("Cobertura nacional: 23 folhas REA + 3 folhas REH"),
   "o cabeçalho deve declarar a cobertura nacional");

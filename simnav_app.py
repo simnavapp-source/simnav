@@ -11,17 +11,27 @@ from __future__ import annotations
 import logging
 import os
 import threading
+import time
+
+_STARTED_AT = time.perf_counter()
 
 import uvicorn
 
 from simnav import paths
+from simnav import win_accept
 from simnav.config import load_config
 from simnav.main import create_app
 
 
 def main() -> int:
+    log = logging.getLogger("uvicorn.error")
+    win_accept.install()
     paths.prepare_runtime()
     config = load_config()
+    log.info(
+        "Startup: imports + configuração em %.2fs",
+        time.perf_counter() - _STARTED_AT,
+    )
     host = os.environ.get("SIMNAV_HOST", "").strip() or config["server"]["host"]
     port = int(config["server"]["port"])
     token = os.environ.get("SIMNAV_CONTROL_TOKEN", "").strip() or None
@@ -54,7 +64,13 @@ def main() -> int:
         threading.Timer(2.0, force_exit).start()
         threading.Timer(10.0, hard_exit).start()
 
+    built_at = time.perf_counter()
     app = create_app(config, request_restart=request_restart, control_token=token)
+    log.info(
+        "Startup: create_app em %.2fs (total %.2fs)",
+        time.perf_counter() - built_at,
+        time.perf_counter() - _STARTED_AT,
+    )
     uvicorn_config = uvicorn.Config(
         app,
         host=host,

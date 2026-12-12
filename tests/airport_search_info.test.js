@@ -231,7 +231,7 @@ ok(html.indexOf('id="ap-freqs"') < html.indexOf('id="ap-runways"'),
   "o HTML estático precisa manter as pistas depois das comunicações");
 ok(css.includes("#view-charts.active { display: flex") && css.includes("min-height: 100%"),
   "a página de Pesquisar precisa ocupar toda a altura até a conexão");
-ok(html.includes("?v=20261125painel30") && app.includes('build: "painel30"'),
+ok(html.includes("?v=20261212cartas1") && app.includes('build: "cartas1"'),
   "build/cache bust deveria ser painel30");
 ok(app.includes('data-ap-weather="metar"') && app.includes("METAR decodificado") &&
    app.includes("assets/icons/clima.svg?v=icones2") && app.includes("openMeteoFromSearch"),

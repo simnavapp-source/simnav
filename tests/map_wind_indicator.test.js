@@ -22,7 +22,7 @@ ok(html.includes('id="map-wind-dir"'), "linha de direção ausente");
 ok(html.includes('id="map-wind-speed"'), "linha de velocidade ausente");
 ok(html.includes("assets/icons/icone-vento.svg"), "SVG original do vento ausente");
 ok(html.includes("assets/icons/icone-seta.svg"), "SVG original da seta ausente");
-ok(html.includes("windmap6"), "cache-bust do indicador ausente");
+ok(html.includes("windmap7"), "cache-bust do indicador ausente");
 ok(fs.existsSync(path.join(root, "simnav", "static", "assets", "icons", "icone-vento.svg")),
   "arquivo icone-vento.svg não encontrado");
 ok(fs.existsSync(path.join(root, "simnav", "static", "assets", "icons", "icone-seta.svg")),
@@ -66,6 +66,17 @@ ok(html.includes('id="cfg-card-wind"'), "cartão de ajustes do vento ausente");
   ok(html.includes(`id="${id}"`), `controle ${id} ausente`));
 ok(app.includes("function initWindPicker()") && app.includes("function renderWindPicker()"),
   "controles do indicador não foram inicializados");
+ok(html.includes('id="wind-show-symbol"') && html.includes('id="wind-symbol-size-row"') &&
+  html.includes("Mostrar simbologia do vento"),
+  "opção de mostrar/ocultar a simbologia do vento está ausente");
+ok(app.includes("showSymbol: wi.show_symbol === true") &&
+  app.includes("box.dataset.symbol = prefs.showSymbol ? \"on\" : \"off\"") &&
+  app.includes("windShowSymbol: !!") &&
+  app.includes("show_symbol: !!v.windShowSymbol") &&
+  app.includes("showSymbol: !!v.windShowSymbol"),
+  "a simbologia opcional não é carregada/salva em config.json");
+ok(css.includes('.map-wind[data-symbol="off"] .map-wind__symbol { display: none; }'),
+  "simbologia desligada precisa sumir do indicador");
 ok(app.includes("state.windIndicator = windPrefsFromConfig(cfg)"),
   "ajustes não são restaurados da configuração");
 ok(app.includes("wind_indicator: {") && app.includes("arrow_color: v.windArrowColor") &&
@@ -180,13 +191,17 @@ ok(ctx2.normalizeWindPosition("invalida") === "top-center", "posição inválida
 ok(ctx2.normalizeWindColor("zzz", "#ffa000") === "#ffa000", "cor inválida deve cair no padrão");
 const saved = ctx2.windPrefsFromConfig({ map: { wind_indicator: {
   size: 70, position: "bottom-right", offset_x: -35, offset_y: 120,
-  symbol_size: 65, arrow_size: 120, label_size: 90,
+  symbol_size: 65, arrow_size: 120, label_size: 90, show_symbol: true,
   arrow_color: "#FF0000", label_bg: "#00FF00", label_color: "#FFFFFF",
 } } });
 ok(saved.size === 70 && saved.position === "bottom-right" &&
   saved.offsetX === -35 && saved.offsetY === 120 &&
   saved.symbolSize === 65 && saved.arrowSize === 120 && saved.labelSize === 90 &&
+  saved.showSymbol === true &&
   saved.arrowColor === "#ff0000" && saved.labelBg === "#00ff00" &&
   saved.labelColor === "#ffffff", "configuração salva não foi normalizada");
+const legacyWind = ctx2.windPrefsFromConfig({ map: { wind_indicator: { size: 70 } } });
+ok(legacyWind.showSymbol === false,
+  "configuração antiga sem show_symbol deve usar só a seta e o rótulo");
 
 console.log(`map_wind_indicator: ok (${checks} verificações)`);

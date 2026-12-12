@@ -11,6 +11,9 @@ from .models import Airport, Fix, Navaid
 
 APT_CACHE_VERSION = 5
 APT_CACHE_KEEP = 2
+# Cache do parse de earth_nav/fix/awy.dat. Sem ele, cada abertura relia e
+# reprocessava centenas de milhares de linhas (segundos no primeiro plano).
+DAT_CACHE_VERSION = 2
 
 
 class NavDatabase:
@@ -33,6 +36,7 @@ class NavDatabase:
         self.errors = []
         self.custom_data_path = None
         self._procedures_cache = {}
+        self._search_cache = {}
 
     def _index(self):
         self.navaids_by_ident = {}
@@ -41,6 +45,9 @@ class NavDatabase:
         self.fixes_by_ident = {}
         for fix in self.fixes:
             self.fixes_by_ident.setdefault(fix.ident.upper(), []).append(fix)
+        self._index_airports()
+
+    def _index_airports(self):
         self.airports_by_icao = {}
         for airport in self.airports:
             self.airports_by_icao.setdefault(airport.icao.upper(), airport)
@@ -89,6 +96,66 @@ class NavDatabase:
         for _, old in current[APT_CACHE_KEEP:]:
             try:
                 old.unlink()
+            except OSError:
+                pass
+
+    def _dat_cache_path(self, paths):
+        """Caminho e assinatura do cache de earth_nav/fix/awy.dat."""
+        present = [Path(p) for p in paths if Path(p).exists()]
+        if not present:
+            return None, None
+        signature = []
+        for path in present:
+            try:
+                stat = path.stat()
+            except OSError:
+                return None, None
+            signature.append([path.name, stat.st_mtime_ns, stat.st_size])
+        key = hashlib.md5(
+            str(present[0].parent.resolve()).encode("utf-8")
+        ).hexdigest()[:10]
+        return self.cache_dir / f"dat_v{DAT_CACHE_VERSION}_{key}.pkl", signature
+
+    def _read_dat_cache(self, paths):
+        cache, signature = self._dat_cache_path(paths)
+        if cache is None or not cache.is_file():
+            return None
+        try:
+            blob = pickle.loads(cache.read_bytes())
+        except (OSError, pickle.PickleError, EOFError, AttributeError):
+            return None
+        if (
+            not isinstance(blob, dict)
+            or blob.get("version") != DAT_CACHE_VERSION
+            or blob.get("signature") != signature
+        ):
+            return None
+        return blob
+
+    def _write_dat_cache(self, paths, cycles):
+        cache, signature = self._dat_cache_path(paths)
+        if cache is None:
+            return
+        blob = {
+            "version": DAT_CACHE_VERSION,
+            "signature": signature,
+            "navaids": self.navaids,
+            "fixes": self.fixes,
+            "airways": self.airway_segments,
+            "navaids_by_ident": self.navaids_by_ident,
+            "fixes_by_ident": self.fixes_by_ident,
+            "airways_resolved": self.airways_resolved,
+            "airways_skipped": self.airways_skipped,
+            "cycle": cycles.get("awy") or cycles.get("fix") or cycles.get("nav") or "",
+        }
+        tmp = cache.with_suffix(cache.suffix + ".tmp")
+        try:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            tmp.write_bytes(pickle.dumps(blob, protocol=pickle.HIGHEST_PROTOCOL))
+            tmp.replace(cache)
+        except OSError:
+            try:
+                tmp.unlink()
             except OSError:
                 pass
 
@@ -144,36 +211,56 @@ class NavDatabase:
                 apt_dat_path = str(converted / "apt.dat")
                 self.custom_data_path = str(converted)
         self._procedures_cache = {}
+        self._search_cache = {}
         # Invalida o índice espacial e o cache de consultas após um reload AIRAC.
         self._nav_generation = getattr(self, "_nav_generation", 0) + 1
         self._geo_grid = None
 
+        cached = None
         if custom_data_path:
             custom = Path(custom_data_path)
             nav_file = custom / "earth_nav.dat"
             fix_file = custom / "earth_fix.dat"
             awy_file = custom / "earth_awy.dat"
-            if nav_file.exists():
-                try:
-                    self.navaids = parser.parse_nav_file(nav_file)
-                    self.sources.append(str(nav_file))
-                    self.cycle = self._detect_cycle(nav_file) or self.cycle
-                except OSError as exc:
-                    self.errors.append(f"earth_nav.dat: {exc}")
-            if fix_file.exists():
-                try:
-                    self.fixes = parser.parse_fix_file(fix_file)
-                    self.sources.append(str(fix_file))
-                    self.cycle = self._detect_cycle(fix_file) or self.cycle
-                except OSError as exc:
-                    self.errors.append(f"earth_fix.dat: {exc}")
-            if awy_file.exists():
-                try:
-                    self.airway_segments = parser.parse_awy_file(awy_file)
-                    self.sources.append(str(awy_file))
-                    self.cycle = self._detect_cycle(awy_file) or self.cycle
-                except OSError as exc:
-                    self.errors.append(f"earth_awy.dat: {exc}")
+            paths = (nav_file, fix_file, awy_file)
+            cached = self._read_dat_cache(paths)
+            if cached is not None:
+                self.navaids = cached.get("navaids") or []
+                self.fixes = cached.get("fixes") or []
+                self.airway_segments = cached.get("airways") or []
+                self.navaids_by_ident = cached.get("navaids_by_ident") or {}
+                self.fixes_by_ident = cached.get("fixes_by_ident") or {}
+                self.airways_resolved = int(cached.get("airways_resolved") or 0)
+                self.airways_skipped = int(cached.get("airways_skipped") or 0)
+                self.cycle = cached.get("cycle") or ""
+                for path in paths:
+                    if path.exists():
+                        self.sources.append(str(path))
+            else:
+                cycles = {}
+                if nav_file.exists():
+                    try:
+                        self.navaids = parser.parse_nav_file(nav_file)
+                        self.sources.append(str(nav_file))
+                        cycles["nav"] = self._detect_cycle(nav_file)
+                    except OSError as exc:
+                        self.errors.append(f"earth_nav.dat: {exc}")
+                if fix_file.exists():
+                    try:
+                        self.fixes = parser.parse_fix_file(fix_file)
+                        self.sources.append(str(fix_file))
+                        cycles["fix"] = self._detect_cycle(fix_file)
+                    except OSError as exc:
+                        self.errors.append(f"earth_fix.dat: {exc}")
+                if awy_file.exists():
+                    try:
+                        self.airway_segments = parser.parse_awy_file(awy_file)
+                        self.sources.append(str(awy_file))
+                        cycles["awy"] = self._detect_cycle(awy_file)
+                    except OSError as exc:
+                        self.errors.append(f"earth_awy.dat: {exc}")
+                self.cycle = cycles.get("awy") or cycles.get("fix") or \
+                    cycles.get("nav") or self.cycle
 
         if apt_dat_path and Path(apt_dat_path).exists():
             try:
@@ -182,8 +269,19 @@ class NavDatabase:
             except OSError as exc:
                 self.errors.append(f"apt.dat: {exc}")
 
-        self._resolve_airways()
-        self._index()
+        if cached is None:
+            self._resolve_airways()
+            self._index()
+            if custom_data_path:
+                self._write_dat_cache(paths, cycles)
+        else:
+            # O cache já traz aerovias resolvidas e os índices de navaids/fixes.
+            # Só o índice de aeroportos depende do apt.dat, lido acima.
+            self._index_airports()
+            if (self.navaids and not self.navaids_by_ident) or (
+                self.fixes and not self.fixes_by_ident
+            ):
+                self._index()
         self.loaded = True
         self.source_kind = source_kind if self.sources else "none"
         self.load_seconds = round(time.time() - started, 2)
@@ -557,6 +655,10 @@ class NavDatabase:
         term = (term or "").strip().upper()
         if not term:
             return []
+        cache_key = (term, int(limit or 25))
+        cached = self._search_cache.get(cache_key)
+        if cached is not None:
+            return cached
         results = []
         seen = set()
 
@@ -624,7 +726,13 @@ class NavDatabase:
             }, meta["score"])
 
         results.sort(key=lambda item: (item[0], str(item[1].get("ident") or "")))
-        return [entry for _, entry in results[:limit]]
+        answer = [entry for _, entry in results[:limit]]
+        # O campo de busca dispara a cada tecla/backspace: guardar as últimas
+        # consultas deixa a repetição instantânea sem crescer sem limite.
+        if len(self._search_cache) >= 128:
+            self._search_cache.pop(next(iter(self._search_cache)))
+        self._search_cache[cache_key] = answer
+        return answer
 
 
 def _to_float(value):

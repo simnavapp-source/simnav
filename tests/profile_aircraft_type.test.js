@@ -36,7 +36,7 @@ ok(app.includes("Cartas visuais e corredores de helicóptero"),
   "a lista de perfis não distingue asa rotativa");
 ok(app.includes('id="pf-combustivel-tipo"') && app.includes('value="jet"') && app.includes('value="avgas"'),
   "tipo de aeronave não pode substituir o tipo de combustível");
-ok(html.includes("?v=20261125painel30") && app.includes('build: "painel30"'),
+ok(html.includes("?v=20261212cartas1") && app.includes('build: "cartas1"'),
   "build/cache bust deveria ser painel30");
 
 console.log(`profile_aircraft_type.test.js: ${checks} checks OK`);

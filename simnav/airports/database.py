@@ -6,6 +6,7 @@ serve fast lookups/searches by ICAO, IATA, GPS code, name or city.
 """
 
 import csv
+import pickle
 import time
 import unicodedata
 from pathlib import Path
@@ -95,14 +96,89 @@ class AirportDatabase:
             self._ensure_file(airports_path, self.airports_url, force)
             self._ensure_file(runways_path, self.runways_url, force)
             self._ensure_file(freq_path, self.frequencies_url, force)
+            signature = self._source_signature(
+                (airports_path, runways_path, freq_path)
+            )
+            # Reaproveita o parse anterior: ler três CSVs custa segundos no
+            # primeiro plano de cada abertura; o pickle leva poucas dezenas de
+            # milissegundos. A assinatura (mtime + tamanho) invalida o cache
+            # quando o OurAirports é atualizado.
+            if not force and self._load_parsed_cache(signature):
+                self.loaded_at = time.time()
+                self.error = None
+                return self.stats()
             self._parse_airports(airports_path)
             self._parse_runways(runways_path)
             self._parse_frequencies(freq_path)
+            self._save_parsed_cache(signature)
             self.loaded_at = time.time()
             self.error = None
         except Exception as exc:  # pragma: no cover - network dependent
             self.error = str(exc)
         return self.stats()
+
+    # ------------------------------------------------------- cache do parse
+    PARSED_CACHE_VERSION = 1
+
+    def _parsed_cache_path(self) -> Path:
+        return self.cache_dir / f"parsed-v{self.PARSED_CACHE_VERSION}.pkl"
+
+    @staticmethod
+    def _source_signature(paths) -> list:
+        signature = []
+        for path in paths:
+            stat = path.stat()
+            signature.append([path.name, stat.st_mtime_ns, stat.st_size])
+        return signature
+
+    def _load_parsed_cache(self, signature: list) -> bool:
+        path = self._parsed_cache_path()
+        try:
+            blob = pickle.loads(path.read_bytes())
+        except (OSError, ValueError, pickle.PickleError, EOFError):
+            return False
+        if (
+            not isinstance(blob, dict)
+            or blob.get("version") != self.PARSED_CACHE_VERSION
+            or blob.get("signature") != signature
+        ):
+            return False
+        self.airports = blob.get("airports") or []
+        self.by_ident = blob.get("by_ident") or {}
+        self.by_icao = blob.get("by_icao") or {}
+        self.by_gps = blob.get("by_gps") or {}
+        self.by_local = blob.get("by_local") or {}
+        self.by_iata = blob.get("by_iata") or {}
+        self.runways = blob.get("runways") or {}
+        self.closed_runways = blob.get("closed_runways") or {}
+        self.frequencies = blob.get("frequencies") or {}
+        self._search_cache = {}
+        return bool(self.airports)
+
+    def _save_parsed_cache(self, signature: list) -> None:
+        blob = {
+            "version": self.PARSED_CACHE_VERSION,
+            "signature": signature,
+            "airports": self.airports,
+            "by_ident": self.by_ident,
+            "by_icao": self.by_icao,
+            "by_gps": self.by_gps,
+            "by_local": self.by_local,
+            "by_iata": self.by_iata,
+            "runways": self.runways,
+            "closed_runways": self.closed_runways,
+            "frequencies": self.frequencies,
+        }
+        path = self._parsed_cache_path()
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        try:
+            tmp.write_bytes(pickle.dumps(blob, protocol=pickle.HIGHEST_PROTOCOL))
+            tmp.replace(path)
+        except OSError:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
 
     def _ensure_file(self, path: Path, url: str, force: bool):
         fresh = False

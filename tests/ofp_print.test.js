@@ -35,7 +35,7 @@ ok(app.includes("function buildLocalOfpHtml(plan)") &&
    app.includes("function generatePlanOfp(plan)"),
   "a geração local do OFP precisa existir no app");
 ok(app.includes("const result = await planRoute(points, { silent: true, noDraw: true, perf: manualRoutePerf(p) });") &&
-   app.includes("applyProfileFuelToPlan(p, result)") &&
+   app.includes("applyProfileFuelToPlan(p, Object.assign({}, result") &&
    app.includes("normalizeFlightPlanShape(p)"),
   "a geração precisa reaproveitar cálculo de rota, perfil e forma canônica");
 ok(app.includes('source: "manual"') && app.includes('generator: "simnav-local"') &&
@@ -167,7 +167,7 @@ ok(fnSrc.includes("logo-simnav.png") && !fnSrc.includes("grayscale(1)") &&
 ok(captured.includes("SBGO ESBOD UZ31 UTLOT SBSP"), "rota impressa não foi limpa");
 ok(!captured.includes("SID") && !captured.includes("STAR"), "SID/STAR apareceram no HTML impresso");
 ok(!captured.includes("AIRAC"), "AIRAC apareceu no cabeçalho impresso");
-ok(html.includes("?v=20261125painel30") && app.includes('build: "painel30"'),
+ok(html.includes("?v=20261212cartas1") && app.includes('build: "cartas1"'),
   "cache bust/build não foi atualizado");
 
 console.log(`${checks} checks OK`);

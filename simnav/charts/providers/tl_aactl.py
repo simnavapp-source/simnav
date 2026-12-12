@@ -12,6 +12,7 @@ titles, so the proxy extracts the requested page on demand. SimNav stores no
 copies and serves the official PDF live.
 """
 
+import asyncio
 import io
 import re
 import time
@@ -205,9 +206,13 @@ class TlAactlProvider(ChartProvider):
             from pypdf import PdfReader
         except ImportError:
             return self._index
-        try:
+
+        def extract_texts() -> list[str]:
             reader = PdfReader(io.BytesIO(r.content))
-            texts = [(page.extract_text() or "") for page in reader.pages]
+            return [(page.extract_text() or "") for page in reader.pages]
+
+        try:
+            texts = await asyncio.to_thread(extract_texts)
         except Exception:
             return self._index
         index = self.index_texts(texts)

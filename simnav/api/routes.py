@@ -1,10 +1,12 @@
 import asyncio
 import base64
 import html
+import json
 import re
 import threading
 import time
 from copy import deepcopy
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, List, Optional
 
@@ -22,8 +24,10 @@ from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 from .. import airport_resources
+from .. import paths
 from .. import updater
 from .. import updates
+from .. import license as simnav_license
 from ..charts import pdfutil
 from ..charts.base import DEFAULT_HEADERS
 from ..config import discover_simulators, resolve_paths, save_config
@@ -60,24 +64,30 @@ from ..weather import suggest_runway
 
 # Airway designators such as "UZ31", "UT31", "J45" or "L601" (letters + digits).
 AIRWAY_RE = re.compile(r"^[A-Z]{1,3}\d{1,4}$")
-# ICAO coordinate form used by flight plans: DDMM[.mm]N/DDDMM[.mm]E (4807N01132E).
+# ICAO coordinate forms used by flight plans:
+# - DDMM[.mm]N/DDDMM[.mm]E (4807N01132E)
+# - DDMMSS[NS]DDDMMSS[EW] (155527S0484831W), como o SimNav grava pontos VFR
 ICAO_COORD_RE = re.compile(
-    r"^\s*(\d{2})(\d{2}(?:\.\d+)?)\s*([NS])\s*(\d{3})(\d{2}(?:\.\d+)?)\s*([EW])\s*$",
+    r"^\s*(\d{2})(\d{2}(?:\.\d+)?)(?:(\d{2}(?:\.\d+)?))?\s*([NS])\s*"
+    r"(\d{3})(\d{2}(?:\.\d+)?)(?:(\d{2}(?:\.\d+)?))?\s*([EW])\s*$",
     re.IGNORECASE,
 )
 
 
 def _parse_icao_coord(token):
-    """Return (lat, lon) for '4807N01132E', or None when the token is not one."""
+    """Return (lat, lon) for '4807N01132E' or '155527S0484831W'."""
     match = ICAO_COORD_RE.match(token or "")
     if not match:
         return None
-    lat_deg, lat_min, lat_hem, lon_deg, lon_min, lon_hem = match.groups()
+    (lat_deg, lat_min, lat_sec, lat_hem,
+     lon_deg, lon_min, lon_sec, lon_hem) = match.groups()
     lat_min, lon_min = float(lat_min), float(lon_min)
-    if lat_min >= 60 or lon_min >= 60:
+    lat_sec = float(lat_sec) if lat_sec else 0.0
+    lon_sec = float(lon_sec) if lon_sec else 0.0
+    if lat_min >= 60 or lon_min >= 60 or lat_sec >= 60 or lon_sec >= 60:
         return None
-    lat = int(lat_deg) + lat_min / 60.0
-    lon = int(lon_deg) + lon_min / 60.0
+    lat = int(lat_deg) + lat_min / 60.0 + lat_sec / 3600.0
+    lon = int(lon_deg) + lon_min / 60.0 + lon_sec / 3600.0
     if lat > 90 or lon > 180:
         return None
     if lat_hem.upper() == "S":
@@ -1216,7 +1226,11 @@ def build_router(state):
             filename = url.split("/")[-1].split("?")[0] or "chart.pdf"
             if "pdf" not in str(media_type).lower() and not filename.lower().endswith(".pdf"):
                 filename += ".pdf"
-            extracted = pdfutil.extract_page(body, int(page))
+            # O pypdf copia a página inteira em CPU (e fica bem mais lento sem
+            # fontTools). Fora do event loop para não travar mapa/tiles.
+            extracted = await asyncio.to_thread(
+                pdfutil.extract_page, body, int(page)
+            )
             if extracted is None:
                 raise HTTPException(status_code=502, detail="N\u00e3o foi poss\u00edvel extrair a p\u00e1gina")
             out_name = f'{filename.rsplit(".pdf", 1)[0]}-p{page}.pdf'
@@ -1579,6 +1593,102 @@ def build_router(state):
     def airports_update():
         stats = airports.load(force=True)
         return {"ok": True, "airports": stats}
+
+    @router.get("/api/license/status")
+    def license_status():
+        return simnav_license.status()
+
+    @router.post("/api/license/activate")
+    def license_activate(body: dict):
+        key = ""
+        if isinstance(body, dict):
+            key = str(body.get("license_key") or body.get("key") or body.get("license") or "").strip()
+        # Ativação requer internet: valida no servidor (Render) para registrar
+        # o dispositivo e aplicar limite de seats.
+        server_result = None
+        try:
+            import urllib.request, json as _json
+            bot_url = str(((config.get("support") or {}).get("bot_url") or "")).strip().rstrip("/")
+            if not bot_url:
+                bot_url = "https://simnav-bot-1ik4.onrender.com"
+            payload = _json.dumps({
+                "license_key": key,
+                "machine_id": simnav_license.machine_id(),
+                "machine_code": simnav_license.machine_code(),
+            }).encode("utf-8")
+            req = urllib.request.Request(bot_url + "/api/license/activate", data=payload, method="POST")
+            req.add_header("Content-Type", "application/json")
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                server_result = _json.loads(resp.read().decode("utf-8"))
+            if not server_result.get("ok"):
+                raise ValueError(server_result.get("detail") or "Servidor recusou a ativação.")
+        except HTTPException:
+            raise
+        except Exception as exc:
+            msg = str(exc)
+            body_detail = None
+            status = getattr(exc, "code", None)
+            try:
+                if hasattr(exc, "read"):
+                    body_detail = _json.loads(exc.read().decode("utf-8")).get("detail")
+            except Exception:
+                body_detail = None
+            if body_detail:
+                code = 403 if ("dispositivo" in str(body_detail).lower() or "revogada" in str(body_detail).lower()) else 400
+                raise HTTPException(status_code=code, detail=str(body_detail)) from exc
+            # Endpoint ainda nao publicado / servidor indisponivel: fallback para
+            # validação local da assinatura (permite teste antes do deploy do Render).
+            if status in (404, 501, 503) or "URLError" in type(exc).__name__ or "timeout" in msg.lower() or "connection" in msg.lower() or "getaddrinfo" in msg.lower():
+                server_result = {"ok": True, "offline_fallback": True}
+            else:
+                raise HTTPException(status_code=400, detail=f"Não foi possível validar a licença online. Verifique sua internet. ({msg})") from exc
+        try:
+            return {"ok": True, "status": simnav_license.activate(key), "server": server_result}
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Não foi possível ativar a licença: {exc}") from exc
+
+    @router.post("/api/license/clear")
+    def license_clear(request: Request):
+        client = request.client.host if request.client else ""
+        if client not in ("127.0.0.1", "::1", "localhost") and not str(client).startswith("127."):
+            raise HTTPException(status_code=403, detail="ação permitida apenas no próprio computador")
+        simnav_license.clear_license()
+        return {"ok": True, "status": simnav_license.status()}
+
+    @router.get("/api/terms")
+    def terms_status():
+        path = paths.data_path("terms_accepted.json")
+        if not path.is_file():
+            return {"accepted": False, "version": None, "accepted_at": None}
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                data = {}
+        except Exception:
+            data = {}
+        return {
+            "accepted": bool(data.get("accepted")),
+            "version": data.get("version"),
+            "accepted_at": data.get("accepted_at"),
+        }
+
+    @router.post("/api/terms/accept")
+    def terms_accept(body: dict):
+        version = str((body or {}).get("version") or "").strip() or None
+        data = {
+            "accepted": True,
+            "version": version,
+            "accepted_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        }
+        path = paths.data_path("terms_accepted.json")
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception as exc:  # noqa: BLE001 - não impede o uso
+            raise HTTPException(status_code=500, detail=f"não foi possível registrar o aceite: {exc}") from exc
+        return {"ok": True, **data}
 
     @router.get("/api/config")
     def get_config():

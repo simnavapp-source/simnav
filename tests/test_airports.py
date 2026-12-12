@@ -110,6 +110,42 @@ class AirportsTest(unittest.TestCase):
     def test_get_unknown(self):
         self.assertIsNone(self.db.get("ZZZZ"))
 
+    def test_reload_uses_parsed_cache(self):
+        cache_file = Path(self.tmp.name) / "ourairports" / "parsed-v1.pkl"
+        self.assertTrue(cache_file.is_file())
+
+        db = AirportDatabase(
+            cache_dir=str(self.root),
+            config={"enabled": True, "refresh_days": 99999},
+        )
+
+        def boom(*_args, **_kwargs):
+            raise AssertionError("CSV relido mesmo com cache válido")
+
+        db._parse_airports = boom
+        db._parse_runways = boom
+        db._parse_frequencies = boom
+        stats = db.load()
+        self.assertTrue(stats["loaded"])
+        self.assertEqual(stats["airports"], 3)
+        self.assertEqual(db.search("gru")[0]["ident"], "SBGR")
+
+    def test_cache_invalidated_when_csv_changes(self):
+        csv_path = Path(self.tmp.name) / "ourairports" / "airports.csv"
+        before = self.db.stats()["airports"]
+        with open(csv_path, "a", encoding="utf-8", newline="") as handle:
+            writer = csv.writer(handle)
+            writer.writerow([4, "SBPA", "large_airport", "Porto Alegre",
+                             "-29.99", "-51.17", "11", "SA", "BR", "BR-RS",
+                             "Porto Alegre", "yes", "SBPA", "POA", "", "", "", ""])
+        db = AirportDatabase(
+            cache_dir=str(self.root),
+            config={"enabled": True, "refresh_days": 99999},
+        )
+        stats = db.load()
+        self.assertEqual(stats["airports"], before + 1)
+        self.assertEqual(db.search("POA")[0]["ident"], "SBPA")
+
 
 class AirportDualCodeTest(unittest.TestCase):
     """SBNV (ICAO atual) e SWNV (código antigo do simulador) no mesmo aeródromo.

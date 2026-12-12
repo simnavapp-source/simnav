@@ -44,8 +44,8 @@ def test_gerador_nao_replica_borda_da_arc():
 def test_cache_bust_da_arc_e_fila_mais_larga():
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     html = (STATIC / "index.html").read_text(encoding="utf-8")
-    assert 'const AISWEB_ARC_TILE_VERSION = "20261127arc1";' in app
+    assert 'const AISWEB_ARC_TILE_VERSION = "20261212webp2";' in app
     assert 'group === "arc" ? AISWEB_ARC_TILE_VERSION : AISWEB_TILE_VERSION' in app
-    assert "layer._simnavTileLimit = 16" in app
+    assert "layer._simnavTileLimit = 8" in app
     assert "const LIMIT = layer._simnavTileLimit || 4;" in app
     assert "cartas7&amp;arc1" in html

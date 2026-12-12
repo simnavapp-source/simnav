@@ -54,6 +54,39 @@ class NavdataTest(unittest.TestCase):
         self.assertEqual(stats["fixes"], 2)
         self.assertEqual(stats["airports"], 2)
 
+    def test_reload_uses_dat_cache(self):
+        from simnav.navdata import parser as navparser
+
+        db = NavDatabase(cache_dir=str(self.root / "cache"))
+
+        def boom(*_args, **_kwargs):
+            raise AssertionError("earth_fix.dat relido mesmo com cache válido")
+
+        original = navparser.parse_fix_file
+        navparser.parse_fix_file = boom
+        try:
+            db.load(
+                custom_data_path=str(self.root),
+                apt_dat_path=str(self.root / "apt.dat"),
+            )
+        finally:
+            navparser.parse_fix_file = original
+        stats = db.stats()
+        self.assertEqual(stats["navaids"], 4)
+        self.assertEqual(stats["fixes"], 2)
+        self.assertEqual(stats["airports"], 2)
+
+    def test_dat_cache_invalidated_when_file_changes(self):
+        fix_path = self.root / "earth_fix.dat"
+        fix_path.write_text(FIX.replace("AAYRR", "AAYRS"), encoding="utf-8")
+        db = NavDatabase(cache_dir=str(self.root / "cache"))
+        db.load(
+            custom_data_path=str(self.root),
+            apt_dat_path=str(self.root / "apt.dat"),
+        )
+        self.assertEqual(db.stats()["fixes"], 2)
+        self.assertTrue(db.resolve("AAYRS"))
+
     def test_vor(self):
         vor = self.db.resolve("SEA")
         self.assertEqual(vor["type"], "VOR")
@@ -167,7 +200,9 @@ class AirwayDirectionTest(unittest.TestCase):
             encoding="utf-8",
         )
         segments = parse_awy_file(path)
-        self.assertEqual([s.direction for s in segments], ["two-way", "one-way"])
+        # O parser mantém o código bruto do X-Plane (N/F/B); a normalização para
+        # "two-way"/"one-way" acontece em to_dict()/airways.py.
+        self.assertEqual([s.direction for s in segments], ["N", "F"])
         self.assertEqual(segments[0].to_dict()["direction"], "two-way")
         self.assertEqual(segments[1].to_dict()["direction"], "one-way")
         self.assertEqual((segments[0].min_fl, segments[0].max_fl), (180, 450))

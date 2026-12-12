@@ -59,7 +59,13 @@ def _zip_directory(source: Path, output: Path) -> None:
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for file in sorted(source.rglob("*")):
             if file.is_file():
-                archive.write(file, file.relative_to(source).as_posix())
+                rel = file.relative_to(source).as_posix()
+                # O pacote de cartas é WebP (já comprimido); recomprimir em
+                # deflate nível 9 só gasta CPU e não reduz o download.
+                if file.suffix.lower() in {".webp", ".pack"}:
+                    archive.write(file, rel, compress_type=zipfile.ZIP_STORED)
+                else:
+                    archive.write(file, rel)
 
 
 WEBVIEW2_BOOTSTRAPPER_URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
@@ -158,7 +164,8 @@ def main(argv=None) -> int:
         print("[aviso] --skip-build: o binário já compilado não recebe chave pública nova")
 
     app_dir = OUT / "SimNavApp"
-    launcher = OUT / "SimNav.exe"
+    launcher_dir = OUT / "SimNav"
+    launcher = launcher_dir / "SimNav.exe"
     if not (app_dir / "SimNavApp.exe").is_file():
         raise SystemExit(f"build do backend ausente: {app_dir}")
     if not launcher.is_file():
@@ -174,6 +181,8 @@ def main(argv=None) -> int:
         json.dumps({"version": version}, indent=2) + "\n", encoding="utf-8"
     )
     shutil.copy2(launcher, install / "SimNav.exe")
+    # Launcher one-folder: copia também o _internal ao lado do executável.
+    shutil.copytree(launcher_dir, install, dirs_exist_ok=True)
 
     example_source = ROOT / "config.example.json"
     example_data = json.loads(example_source.read_text(encoding="utf-8"))
@@ -208,9 +217,15 @@ def main(argv=None) -> int:
 
     update_zip = RELEASE / f"SimNav-{version}-win64.zip"
     _zip_directory(version_dir, update_zip)
-    data = update_zip.read_bytes()
-    sha = hashlib.sha256(data).hexdigest()
-    size = len(data)
+    # O pacote de cartas tem ~1,5 GB: hash em streaming para não carregar o
+    # zip inteiro na memória.
+    digest = hashlib.sha256()
+    size = 0
+    with update_zip.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+            size += len(chunk)
+    sha = digest.hexdigest()
 
     portable = RELEASE / f"SimNav-{version}-portable.zip"
     _zip_directory(install, portable)

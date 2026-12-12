@@ -6,11 +6,12 @@ const fs = require("fs");
 const path = require("path");
 
 const root = path.join(__dirname, "..");
-const app = fs.readFileSync(path.join(root, "simnav", "static", "app.js"), "utf8");
-const html = fs.readFileSync(path.join(root, "simnav", "static", "index.html"), "utf8");
-const css = fs.readFileSync(path.join(root, "simnav", "static", "style.css"), "utf8");
-const sw = fs.readFileSync(path.join(root, "simnav", "static", "sw-wms.js"), "utf8");
-const vectors = fs.readFileSync(path.join(root, "simnav", "static", "corridor_vectors.js"), "utf8");
+const read = (p) => fs.readFileSync(path.join(root, p), "utf8").replace(/\r\n/g, "\n");
+const app = read("simnav/static/app.js");
+const html = read("simnav/static/index.html");
+const css = read("simnav/static/style.css");
+const sw = read("simnav/static/sw-wms.js");
+const vectors = read("simnav/static/corridor_vectors.js");
 
 let checks = 0;
 function ok(condition, message) {
@@ -18,9 +19,9 @@ function ok(condition, message) {
   checks += 1;
 }
 
-ok(html.includes("?v=20261125painel30") && app.includes('build: "painel30"'),
+ok(html.includes("?v=20261212cartas1") && app.includes('build: "cartas1"'),
   "build/cache bust deveria ser painel30");
-ok(sw.includes('const CACHE = "simnav-wms-painel30"'),
+ok(sw.includes('const CACHE = "simnav-wms-cartas1"'),
   "o cache do service worker também deve subir para painel30");
 ok(app.includes('#app-dialog-text, .confirm-dialog__text') && html.includes('<div id="app-dialog-text"></div>'),
   "o corpo do diálogo precisa aceitar o card rico do corredor");
@@ -37,8 +38,8 @@ ok(vectors.includes('"key":"ANAPOLIS"') && vectors.includes('"wfs":"ICA:CV_REA_X
   "as 35 feições oficiais de XN-ANÁPOLIS precisam estar embutidas como dados locais");
 ok(vectors.includes('"a":[-15.9241667,-48.8086111]') &&
   vectors.includes('"b":[-16.9666667,-49.2333333]') &&
-  html.includes("corridor_vectors.js?v=20261125painel30") &&
-  app.includes('window.CORRIDOR_VECTOR_CHARTS\n  ? window.CORRIDOR_VECTOR_CHARTS : []'),
+  html.includes("corridor_vectors.js?v=20261212cartas1") &&
+  /window\.CORRIDOR_VECTOR_CHARTS\r?\n  \? window\.CORRIDOR_VECTOR_CHARTS : \[\]/.test(app),
   "as coordenadas dos fixos e portões vêm dos campos do vetor, não de chute");
 ok(vectors.includes('{"n":"Portão Abadia","t":"Obrig","g":true,"a":[-16.7572222,-49.4411111]'),
   "Abadia também deve ser opção de entrada/saída, na coordenada publicada no WFS");
@@ -130,7 +131,7 @@ ok(app.includes("function corridorCatalogIndexForAirports()") &&
   app.includes("function corridorPointScore(bbox, lat, lon)") &&
   app.includes("const visibleCatalogs = profileCatalogs") &&
   app.includes("Terminal detectada pelos aeroportos") &&
-  html.includes("app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1"),
+  html.includes("app.js?v=20261212cartas1&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1"),
   "aeroportos confirmados devem selecionar e filtrar a terminal DECEA correspondente");
 ok(app.includes("corridorCatalogAllowsProfile(catalog.chart)") &&
   app.includes("activeAircraftTypeForBasemap() === \"asa-rotativa\""),

@@ -32,8 +32,8 @@ ok(app.includes('"#/painel-voo": "instr"'), "alias canônico ausente no ROUTE_MA
 ok(app.includes('"#/dados-voo": "instr"'), "hash antigo #/dados-voo deve ser mantido por compatibilidade");
 
 // ---------- build/cache bust ----------
-ok(html.includes("?v=20261125painel30"), "cache bust deveria ser 20261125painel30");
-ok(app.includes('build: "painel30"'), "build do diagnóstico deveria ser painel30");
+ok(html.includes("?v=20261212cartas1"), "cache bust deveria ser 20261212cartas1");
+ok(app.includes('build: "cartas1"'), "build do diagnóstico deveria ser painel30");
 ok(!app.includes('"simnav.monitor.v1"'), "storage antigo do monitor ainda é usado pelo app");
 ok(app.includes('MONITOR_STORAGE_KEY = "simnav.painel.v1"'), "storage novo do painel ausente");
 ok(app.includes('MONITOR_STATE_KEY = "simnav.painel.estado.v1"'), "storage de estado do painel ausente");

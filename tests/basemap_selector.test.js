@@ -148,12 +148,12 @@ ok(catalog.continents.length === 7,
   ok(catalog.implemented_layers.some((layer) => layer.id === id),
     `camada ${id} ausente do catálogo global`);
 });
-ok(app.includes('navigator.serviceWorker.register("./sw-wms.js?v=20261125painel30", { scope: "./" })') &&
+ok(app.includes('navigator.serviceWorker.register("./sw-wms.js?v=20261212cartas1", { scope: "./" })') &&
   app.includes("function registerAiswebWmsCache()"),
   "o cache de tiles precisa ser registrado no service worker do navegador");
 ok(!app.includes("/api/wms/") && !app.includes("AISWEB_WMS_PROXY"),
   "o cache não pode virar backend novo: o WMS oficial continua sendo a fonte");
-ok(sw.includes('const CACHE = "simnav-wms-painel30"') &&
+ok(sw.includes('const CACHE = "simnav-wms-cartas1"') &&
   sw.includes('WMS_HOST = "geoaisweb.decea.mil.br"') &&
   sw.includes('response.type === "opaque"') && sw.includes("cache.put(request, response.clone())") &&
   sw.includes("event.respondWith(pending)") && sw.includes("event.waitUntil(pending)"),
@@ -287,10 +287,10 @@ ok(apply.includes("installAiswebTileScheduler(layer, map)") &&
   apply.includes('layer.on("loading"') && apply.includes('layer.on("load"') &&
   apply.includes("showAiswebPreview(map, entry)") && apply.includes("hideAiswebPreview(map)"),
   "fila centrípeta e prévia progressiva precisam estar ligadas à camada WMS");
-ok(apply.includes("layer._simnavTileLimit = 16") &&
-  apply.includes('if (localGroup === "arc" && layer)') &&
+ok(apply.includes("layer._simnavTileLimit = 8") &&
+  apply.includes("if (localGroup && layer)") &&
   app.includes("const LIMIT = layer._simnavTileLimit || 4"),
-  "a fila da ARC precisa ser mais larga que a do GetMap ao vivo, sem alterar as outras cartas");
+  "os tiles locais precisam de fila mais larga que a do GetMap ao vivo");
 ok(apply.includes("prev.previewTimer") && apply.includes("entry.previewTimer = setTimeout"),
   "temporizador da prévia precisa ser cancelado ao trocar de mapa base");
 ok(apply.includes('typeof def.wmsLayers === "function" ? def.wmsLayers() : def.wmsLayers'),
@@ -306,7 +306,7 @@ ok(localStart > 0 && localEnd > localStart, "helpers do cache local ausentes");
 // O fallback e a prévia precisam pedir bbox em graus: a AISWEB devolve PNG
 // transparente quando recebe bbox em metros com srs=EPSG:3857.
 ok(app.includes("const AISWEB_TILE_VERSION = ") &&
-  app.includes('const AISWEB_ARC_TILE_VERSION = "20261127arc1"') &&
+  app.includes('const AISWEB_ARC_TILE_VERSION = "20261212webp2"') &&
   app.includes('group === "arc" ? AISWEB_ARC_TILE_VERSION : AISWEB_TILE_VERSION') &&
   app.includes("aiswebLocalTileUrl(localGroup, key)") &&
   app.includes("return aiswebLocalTileUrl(group, key);"),
@@ -337,11 +337,28 @@ vm.runInNewContext(
     "options:{crs:{project:(p)=>p}}}, ['ICA:WAC_3262_SAO_PAULO'])};",
   localCtx
 );
-ok(localCtx.__local.thumb === "./chart_tiles/rea/6/23/36.png?v=20261125tiles17",
+ok(localCtx.__local.thumb === "./chart_tiles/rea/6/23/36.png?v=20261212webp2",
   "miniatura REA local deve usar o centro da folha XP1/São Paulo com cache-bust");
 ok(AISWEB_LAYER_BBOXES["ICA:ARC_ANAPOLIS"] &&
-  localCtx.__local.arcThumb === "./chart_tiles/arc/6/23/34.png?v=20261127arc1",
+  localCtx.__local.arcThumb === "./chart_tiles/arc/6/23/34.png?v=20261212webp2",
   "miniatura ARC local deve usar o centro da folha ANAPOLIS com cache-bust da regeneração");
+// O pacote embutido no instalador é WebP; o manifesto escolhe a extensão.
+const webpCtx = {
+  window: {
+    SIMNAV_CHART_TILES: {
+      format: "webp",
+      version: "webp-abc123",
+      groups: { rea: { tiles: { "6/23/36": 1 } } },
+    },
+  },
+};
+vm.runInNewContext(
+  app.slice(localStart, localEnd) +
+    "\n;globalThis.__url = aiswebLocalTileUrl('rea', '6/23/36');",
+  webpCtx
+);
+ok(webpCtx.__url === "./chart_tiles/rea/6/23/36.webp?v=webp-abc123",
+  "pacote do instalador em WebP precisa usar a extensão .webp e o token do manifesto");
 ok(localCtx.__local.wms.includes("srs=EPSG%3A4326") &&
   localCtx.__local.wms.includes("width=256&height=256") &&
   localCtx.__local.wms.includes("bbox=-46.") && !localCtx.__local.wms.includes("3857"),
@@ -350,7 +367,7 @@ ok(localCtx.__local.preview.includes("srs=EPSG%3A4326") &&
   localCtx.__local.preview.includes("bbox=-47.200000,-23.600000,-46.500000,-22.500000") &&
   !localCtx.__local.preview.includes("3857"),
   "prévia WMS deve usar bbox geográfico em EPSG:4326");
-ok(html.includes("app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1"),
+ok(html.includes("app.js?v=20261212cartas1&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1"),
   "o script do app precisa ser recarregado após a regeneração da ARC");
 ok(app.includes("state.mapRegistry.forEach((m) => applyBasemap(m, key))"),
   "a preferência precisa valer para Mapa, Plano e demais mapas montados");

@@ -113,6 +113,32 @@ class SimulatorDetectionTest(unittest.TestCase):
         self.assertEqual(info["navdata"]["bgl_paths"], [])
         self.assertEqual(info["navdata"]["custom_data_path"], str(manual))
 
+    def test_untrusted_mount_point_does_not_crash_detection(self):
+        cache = self.root / "LocalCache"
+        cache.mkdir()
+        versions = [("msfs2020", "MSFS 2020", cache)]
+        real_is_dir = Path.is_dir
+        real_is_file = Path.is_file
+
+        def guarded_is_dir(self):
+            if "LocalCache" in str(self):
+                raise OSError(448, "ponto de montagem não confiável")
+            return real_is_dir(self)
+
+        def guarded_is_file(self):
+            if "LocalCache" in str(self):
+                raise OSError(448, "ponto de montagem não confiável")
+            return real_is_file(self)
+
+        with patch.object(config_mod, "_xplane_dirs", return_value=[]), \
+             patch.object(config_mod, "_msfs_local_caches", return_value=versions), \
+             patch.object(Path, "is_dir", guarded_is_dir), \
+             patch.object(Path, "is_file", guarded_is_file):
+            info = config_mod.discover_simulators({"navdata": {}})
+        self.assertTrue(info["found"])
+        self.assertEqual(info["navdata"]["bgl_paths"], [])
+        self.assertEqual(info["navdata"]["custom_data_path"], "")
+
     def test_explicit_redetect_ignores_saved_paths(self):
         root = self._xplane_root()
         stale = self.root / "stale custom data"

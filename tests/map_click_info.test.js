@@ -17,9 +17,9 @@ function ok(condition, message) {
   checks += 1;
 }
 
-ok(html.includes("?v=20261125painel30") && app.includes('build: "painel30"'),
+ok(html.includes("?v=20261212cartas1") && app.includes('build: "cartas1"'),
   "build/cache bust deveria ser painel30");
-ok(html.includes("app.js?v=20261125painel30") && html.includes("&amp;cand8"),
+ok(html.includes("app.js?v=20261212cartas1") && html.includes("&amp;cand8"),
   "cache-bust do card de candidatos ausente");
 ok(app.includes("function showMapInfoPopup(map, latlng)") &&
   app.includes("function collectMapCandidates(map, lat, lon)"),

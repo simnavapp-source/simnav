@@ -99,14 +99,13 @@ function ok(cond, msg) { assert.ok(cond, msg); checks += 1; }
 ok(app.includes("function suggestedCruiseLevel(") &&
   app.includes("function levelAtOrAboveFt(") && app.includes("(thousand % 2 === 1) !== odd"),
   "paridade precisa ser por milhar (FL150 é ímpar)");
-ok(app.includes("renderLevelSuggestion(plan)") && app.includes("data-level-apply="),
-  "a sugestão precisa aparecer no hint sem sobrescrever o campo");
-ok(app.includes("level-suggestion__apply") && app.includes("Aplicar sugestão") &&
-  app.includes("level-suggestion__meta") && app.includes("level-suggestion__note"),
-  "a dica precisa ser um cartão compacto com botão de aplicar em destaque");
-ok(!app.includes("const base = String(hint.textContent") &&
-  app.includes("hint.innerHTML = `<div class=\"level-suggestion\">`"),
-  "a dica não pode se acumular a cada renderização");
+ok(!app.includes("data-level-apply=") && !app.includes("Aplicar sugestão") &&
+  !app.includes("level-suggestion__apply"),
+  "a sugestão de nível deve ficar em segundo plano, sem cartão para o piloto");
+ok(app.includes("function renderLevelSuggestion(") &&
+  app.includes('if (plan && plan.rules === "VFR" && levelCorridorHint)') &&
+  app.includes('hint.innerHTML = ""'),
+  "o único aviso visível deve ser a faixa oficial do corredor VFR");
 ok(app.includes("ap-chart-btn") && app.includes("data-chart-open=") &&
   app.includes("openChartSheet(code)") && css.includes(".ap-chart-btn"),
   "origem, destino e alternativa precisam de atalho direto para as cartas");
@@ -120,9 +119,9 @@ ok(app.includes('data-fc-action="open-charts"') && app.includes("ap-chart-btn--c
 ok(app.includes('<button class="ap-accordion__chev" type="button" data-fc-action="airport-toggle"') &&
   css.includes(".ap-accordion__chev:hover") && css.includes("z-index: 1500"),
   "a seta precisa expandir/recolher o cartão e a folha precisa cobrir os controles do mapa");
-ok(app.includes("Regra semicircular ICAO") && app.includes("variação magnética"),
-  "a regra e a ressalva do rumo verdadeiro precisam ser explícitas");
-ok(app.includes("+500)") && app.includes("sug.isVfr"),
+ok(app.includes("if (sug.refFt == null) return null;"),
+  "sem referência de perfil, o campo de nível não pode ser preenchido com valor inventado");
+ok(app.includes("thousand * 1000 + 500"),
   "VFR precisa sugerir par/ímpar com +500 ft");
 ok(app.includes("function autoFillCruiseLevelFromAirports(") &&
   app.includes("autoFillCruiseLevelFromAirports();") &&

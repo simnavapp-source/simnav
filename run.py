@@ -3,6 +3,7 @@ import socket
 import uvicorn
 
 from simnav import paths
+from simnav import win_accept
 from simnav.config import load_config
 from simnav.main import create_app
 
@@ -19,6 +20,7 @@ def local_ip():
 
 
 def main():
+    win_accept.install()
     data_root = paths.prepare_runtime()
     config = load_config()
     app = create_app(config)

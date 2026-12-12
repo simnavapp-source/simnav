@@ -137,7 +137,7 @@ ok(app.includes("// O mapa principal mantém a corda reta aprovada") &&
   "a magenta do mapa principal volta à corda usada pelo snap; o arco fica só no plano");
 ok(!app.includes("greatCircleIntermediate({ lat: sl.la, lon: sl.lo }, { lat: sl.lb, lon: sl.lob }, 30)"),
   "aproximação antiga de 30 NM ainda está no rótulo");
-ok(html.includes("?v=20261125painel30") && app.includes('build: "painel30"'),
+ok(html.includes("?v=20261212cartas1") && app.includes('build: "cartas1"'),
   "cache bust/build não foi atualizado");
 
 // Rótulos compactos de aeroporto no mapa do plano + rota destino→alternativa.
@@ -176,10 +176,9 @@ ok(!app.includes('class="plan-foot-attr"'),
 
 // Plano manual: sugestões de procedimento antes do render + edição de campos.
 const submitFn = app.slice(app.indexOf("async function submitManualPlanFromForm()"), app.indexOf("async function runAutoroute()"));
-ok(submitFn.includes("await preparePlanFlightInfo(plan);") &&
-  submitFn.indexOf("await preparePlanFlightInfo(plan);") < submitFn.indexOf("planStore.set(plan);") &&
-  !submitFn.includes("preparePlanFlightInfo(plan).catch"),
-  "procedimentos do plano manual ainda são carregados depois do primeiro render");
+ok(submitFn.indexOf("planStore.set(plan);") < submitFn.indexOf("preparePlanFlightInfo(plan)") &&
+  !submitFn.includes("await preparePlanFlightInfo(plan);"),
+  "o plano manual precisa renderizar antes de buscar procedimentos/cartas, sem travar o botão");
 ok(app.includes('data-head="to-b"') && app.includes('data-head="apply-b"') &&
   app.includes('else if (action === "to-b") showRouteState("b")') &&
   app.includes('else if (action === "apply-b")'),

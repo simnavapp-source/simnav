@@ -23,6 +23,7 @@ OUT = BUILD / "out"
 WORK = BUILD / "work" / "app"
 SPEC = BUILD / "spec"
 STATIC_BUNDLE = BUILD / "static-bundle"
+CHART_PACK = BUILD / "chart-pack"
 UPDATE_KEYS = ROOT / "simnav" / "update_keys.py"
 
 
@@ -42,6 +43,51 @@ def prepare_static_bundle() -> Path:
         ignore=shutil.ignore_patterns("charts", "chart_tiles", "*.pyc", "__pycache__"),
     )
     return STATIC_BUNDLE
+
+
+def prepare_chart_pack(static: Path, skip: bool = False) -> None:
+    """Gera (se preciso) e embute o pacote WebP das cartas no bundle.
+
+    O diretório de desenvolvimento tem PNGs em resolução nativa (vários GB);
+    o instalador leva a versão enxuta descrita em ``tools/build_chart_pack.py``.
+    """
+    if skip:
+        print("[cartas] pacote não incluído (--skip-charts)")
+        return
+    if (
+        os.environ.get("SIMNAV_REUSE_CHARTS") == "1"
+        and (CHART_PACK / "tiles.pack").is_file()
+        and (CHART_PACK / "tiles.index.json").is_file()
+    ):
+        print("[cartas] pacote existente reaproveitado (SIMNAV_REUSE_CHARTS=1)")
+    else:
+        _run([sys.executable, str(ROOT / "tools" / "build_chart_pack.py")])
+    target = static / "chart_tiles"
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir(parents=True)
+    packed = (CHART_PACK / "tiles.pack").is_file() and (
+        CHART_PACK / "tiles.index.json"
+    ).is_file()
+    if packed:
+        # Instalador: tiles.pack + índice + manifesto. Copiar dezenas de milhares
+        # de WebP na atualização era o gargalo de instalação no Windows.
+        for name in (
+            "manifest.json",
+            "manifest.js",
+            "pack-meta.json",
+            "blank.png",
+            "tiles.pack",
+            "tiles.index.json",
+        ):
+            source = CHART_PACK / name
+            if source.is_file():
+                shutil.copy2(source, target / name)
+    else:
+        shutil.copytree(CHART_PACK, target, dirs_exist_ok=True)
+    size = sum(path.stat().st_size for path in target.rglob("*") if path.is_file())
+    count = sum(1 for path in target.rglob("*") if path.is_file())
+    print(f"Cartas: {size / 1048576:.1f} MB em {count} arquivos ({target})")
 
 
 def public_key_from_private(path: Path) -> str:
@@ -81,6 +127,11 @@ def main(argv=None) -> int:
         help="chave privada Ed25519; a pública correspondente é embutida",
     )
     parser.add_argument("--key-id", default="simnav-2026")
+    parser.add_argument(
+        "--skip-charts",
+        action="store_true",
+        help="não embute o pacote de cartas (build de desenvolvimento)",
+    )
     args = parser.parse_args(argv)
 
     if not (ROOT / "simnav_app.py").is_file():
@@ -98,6 +149,7 @@ def main(argv=None) -> int:
 
     _run([sys.executable, str(BUILD / "make_icon.py")])
     static = prepare_static_bundle()
+    prepare_chart_pack(static, skip=args.skip_charts)
     icon = BUILD / "SimNav.ico"
     data_sep = os.pathsep
     command = [
@@ -127,6 +179,10 @@ def main(argv=None) -> int:
         # telemetria no app congelado.
         "--collect-all",
         "SimConnect",
+        # pypdf sem fontTools cai num parser de fonte lento (segundos por
+        # página) que travava o servidor ao abrir cartas em PDF.
+        "--collect-all",
+        "fontTools",
         "--collect-submodules",
         "uvicorn",
         "--hidden-import",

@@ -21,21 +21,35 @@ SIM_NAV_FILES = ("earth_nav.dat", "earth_fix.dat", "earth_awy.dat")
 LOOPBACK = {"127.0.0.1", "::1", "localhost", "0.0.0.0", ""}
 
 
+def _safe_is_file(path):
+    try:
+        return Path(path).is_file()
+    except OSError:
+        return False
+
+
+def _safe_is_dir(path):
+    try:
+        return Path(path).is_dir()
+    except OSError:
+        return False
+
+
 def has_simulator_base(nav_section):
     """Há uma base carregável do simulador configurada neste dispositivo?"""
     section = nav_section or {}
     custom = section.get("custom_data_path")
     if custom:
         root = Path(custom)
-        if any((root / name).is_file() for name in SIM_NAV_FILES):
+        if any(_safe_is_file(root / name) for name in SIM_NAV_FILES):
             return True
     apt = section.get("apt_dat_path")
-    if apt and Path(apt).is_file():
+    if apt and _safe_is_file(apt):
         return True
     bgl_paths = section.get("bgl_paths") or []
     if isinstance(bgl_paths, (str, Path)):
         bgl_paths = [bgl_paths]
-    return any(Path(p).is_dir() for p in bgl_paths)
+    return any(_safe_is_dir(p) for p in bgl_paths)
 
 
 def load_effective(navdb, config):

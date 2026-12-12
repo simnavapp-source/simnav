@@ -14,6 +14,7 @@ best-effort (partial) set; the proxy extracts the requested page on demand and
 SimNav stores no copies.
 """
 
+import asyncio
 import io
 import re
 import time
@@ -207,9 +208,18 @@ class AfAcaaProvider(ChartProvider):
             from pypdf import PdfReader
         except ImportError:
             return self._index
-        try:
+
+        def extract_texts() -> list[str]:
             reader = PdfReader(io.BytesIO(r.content))
-            texts = [re.sub(r"\s+", " ", (page.extract_text() or "")).strip() for page in reader.pages]
+            return [
+                re.sub(r"\s+", " ", (page.extract_text() or "")).strip()
+                for page in reader.pages
+            ]
+
+        try:
+            # Leitura de PDF é CPU pura: fora do event loop para não prender o
+            # servidor (mapa, tiles e telemetria) enquanto o bundle é indexado.
+            texts = await asyncio.to_thread(extract_texts)
         except Exception:
             return self._index
         index: dict = {
@@ -225,11 +235,12 @@ class AfAcaaProvider(ChartProvider):
                 and kabul.status_code == 200
                 and kabul.content.startswith(b"%PDF")
             ):
+                def extract_kabul_texts() -> list[str]:
+                    reader = PdfReader(io.BytesIO(kabul.content))
+                    return [(page.extract_text() or "") for page in reader.pages]
+
                 try:
-                    kabul_reader = PdfReader(io.BytesIO(kabul.content))
-                    kabul_texts = [
-                        (page.extract_text() or "") for page in kabul_reader.pages
-                    ]
+                    kabul_texts = await asyncio.to_thread(extract_kabul_texts)
                 except Exception:
                     kabul_texts = []
                 if kabul_texts:

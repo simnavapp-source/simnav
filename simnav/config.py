@@ -8,8 +8,32 @@ from pathlib import Path
 
 from . import paths
 
+
+def _safe_is_dir(path) -> bool:
+    """is_dir() tolerante a caminhos com reparse point não confiável.
+
+    O Windows devolve WinError 448 ao atravessar alguns pontos de montagem
+    (por exemplo o LocalCache do MSFS quando a pasta foi movida para outro
+    disco). Uma detecção de simulador nunca deve derrubar o app por isso.
+    """
+    try:
+        return Path(path).is_dir()
+    except OSError:
+        return False
+
+
+def _safe_is_file(path) -> bool:
+    try:
+        return Path(path).is_file()
+    except OSError:
+        return False
+
+
 DEFAULT_CONFIG = {
     "server": {"host": "0.0.0.0", "port": 8000},
+    "support": {
+        "bot_url": "https://simnav-bot-1ik4.onrender.com",
+    },
     "updates": {
         "manifest_url": "",
         "channel": "stable",
@@ -24,6 +48,28 @@ DEFAULT_CONFIG = {
         "allow_http": False,
     },
     "telemetry": {"source": "auto", "mock": False, "debug": False},
+    "notams": {
+        # auto: AISWEB para localidades SB*, FAA para as demais.
+        # aisweb / faa: força um provedor. off: desliga o briefing.
+        "provider": "auto",
+        "cache_minutes": 20,
+        "window_hours": 6,
+        "timeout_s": 20,
+        "aisweb": {
+            "api_key": "",
+            "api_pass": "",
+            "base_url": "https://api.decea.mil.br/aisweb/",
+            # I = distribuição internacional (inglês), N = nacional.
+            "dist": "I",
+            # Só NOTAMs expedidos nos últimos 7 dias (em minutos).
+            "minutes": 10080,
+        },
+        "faa": {
+            "client_id": "",
+            "client_secret": "",
+            "base_url": "https://external-api.faa.gov/notamapi/v1",
+        },
+    },
     "xplane": {
         "enabled": True,
         "host": "127.0.0.1",
@@ -794,6 +840,9 @@ DEFAULT_CONFIG = {
             "offset_x": 0,
             "offset_y": 0,
             "symbol_size": 80,
+            # Simbologia (ícone de vento) opcional: por padrão só a seta e o
+            # rótulo aparecem. O piloto liga/desliga em Configurações.
+            "show_symbol": False,
             "arrow_size": 100,
             "label_size": 100,
             "arrow_color": "#ffa000",
@@ -848,7 +897,7 @@ def _xplane_install_markers():
 def _xplane_dirs():
     candidates = []
     for marker in _xplane_install_markers():
-        if not marker.is_file():
+        if not _safe_is_file(marker):
             continue
         try:
             lines = marker.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -856,7 +905,7 @@ def _xplane_dirs():
             continue
         for line in lines:
             root = Path(line.strip().strip('"'))
-            if root.is_dir():
+            if _safe_is_dir(root):
                 candidates.append(root)
     env = os.environ.get("XPLANE_PATH")
     if env:
@@ -906,12 +955,14 @@ def detect_xplane():
             continue
         root = Path(cand)
         custom = root / "Custom Data"
-        apts = [p for p in _apt_dat_candidates(root) if p.is_file()]
-        dat = custom.is_dir() and any((custom / name).is_file() for name in SIM_NAV_FILES)
+        apts = [p for p in _apt_dat_candidates(root) if _safe_is_file(p)]
+        dat = _safe_is_dir(custom) and any(
+            _safe_is_file(custom / name) for name in SIM_NAV_FILES
+        )
         return {
             "found": True,
             "xplane_root": str(root),
-            "custom_data_path": str(custom) if custom.is_dir() else "",
+            "custom_data_path": str(custom) if _safe_is_dir(custom) else "",
             "apt_dat_path": str(apts[0]) if apts else "",
             "has_dat": dat,
         }
@@ -952,14 +1003,14 @@ def _msfs_local_caches():
     out = []
     for key, (folder, label) in MSFS_PACKAGES.items():
         cache = root / folder / "LocalCache"
-        if cache.is_dir():
+        if _safe_is_dir(cache):
             out.append((key, label, cache))
     return out
 
 
 def _msfs_packages_path(local_cache):
     opt = local_cache / "UserCfg.opt"
-    if opt.is_file():
+    if _safe_is_file(opt):
         try:
             text = opt.read_text(encoding="utf-8", errors="replace")
         except OSError:
@@ -971,7 +1022,11 @@ def _msfs_packages_path(local_cache):
 
 
 def _cycle_from_dir(path):
-    for info in sorted(path.rglob("cycle_info.txt")):
+    try:
+        infos = sorted(path.rglob("cycle_info.txt"))
+    except OSError:
+        infos = []
+    for info in infos:
         try:
             text = info.read_text(encoding="utf-8", errors="replace")
         except OSError:
@@ -979,7 +1034,11 @@ def _cycle_from_dir(path):
         match = re.search(r"AIRAC\s+cycle\s*:\s*(\d{4})", text, re.IGNORECASE)
         if match:
             return match.group(1)
-    for info in sorted(path.rglob("cycle.json")):
+    try:
+        infos = sorted(path.rglob("cycle.json"))
+    except OSError:
+        infos = []
+    for info in infos:
         try:
             data = json.loads(info.read_text(encoding="utf-8", errors="replace"))
         except (OSError, ValueError):
@@ -992,21 +1051,24 @@ def _cycle_from_dir(path):
 
 def _navigraph_navdata(community):
     out = []
-    if not community or not community.is_dir():
+    if not community or not _safe_is_dir(community):
         return out
     try:
         children = sorted(community.iterdir(), key=lambda p: p.name.lower())
     except OSError:
         return out
     for child in children:
-        if not child.is_dir() or "navigraph" not in child.name.lower():
+        if not _safe_is_dir(child) or "navigraph" not in child.name.lower():
             continue
         cycle = _cycle_from_dir(child)
         dat_path = ""
         has_bgl = False
         try:
             for item in child.rglob("*"):
-                if not item.is_file():
+                try:
+                    if not item.is_file():
+                        continue
+                except OSError:
                     continue
                 if item.suffix.lower() == ".bgl":
                     has_bgl = True
@@ -1037,7 +1099,7 @@ def detect_msfs():
             packages / "Community" if packages else None,
             Path(os.environ.get("MSFS_COMMUNITY_PATH")) if os.environ.get("MSFS_COMMUNITY_PATH") else None,
         ]
-        community = next((p for p in candidates if p and p.is_dir()), None)
+        community = next((p for p in candidates if p and _safe_is_dir(p)), None)
         if community and community not in communities:
             communities.append(community)
         found_nav = _navigraph_navdata(community)

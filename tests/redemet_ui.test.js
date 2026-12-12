@@ -30,8 +30,9 @@ ok(weather.includes("_is_brazil_icao(icao)") && weather.includes("REDEMET_BRAZIL
 ok(weather.includes("result[\"source\"] = \"REDMET\"") &&
   weather.includes("\"source\": metar_data.get(\"source\")"),
   "o backend precisa devolver a fonte usada");
-ok(config.includes("\"redemet\": {") && config.includes("\"enabled\": True") &&
-  !config.includes("api_key"),
+ok(config.includes("\"redemet\": {") &&
+  /"redemet":\s*\{[^}]*"enabled": True[^}]*\}/.test(config) &&
+  !/"redemet":\s*\{[^}]*api_key/.test(config),
   "o config padrão não pode conter chave de API");
 ok(gitignore.includes("/config.local.json"),
   "config.local.json precisa ser ignorado pelo Git");

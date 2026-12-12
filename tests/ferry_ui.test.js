@@ -146,7 +146,7 @@ ok(app.includes('ifrRule: val("ferry-ifr-rule") || "auto"') &&
   "salvar/carregar escala precisa preservar a regra IFR escolhida");
 ok(app.includes("function vfrReserveMinutesFor(") &&
    app.includes('return dayNight === "diurno" ? 30 : 45;') &&
-   app.includes("A regra IFR de combustível não é aplicada"),
+   app.includes("a regra IFR não é aplicada"),
   "o plano VFR manual usa 30/45 min VFR e não recebe os mínimos IFR");
 
 ok(html.includes('id="ferry-print"') && html.includes("Imprimir planejamento") &&
@@ -163,7 +163,7 @@ ok(app.includes("function ferryRouteSvg(") &&
 ok(app.includes("<th>Acumulado</th><th>ETE</th><th>Uso do range</th>") &&
    app.includes("Escalas · primeiro ao último aeroporto"),
   "o PDF do traslado precisa descrever cada perna com distância, ETE e uso do range");
-ok(app.includes("Regra IFR de combustível</h2>") &&
+ok(app.includes("Regra de combustível</h2>") &&
    app.includes("cell(\"Origem da escolha\"") && app.includes("cell(\"Reserva final\""),
   "o PDF do traslado precisa registrar a regra oficial e sua origem");
 ok(app.includes(".ferry-map{display:block;width:100%;height:auto") &&
@@ -202,8 +202,8 @@ ok(app.includes('via: val("ferry-via")') &&
    app.includes('"ferry-avoid", "ferry-via"'),
   "salvar/carregar/limpar escala precisa preservar a escala preferida");
 
-ok(html.includes("?v=20261125painel30") && html.includes("&amp;fuel30") &&
-   app.includes('build: "painel30"'),
+ok(html.includes("?v=20261212cartas1") && html.includes("&amp;fuel30") &&
+   app.includes('build: "cartas1"'),
   "cache bust/build não foi atualizado");
 
 console.log(`${checks} checks OK`);

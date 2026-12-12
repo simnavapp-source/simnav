@@ -17,6 +17,10 @@
     // segurança para nunca deixar a tela presa se o vídeo falhar.
     (function () {
       var root = document.documentElement;
+      // O launcher já tocou a vinheta na janela inicial; neste caso o vídeo
+      // interno não pode tocar de novo nem baixar o arquivo outra vez.
+      window.__SIMNAV_INTRO_PLAYED__ =
+        /(?:[?&])intro=played(?:&|$)/.test(location.search);
       root.classList.add("intro-running");
       // A rede de segurança só começa depois que o documento terminou de ser
       // lido; assim uma conexão lenta não revela o app antes da hora.
@@ -27,7 +31,7 @@
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261125painel30&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;cfgfold1&amp;supporttile1&amp;savebtn1&amp;fdrgrid1&amp;fdrbig1&amp;supportbig1&amp;fdrplay1&amp;intro2&amp;updatecard1&amp;globe3&amp;linkchip1&amp;oceanic1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;proamag1&amp;cfgcompact5&amp;fab1&amp;misc2&amp;planfuel1&amp;avatar4&amp;logo3&amp;basemap2&amp;windfix1&amp;glossdeep1&amp;avatarzoom3&amp;todpass1">
+  <link rel="stylesheet" href="style.css?v=20261212cartas1&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap7&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;cfgfold1&amp;supporttile1&amp;savebtn1&amp;fdrgrid1&amp;fdrbig1&amp;supportbig1&amp;fdrplay1&amp;intro2&amp;updatecard1&amp;globe3&amp;linkchip1&amp;oceanic1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;proamag1&amp;cfgcompact5&amp;fab1&amp;misc2&amp;planfuel1&amp;avatar4&amp;logo3&amp;basemap2&amp;windfix1&amp;glossdeep1&amp;avatarzoom3&amp;todpass1&amp;form1">
   <link rel="icon" href="data:,">
 <link rel="stylesheet" href="support.css?v=20261208e">
 <link rel="stylesheet" href="help.css?v=20261208e">
@@ -36,7 +40,52 @@
 
   <div class="intro-overlay" id="intro-overlay" aria-label="Introdução do SimNav">
     <video class="intro-video" id="intro-video" src="assets/intro/intro.mp4" autoplay playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
-    <button class="intro-sound" id="intro-sound" type="button" hidden>Ativar som</button>
+  </div>
+  <script>
+    (function () {
+      if (!window.__SIMNAV_INTRO_PLAYED__) return;
+      var video = document.getElementById("intro-video");
+      if (!video) return;
+      video.removeAttribute("autoplay");
+      try { video.pause(); } catch (e) {}
+      video.removeAttribute("src");
+      try { video.load(); } catch (e) {}
+    })();
+  </script>
+
+  <div class="terms-overlay hidden" id="terms-overlay" role="dialog" aria-modal="true" aria-labelledby="terms-title">
+    <div class="terms-card">
+      <div class="terms-head">
+        <span class="terms-badge">SIMNAV &middot; ALFA</span>
+        <h2 class="terms-title" id="terms-title">Termos e condições de uso</h2>
+        <p class="terms-lead">Leia com atenção antes de usar. Ao clicar em <b>Li e aceito os termos</b>, você concorda com as condições abaixo.</p>
+      </div>
+      <div class="terms-body" tabindex="0">
+        <h3>1. Sobre o SimNav</h3>
+        <p>O SimNav é uma ferramenta de planejamento e acompanhamento de voo para uso em simuladores (X-Plane, Microsoft Flight Simulator e compatíveis). Esta é uma versão <b>alfa</b>: pode conter erros, mudanças e indisponibilidades. Use como apoio, nunca como fonte única para um voo real.</p>
+
+        <h3>2. Dados de navegação (navdata)</h3>
+        <p>O SimNav <b>não vende, não distribui e não redistribui</b> bases de dados de navegação aeronáutica (navdata), cartas, procedimentos ou qualquer material de terceiros. Todo o conteúdo de navegação é de propriedade dos seus fornecedores.</p>
+        <p>É responsabilidade do usuário <b>manter uma assinatura válida</b> do provedor de navdata que utiliza (por exemplo, Navigraph) e respeitar os termos desse fornecedor.</p>
+        <p>O SimNav apenas <b>lê os dados já instalados na sua máquina</b>: se você tiver um simulador instalado e atualizado, ele identifica e usa automaticamente os arquivos de navegação locais; alternativamente, você pode importar manualmente um pacote pela tela de Configurações.</p>
+
+        <h3>3. Licença de uso</h3>
+        <p>O uso do SimNav depende de uma licença válida. O período de teste (trial) é de 30 dias a partir da ativação. Cada licença vale para o número de dispositivos indicado no seu plano (atualmente até 2 dispositivos). A licença é pessoal, não pode ser revendida e pode ser revogada em caso de uso indevido.</p>
+
+        <h3>4. Dados do piloto e privacidade</h3>
+        <p>Seus planos de voo, configurações e histórico ficam armazenados <b>no seu computador</b>. A ativação envia apenas os dados necessários para validar a licença (identificador da instalação, data e status). Não vendemos nem compartilhamos seus dados.</p>
+
+        <h3>5. Limitação de responsabilidade</h3>
+        <p>O SimNav é fornecido &ldquo;como está&rdquo;, sem garantias de exatidão, disponibilidade ou adequação a um propósito específico. O uso das informações geradas é de inteira responsabilidade do usuário. Não use o SimNav para navegação real.</p>
+
+        <h3>6. Atualizações e suporte</h3>
+        <p>Esta versão alfa é distribuída para testes. Atualizações podem ser instaladas pelo próprio aplicativo. Relatos de erros e sugestões podem ser enviados pelos canais oficiais de suporte do SimNav.</p>
+      </div>
+      <div class="terms-actions">
+        <span class="terms-version">Versão dos termos 1.0</span>
+        <button class="btn primary" id="terms-accept" type="button">Li e aceito os termos</button>
+      </div>
+    </div>
   </div>
 
   <aside class="rail" aria-label="Navegação">
@@ -226,7 +275,7 @@
         </button>
         <button id="map-hud-btn" class="chip" type="button" aria-pressed="false" title="Mostrar fita de telemetria" aria-label="Mostrar fita de telemetria">HUD</button>
       </div>
-      <div id="map-wind" class="map-wind" data-position="top-center" role="status" aria-label="Vento">
+      <div id="map-wind" class="map-wind" data-position="top-center" data-symbol="off" role="status" aria-label="Vento">
         <div class="map-wind__inner">
           <img class="map-wind__symbol" src="assets/icons/icone-vento.svg" alt="">
           <span class="map-wind__arrow" id="map-wind-arrow" data-wind-arrow><img src="assets/icons/icone-seta.svg" alt=""></span>
@@ -478,7 +527,7 @@
           <div class="conv-inputs">
             <label class="conv-field conv-field--value">
               <span>Valor</span>
-              <input id="conv-value" type="text" inputmode="decimal" autocomplete="off" value="10" placeholder="0">
+              <input id="conv-value" type="text" inputmode="decimal" autocomplete="off" placeholder="0">
             </label>
             <label class="conv-field conv-field--unit">
               <span>Unidade</span>
@@ -587,21 +636,21 @@
                       <section class="plan-section">
                         <div class="plan-section__title">Regras de voo + aeronave</div>
                         <div class="row">
-                          <div style="flex:1;min-width:120px;">
+                          <div style="flex:0 0 118px;min-width:104px;">
                             <label class="lbl" for="route-rules">Regras de voo</label>
                             <select id="route-rules" class="plan-field">
                               <option value="IFR" selected>IFR</option>
                               <option value="VFR">VFR</option>
                             </select>
                           </div>
-                          <div style="flex:1;min-width:120px;">
+                          <div style="flex:1;min-width:160px;max-width:360px;">
                             <label class="lbl" for="route-profile">Aeronave (perfil)</label>
                             <select id="route-profile" class="plan-field"></select>
                           </div>
                         </div>
                         <div class="row" style="margin-top:8px;">
-                          <div style="flex:1;min-width:150px;">
-                            <label class="lbl" for="route-ifr-rule">Regra IFR de combustível</label>
+                          <div style="flex:0 0 226px;min-width:176px;">
+                            <label class="lbl" for="route-ifr-rule">Regra de combustível</label>
                             <select id="route-ifr-rule" class="plan-field">
                               <option value="auto" selected>Automática (origem/destino)</option>
                               <option value="anac">ANAC / ICAO — Brasil</option>
@@ -609,8 +658,8 @@
                               <option value="easa">EASA / ICAO — Europa</option>
                             </select>
                           </div>
-                          <div style="flex:1;min-width:130px;">
-                            <label class="lbl" for="route-ifr-engine">Motor (para a EASA)</label>
+                          <div style="flex:0 0 150px;min-width:132px;">
+                            <label class="lbl" for="route-ifr-engine">Motor (EASA)</label>
                             <select id="route-ifr-engine" class="plan-field">
                               <option value="auto" selected>Automático</option>
                               <option value="pistao">Pistão — 45 min</option>
@@ -618,13 +667,13 @@
                             </select>
                           </div>
                         </div>
-                        <div id="route-ifr-rule-hint" class="summary" style="margin-top:8px;" aria-live="polite"></div>
+                        <div id="route-ifr-rule-hint" class="summary plan-rule-hint" style="margin-top:8px;" aria-live="polite"></div>
                       </section>
 
                       <section class="plan-section">
                         <div class="plan-section__title">Origem, destino e alternativa</div>
                         <div class="summary" style="margin:-4px 0 8px;">Clique com o botão direito em um aeroporto no mapa para defini-lo como origem, destino ou alternativa.</div>
-                        <div class="ap-field">
+                        <div class="ap-field ap-field--endpoint">
                           <div class="ap-row">
                             <label class="lbl" for="route-orig">Origem</label>
                           </div>
@@ -632,7 +681,7 @@
                           <div id="route-orig-list" class="ap-list hidden" role="listbox" aria-label="Sugestões de origem"></div>
                           <div id="route-orig-name" class="ap-state">Digite ao menos 2 caracteres para buscar.</div>
                         </div>
-                        <div class="ap-field">
+                        <div class="ap-field ap-field--endpoint">
                           <div class="ap-row">
                             <label class="lbl" for="route-dest">Destino</label>
                           </div>
@@ -640,7 +689,7 @@
                           <div id="route-dest-list" class="ap-list hidden" role="listbox" aria-label="Sugestões de destino"></div>
                           <div id="route-dest-name" class="ap-state">Digite ao menos 2 caracteres para buscar.</div>
                         </div>
-                        <div class="ap-field">
+                        <div class="ap-field ap-field--endpoint">
                           <div class="ap-row">
                             <label class="lbl" for="route-alt">Alternativa (opcional)</label>
                             <div class="ap-row__actions">
@@ -815,6 +864,15 @@
                       <section class="plan-section plan-section--secondary">
                         <div class="plan-section__title">Rota (opcional, sincronizada com o editor)</div>
                         <textarea id="route-input" class="plan-field" rows="3" placeholder="Fixos, aerovias, DCT, SID/STAR ou coordenadas ICAO — opcional"></textarea>
+                        <div class="row" style="margin-top:8px;align-items:flex-end;">
+                          <div style="flex:1;min-width:160px;">
+                            <label class="lbl" for="route-user-point-select">Inserir ponto salvo na rota</label>
+                            <select id="route-user-point-select" class="plan-field"></select>
+                          </div>
+                          <div style="flex:0 0 auto;">
+                            <button id="route-user-point-add" class="plan-secondary" type="button">Inserir</button>
+                          </div>
+                        </div>
                       </section>
                       <div id="route-terrain-hint" class="terrain-hint">Estimativa para simulação. Não substitui MORA/MEA oficiais.</div>
                       <div class="row plan-route-actions" style="margin-top:10px;">
@@ -911,7 +969,7 @@
                           </div>
                           <div class="row" style="margin-top:8px;">
                             <div style="flex:1;min-width:150px;">
-                              <label class="lbl" for="ferry-ifr-rule">Regra IFR de combustível (traslado)</label>
+                              <label class="lbl" for="ferry-ifr-rule">Regra de combustível (traslado)</label>
                               <select id="ferry-ifr-rule" class="plan-field">
                                 <option value="auto" selected>Automática (origem/destino)</option>
                                 <option value="anac">ANAC / ICAO — Brasil</option>
@@ -1284,10 +1342,38 @@
           <p class="cfg-help">Mostra o nome das seções ao lado dos ícones no menu lateral.</p>
         </section>
 
+                        <section class="cfg-card" id="cfg-card-account">
+          <h2 class="cfg-card__title">Conta e licença</h2>
+          <div class="cfg-license-state">
+            <span class="cfg-license-badge is-locked" id="cfg-license-badge">Não ativada</span>
+            <p class="cfg-help" id="cfg-license-message">Ative sua licença trial para usar o SimNav.</p>
+          </div>
+          <div class="cfg-license-meta">
+            <div class="cfg-license-meta__row"><span class="muted">Plano</span><b id="cfg-license-plan">—</b></div>
+            <div class="cfg-license-meta__row"><span class="muted">Expira em</span><b id="cfg-license-expires">—</b></div>
+            <div class="cfg-license-meta__row"><span class="muted">Dias restantes</span><b id="cfg-license-days">—</b></div>
+          </div>
+          <label class="cfg-field" for="cfg-license-machine">ID desta instalação (envie este código para receber a chave)</label>
+          <div class="cfg-row cfg-license-machine-row">
+            <input id="cfg-license-machine" type="text" readonly spellcheck="false">
+            <button id="cfg-license-copy" class="btn small" type="button">Copiar ID</button>
+          </div>
+          <div id="cfg-license-entry">
+            <label class="cfg-field" for="cfg-license-key">Chave de licença</label>
+            <textarea id="cfg-license-key" class="cfg-license-key" rows="3" autocomplete="off" spellcheck="false" placeholder="Cole aqui a chave recebida"></textarea>
+          </div>
+          <div class="cfg-row">
+            <button id="cfg-license-activate" class="btn primary small" type="button">Ativar licença</button>
+            <button id="cfg-license-replace" class="btn small hidden" type="button">Trocar licença</button>
+            <button id="cfg-license-refresh" class="btn small" type="button">Atualizar status</button>
+          </div>
+          <p class="cfg-help" id="cfg-license-feedback">A ativação precisa de internet. Cada licença vale para até 2 dispositivos (conforme o plano).</p>
+        </section>
+
         <section class="cfg-card" id="cfg-card-updates">
           <h2 class="cfg-card__title">Atualizações</h2>
           <div class="cfg-update-row">
-            <span class="cfg-update-version">Versão <b id="cfg-app-version">—</b></span>
+            <span class="cfg-update-version">Versão <b id="cfg-app-version">?</b></span>
             <button id="cfg-update-check" class="btn small" type="button">Verificar atualizações</button>
           </div>
           <p class="cfg-help" id="cfg-update-status">Verifica, baixa e instala a versão nova; o SimNav reinicia sozinho.</p>
@@ -1466,12 +1552,14 @@
                     <svg class="cfg-fold__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
                   </summary>
                   <div class="cfg-fold__body">
+                    <label class="cfg-switch" for="wind-show-symbol"><input type="checkbox" id="wind-show-symbol"> Mostrar simbologia do vento</label>
+                    <div class="wind-offset-hint">Desligada, o mapa mostra apenas a seta de origem e o rótulo com direção e velocidade.</div>
                     <div class="aircraft-size-row">
                       <label class="cfg-field" for="wind-size">Tamanho geral</label>
                       <input id="wind-size" type="range" min="40" max="100" step="5" value="70">
                       <output id="wind-size-value" for="wind-size">70%</output>
                     </div>
-                    <div class="aircraft-size-row">
+                    <div class="aircraft-size-row" id="wind-symbol-size-row">
                       <label class="cfg-field" for="wind-symbol-size">Símbolo do vento</label>
                       <input id="wind-symbol-size" type="range" min="50" max="150" step="5" value="80">
                       <output id="wind-symbol-size-value" for="wind-symbol-size">80%</output>
@@ -1743,9 +1831,9 @@
   <script src="vendor/maplibre-gl.js?v=20261119a"></script>
   <script src="vendor/pdf.min.js"></script>
   <script src="route-style.js?v=20261122route1"></script>
-  <script src="corridor_vectors.js?v=20261125painel30&amp;reh1&amp;nacional1&amp;gates1"></script>
-  <script src="chart_tiles/manifest.js?v=20261125tiles17"></script>
-  <script src="app.js?v=20261125painel30&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap6&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;redes1&amp;icones5&amp;simspeed10x&amp;saveinstant1&amp;support2&amp;fdrclean1&amp;fdrplay1&amp;intro2&amp;updates1&amp;antimerid1&amp;gates1&amp;altfit1&amp;followdate1&amp;chartcov1&amp;globe3&amp;etops1&amp;etops2&amp;etops3&amp;oceanic1&amp;sidchip1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;classgap1&amp;proamag1&amp;cfgcompact1&amp;jatos2&amp;painelpadrao2&amp;misc2&amp;planfuel1&amp;avatar4&amp;logo6&amp;diag1&amp;windfix1&amp;glossdeep1&amp;basemap2&amp;toolbarlock1&amp;windfix2&amp;todpass1&amp;surface1&amp;giria3&amp;ai1"></script>
+  <script src="corridor_vectors.js?v=20261212cartas1&amp;reh1&amp;nacional1&amp;gates1"></script>
+  <script src="chart_tiles/manifest.js?v=20261212webp2"></script>
+  <script src="app.js?v=20261212cartas1&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap7&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;redes1&amp;icones5&amp;simspeed10x&amp;saveinstant1&amp;support2&amp;fdrclean1&amp;fdrplay1&amp;intro2&amp;updates1&amp;antimerid1&amp;gates1&amp;altfit1&amp;followdate1&amp;chartcov1&amp;globe3&amp;etops1&amp;etops2&amp;etops3&amp;oceanic1&amp;sidchip1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;classgap1&amp;proamag1&amp;cfgcompact1&amp;jatos2&amp;painelpadrao2&amp;misc2&amp;planfuel1&amp;avatar4&amp;logo6&amp;diag1&amp;windfix1&amp;glossdeep1&amp;basemap2&amp;toolbarlock1&amp;windfix2&amp;todpass1&amp;surface1&amp;giria3&amp;ai1&amp;form1&amp;sbi1&amp;ctx1"></script>
 <script src="support.js?v=20261209d"></script>
 <script src="help.js?v=20261209e"></script>
 <script src="avatar-zoom.js?v=20261209d"></script>
