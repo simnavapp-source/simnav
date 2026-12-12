@@ -189,6 +189,68 @@ def resolve_asset(
     }
 
 
+def resolve_incremental(
+    payload: Dict[str, Any],
+    current: Optional[str] = None,
+    platform: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Resolve o pacote delta para a versão instalada, se o manifesto tiver um.
+
+    O bloco ``incremental`` fica dentro da plataforma e é indexado pela versão
+    de origem (a versão que o usuário está executando)::
+
+        "incremental": {
+          "0.1.29": {
+            "url": "https://.../SimNav-0.1.30-from-0.1.29.zip",
+            "sha256": "...",
+            "size": 123456,
+            "format": "zip",
+            "delete": ["simnav/static/arquivo-antigo.js"]
+          }
+        }
+
+    Também aceita uma lista de objetos com ``from``. Devolve ``{}`` quando não
+    há delta aplicável, para o updater cair no pacote completo.
+    """
+    asset = {}
+    if platform:
+        asset = _asset_for(payload, platform)
+    if not asset:
+        for key in platform_keys():
+            asset = _asset_for(payload, key)
+            if asset:
+                break
+    incremental = asset.get("incremental") if isinstance(asset, dict) else None
+    if not isinstance(incremental, dict):
+        return {}
+    current = str(current or __version__)
+    entry = incremental.get(current)
+    if not isinstance(entry, dict):
+        entry = {}
+        for item in incremental.values():
+            if isinstance(item, dict) and str(item.get("from") or "") == current:
+                entry = item
+                break
+    if not entry:
+        return {}
+    package = entry.get("package") if isinstance(entry.get("package"), dict) else entry
+    default_mode = "frozen" if is_frozen() else "python"
+    default_entry = "SimNavApp.exe" if is_frozen() else "run.py"
+    delete = package.get("delete") or entry.get("delete") or []
+    if not isinstance(delete, list):
+        delete = []
+    return {
+        "from": current,
+        "url": package.get("url") or entry.get("url"),
+        "sha256": package.get("sha256") or entry.get("sha256"),
+        "size": package.get("size") or entry.get("size"),
+        "format": str(package.get("format") or "zip").lower(),
+        "mode": str(package.get("mode") or default_mode),
+        "entry": str(package.get("entry") or default_entry),
+        "delete": [str(item) for item in delete if isinstance(item, str)],
+    }
+
+
 def signature_payload(payload: Dict[str, Any]) -> bytes:
     """JSON canônico assinado: sem o campo ``signature``, chaves ordenadas."""
     body = {key: value for key, value in payload.items() if key != "signature"}
@@ -254,6 +316,9 @@ def check_update(
         "mode": "frozen" if is_frozen() else "python",
         "entry": "SimNavApp.exe" if is_frozen() else "run.py",
         "format": "zip",
+        "incremental": {},
+        "incremental_size": None,
+        "download_kind": "full",
         "schema": None,
         "channel": None,
         "min_version": None,
@@ -291,6 +356,11 @@ def check_update(
         }
     )
     min_version = str(payload.get("min_version") or "").strip()
+    incremental = resolve_incremental(payload, current, result["platform"])
+    if incremental:
+        result["incremental"] = incremental
+        result["incremental_size"] = incremental.get("size")
+        result["download_kind"] = "incremental"
     if result["update_available"] and min_version and is_newer(min_version, current):
         result["update_available"] = False
         result["error"] = (
@@ -308,6 +378,7 @@ __all__ = [
     "platform_key",
     "platform_keys",
     "resolve_asset",
+    "resolve_incremental",
     "sha256_bytes",
     "signature_payload",
     "verify_signature",

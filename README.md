@@ -76,6 +76,11 @@ Quando `updates.manifest_url` aponta para um `latest.json`, o cartão
 a versão em `app/versions` e o launcher reinicia na versão nova. Se a versão
 nova não subir, ele volta automaticamente para a anterior.
 
+A partir da 0.1.30, o manifesto pode trazer um pacote **incremental** por
+versão de origem. Nesse caso o app baixa apenas os arquivos alterados e
+reaproveita as cartas já instaladas por hardlink; se o delta não existir ou
+falhar, ele usa o pacote completo.
+
 Para testar o fluxo sem publicar uma release, aponte `manifest_url` para um
 servidor local e use `updates.allow_http: true` apenas em ambiente de teste.
 
@@ -90,6 +95,14 @@ python tools\make_update_key.py --out build\keys   # primeira vez
 python build\build_app.py --private-key build\keys\private.b64
 python build\build_launcher.py
 python build\build_release.py --version 0.1.0 --base-url https://... --installer
+```
+
+Para gerar também o pacote incremental, informe a versão anterior e a pasta
+dela:
+
+```powershell
+python build\build_release.py --version 0.1.30 --base-url https://... `
+  --delta-from 0.1.29 --delta-dir "E:\SimNav\app\versions\0.1.29" --installer
 ```
 
 Sem `--private-key`, o build sai sem chave pública e recusa atualizações

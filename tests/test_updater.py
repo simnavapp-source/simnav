@@ -133,6 +133,29 @@ def test_check_update_blocks_below_min_version(tmp_path):
     assert "5.0.0" in info["error"]
 
 
+def test_check_update_exposes_incremental_for_current_version(tmp_path):
+    package, sha, size = _make_package(tmp_path, "9.9.9")
+    manifest = _manifest("9.9.9", package.as_uri(), sha, size)
+    platform = updates.platform_keys()[0]
+    manifest["platforms"][platform]["incremental"] = {
+        __version__: {
+            "from": __version__,
+            "url": "https://example.com/delta.zip",
+            "sha256": "a" * 64,
+            "size": 1234,
+            "format": "zip",
+            "delete": ["simnav/static/antigo.js"],
+        }
+    }
+    path = tmp_path / "latest.json"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    info = updates.check_update({"updates": {"manifest_url": path.as_uri()}}, force=True)
+    assert info["download_kind"] == "incremental"
+    assert info["incremental_size"] == 1234
+    assert info["incremental"]["delete"] == ["simnav/static/antigo.js"]
+    assert info["incremental"]["from"] == __version__
+
+
 def test_extract_rejects_path_traversal(tmp_path):
     package = tmp_path / "evil.zip"
     with zipfile.ZipFile(package, "w") as archive:
@@ -291,3 +314,79 @@ def test_local_server_package_download(tmp_path):
         )
     assert result["size"] == size
     assert result["sha256"] == sha
+
+
+def test_incremental_update_reuses_base_and_applies_delta(monkeypatch, tmp_path):
+    code, _ = _profile(monkeypatch, tmp_path)
+    base_version = __version__
+    base_dir = code / "app" / "versions" / base_version
+    (base_dir / "simnav").mkdir(parents=True)
+    (base_dir / "simnav" / "__init__.py").write_text(
+        f'__version__ = "{base_version}"\n', encoding="utf-8"
+    )
+    (base_dir / "run.py").write_text("print('old')\n", encoding="utf-8")
+    (base_dir / "remover.py").write_text("antigo\n", encoding="utf-8")
+    (base_dir / "big.bin").write_bytes(b"cartas" * 200_000)
+    updater.write_current(base_version, None, code)
+
+    full, full_sha, full_size = _make_package(tmp_path, "9.9.9", name="full.zip")
+    delta_src = tmp_path / "delta-src"
+    (delta_src / "simnav").mkdir(parents=True)
+    (delta_src / "simnav" / "__init__.py").write_text(
+        '__version__ = "9.9.9"\n', encoding="utf-8"
+    )
+    (delta_src / "run.py").write_text("print('novo')\n", encoding="utf-8")
+    (delta_src / "version.json").write_text(
+        json.dumps({"version": "9.9.9"}), encoding="utf-8"
+    )
+    delta = tmp_path / "delta.zip"
+    with zipfile.ZipFile(delta, "w", zipfile.ZIP_DEFLATED) as archive:
+        for file in delta_src.rglob("*"):
+            if file.is_file():
+                archive.write(file, file.relative_to(delta_src).as_posix())
+    delta_sha = hashlib.sha256(delta.read_bytes()).hexdigest()
+    delta_size = delta.stat().st_size
+
+    restarts = []
+    with _Server(tmp_path) as server:
+        manifest = _manifest("9.9.9", server + "/full.zip", full_sha, full_size)
+        manifest["platforms"][updates.platform_keys()[0]]["incremental"] = {
+            base_version: {
+                "from": base_version,
+                "url": server + "/" + delta.name,
+                "sha256": delta_sha,
+                "size": delta_size,
+                "format": "zip",
+                "mode": "python",
+                "entry": "run.py",
+                "delete": ["remover.py"],
+            }
+        }
+        # A URL do pacote completo aponta para um arquivo inexistente: se o
+        # updater tentar baixar 9.9.9 inteiro, o teste falha em vez de passar.
+        (tmp_path / "latest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        manager = updater.UpdateManager(
+            _config(server), restart_cb=lambda: restarts.append(True)
+        )
+        manager.start()
+        status = _wait_for(
+            lambda: manager.status()
+            if manager.status()["phase"] in ("restarting", "ready", "error")
+            else None
+        )
+
+    assert status["phase"] == "restarting", status
+    assert status["kind"] == "incremental", status
+    pending = updater.read_json(updater.pending_path())
+    assert pending["kind"] == "incremental"
+    assert pending["base"] == base_version
+
+    result = updater.apply_pending()
+    assert result["applied"] is True
+    target = code / "app" / "versions" / "9.9.9"
+    assert (target / "run.py").read_text(encoding="utf-8") == "print('novo')\n"
+    assert (target / "big.bin").read_bytes() == b"cartas" * 200_000
+    assert not (target / "remover.py").exists()
+    assert (target / "version.json").is_file()
+    assert updater.read_current(code)["version"] == "9.9.9"
+

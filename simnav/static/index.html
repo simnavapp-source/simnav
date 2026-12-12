@@ -31,7 +31,7 @@
   </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css?v=20261119a">
-  <link rel="stylesheet" href="style.css?v=20261212cartas1&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap7&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;cfgfold1&amp;supporttile1&amp;savebtn1&amp;fdrgrid1&amp;fdrbig1&amp;supportbig1&amp;fdrplay1&amp;intro2&amp;updatecard1&amp;globe3&amp;linkchip1&amp;oceanic1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;proamag1&amp;cfgcompact5&amp;fab1&amp;misc2&amp;planfuel1&amp;avatar4&amp;logo3&amp;basemap2&amp;windfix1&amp;glossdeep1&amp;avatarzoom3&amp;todpass1&amp;form1">
+  <link rel="stylesheet" href="style.css?v=20261212cartas1&amp;wxgif3&amp;onewin2&amp;cand8&amp;cartas7&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;fuel32&amp;measure1&amp;simdetect1&amp;windmap7&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;cfgfold1&amp;supporttile1&amp;savebtn1&amp;fdrgrid1&amp;fdrbig1&amp;supportbig1&amp;fdrplay1&amp;intro2&amp;updatecard1&amp;globe3&amp;linkchip1&amp;oceanic1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;proamag1&amp;cfgcompact5&amp;fab1&amp;misc2&amp;planfuel1&amp;avatar4&amp;logo3&amp;basemap2&amp;windfix1&amp;glossdeep1&amp;avatarzoom3&amp;todpass1&amp;form1&amp;sobre1&amp;maptool6">
   <link rel="icon" href="data:,">
 <link rel="stylesheet" href="support.css?v=20261208e">
 <link rel="stylesheet" href="help.css?v=20261208e">
@@ -491,7 +491,85 @@
               <span class="misc-tile__desc">Termos técnicos, siglas, códigos e abreviações da aviação, com busca rápida.</span>
             </span>
           </button>
+
+          <button type="button" class="misc-tile" onclick="navigate('#/sobre')" aria-label="Abrir Sobre o SimNav">
+            <span class="misc-tile__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="M12 11v5.5M12 7.6h.01"/></svg></span>
+            <span class="misc-tile__body">
+              <span class="misc-tile__eyebrow">Aplicativo</span>
+              <span class="misc-tile__title">Sobre o SimNav</span>
+              <span class="misc-tile__desc">O que é o SimNav, de onde vem, o que já faz, licença e avisos de uso.</span>
+            </span>
+          </button>
         </nav>
+      </div>
+    </section>
+
+    <section id="view-sobre" class="view">
+      <button class="back-btn" data-route="#/miscelaneos" onclick="navigate('#/miscelaneos')"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg> Miscelâneos</button>
+      <div class="tools-page">
+        <header class="tools-head">
+          <div>
+            <span class="about-eyebrow">SIMNAV &middot; ALFA</span>
+            <h1>Sobre o SimNav</h1>
+            <p>Planejamento, navegação e acompanhamento de voo para simuladores.</p>
+          </div>
+          <span class="about-version-pill">v<span id="about-version">&hellip;</span></span>
+        </header>
+
+        <section class="about-hero" aria-labelledby="about-claim">
+          <p class="about-claim" id="about-claim">De <b>Piloto</b> para <b>Piloto</b></p>
+          <p class="about-lead">O SimNav nasceu da rotina de quem voa. Reúne planejamento de rota, cartas, mapa móvel, clima, telemetria e OFP em um só lugar, para quem quer voar em simulador com a mesma lógica da aviação real.</p>
+        </section>
+
+        <div class="about-grid">
+          <section class="about-card">
+            <h2>O que é o SimNav</h2>
+            <p>Aplicativo de planejamento e acompanhamento de voo para simuladores. Roda no Windows e também pode ser aberto no navegador de um tablet na mesma rede.</p>
+            <p>É um app que soma ao que já existe no mercado, implementando recursos que faltavam na rotina diária do piloto.</p>
+          </section>
+
+          <section class="about-card">
+            <h2>O que você encontra aqui</h2>
+            <ul>
+              <li>Planejamento, combustível e OFP com regras ANAC, FAA e EASA.</li>
+              <li>Cartas, procedimentos, mapa móvel e clima.</li>
+              <li>Telemetria de MSFS e X-Plane, além do simulador interno.</li>
+              <li>Glossário, conversor, perfis de aeronave e ferramentas de apoio.</li>
+            </ul>
+          </section>
+
+          <section class="about-card">
+            <h2>Versão alfa e evolução</h2>
+            <p>Esta é uma versão <strong>alfa</strong>. Recursos podem mudar de lugar, de nome ou de comportamento, e ainda podem existir erros e indisponibilidades.</p>
+            <p>Sempre haverá atualização e coisa nova chegando. Entre os próximos passos estão o NOTAM em rota, mais fontes de cartas e as melhorias pedidas pela comunidade.</p>
+          </section>
+
+          <section class="about-card">
+            <h2>Comunidade</h2>
+            <p>A comunidade participa diretamente do desenvolvimento: sugestões, relatos e críticas ajudam a definir o que vem depois.</p>
+            <p>Use o <strong>Fale Conosco</strong> dentro do app para enviar sua contribuição.</p>
+          </section>
+
+          <section class="about-card">
+            <h2>Licença</h2>
+            <p>O SimNav <strong>não é gratuito</strong>. Ele é distribuído sob licença, com período de avaliação (trial).</p>
+            <p>Nesta fase alfa, o modelo de licença está sendo testado com os primeiros beta testers. Valores e planos ainda não estão definidos.</p>
+          </section>
+        </div>
+
+        <section class="about-legal" aria-labelledby="about-legal-title">
+          <h2 id="about-legal-title">Dados de navegação e responsabilidade</h2>
+          <p>O SimNav <strong>não vende, não distribui e não redistribui</strong> navdata, cartas, procedimentos ou qualquer material de terceiros. O usuário é responsável por possuir a licença dos dados que utiliza. O app apenas lê a base já instalada na máquina ou importa um pacote fornecido pelo próprio usuário.</p>
+          <p>Hoje o SimNav é destinado a <strong>simulação</strong>. Não use como fonte única ou para navegação real. O SimNav não é afiliado, patrocinado ou endossado pela ANAC, FAA, EASA, Navigraph, Microsoft, Laminar Research ou qualquer fornecedor de dados.</p>
+        </section>
+
+        <div class="about-actions">
+          <button id="about-support" class="btn primary" type="button">Fale conosco</button>
+          <button id="about-terms" class="btn" type="button">Termos e condições</button>
+          <button id="about-updates" class="btn" type="button">Verificar atualizações</button>
+        </div>
+
+        <p class="about-foot">Versão <span id="about-version-foot">&hellip;</span> &middot; <span id="about-platform">plataforma</span> &middot; Feito de Piloto para Piloto, sempre em evolução.</p>
       </div>
     </section>
 
@@ -1373,7 +1451,7 @@
         <section class="cfg-card" id="cfg-card-updates">
           <h2 class="cfg-card__title">Atualizações</h2>
           <div class="cfg-update-row">
-            <span class="cfg-update-version">Versão <b id="cfg-app-version">?</b></span>
+            <span class="cfg-update-version">Versão <b id="cfg-app-version">?</b> &middot; <a class="cfg-about-link" href="#/sobre">Sobre</a></span>
             <button id="cfg-update-check" class="btn small" type="button">Verificar atualizações</button>
           </div>
           <p class="cfg-help" id="cfg-update-status">Verifica, baixa e instala a versão nova; o SimNav reinicia sozinho.</p>
@@ -1833,7 +1911,7 @@
   <script src="route-style.js?v=20261122route1"></script>
   <script src="corridor_vectors.js?v=20261212cartas1&amp;reh1&amp;nacional1&amp;gates1"></script>
   <script src="chart_tiles/manifest.js?v=20261212webp2"></script>
-  <script src="app.js?v=20261212cartas1&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap7&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;redes1&amp;icones5&amp;simspeed10x&amp;saveinstant1&amp;support2&amp;fdrclean1&amp;fdrplay1&amp;intro2&amp;updates1&amp;antimerid1&amp;gates1&amp;altfit1&amp;followdate1&amp;chartcov1&amp;globe3&amp;etops1&amp;etops2&amp;etops3&amp;oceanic1&amp;sidchip1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;classgap1&amp;proamag1&amp;cfgcompact1&amp;jatos2&amp;painelpadrao2&amp;misc2&amp;planfuel1&amp;avatar4&amp;logo6&amp;diag1&amp;windfix1&amp;glossdeep1&amp;basemap2&amp;toolbarlock1&amp;windfix2&amp;todpass1&amp;surface1&amp;giria3&amp;ai1&amp;form1&amp;sbi1&amp;ctx1"></script>
+  <script src="app.js?v=20261212cartas1&amp;tiles17&amp;dir2&amp;wxgif3&amp;heli1&amp;wind1&amp;nodots1&amp;card1&amp;onewin4&amp;cand8&amp;cartas7&amp;arc1&amp;pesq50&amp;ficha14&amp;fuel30&amp;intro1&amp;metar1&amp;metar2&amp;cartas8&amp;icones4&amp;instant1&amp;windy1&amp;hudmulti2&amp;windylayers1&amp;perfilauto1&amp;navbase2&amp;pista3&amp;fuel40&amp;nivel1&amp;simdetect1&amp;windmap7&amp;planrev1&amp;searchres3&amp;trackfix1&amp;redemet2&amp;searchcode3&amp;fdr1&amp;redes1&amp;icones5&amp;simspeed10x&amp;saveinstant1&amp;support2&amp;fdrclean1&amp;fdrplay1&amp;intro2&amp;updates1&amp;antimerid1&amp;gates1&amp;altfit1&amp;followdate1&amp;chartcov1&amp;globe3&amp;etops1&amp;etops2&amp;etops3&amp;oceanic1&amp;sidchip1&amp;maptool5&amp;airspaceclass1&amp;metarfallback1&amp;classgap1&amp;proamag1&amp;cfgcompact1&amp;jatos2&amp;painelpadrao2&amp;misc2&amp;planfuel1&amp;avatar4&amp;logo6&amp;diag1&amp;windfix1&amp;glossdeep1&amp;basemap2&amp;toolbarlock1&amp;windfix2&amp;todpass1&amp;surface1&amp;giria3&amp;ai1&amp;form1&amp;sbi1&amp;ctx1&amp;sobre1"></script>
 <script src="support.js?v=20261209d"></script>
 <script src="help.js?v=20261209e"></script>
 <script src="avatar-zoom.js?v=20261209d"></script>

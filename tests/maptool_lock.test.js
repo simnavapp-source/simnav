@@ -6,6 +6,7 @@ const path = require("path");
 
 const root = path.join(__dirname, "..");
 const app = fs.readFileSync(path.join(root, "simnav", "static", "app.js"), "utf8");
+const css = fs.readFileSync(path.join(root, "simnav", "static", "style.css"), "utf8");
 
 let checks = 0;
 function ok(condition, message) {
@@ -30,5 +31,21 @@ ok(dock.includes('ev.target.closest(".leaflet-container")'),
 ok(dock.includes("host._maptoolPinned = true;") &&
   dock.includes("setMapToolbarOpen(host, true);"),
   "toggle da toolbar não fixa/abre a barra");
+
+const planToolbar = css.slice(
+  css.indexOf(".pm-toolbar {"),
+  css.indexOf(".pm-toolbar > *")
+);
+ok(planToolbar.includes("right: 10px") && planToolbar.includes("left: auto"),
+  "toolbar do plano precisa ficar no mesmo canto (direita) da toolbar do mapa");
+ok(planToolbar.includes("justify-content: flex-end"),
+  "toolbar do plano precisa alinhar os chips à direita, como no mapa principal");
+
+const mapToolbar = css.slice(
+  css.indexOf("#map-layers {"),
+  css.indexOf(".maptool-items")
+);
+ok(mapToolbar.includes("right: 10px"),
+  "toolbar do mapa principal precisa continuar ancorada à direita");
 
 console.log(`maptool_lock: ok (${checks} verificações)`);

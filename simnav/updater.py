@@ -252,6 +252,75 @@ def extract_package(zip_path: Path, destination: Path) -> None:
         raise
 
 
+def _link_tree(source: Path, destination: Path) -> None:
+    """Cria a versão nova reaproveitando os arquivos da anterior por hardlink.
+
+    O pacote de cartas (~1,5 GB) não muda entre versões. Em vez de copiar tudo,
+    o staging aponta para os mesmos arquivos no disco; só o que o delta
+    substituir ganha um arquivo novo. Se o disco não permitir hardlink, copia.
+    """
+    destination.mkdir(parents=True, exist_ok=True)
+    linked = 0
+    copied = 0
+    for item in source.rglob("*"):
+        rel = item.relative_to(source)
+        target = destination / rel
+        if item.is_dir():
+            target.mkdir(parents=True, exist_ok=True)
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.link(item, target)
+            linked += 1
+        except OSError:
+            shutil.copy2(item, target)
+            copied += 1
+    LOG.info("staging por hardlink: %d arquivos reaproveitados, %d copiados", linked, copied)
+
+
+def apply_incremental(
+    base_dir: Path,
+    delta_zip: Path,
+    staging: Path,
+    *,
+    version: str,
+    mode: str,
+    entry: str,
+    delete: Optional[list] = None,
+) -> None:
+    """Monta o staging a partir da versão atual e aplica o delta assinado."""
+    if not base_dir.is_dir():
+        raise UpdateError("versão de origem da atualização incremental não encontrada")
+    if staging.exists():
+        _remove_tree(staging)
+    _link_tree(base_dir, staging)
+    delta_dir = staging.parent / f".delta-{version}-{uuid.uuid4().hex[:8]}"
+    try:
+        extract_package(delta_zip, delta_dir)
+        for item in delta_dir.rglob("*"):
+            if item.is_dir():
+                continue
+            target = staging / item.relative_to(delta_dir)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.is_dir() and not target.is_symlink():
+                _remove_tree(target)
+            elif target.exists() or target.is_symlink():
+                target.unlink()
+            os.replace(item, target)
+        for name in delete or []:
+            target = _member_path(staging, str(name))
+            if target.is_dir() and not target.is_symlink():
+                _remove_tree(target)
+            elif target.exists() or target.is_symlink():
+                target.unlink()
+        validate_package(staging, version, mode, entry)
+    except Exception:
+        _remove_tree(staging)
+        raise
+    finally:
+        _remove_tree(delta_dir)
+
+
 def validate_package(
     root: Path, version: str, mode: str, entry: str
 ) -> Dict[str, Any]:
@@ -487,6 +556,7 @@ class UpdateManager:
             "error": None,
             "pending": pending_path().is_file(),
             "signature_verified": False,
+            "kind": None,
             "can_restart": False,
             "started_at": None,
             "finished_at": None,
@@ -562,50 +632,132 @@ class UpdateManager:
         try:
             payload = updates.fetch_manifest(self.config, force=True)
             verified = verify_manifest(payload, self.config)
-            self._set(
-                phase="downloading",
-                signature_verified=verified,
-                message="Baixando atualização…",
-            )
-
-            url = str(info["download_url"])
-            version = str(info["latest"])
-            package = paths.data_path("updates", _package_name(url, version))
-            expected_size = int(info.get("size") or 0) or None
-
-            def progress(done: int, total: int) -> None:
-                percent = int(done * 100 / total) if total else 0
-                self._set(
-                    phase="downloading",
-                    downloaded=done,
-                    total=total or 0,
-                    progress=percent,
-                    message=f"Baixando atualização… {percent}%",
-                )
-
-            result = download_package(
-                url,
-                package,
-                expected_sha256=str(info.get("sha256") or ""),
-                expected_size=expected_size,
-                progress=progress,
-                cancel=self._cancel,
-                allow_http=bool((self.config.get("updates") or {}).get("allow_http")),
-            )
-            self._set(
-                phase="extracting",
-                progress=100,
-                message="Verificando e extraindo o pacote…",
-            )
-
             version = str(info["latest"])
             mode = str(info.get("mode") or "python")
             entry = str(info.get("entry") or "run.py")
             root = paths.install_root()
             versions_root(root).mkdir(parents=True, exist_ok=True)
-            staging = versions_root(root) / f".staging-{version}-{uuid.uuid4().hex[:8]}"
-            extract_package(Path(result["path"]), staging)
-            validate_package(staging, version, mode, entry)
+            allow_http = bool((self.config.get("updates") or {}).get("allow_http"))
+
+            delta = updates.resolve_incremental(payload, __version__)
+            base_dir = versions_root(root) / __version__
+            use_delta = bool(
+                delta
+                and delta.get("url")
+                and base_dir.is_dir()
+                and str(read_current(root).get("version") or "") == __version__
+                and str(delta.get("format") or "zip").lower() == "zip"
+                and _sha_looks_valid(str(delta.get("sha256") or ""))
+            )
+            staging: Optional[Path] = None
+            result: Optional[Dict[str, Any]] = None
+            used_kind = "full"
+
+            if use_delta:
+                try:
+                    package = paths.data_path(
+                        "updates", _package_name(str(delta["url"]), version)
+                    )
+                    kind_now = "incremental"
+                    self._set(
+                        phase="downloading",
+                        kind=kind_now,
+                        signature_verified=verified,
+                        message="Baixando atualização incremental…",
+                    )
+
+                    def delta_progress(done: int, total: int) -> None:
+                        percent = int(done * 100 / total) if total else 0
+                        self._set(
+                            phase="downloading",
+                            kind=kind_now,
+                            downloaded=done,
+                            total=total or 0,
+                            progress=percent,
+                            message=f"Baixando atualização incremental… {percent}%",
+                        )
+
+                    result = download_package(
+                        str(delta["url"]),
+                        package,
+                        expected_sha256=str(delta.get("sha256") or ""),
+                        expected_size=int(delta.get("size") or 0) or None,
+                        progress=delta_progress,
+                        cancel=self._cancel,
+                        allow_http=allow_http,
+                    )
+                    self._set(
+                        phase="extracting",
+                        progress=100,
+                        message="Aplicando atualização incremental…",
+                    )
+                    staging = versions_root(root) / f".staging-{version}-{uuid.uuid4().hex[:8]}"
+                    apply_incremental(
+                        base_dir,
+                        Path(result["path"]),
+                        staging,
+                        version=version,
+                        mode=mode,
+                        entry=entry,
+                        delete=delta.get("delete") or [],
+                    )
+                    used_kind = "incremental"
+                except UpdateCancelled:
+                    raise
+                except Exception as exc:  # noqa: BLE001 - cai no pacote completo
+                    LOG.warning("Atualização incremental falhou; usando pacote completo: %s", exc)
+                    if staging is not None:
+                        _remove_tree(staging)
+                    staging = None
+                    result = None
+                    use_delta = False
+                    self._set(
+                        phase="downloading",
+                        kind="full",
+                        message="Atualização incremental indisponível; baixando pacote completo…",
+                    )
+
+            if not use_delta:
+                kind_now = "full"
+                url = str(info["download_url"])
+                package = paths.data_path("updates", _package_name(url, version))
+                expected_size = int(info.get("size") or 0) or None
+                self._set(
+                    phase="downloading",
+                    kind=kind_now,
+                    signature_verified=verified,
+                    message="Baixando atualização…",
+                )
+
+                def progress(done: int, total: int) -> None:
+                    percent = int(done * 100 / total) if total else 0
+                    self._set(
+                        phase="downloading",
+                        kind=kind_now,
+                        downloaded=done,
+                        total=total or 0,
+                        progress=percent,
+                        message=f"Baixando atualização… {percent}%",
+                    )
+
+                result = download_package(
+                    url,
+                    package,
+                    expected_sha256=str(info.get("sha256") or ""),
+                    expected_size=expected_size,
+                    progress=progress,
+                    cancel=self._cancel,
+                    allow_http=allow_http,
+                )
+                self._set(
+                    phase="extracting",
+                    progress=100,
+                    message="Verificando e extraindo o pacote…",
+                )
+                staging = versions_root(root) / f".staging-{version}-{uuid.uuid4().hex[:8]}"
+                extract_package(Path(result["path"]), staging)
+                validate_package(staging, version, mode, entry)
+                used_kind = "full"
 
             pending = {
                 "version": version,
@@ -616,6 +768,8 @@ class UpdateManager:
                 "package": str(result["path"]),
                 "sha256": result["sha256"],
                 "size": result["size"],
+                "kind": used_kind,
+                "base": __version__ if used_kind == "incremental" else None,
                 "mode": mode,
                 "entry": entry,
                 "created_at": now_iso(),

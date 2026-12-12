@@ -4,7 +4,7 @@
     "port": 8000
   },
   "updates": {
-    "manifest_url": "",
+    "manifest_url": "https://github.com/simnavapp-source/simnav/releases/latest/download/latest.json",
     "channel": "stable",
     "check_on_start": true,
     "public_key": "",

@@ -10,7 +10,7 @@ mecanismo de atualização automática. A implementação segue esta ordem:
 | --- | --- |
 | Distribuição final | Aplicativo Windows com janela própria (WebView2), sem depender do navegador |
 | Hospedagem | GitHub Releases |
-| Pacote | Zip completo da versão (código + runtime), não delta por arquivo |
+| Pacote | Zip completo ou delta por arquivo (reaproveita a versão instalada) |
 | Integridade | SHA-256 + assinatura Ed25519 do manifesto |
 | Instalação | Por usuário, sem exigir administrador |
 | Dados do usuário | Fora da pasta versionada, preservados em todas as atualizações |
@@ -134,6 +134,43 @@ Regras:
 - Versão comparada numericamente (`0.10.0` > `0.9.0`).
 - `min_version` impede pular uma atualização estrutural.
 
+### Atualização incremental
+
+A primeira instalação continua baixando o pacote completo. Para as versões
+seguintes, o manifesto pode trazer um delta por versão de origem:
+
+```json
+"platforms": {
+  "windows-x64": {
+    "package": { "...": "pacote completo, usado como fallback" },
+    "incremental": {
+      "0.1.29": {
+        "from": "0.1.29",
+        "url": "https://github.com/<org>/<repo>/releases/download/v0.1.30/SimNav-0.1.30-from-0.1.29.zip",
+        "sha256": "<hex>",
+        "size": 45678901,
+        "format": "zip",
+        "mode": "frozen",
+        "entry": "SimNavApp.exe",
+        "delete": ["simnav/static/arquivo-removido.js"]
+      }
+    }
+  }
+}
+```
+
+O updater:
+
+1. só usa o delta quando a versão em execução é exatamente a chave `from`;
+2. baixa o zip pequeno, confere SHA-256 e valida a assinatura do manifesto;
+3. monta a versão nova reaproveitando a pasta atual por **hardlink** (o pacote
+   de cartas de ~1,5 GB não é copiado nem baixado de novo);
+4. sobrescreve os arquivos alterados e remove os listados em `delete`;
+5. valida a versão nova e segue o fluxo normal de ativação/rollback.
+
+Se o delta estiver indisponível, falhar ou a versão de origem não existir, o
+updater cai automaticamente no pacote completo.
+
 No modo de desenvolvimento o manifesto pode trazer `mode: "python"` e
 `entry: "run.py"`; o mesmo updater baixa, valida e instala, mas inicia o backend
 com o Python do sistema.
@@ -145,10 +182,14 @@ com o Python do sistema.
 3. Se houver versão nova, a interface mostra um aviso discreto com versão,
    notas e o botão **Atualizar agora**.
 4. Ao confirmar:
+   - usa o delta da versão atual quando existir; senão baixa o pacote completo;
    - baixa o zip para `updates\` com progresso;
    - confere tamanho e SHA-256;
    - valida a assinatura do manifesto;
-   - extrai para `updates\staging\<versao>` com proteção contra path traversal;
+   - no delta, monta o staging a partir da versão atual por hardlink, aplica
+     as alterações e remove os arquivos listados;
+   - no pacote completo, extrai para `updates\staging\<versao>` com proteção
+     contra path traversal;
    - valida `version.json`, ponto de entrada e arquivos obrigatórios.
 5. O launcher fecha o backend atual.
 6. Ativa a nova versão (rename atômico para `app\versions\<versao>`).
@@ -167,17 +208,28 @@ Workflow disparado por tag `v*`:
 2. gera o build limpo (sem banco, userpoints, config, cache, navdata ou
    gravações do desenvolvedor);
 3. empacota o zip da versão;
-4. calcula SHA-256 e tamanho;
-5. assina o manifesto com a chave Ed25519 do secret;
-6. cria a release e anexa `latest.json` e o zip.
+4. quando configurado, gera o delta comparando com a versão anterior;
+5. calcula SHA-256 e tamanho;
+6. assina o manifesto com a chave Ed25519 do secret;
+7. cria a release e anexa `latest.json` e os zips.
 
 Assets por release:
 
 ```text
 latest.json
-SimNav-<versao>-win64.zip      # pacote usado pelo updater
-SimNav-<versao>-portable.zip   # instalação portátil completa
-SimNav-<versao>-Setup.exe      # instalador Inno Setup
+SimNav-<versao>-win64.zip                    # pacote completo (fallback)
+SimNav-<versao>-from-<origem>.zip            # delta incremental (opcional)
+SimNav-<versao>-portable.zip                 # instalação portátil completa
+SimNav-<versao>-Setup.exe                    # instalador Inno Setup
+```
+
+Para gerar o delta no build local:
+
+```powershell
+python build\build_release.py --version 0.1.30 `
+  --base-url https://github.com/<org>/<repo>/releases/download/v0.1.30 `
+  --delta-from 0.1.29 --delta-dir "E:\SimNav\app\versions\0.1.29" `
+  --private-key build\keys\private.b64
 ```
 
 O caminho `releases/latest/download/latest.json` nunca muda, então o launcher

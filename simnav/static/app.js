@@ -16393,13 +16393,53 @@ async function activateLicense() {
 
 async function loadAppVersion() {
   const el = $("cfg-app-version");
-  if (!el) return;
+  const about = $("about-version");
+  const aboutFoot = $("about-version-foot");
+  const platform = $("about-platform");
   try {
     const info = await api("/api/app/version");
-    el.textContent = info && info.version ? "v" + info.version : "desconhecida";
+    const version = info && info.version ? info.version : "";
+    if (el) el.textContent = version ? "v" + version : "desconhecida";
+    if (about) about.textContent = version || "desconhecida";
+    if (aboutFoot) aboutFoot.textContent = version ? "v" + version : "desconhecida";
+    if (platform) {
+      const p = info && info.platform ? String(info.platform) : "";
+      platform.textContent = p === "windows" ? "Windows 64 bits" : (p || "plataforma desconhecida");
+    }
   } catch (e) {
-    el.textContent = "desconhecida";
+    if (el) el.textContent = "desconhecida";
+    if (about) about.textContent = "desconhecida";
+    if (aboutFoot) aboutFoot.textContent = "desconhecida";
   }
+}
+
+function initAbout() {
+  const root = document.getElementById("view-sobre");
+  if (!root || root.dataset.aboutInit === "1") return;
+  root.dataset.aboutInit = "1";
+  const support = $("about-support");
+  if (support) support.onclick = () => {
+    const btn = document.getElementById("support-open");
+    if (btn) btn.click();
+  };
+  const terms = $("about-terms");
+  if (terms) terms.onclick = () => {
+    const overlay = document.getElementById("terms-overlay");
+    if (!overlay) return;
+    overlay.classList.remove("hidden");
+    const body = overlay.querySelector(".terms-body");
+    if (body) { try { body.focus(); } catch (e) {} }
+  };
+  const updates = $("about-updates");
+  if (updates) updates.onclick = () => {
+    // Reaproveita o fluxo de Configurações → Atualizações.
+    navigate("#/config");
+    setTimeout(() => {
+      try { if (typeof checkAppUpdate === "function") checkAppUpdate(); } catch (e) {}
+      const card = document.getElementById("cfg-card-updates");
+      if (card) { try { card.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {} }
+    }, 160);
+  };
 }
 
 function setUpdateStatus(text, kind) {
@@ -16408,6 +16448,13 @@ function setUpdateStatus(text, kind) {
   st.textContent = text;
   st.classList.remove("is-new", "is-error");
   if (kind) st.classList.add("is-" + kind);
+}
+
+function updateSizeLabel(bytes) {
+  const value = Number(bytes) || 0;
+  if (value <= 0) return "";
+  if (value >= 1024 ** 3) return (value / 1024 ** 3).toFixed(2) + " GB";
+  return (value / 1024 ** 2).toFixed(1) + " MB";
 }
 
 function renderUpdateRelease(info) {
@@ -16425,6 +16472,16 @@ function renderUpdateRelease(info) {
     notes.className = "cfg-update-release__notes";
     notes.textContent = info.notes;
     box.appendChild(notes);
+  }
+  const incremental = info.download_kind === "incremental" && info.incremental_size;
+  const sizeLabel = updateSizeLabel(incremental ? info.incremental_size : info.size);
+  if (sizeLabel) {
+    const size = document.createElement("p");
+    size.className = "cfg-update-release__notes";
+    size.textContent = incremental
+      ? `Atualização incremental: ${sizeLabel}. Reaproveita as cartas e os arquivos que já estão instalados.`
+      : `Pacote completo: ${sizeLabel}.`;
+    box.appendChild(size);
   }
   if (info.download_url) {
     const actions = document.createElement("div");
@@ -16701,6 +16758,7 @@ const ROUTE_MAP = {
   "#/dados-voo": "instr",
   "#/painel-voo": "instr",
   "#/miscelaneos": "miscelaneos",
+  "#/sobre": "sobre",
   "#/conversoes": "conversoes",
   "#/glossario": "glossario",
   "#/clima": "clima",
@@ -38498,6 +38556,7 @@ function initGlossary() {
 
 document.addEventListener('DOMContentLoaded', initConverter);
 document.addEventListener('DOMContentLoaded', initGlossary);
+document.addEventListener('DOMContentLoaded', initAbout);
 
 
 

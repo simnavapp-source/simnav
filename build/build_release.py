@@ -68,6 +68,54 @@ def _zip_directory(source: Path, output: Path) -> None:
                     archive.write(file, rel)
 
 
+def _zip_selected(source: Path, files: list, output: Path) -> None:
+    """Compacta só os arquivos alterados, mantendo a regra de compressão."""
+    with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for rel in files:
+            file = source / rel
+            if file.suffix.lower() in {".webp", ".pack"}:
+                archive.write(file, rel, compress_type=zipfile.ZIP_STORED)
+            else:
+                archive.write(file, rel)
+
+
+def _hash_file(path: Path) -> tuple:
+    digest = hashlib.sha256()
+    size = 0
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+            size += len(chunk)
+    return digest.hexdigest(), size
+
+
+def _file_index(root: Path) -> dict:
+    return {
+        file.relative_to(root).as_posix(): file
+        for file in root.rglob("*")
+        if file.is_file()
+    }
+
+
+def _delta_files(base_dir: Path, new_dir: Path) -> tuple:
+    """Lista (alterados, removidos) comparando a versão base com a nova.
+
+    O pacote delta leva apenas arquivos novos ou diferentes. O que for igual
+    (incluindo o pacote de cartas) é reaproveitado da instalação atual.
+    """
+    base = _file_index(base_dir)
+    new = _file_index(new_dir)
+    changed = []
+    for rel, path in sorted(new.items()):
+        other = base.get(rel)
+        if other is None or other.stat().st_size != path.stat().st_size:
+            changed.append(rel)
+            continue
+        if _hash_file(other)[0] != _hash_file(path)[0]:
+            changed.append(rel)
+    removed = sorted(rel for rel in base if rel not in new)
+    return changed, removed
+
 WEBVIEW2_BOOTSTRAPPER_URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
 WEBVIEW2_BOOTSTRAPPER = BUILD / "redist" / "MicrosoftEdgeWebview2Setup.exe"
 
@@ -134,6 +182,16 @@ def main(argv=None) -> int:
     parser.add_argument("--skip-build", action="store_true")
     parser.add_argument("--installer", action="store_true")
     parser.add_argument("--allow-version-mismatch", action="store_true")
+    parser.add_argument(
+        "--delta-from",
+        default="",
+        help="Versão de origem do pacote incremental (ex.: 0.1.29)",
+    )
+    parser.add_argument(
+        "--delta-dir",
+        default="",
+        help="Pasta da versão de origem para comparar (ex.: app/versions/0.1.29)",
+    )
     args = parser.parse_args(argv)
 
     version = str(args.version)
@@ -219,18 +277,57 @@ def main(argv=None) -> int:
     _zip_directory(version_dir, update_zip)
     # O pacote de cartas tem ~1,5 GB: hash em streaming para não carregar o
     # zip inteiro na memória.
-    digest = hashlib.sha256()
-    size = 0
-    with update_zip.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-            size += len(chunk)
-    sha = digest.hexdigest()
+    sha, size = _hash_file(update_zip)
+
+    delta_entry = None
+    if args.delta_from or args.delta_dir:
+        if not (args.delta_from and args.delta_dir):
+            raise SystemExit("--delta-from e --delta-dir precisam ser usados juntos")
+        base_dir = Path(args.delta_dir).expanduser().resolve()
+        if not base_dir.is_dir():
+            raise SystemExit(f"pasta da versão de origem não encontrada: {base_dir}")
+        changed, removed = _delta_files(base_dir, version_dir)
+        delta_zip = RELEASE / f"SimNav-{version}-from-{args.delta_from}.zip"
+        _zip_selected(version_dir, changed, delta_zip)
+        delta_sha, delta_size = _hash_file(delta_zip)
+        delta_url = (
+            f"{args.base_url.rstrip('/')}/{delta_zip.name}"
+            if args.base_url
+            else delta_zip.name
+        )
+        delta_entry = {
+            args.delta_from: {
+                "from": args.delta_from,
+                "url": delta_url,
+                "sha256": delta_sha,
+                "size": delta_size,
+                "format": "zip",
+                "mode": "frozen",
+                "entry": "SimNavApp.exe",
+                "delete": removed,
+            }
+        }
+        print(
+            f"Incremental: {delta_zip} ({delta_size / 1_048_576:.1f} MiB) | "
+            f"{len(changed)} arquivos alterados, {len(removed)} removidos"
+        )
 
     portable = RELEASE / f"SimNav-{version}-portable.zip"
     _zip_directory(install, portable)
 
     url = f"{args.base_url.rstrip('/')}/{update_zip.name}" if args.base_url else update_zip.name
+    platform_asset = {
+        "package": {
+            "url": url,
+            "sha256": sha,
+            "size": size,
+            "format": "zip",
+            "mode": "frozen",
+            "entry": "SimNavApp.exe",
+        }
+    }
+    if delta_entry:
+        platform_asset["incremental"] = delta_entry
     manifest = {
         "schema": 2,
         "version": version,
@@ -238,18 +335,7 @@ def main(argv=None) -> int:
         "published_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "notes": args.notes,
         "min_version": args.min_version,
-        "platforms": {
-            updates.platform_keys()[0]: {
-                "package": {
-                    "url": url,
-                    "sha256": sha,
-                    "size": size,
-                    "format": "zip",
-                    "mode": "frozen",
-                    "entry": "SimNavApp.exe",
-                }
-            }
-        },
+        "platforms": {updates.platform_keys()[0]: platform_asset},
     }
     if args.private_key:
         private = make_update.load_private_key(Path(args.private_key))
